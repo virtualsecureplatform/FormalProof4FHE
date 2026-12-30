@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Restoring missing products by changing mask entries](#restoring-missing-products-by-changing-mask-entries)
+allows the ordinary-table map to omit marked
+products depending on its input.
+
 [Fixing one guess for an input-dependent set of vertices](#fixing-one-guess-for-an-input-dependent-set-of-vertices)
 proves a repair may guess a logarithmic
 number of values at input-dependent locations.
@@ -21918,6 +21922,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Restoring missing products by changing mask entries
+
+[IncidentRepair.family](../FormalProof4FHE/LWE/GSWOneCircularIncidentRepairSecurity.lean)
+takes an admissible polynomial transformation
+of an ordinary binary LWE table and a polynomial
+circuit marking columns. Each column is either
+complete or missing its product, with a designated
+endpoint. On an inverse polynomial fraction of
+inputs the output must agree with the marked
+table for some binary s and bounded errors. The
+designated endpoints whose partner bit is one
+must occupy at most z floor(log₂(k+1)) distinct
+positions. The other endpoints are free. All
+choices may vary with the input.
+
+[IncidentRepair.identity and keeps](../FormalProof4FHE/LWE/GSWOneCircularIncidentRepairFilling.lean)
+add H r_i to row j of a column missing
+−H s_i s_j with designated endpoint i. The added
+inner product cancels the missing term when
+r_i = s_i or s_j = 0. Since H = 2^(w−floor(w/3))
+the low seed stays exactly the same. Responses
+and bounded errors remain unchanged.
+
+The circuit reads the two orientation flags and
+uses the same advice string throughout. The proof
+includes the gate count and applies SeedRepair
+to obtain reusable correctness and Full from
+the outer binary LWE assumption and these map
+conditions. Constructing a map that meets the
+partial success condition remains open.
 
 ### Fixing one guess for an input-dependent set of vertices
 

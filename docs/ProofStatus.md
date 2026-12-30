@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Restoring missing products by changing mask entries](GSWOneCircular.md#restoring-missing-products-by-changing-mask-entries)
+restores omitted products with an efficient
+mask adjustment and no extra seed loss.
+
 [Fixing one guess for an input-dependent set of vertices](GSWOneCircular.md#fixing-one-guess-for-an-input-dependent-set-of-vertices)
 shows how to pay for a variable subset of
 coordinates without disclosing its locations.

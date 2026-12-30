@@ -3475,6 +3475,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSeedTransformLow
 import FormalProof4FHE.LWE.GSWOneCircularSeedTransformSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSeedRepairAverage
 import FormalProof4FHE.LWE.GSWOneCircularSeedRepairSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIncidentRepairFilling
+import FormalProof4FHE.LWE.GSWOneCircularIncidentRepairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25710,6 +25712,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.equal_mass
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.agree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.vertices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.low_height
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.low_patch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.keeps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.unpack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
