@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Conditional binary LWE outside the internal product columns](GSWOneCircular.md#conditional-binary-lwe-outside-the-internal-product-columns)
+charges probe estimates only on
+internal products of a free block.
+
 [Mask probes with a common error draw](GSWOneCircular.md#mask-probes-with-a-common-error-draw)
 shares one draw of every fresh
 error between both evaluations of the product.

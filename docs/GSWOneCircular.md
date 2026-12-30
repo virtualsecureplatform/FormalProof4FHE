@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditional binary LWE outside the internal product columns](#conditional-binary-lwe-outside-the-internal-product-columns)
+connects the local coefficient bound to
+the stored challenge with every public row present.
+
 [Mask probes with a common error draw](#mask-probes-with-a-common-error-draw)
 applies the second moment with the
 fresh errors inside the conditional average.
@@ -22654,6 +22658,19 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditional binary LWE outside the internal product columns
+
+[BlockWave.compare](../FormalProof4FHE/LWE/GSWOneCircularBlockWaveBound.lean)
+uses the ordinary conditional LWE comparison of
+`NativeResize.priced`. Fix a block T of at least
+`dimension (atRoot k)` secret coordinates. After conditioning on
+its exterior, only the distinct pairs inside T have a nonlinear
+phase. In the column for a pair at level d, the added term is
+divisible by 2ᵈ. The required mask estimates start at digit d.
+They impose no condition on the public sample columns. The
+result controls every fixed body translation and the mean
+absolute conditional deviation from uniform.
 
 ### Mask probes with a common error draw
 
