@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting stored reads once for both messages](#counting-stored-reads-once-for-both-messages)
+fixes the challenge coin and identifies at most b+2
+stored inputs for the selector and the guess together.
+
 [Compiling only the variable rows](#compiling-only-the-variable-rows)
 charges the small table directly for stored bits and
 shared public subset sums, with no change to the experiments.
@@ -22406,6 +22410,18 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting stored reads once for both messages
+
+[SharedReads.footprint](../FormalProof4FHE/LWE/GSWOneCircularSharedReadsSecurity.lean)
+fixes the adversary tapes and the challenge coin. The selected message
+and the guess come from two outputs of a single circuit of size b.
+They use at most b+2 relevant stored inputs, regardless of which
+ciphertext is delivered or which public encryption tape was used.
+
+Theorem `indCPA` needs `NativeSize.Limit k d (b+1)` for the original
+two-stage adversary. Computing the test still costs two evaluations.
+Averaging the signed probabilities preserves the same advantage loss.
 
 ### Compiling only the variable rows
 

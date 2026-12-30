@@ -3655,6 +3655,7 @@ import FormalProof4FHE.LWE.GSWOneCircularGate128Security
 import FormalProof4FHE.LWE.GSWOneCircularSharedAdderCircuit
 import FormalProof4FHE.LWE.GSWOneCircularThinBatchCircuit
 import FormalProof4FHE.LWE.GSWOneCircularThinBatchSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSharedReadsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27758,6 +27759,12 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ThinBatch.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ThinBatch.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ThinBatch.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.footprint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.indCPA
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

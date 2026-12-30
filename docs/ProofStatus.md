@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Counting stored reads once for both messages](GSWOneCircular.md#counting-stored-reads-once-for-both-messages)
+uses a single set of stored reads for both candidates
+in a randomized two-stage IND-CPA test.
+
 [Compiling only the variable rows](GSWOneCircular.md#compiling-only-the-variable-rows)
 shrinks the ordinary LWE circuit by sharing the subset
 sums of the d inner rows and the response.
