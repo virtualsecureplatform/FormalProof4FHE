@@ -8032,6 +8032,10 @@ import FormalProof4FHE.HasteBoots.HayateSwitchFrameBind
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameFields
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameCleanup
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameAuth
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameBatch
+import FormalProof4FHE.HasteBoots.HayateSwitchFramePoly
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameChallenge
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameFold
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
