@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Equal work at the concrete 128 bit target](#equal-work-at-the-concrete-128-bit-target)
+checks the 2^128 gate point with 2^89
+ordinary samples.
+
 [One gate cap in both security games](#one-gate-cap-in-both-security-games)
 transfers one ordinary bound with no increase
 in the gate cap.
@@ -22530,6 +22534,22 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Equal work at the concrete 128 bit target
+
+[Equal128.family](../FormalProof4FHE/LWE/GSWOneCircularEqual128Security.lean)
+uses one ordinary binary-secret LWE bound in dimension 8192 with
+`2^89` samples modulo `2^2000` and uniform signed errors of radius
+`2^64`. Both sides use at most `2^128` Boolean gates. The game bias is
+at most ε plus `2^(-192)`. The stored comparison is at most 2ε plus
+`2^(-192)`. The hypothesis gives the actual numerical value of ε.
+
+`normalized` accounts for the factor of two in the IND-CPA
+normalization. `threshold` gives both normalized bounds at most
+`2^(-128)` if the primitive advantage is at most `2^(-130)` at
+that gate cap. The theorem does not estimate the primitive advantage.
+The GSW distribution at index 645 has the storage bound in
+`Reusable128.storage`.
 
 ### One gate cap in both security games
 

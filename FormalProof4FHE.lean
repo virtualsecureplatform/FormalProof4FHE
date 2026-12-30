@@ -3744,6 +3744,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLiftAccessCircuit
 import FormalProof4FHE.LWE.GSWOneCircularLiveGatesCircuit
 import FormalProof4FHE.LWE.GSWOneCircularLiveBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularEqualWorkSecurity
+import FormalProof4FHE.LWE.GSWOneCircularEqual128Security
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

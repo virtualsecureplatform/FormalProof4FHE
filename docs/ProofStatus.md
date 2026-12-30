@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Equal work at the concrete 128 bit target](GSWOneCircular.md#equal-work-at-the-concrete-128-bit-target)
+uses the same work cap for both games and
+for the primitive bound.
+
 [One gate cap in both security games](GSWOneCircular.md#one-gate-cap-in-both-security-games)
 combines the two reductions with pointwise
 reusable correctness.
