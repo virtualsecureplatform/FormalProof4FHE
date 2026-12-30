@@ -4,8 +4,9 @@ public import FormalProof4FHE.HasteBoots.HayateSwitchVecReplay
 
 @[expose] public section
 /-! Public boundary of the extracted projected verifier.
-Run the file-backed loader, prepare weights and verify submitted
-arrays or an exact encoded proof. Acceptance is a normal frame return with its full oracle log.
+Run the file-backed loader, decode the submitted bytes or use the
+submitted arrays, prepare weights and verify. Acceptance is a normal
+frame return with its full oracle log.
 Malformed bytes and preflight failures supply no such return. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch
 open Finset Module HayateOrbit HayateAffineFold
@@ -44,7 +45,6 @@ namespace Release
 open HayateSwitch.Source.Linked (runs acceptsFile acceptsFile_iff request_iff)
 open InputIndexedOracle (World law)
 
-
 def returns (w : World) (file : Bytes) (req : Request) (s : Cursor) :=
   acceptsFile (backend (Single.Xof.hash w)) (Single.Xof.feed w) s file req
 
@@ -58,14 +58,29 @@ theorem submitted {w : World} {req : Request} {s : Cursor} :
       runs a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a)
         req.statement pf s := by
   rw [returns,acceptsFile_iff,(Parameters.load_iff _ a).mpr rfl]
-  simp only [Option.some.injEq,exists_eq_left']
-  rfl
+  simp only [Option.some.injEq,exists_eq_left',HayateSwitch.Source.Linked.acceptsRequest,
+    HayateSwitch.Source.Reader.submission_eq]
 
 theorem parsed {w : World} {file bytes : Bytes} {arg : Public} {s : Cursor} :
     returns w file ⟨arg,.encoded bytes⟩ s ↔ ∃ a, file = Parameters.file a ∧
       ∃ pf, codec.read bytes = some (pf,[]) ∧
       runs a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a) arg pf s := by
   simp only [returns,acceptsFile_iff,Parameters.load_iff,HayateSwitch.Source.Linked.bytes_iff]
+
+theorem decoded {w : World} {file bytes : Bytes} {arg : Public} {s : Cursor} :
+    returns w file ⟨arg,.encoded bytes⟩ s ↔ ∃ a, file = Parameters.file a ∧
+      ∃ pf, HayateSwitch.Source.Reader.decode bytes = some (some pf) ∧
+      runs a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a) arg pf s := by
+  rw [parsed]
+  simp only [HayateSwitch.Source.Reader.decode_iff]
+
+theorem malformed {w : World} {file bytes : Bytes} {arg : Public}
+    (h : parse bytes = none) (s : Cursor) :
+    ¬ returns w file ⟨arg,.encoded bytes⟩ s := by
+  rw [decoded]
+  rintro ⟨_,_,_,read,_⟩
+  rw [HayateSwitch.Source.Reader.decode_eq,h] at read
+  cases read
 
 theorem decides : ∀ᵐ w ∂law, ∀ file req,
     execute w file req = .reject ∨ ∃! s, returns w file req s := by
@@ -82,7 +97,6 @@ end Rust
 end Replay
 
 end Wire
-
 
 end
 end FormalProof4FHE.HasteBoots.HayateSwitch

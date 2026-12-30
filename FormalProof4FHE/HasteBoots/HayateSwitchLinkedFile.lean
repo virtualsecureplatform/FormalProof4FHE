@@ -2,7 +2,8 @@ module
 public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedSetup
 
 @[expose] public section
-/-! The file-level verifier uses the extracted loader and its returned object. It does not require a separate parsing hypothesis. -/
+/-! The file-level verifier uses the extracted loader and proof
+reader. Each must return a value before the verifier runs. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -48,7 +49,7 @@ theorem loadedRuns_iff (a : Setup) :
 
 def acceptsFile (file : Bytes) (req : Rust.Request) :=
   ∃ loaded, Material.load api.hash req.statement.role file = some (some loaded) ∧
-    ∃ proof, req.proof.fields = some proof ∧ loadedRuns api req.statement proof loaded f t
+    ∃ proof, Reader.submission req.proof = some (some proof) ∧ loadedRuns api req.statement proof loaded f t
 
 theorem acceptsFile_iff (file : Bytes) (req : Rust.Request) :
     acceptsFile api f t file req ↔

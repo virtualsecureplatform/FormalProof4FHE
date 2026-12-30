@@ -55,7 +55,7 @@ def bad (send : Submissions L R) : Event L R :=
     ∃ msg req t, send a z = some (msg,req) ∧
       rightSize msg req.statement ∧ returns w (Parameters.file a) req t ∧
       anchored api msg req.statement a ∧
-      ∃ pf, req.proof.fields = some pf ∧
+      ∃ pf, HayateSwitch.Source.Reader.submission req.proof = some (some pf) ∧
         ¬ correct api (Single.Xof.feed w) (Parameters.tail a) msg req.statement pf a
 
 def selected (send : Submit L R) (test : Setup → Output L R → Prop) : Event L R :=
@@ -65,7 +65,8 @@ def selected (send : Submit L R) (test : Setup → Output L R → Prop) : Event 
 omit [Fintype R] [DecidableEq R] in
 theorem bad_eq (send : Submissions L R) : bad send = Rust.bad send := by
   funext a w z
-  simp only [bad,Rust.bad,invalid,returns_iff]
+  simp only [bad,Rust.bad,invalid,returns_iff,HayateSwitch.Source.Reader.submission_eq,
+    Option.some.injEq]
 
 omit [Fintype R] [DecidableEq R] in
 theorem selected_eq (send : Submit L R) (test : Setup → Output L R → Prop) :
@@ -91,7 +92,6 @@ end Rust
 end Replay
 
 end Wire
-
 
 end
 end FormalProof4FHE.HasteBoots.HayateSwitch

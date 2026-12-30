@@ -1801,7 +1801,8 @@ def check_lean(folder):
         "Reader.Proof.no_roots", "Reader.Proof.no_rounds", "Reader.Proof.no_table",
         "Reader.Proof.trailing", "Reader.Proof.returned", "Reader.Proof.all",
         "Reader.finished", "Reader.decode_eq", "Reader.decode_iff",
-        "Reader.decode_encode", "Reader.decode_trailing", "Reader.submission_eq")]
+        "Reader.decode_encode", "Reader.decode_trailing", "Reader.submission_eq",
+        "Linked.engine_flat", "Linked.installedRuns_iff")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
@@ -1811,7 +1812,8 @@ def check_lean(folder):
         "convolution_eq", "convolution_bound", "lane_ok", "multiply_value", "empty_ok",
         "Represents.next", "Represents.total", "Represents.output"))
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
-                 for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
+                 for fn in ("returns_iff", "submitted", "parsed", "decoded", "malformed", "decides",
+                            "bad_eq", "selected_eq", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
                             "generated_binding", "generated_extraction"))
     path = folder / "Axioms.lean"

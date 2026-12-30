@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchReaderDecode
 public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedPrepare
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
 
@@ -51,7 +52,7 @@ def runs (a : Setup) (api : Backend) (f : Feed) (rest : SetupTail) (arg : Rust.P
 
 def acceptsRequest (a : Setup) (api : Backend) (f : Feed) (rest : SetupTail)
     (req : Rust.Request) (t : Cursor) :=
-  ∃ pf, req.proof.fields = some pf ∧ runs a api f rest req.statement pf t
+  ∃ pf, Reader.submission req.proof = some (some pf) ∧ runs a api f rest req.statement pf t
 
 theorem runs_iff : runs a api f rest arg pf t ↔ Rust.verify api f rest arg pf a = .done t := by
   unfold runs
@@ -61,7 +62,8 @@ theorem runs_iff : runs a api f rest arg pf t ↔ Rust.verify api f rest arg pf 
 theorem request_iff {req : Rust.Request} :
     acceptsRequest a api f rest req t ↔ req.run api f rest a = .done t := by
   rw [← Model.request_iff]
-  simp only [acceptsRequest,Model.acceptsRequest,runs,Model.runs,prepareFrame_eq,engine_eq]
+  simp only [acceptsRequest,Reader.submission_eq,Option.some.injEq,Model.acceptsRequest,
+    runs,Model.runs,prepareFrame_eq,engine_eq]
 
 theorem bytes_iff {bytes : Bytes} :
     acceptsRequest a api f rest ⟨arg,.encoded bytes⟩ t ↔
