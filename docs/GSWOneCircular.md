@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full security with a growing tolerance schedule](#full-security-with-a-growing-tolerance-schedule)
+allows an average NAND failure of 1/d⁵ and
+noise growth over logarithmically many layers.
+
 [Restarting the gate schedule at each halving](#restarting-the-gate-schedule-at-each-halving)
 constructs one product row using the same
 growing tolerance schedule at each division.
@@ -22242,6 +22246,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full security with a growing tolerance schedule
+
+[LayerSecurity.family](../FormalProof4FHE/LWE/GSWOneCircularLayerSecurityFamily.lean)
+uses binary-secret LWE and a functional correctness
+condition Accurate. For d = FreeSet.aux k choose a
+nondecreasing schedule e beginning at or above d¹¹
+and ending at or below R = WideCenter.radius k
+after 12 (9 (⌊log₂ d⌋ + 1) + 4) layers. For each
+layer j take one polynomial-size public NAND with
+average failure at most 1/d⁵. In GateResample.sample
+the two independent bits have errors of radius 2 e(j)
+and the other columns encrypt zero with errors of
+any common radius at least d¹¹. All masks are fresh.
+The output is checked under the same secret at
+weight p/2 with tolerance e(j+1). Theorem randomized
+also permits private coins.
+
+Theorem resample bounds the extra distance by 1/d⁵.
+Theorem total gives 36 n times the number of calls
+at most d⁵ eventually. These bounds give the error
+required by OnePairPhase and hence Operational.Reusable
+and ActiveSet.Full on the original fresh stored key
+and its same-key public rows. The existence of such
+gates from ordinary samples is still open.
 
 ### Restarting the gate schedule at each halving
 

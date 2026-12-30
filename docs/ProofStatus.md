@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Full security with a growing tolerance schedule](GSWOneCircular.md#full-security-with-a-growing-tolerance-schedule)
+reduces unrestricted security to gates at a
+sequence of radii with growing output error.
+
 [Restarting the gate schedule at each halving](GSWOneCircular.md#restarting-the-gate-schedule-at-each-halving)
 reuses one logarithmic-depth schedule for each
 step in the product-row reduction.

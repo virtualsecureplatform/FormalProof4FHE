@@ -3615,6 +3615,7 @@ import FormalProof4FHE.LWE.GSWOneCircularShallowPhaseDecision
 import FormalProof4FHE.LWE.GSWOneCircularGateResampleEstimate
 import FormalProof4FHE.LWE.GSWOneCircularLayerNandSimulation
 import FormalProof4FHE.LWE.GSWOneCircularLayerHalveProduct
+import FormalProof4FHE.LWE.GSWOneCircularLayerSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27251,6 +27252,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.parity
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.budget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.result
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.smudge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.resample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.fix_coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
