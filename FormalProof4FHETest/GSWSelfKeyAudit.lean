@@ -3586,6 +3586,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelGateDistribution
 import FormalProof4FHE.LWE.GSWOneCircularLevelGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelSpreadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelUniformDifference
+import FormalProof4FHE.LWE.GSWOneCircularLevelUniformSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26829,6 +26831,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelSpread.weak
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelSpread.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelSpread.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.choose_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.twice_translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.translate_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.phase_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.first_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.second_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.translate_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.reindex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.affordable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

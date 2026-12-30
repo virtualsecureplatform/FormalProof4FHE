@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A uniform row with ordinary helpers](GSWOneCircular.md#a-uniform-row-with-ordinary-helpers)
+cancels a common offset and bounds the cost
+of the original error on the replaced row.
+
 [Variation of the mean over uniform plaintexts](GSWOneCircular.md#variation-of-the-mean-over-uniform-plaintexts)
 requires a change in the output mean on one
 uniform plaintext space with a second moment bound.

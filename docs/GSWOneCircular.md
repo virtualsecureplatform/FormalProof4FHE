@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A uniform row with ordinary helpers](#a-uniform-row-with-ordinary-helpers)
+uses the difference of two outputs when one
+response is replaced twice by uniform values.
+
 [Variation of the mean over uniform plaintexts](#variation-of-the-mean-over-uniform-plaintexts)
 selects a four-point input encoding from average
 changes of the lifted output phase.
@@ -22146,6 +22150,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A uniform row with ordinary helpers
+
+[LevelUniform.family](../FormalProof4FHE/LWE/GSWOneCircularLevelUniformSecurity.lean)
+uses a uniform mask and a uniform response at one
+position, together with n−1 ordinary rows under
+the same secret, of error radius WideCenter.radius k.
+Run a public row circuit twice with independent
+uniform responses at the selected position.
+All other data, including the selected mask,
+are identical. Write x for the phase at that
+position in the first input and f for the centered
+difference between the two output phases.
+
+A weight u on the phase space has uniform mean
+zero and magnitude at most one. Its mean absolute
+change under each shift of centered magnitude at
+most R = WideCenter.radius k should be at most 1/R.
+Theorem family uses the sufficient condition
+
+    p² ≤ Q(k) ((h/2) E[u(x) f] − E[f²]).
+
+The circuit has no prescribed output at either
+input. Adding a common row to both outputs has
+no effect. Only the proof uses the weight.
+
+[The difference circuit](../FormalProof4FHE/LWE/GSWOneCircularLevelUniformDifference.lean)
+fixes one constant response shift. Theorem
+choose_shift uses centering of u to bound the
+correlation by variation of the mean. Uniform
+overwriting is equivalent to two independent
+offsets, by reindex. Replacing the actual phase
+of the first input by its offset costs at most
+p²/R in the gain. This leaves at least half
+the required lower bound eventually. Finding
+a circuit with such a gain remains open.
 
 ### Variation of the mean over uniform plaintexts
 
