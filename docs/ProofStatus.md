@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reusing one column while keeping its own mask fixed](GSWOneCircular.md#reusing-one-column-while-keeping-its-own-mask-fixed)
+adds a column operation that can absorb signed
+changes at both signal sizes.
+
 [A binary message at each vertex of the short table](GSWOneCircular.md#a-binary-message-at-each-vertex-of-the-short-table)
 checks the response law for vertex messages
 and a case with dependence on other key bits.

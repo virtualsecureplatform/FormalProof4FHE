@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusing one column while keeping its own mask fixed](#reusing-one-column-while-keeping-its-own-mask-fixed)
+controls changes by bounded multiples of one
+translated signal outside the selected column.
+
 [A binary message at each vertex of the short table](#a-binary-message-at-each-vertex-of-the-short-table)
 gives the exact response law and a comparison
 with messages using other key bits.
@@ -21842,6 +21846,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusing one column while keeping its own mask fixed
+
+[OffColumn.keep](../FormalProof4FHE/LWE/GSWOneCircularOffColumnInput.lean)
+translates a table by P, adds a random multiple of
+column c to each other column and adds small response
+errors. Finally it reverses the translation. The
+coefficient at c is zero. Every fixed choice induces
+a permutation on masks, including odd choices at other
+columns. If the translated signal at c is zero and
+the original errors are bounded by B, the signals
+are unchanged and the new errors are bounded by
+B + SB + S for draws of radius S.
+
+[OffColumn.erase](../FormalProof4FHE/LWE/GSWOneCircularOffColumnRemove.lean)
+compares the result at a fixed secret to the same
+experiment with all original signals except c set
+to zero. Suppose each such signal is a multiple of
+the translated signal at c by a coefficient with
+centered magnitude at most A. The loss is the sum
+of two interval translation bounds with sizes A
+and AB. Only the error at c needs a bound in this
+comparison. In particular when the selected signal
+after translation is ±g, theorem signed allows
+arbitrary other signals in {0, ±g, ±2g}. These
+are finite estimates for each signal vector.
 
 ### A binary message at each vertex of the short table
 
