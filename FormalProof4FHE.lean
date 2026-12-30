@@ -7792,6 +7792,8 @@ import FormalProof4FHE.HasteBoots.HayateDesignPivot
 import FormalProof4FHE.HasteBoots.HayateDesignNonzero
 import FormalProof4FHE.HasteBoots.HayateDesignDegree
 import FormalProof4FHE.HasteBoots.HayateDesignLoss
+import FormalProof4FHE.HasteBoots.HayateDesignCoordinates
+import FormalProof4FHE.HasteBoots.HayateDesignValuation
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts

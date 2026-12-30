@@ -13,7 +13,7 @@ variable {F : Type} [Field F] {K N r : ℕ}
 
 def weight (p : Fin r → Fin K) : ℕ := ∑ i, (p i).val
 
-def minor (v : Fin r → Fin K → F) (p : Fin r → Fin K) :=
+def minor {R : Type} [CommRing R] (v : Fin r → Fin K → R) (p : Fin r → Fin K) :=
   (Matrix.of fun i j => v i (p j)).det
 
 theorem expand_rows (c : Fin r → Fin K → F) (u : Fin K → Fin r → F) :
