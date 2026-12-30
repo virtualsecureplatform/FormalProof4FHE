@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[From majority correlations to complex factors](GSWOneCircular.md#from-majority-correlations-to-complex-factors)
+bounds a product of complex block functions
+using one majority coefficient.
+
 [Correlation with the XOR of majorities](GSWOneCircular.md#correlation-with-the-xor-of-majorities)
 establishes an exponential correlation bound for
 binary polynomials on disjoint majority blocks.

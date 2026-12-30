@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[From majority correlations to complex factors](#from-majority-correlations-to-complex-factors)
+transfers the correlation bound to products of
+unit complex functions on disjoint blocks.
+
 [Correlation with the XOR of majorities](#correlation-with-the-xor-of-majorities)
 bounds the correlation of binary polynomials with
 the XOR of majorities on disjoint blocks.
@@ -22046,6 +22050,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### From majority correlations to complex factors
+
+[MajorityTransfer.transfer](../FormalProof4FHE/LWE/GSWOneCircularMajorityTransferTransfer.lean)
+implements the complex remainder argument of
+[Xin Li, Lemma 6.8](https://arxiv.org/abs/2612.35847v1).
+Write S for the sign of majority on a block of
+2m+1 bits and ρ for MajorityAgreement.rate.
+For any complex function φ on one block and
+constant c, multiply φ on t disjoint blocks.
+The absolute correlation of this product with
+the sign of a binary degree-d polynomial is
+at most
+
+    (|c|ρ + E |φ − c S|)^t.
+
+[MajorityTransfer.move_degree](../FormalProof4FHE/LWE/GSWOneCircularMajorityTransferBlocks.lean)
+moves a block into the group of signed majorities.
+The remainder term fixes that block instead.
+Both operations preserve the polynomial degree.
+
+For unit-modulus φ, take c = E[φ S]. Theorem
+mean_sq gives E|φ − c S|² = 1 − |c|². Theorem
+correlation gives the explicit bound
+
+    (1 − 1/(4(8m+5)))^t
+
+when (1024d²)² ≤ m+1 and (8m+5)|c|⁴ ≥ 1.
+The latter condition concerns just one block.
 
 ### Correlation with the XOR of majorities
 

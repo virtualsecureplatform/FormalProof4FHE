@@ -3552,6 +3552,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMajorityBasisAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularMajorityBasisSpan
 import FormalProof4FHE.LWE.GSWOneCircularMajorityAgreementCorrelation
 import FormalProof4FHE.LWE.GSWOneCircularMajorityAgreementInterpolation
+import FormalProof4FHE.LWE.GSWOneCircularMajorityTransferBlocks
+import FormalProof4FHE.LWE.GSWOneCircularMajorityTransferTransfer
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26458,6 +26460,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.remove
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.restrict
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.dimension
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.head
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.freeze_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.move_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.endpoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.sigma_norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.sigma_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.residual_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.mean_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.remainder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.saving
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityTransfer.correlation
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
