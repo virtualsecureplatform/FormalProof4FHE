@@ -543,7 +543,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathStart",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathScan",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathCalls",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathVectors"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathVectors",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathAllocate",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathLeaves",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathPush",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathFill"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
