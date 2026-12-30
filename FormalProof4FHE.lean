@@ -7787,6 +7787,11 @@ import FormalProof4FHE.HasteBoots.HayateDesignSetup
 import FormalProof4FHE.HasteBoots.HayateDesignDeterminant
 import FormalProof4FHE.HasteBoots.HayateDesignBasis
 import FormalProof4FHE.HasteBoots.HayateDesignWronskian
+import FormalProof4FHE.HasteBoots.HayateDesignExpansion
+import FormalProof4FHE.HasteBoots.HayateDesignPivot
+import FormalProof4FHE.HasteBoots.HayateDesignNonzero
+import FormalProof4FHE.HasteBoots.HayateDesignDegree
+import FormalProof4FHE.HasteBoots.HayateDesignLoss
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
