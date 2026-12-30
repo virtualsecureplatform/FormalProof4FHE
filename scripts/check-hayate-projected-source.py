@@ -1587,7 +1587,7 @@ def check_lean(folder):
         "CommitBase",
         "CommitLeafBatch",
         "CommitOriginal",
-        "CommitExecuted")]
+        "CommitSecurity")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2162,7 +2162,13 @@ def check_lean(folder):
                  for fn in ("returns_iff", "submitted", "parsed", "decoded", "malformed", "decides",
                             "bad_eq", "selected_eq", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
-                            "generated_binding", "generated_extraction"))
+                            "generated_binding", "generated_extraction",
+                            "verified_iff",
+                            "committed_bad_eq",
+                            "verified_selected_eq",
+                            "committed_binding",
+                            "generated_committed_binding",
+                            "generated_verified_extraction"))
     path = folder / "Axioms.lean"
     path.write_text("".join(f"import {module}\n" for module in modules) +
                     "".join(f"#print axioms {name}\n" for name in funcs))
