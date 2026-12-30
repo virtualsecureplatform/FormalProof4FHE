@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Fixing all coins for a sum of noisy rows](GSWOneCircular.md#fixing-all-coins-for-a-sum-of-noisy-rows)
+permits arbitrary integer lifts of the phase
+in the analysis of a randomized row program.
+
 [A single approximate product at each requested precision](GSWOneCircular.md#a-single-approximate-product-at-each-requested-precision)
 permits variable weight for the single-pair
 problem and no low phase constraint.

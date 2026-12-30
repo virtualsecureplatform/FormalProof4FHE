@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fixing all coins for a sum of noisy rows](#fixing-all-coins-for-a-sum-of-noisy-rows)
+gives an integrated squared-error criterion
+for a sum of public row programs.
+
 [A single approximate product at each requested precision](#a-single-approximate-product-at-each-requested-precision)
 reduces the full comparison to one designated
 pair with high average accuracy.
@@ -22106,6 +22110,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fixing all coins for a sum of noisy rows
+
+[LevelAverage.enough](../FormalProof4FHE/LWE/GSWOneCircularLevelAverageCriterion.lean)
+works with one short ordinary table X, its hidden
+secret s, public coins a and a row program V(a,X).
+Write f for an integer lift of its phase. Let g(s)
+lift the difference between the phase of a public
+constant row and the desired pair correction.
+
+For m summands, the theorem uses the bound
+
+    E[(g + m E_a f)^2] + m E[E_a f²].
+
+The outer expectation uses the original (s,X) law.
+Theorem select fixes a single list of m coins for
+all inputs with mean squared error at most this
+bound. It replaces an expected row at each step
+and pays its second moment. The integer lifts are
+only used in the proof.
+
+If eight times the number of pairs times this
+bound fits under the square of 2^(w−2z), the
+resulting deterministic row meets LevelPair.Enough.
+The circuit adds the rows and a public constant.
+Its gate bound is polynomial for polynomial m and
+polynomial cost per row. This is a sufficient
+criterion with an explicit moment hypothesis.
 
 ### A single approximate product at each requested precision
 
