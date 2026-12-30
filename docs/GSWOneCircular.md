@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stored GSW with a smaller block of hidden coordinates](#stored-gsw-with-a-smaller-block-of-hidden-coordinates)
+reduces the required block size by any fixed factor
+under the same binary-secret assumption.
+
 [A tenth of the upper rows under the original assumption](#a-tenth-of-the-upper-rows-under-the-original-assumption)
 uses the same outer assumption at a smaller
 index to cover at least d/10 upper rows.
@@ -21982,6 +21986,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stored GSW with a smaller block of hidden coordinates
+
+[ReindexedBlock.family](../FormalProof4FHE/LWE/GSWOneCircularReindexedBlockSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Fix any p ≥ 0. For a reader of the stored key
+suppose that at each fixed response its circuit on
+masks has polynomial size. Suppose a block T has
+(p+1)|T| ≥ d, where d = FreeSet.aux k. Require
+BodyLabels.Few with polynomially many labels on T.
+Then the real versus fresh zero advantage is
+negligible. This includes the same-key public rows
+and Operational.interval_correct supplies reusable
+correctness. The label requirement is still a
+restriction on full polynomial readers.
+
+[ReindexedBlock.priced](../FormalProof4FHE/LWE/GSWOneCircularReindexedBlockPrice.lean)
+transfers ordinary sample security to the native
+modulus and sample count at k using the assumption
+at any j = f(k) with j ≤ k ≤ j^a eventually, a
+fixed a. [ReindexedBlock.scale and factor](../FormalProof4FHE/LWE/GSWOneCircularReindexedBlockSecurity.lean)
+take j+1 = 2^⌊log₂(k+1)/(4(p+1))⌋ and show
+(p+1) FreeSet.aux j ≤ d eventually. The outer
+security parameter in the assumption still bounds
+the circuit and the advantage at j. The polynomial
+relation transfers both bounds to k.
 
 ### A tenth of the upper rows under the original assumption
 

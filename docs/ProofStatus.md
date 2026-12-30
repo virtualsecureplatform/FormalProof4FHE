@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stored GSW with a smaller block of hidden coordinates](GSWOneCircular.md#stored-gsw-with-a-smaller-block-of-hidden-coordinates)
+keeps the original sampler and permits any fixed
+fraction of the previous block size.
+
 [A tenth of the upper rows under the original assumption](GSWOneCircular.md#a-tenth-of-the-upper-rows-under-the-original-assumption)
 obtains a constant fraction of the upper word
 with polynomial-range additional disclosure.

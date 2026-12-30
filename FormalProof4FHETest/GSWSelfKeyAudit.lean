@@ -3515,6 +3515,9 @@ import FormalProof4FHE.LWE.GSWOneCircularWiderRowSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShortIndexChoice
 import FormalProof4FHE.LWE.GSWOneCircularShortIndexError
 import FormalProof4FHE.LWE.GSWOneCircularShortIndexSecurity
+import FormalProof4FHE.LWE.GSWOneCircularReindexedBlockPrice
+import FormalProof4FHE.LWE.GSWOneCircularReindexedBlockRates
+import FormalProof4FHE.LWE.GSWOneCircularReindexedBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26067,6 +26070,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortIndex.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortIndex.labeled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortIndex.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.overhead
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.hash
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.count_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.preservation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.motion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.successor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.shortened
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReindexedBlock.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
