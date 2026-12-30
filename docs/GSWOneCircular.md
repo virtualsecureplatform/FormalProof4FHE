@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Calling an ordinary gate at the smaller modulus](#calling-an-ordinary-gate-at-the-smaller-modulus)
+transfers average fresh NAND correctness through
+randomized rounding with fixed public coins.
+
 [The distribution after randomized modulus switching](#the-distribution-after-randomized-modulus-switching)
 compares the whole rounded batch with independent
 new LWE samples under the same binary secret.
@@ -22258,6 +22262,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Calling an ordinary gate at the smaller modulus
+
+[RoundGate.transfer](../FormalProof4FHE/LWE/GSWOneCircularRoundGateTransfer.lean)
+uses p = u v with v even. Give a public circuit
+fresh ordinary rows modulo v with the independent
+DigitRound.error law. Two rows encode uniform bits
+at weight v/2, and the rest encode zero. Its failure
+probability at output tolerance e is failure.
+
+The theorem fixes one set of public rounding coins.
+On a fresh table modulo p with common error radius
+m, the resulting circuit has failure at most
+failure + 2 n m / (2u + 1) at tolerance u e. Theorem
+exact_error proves the centered error identity,
+including the weight change from v/2 to p/2.
+
+For powers of two, theorem build prepends fixed
+additions and selects the high bits of each word.
+Multiplication by u at the output appends zeros. The
+cost bound is polynomial in the original parameter.
 
 ### The distribution after randomized modulus switching
 

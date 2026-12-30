@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Calling an ordinary gate at the smaller modulus](GSWOneCircular.md#calling-an-ordinary-gate-at-the-smaller-modulus)
+lifts a fresh lower-modulus NAND circuit and
+bounds both its cost and additional failure.
+
 [The distribution after randomized modulus switching](GSWOneCircular.md#the-distribution-after-randomized-modulus-switching)
 bounds the effect of all incoming errors on the
 law of a fresh smaller-modulus table.

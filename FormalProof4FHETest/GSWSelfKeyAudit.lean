@@ -3619,6 +3619,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLayerSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularGateGrowthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularDigitRoundRemainder
 import FormalProof4FHE.LWE.GSWOneCircularRoundLawComparison
+import FormalProof4FHE.LWE.GSWOneCircularRoundGateTransfer
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27296,6 +27297,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundLaw.combine
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundLaw.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundLaw.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.mark
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.exact_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.cut
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.lift_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.prepare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.build
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
