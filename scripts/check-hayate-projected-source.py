@@ -1584,7 +1584,8 @@ def check_lean(folder):
         "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
         "BuildNew", "CommitGenerate",
         "CommitWriter",
-        "CommitBase")]
+        "CommitBase",
+        "CommitLeafBatch")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2059,7 +2060,18 @@ def check_lean(folder):
         "Commit.Rows.executeRow_eq", "Commit.Rows.fit", "Commit.Rows.crop_crop",
         "Commit.Rows.lanes_eq", "Commit.Rows.checked", "Commit.Rows.mismatch",
         "Commit.Rows.prepared", "Commit.Rows.mapped_eq", "Commit.Rows.finish_eq",
-        "Commit.Rows.base_eq")]
+        "Commit.Rows.base_eq", "Commit.Leaf.reserve_eq", "Commit.Leaf.create_eq",
+        "Commit.Leaf.buffers_eq", "Commit.Leaf.clear", "Commit.Leaf.append",
+        "Commit.Leaf.scalar_eq", "Commit.Leaf.Work.bound", "Commit.Leaf.Work.empty",
+        "Commit.Leaf.Work.snoc", "Commit.Leaf.Work.full", "Commit.Leaf.Work.start",
+        "Commit.Leaf.Work.next", "Commit.Leaf.Work.cleared", "Commit.Leaf.Work.tagged",
+        "Commit.Leaf.Work.indexed", "Commit.Leaf.Work.width", "Commit.Leaf.Work.first",
+        "Commit.Leaf.Work.opened", "Commit.Leaf.Work.select", "Commit.Leaf.Work.fetch",
+        "Commit.Leaf.Work.value", "Commit.Leaf.Work.extend", "Commit.Leaf.Work.read",
+        "Commit.Leaf.Work.rows_read", "Commit.Leaf.Work.back", "Commit.Leaf.Work.column",
+        "Commit.Leaf.batchHash_eq", "Commit.Leaf.Work.initial", "Commit.Leaf.Work.more",
+        "Commit.Leaf.Work.hash_eq", "Commit.Leaf.Work.filled", "Commit.Leaf.Work.hashing",
+        "Commit.Leaf.Work.copied", "Commit.Leaf.Work.batch_eq")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
