@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Variation of the mean over uniform plaintexts](GSWOneCircular.md#variation-of-the-mean-over-uniform-plaintexts)
+requires a change in the output mean on one
+uniform plaintext space with a second moment bound.
+
 [A weak parity signal on two independently encrypted bits](GSWOneCircular.md#a-weak-parity-signal-on-two-independently-encrypted-bits)
 uses their parity coefficient in the average
 phase of a public output row.

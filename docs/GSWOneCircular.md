@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Variation of the mean over uniform plaintexts](#variation-of-the-mean-over-uniform-plaintexts)
+selects a four-point input encoding from average
+changes of the lifted output phase.
+
 [A weak parity signal on two independently encrypted bits](#a-weak-parity-signal-on-two-independently-encrypted-bits)
 allows arbitrary affine combinations of two
 independent bits in the fresh input rows.
@@ -22142,6 +22146,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Variation of the mean over uniform plaintexts
+
+[LevelSpread.family](../FormalProof4FHE/LWE/GSWOneCircularLevelSpreadSecurity.lean)
+lets the input messages range over a finite
+abelian group. Encrypt u + D(x) for uniform x,
+with public constant u and additive map D into
+the n response coordinates. Take the same noise
+and secret law as in LevelGate. The program
+sees only the resulting table.
+
+Let m(x) be the mean of a proof-side lift of
+the returned phase at x and v(x) its second
+moment. It suffices, with polynomial circuit
+size and some polynomial Q, to have
+
+    p² ≤ Q(k) ((h/2) E |m(y) − m(x)| − E v(x)),
+
+where x,y are independent uniform messages.
+No particular function of the plaintext has
+to be specified as the desired output.
+
+Theorem select orders two points by their
+mean and averages over a third point a.
+Use x,y,a,a+(y−x) as the four messages of
+a two-bit experiment. The last two points
+have identical marginal laws before fixing a.
+Their means cancel, and the total expected
+second moment over the four points is four
+times the original average. This fixes a
+valid affine encoding and preserves the gain.
+
+The public constants can depend on the index.
+The proof does not evaluate the means in the
+circuit. Achieving the stated variation with
+the required second moment remains open.
 
 ### A weak parity signal on two independently encrypted bits
 
