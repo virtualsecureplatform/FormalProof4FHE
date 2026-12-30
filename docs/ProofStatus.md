@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An observer that needs every bit in the key](GSWOneCircular.md#an-observer-that-needs-every-bit-in-the-key)
+exhibits an observer in the linear-size
+class that requires the complete encoded key.
+
 [Shared circuits near the minimum size for their support](GSWOneCircular.md#shared-circuits-near-the-minimum-size-for-their-support)
 permits all inputs and shared gates when
 the number of excess gates is small.

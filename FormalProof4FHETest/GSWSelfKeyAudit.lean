@@ -3709,6 +3709,7 @@ import FormalProof4FHE.LWE.GSWOneCircularGateExpansionBound
 import FormalProof4FHE.LWE.GSWOneCircularWireFormulaReduction
 import FormalProof4FHE.LWE.GSWOneCircularExpansionLossBound
 import FormalProof4FHE.LWE.GSWOneCircularTightGateSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWholeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28262,6 +28263,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TightGate.within
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TightGate.full_support
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TightGate.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.wire_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.wire_point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.sensitivity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.insert_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.all_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

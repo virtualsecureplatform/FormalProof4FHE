@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An observer that needs every bit in the key](#an-observer-that-needs-every-bit-in-the-key)
+verifies full input dependence and a linear
+gate count for parity of the stored key.
+
 [Shared circuits near the minimum size for their support](#shared-circuits-near-the-minimum-size-for-their-support)
 proves a linear-size security case with
 a bound on gates in excess of determining inputs.
@@ -22614,6 +22618,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An observer that needs every bit in the key
+
+[WholeParity.family](../FormalProof4FHE/LWE/GSWOneCircularWholeParitySecurity.lean)
+computes parity over every bit in the stored view, including
+the public responses, in at most `keyBits` gates. For each
+wire, `wire_point` provides a stored input with exactly this bit
+set. `all_bits` proves that every determining set contains the
+entire encoding. This is a statement about dependence on the
+input domain. It does not assume that these particular stored
+views are in the support of the fresh sampler.
 
 ### Shared circuits near the minimum size for their support
 
