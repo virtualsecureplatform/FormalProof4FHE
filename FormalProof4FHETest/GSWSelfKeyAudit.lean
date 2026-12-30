@@ -3459,6 +3459,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPadDisclosureGame
 import FormalProof4FHE.LWE.GSWOneCircularPadDisclosureSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPackedBlendBound
 import FormalProof4FHE.LWE.GSWOneCircularPackedBlendPacking
+import FormalProof4FHE.LWE.GSWOneCircularPackedRangeOrder
+import FormalProof4FHE.LWE.GSWOneCircularPackedRangeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25584,6 +25586,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedBlend.selected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedBlend.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedBlend.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.sqrt_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.allowance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.span_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.overhead
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.sequence
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

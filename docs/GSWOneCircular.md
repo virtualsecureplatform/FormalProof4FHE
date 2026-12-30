@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Superlinear pair support at the original key dimension](#superlinear-pair-support-at-the-original-key-dimension)
+proves the stored comparison for sums with
+superlinear pair support per term.
+
 [Independent selection in a pair packing](#independent-selection-in-a-pair-packing)
 controls the empty selection by Chebyshev
 interpolation in the selection probability.
@@ -21886,6 +21890,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Superlinear pair support at the original key dimension
+
+[PackedRange.family](../FormalProof4FHE/LWE/GSWOneCircularPackedRangeSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux
+and gives reusable correctness together with
+the fresh GSW comparison. Use the signed score
+gap from PackingDegree, including all public
+rows. For any fixed natural p, choose integers
+r with r^(2(p+1)) ≤ L^p eventually. Each term
+of the expansion may now involve up to N r
+ordered pairs. There is no limit on the number
+or magnitudes of terms. For example p = 1
+permits r equal to the integer fourth root of L.
+Theorem approximate also permits uniform negligible
+approximation error.
+
+[PackedRange.room and many](../FormalProof4FHE/LWE/GSWOneCircularPackedRangeOrder.lean)
+take C = PackingDegree.divisor, v = floor(√L)
+and t = floor(K⁵/(16 v C)). The packing has
+space for PackedBlend.draws t changes. The
+recovered order t floor(log₂ t) covers any
+number s with 8 C s ≤ K⁵ v. Every fixed power
+of a constant times C is eventually at most L,
+which gives the stated range.
+
+Theorem full_iff reduces the unrestricted comparison
+to negligibility of the signed interpolation remainder
+on selections of order above t floor(log₂ t).
+This remains a condition on the reader. It has
+not been established for all polynomial circuits.
 
 ### Independent selection in a pair packing
 

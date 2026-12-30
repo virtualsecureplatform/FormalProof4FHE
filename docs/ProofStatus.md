@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Superlinear pair support at the original key dimension](GSWOneCircular.md#superlinear-pair-support-at-the-original-key-dimension)
+allows each term to depend on more ordered
+pairs than the length of the original key.
+
 [Independent selection in a pair packing](GSWOneCircular.md#independent-selection-in-a-pair-packing)
 extrapolates over packed changes with
 a larger interaction order.
