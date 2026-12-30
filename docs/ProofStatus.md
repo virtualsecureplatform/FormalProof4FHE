@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Polynomially many independent encryptions from one marked row](GSWOneCircular.md#polynomially-many-independent-encryptions-from-one-marked-row)
+copies the input message using a reserved row
+and independent subset sums of the zero rows.
+
 [A deterministic mean-square test on one encrypted bit](GSWOneCircular.md#a-deterministic-mean-square-test-on-one-encrypted-bit)
 equates the weak program criterion with beating a
 zero phase by inverse-polynomial mean-square error.

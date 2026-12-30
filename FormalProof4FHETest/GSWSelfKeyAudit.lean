@@ -3580,6 +3580,9 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelBitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelGainCalibrationBounds
 import FormalProof4FHE.LWE.GSWOneCircularLevelGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelRegressionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesComparison
+import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesMixing
+import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26773,6 +26776,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.iff_gain
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.equivalent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.noise_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.split_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.sum_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.marked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.output
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.smudge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.left
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.affordable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.charge_work
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.into
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Polynomially many independent encryptions from one marked row](#polynomially-many-independent-encryptions-from-one-marked-row)
+allows the benchmark to use polynomially many
+independent rows with a larger interval noise radius.
+
 [A deterministic mean-square test on one encrypted bit](#a-deterministic-mean-square-test-on-one-encrypted-bit)
 characterizes the signed gain requirement using a
 deterministic row and its modular prediction error.
@@ -22134,6 +22138,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Polynomially many independent encryptions from one marked row
+
+[LevelCopies.family](../FormalProof4FHE/LWE/GSWOneCircularLevelCopiesSecurity.lean)
+permits the deterministic mean-square test on m
+fresh rows, for arbitrary polynomially bounded m.
+At any designated positions the rows encrypt the
+same independent uniform bit at p/2. All other
+rows encrypt zero. Each error is independently
+uniform on [−R²,R²], R = WideCenter.radius k.
+
+Theorem single starts from the LevelRegression
+experiment with just one marked row c, n−1
+ordinary helper rows and radius R. Each output
+adds a random subset sum of the helper rows to
+the bit row or to zero. It then adds fresh public
+noise of radius R². The set of marked positions,
+c and the program can all be fixed.
+
+[Mask mixing](../FormalProof4FHE/LWE/GSWOneCircularLevelCopiesMixing.lean)
+charges the expected distance for only n−1 rows.
+[The error comparison](../FormalProof4FHE/LWE/GSWOneCircularLevelCopiesComparison.lean)
+keeps the reserved row's shared noise in the
+shift of every affected output. The bound uses
+m n R/(2R²+1) for all such shifts together.
+Fixing the public coins gives one deterministic
+circuit. At least half the required gain is retained
+at sufficiently large parameters.
+
+The wider noise belongs to this input experiment
+only. The stored GSW game and its correctness
+guarantee are the same throughout. The program
+with positive inverse-polynomial gain remains open.
 
 ### A deterministic mean-square test on one encrypted bit
 
