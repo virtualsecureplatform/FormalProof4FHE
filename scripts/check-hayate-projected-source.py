@@ -1582,7 +1582,7 @@ def check_lean(folder):
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
         "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
-        "BuildNew")]
+        "BuildNew", "CommitGenerate")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2026,7 +2026,26 @@ def check_lean(folder):
         "Build.NewPlan.Arrays.constants", "Build.NewPlan.Arrays.reverse", "Build.NewPlan.Arrays.empty",
         "Build.NewPlan.Arrays.finish", "Build.NewPlan.Arrays.result", "Build.NewPlan.initialized_gold",
         "Build.NewPlan.root_bound", "Build.NewPlan.assembled", "Build.NewPlan.successful",
-        "Build.NewPlan.attempt_eq", "Plans.readRoot_eq")]
+        "Build.NewPlan.attempt_eq", "Plans.readRoot_eq", "Commit.crop_eq",
+        "Commit.array_congr", "Commit.collect_eq", "Commit.copy_inside",
+        "Commit.copy_before", "Commit.pad_eq", "Commit.sub_eq",
+        "Commit.depth_eq", "Commit.size_eq", "Commit.init_eq",
+        "Commit.initial_eq", "Commit.readLast", "Commit.checkedIndex",
+        "Commit.fetched", "Commit.lastSlot_eq", "Commit.Layout.start",
+        "Commit.Layout.finish", "Commit.Layout.nonempty", "Commit.Layout.room",
+        "Commit.Layout.fits", "Commit.Layout.next", "Commit.Layout.within",
+        "Commit.Layout.earlier", "Commit.Layout.parents_eq", "Commit.Layout.prepared",
+        "Commit.Layout.extended", "Commit.Layout.result", "Commit.Walk.borrow_eq",
+        "Commit.Walk.split_eq", "Commit.Walk.lo_eq", "Commit.Walk.width_eq",
+        "Commit.Walk.half_eq", "Commit.Walk.dest_eq", "Commit.Walk.stop_eq",
+        "Commit.Walk.index", "Commit.Walk.divided", "Commit.Walk.dispatch",
+        "Commit.Walk.asInput", "Commit.Walk.update_eq", "Commit.Walk.invoked",
+        "Commit.Walk.stored", "Commit.Walk.back", "Commit.Walk.pass",
+        "Commit.Walk.loop", "Commit.Walk.enter", "Commit.Walk.leave",
+        "Commit.Walk.run_eq", "Commit.Grow.measure", "Commit.Grow.dimensions",
+        "Commit.Grow.prepare", "Commit.Grow.replace", "Commit.Grow.fill",
+        "Commit.Grow.view", "Commit.Grow.read", "Commit.Grow.build_eq",
+        "Commit.Tree.new_eq", "Commit.Tree.fill_eq", "Commit.Tree.complete_eq")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
