@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1843,7 +1843,20 @@ def check_lean(folder):
         "Prime.Reduce.enter", "Prime.Reduce.split_mid", "Prime.Reduce.split_high",
         "Prime.Reduce.correction", "Prime.evaluate", "Prime.Reduce.combine",
         "Prime.Reduce.comparison_step", "Prime.Reduce.exit", "Prime.Reduce.complete",
-        "Prime.times_return")]
+        "Prime.times_return", "Prime.Scalar.plus_eq", "Prime.Scalar.minus_eq",
+        "Prime.Scalar.half_eq", "Prime.Scalar.enter", "Prime.Scalar.branch",
+        "Prime.Scalar.borrow", "Prime.Scalar.keep", "Prime.Scalar.add_middle",
+        "Prime.Scalar.end_product", "Prime.Scalar.whole", "Prime.Scalar.times_eq",
+        "Prime.eta4", "Prime.Gather.permute2_eq", "Prime.Gather.permute1_eq",
+        "Prime.Gather.interleave2_eq", "Prime.Gather.interleave1_eq", "Prime.decode_word",
+        "Prime.decode_pack", "Prime.scalar_eq", "Prime.packed_eq",
+        "Prime.packed_times", "Prime.packed_plus", "Prime.packed_minus",
+        "Prime.single_times", "Prime.single_plus", "Prime.single_minus",
+        "Prime.unique_step", "Prime.writes.unique", "Prime.invoke_eq",
+        "Prime.invoke_iff", "Prime.DoneAt.after", "Prime.DoneAt.finish",
+        "Prime.chunk_eq", "Prime.read1", "Prime.store1",
+        "Prime.read8", "Prime.store8", "Prime.read4",
+        "Prime.two_left", "Prime.two_right", "Prime.store4")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
