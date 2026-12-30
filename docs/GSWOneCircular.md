@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Scanning the entire stored input with reusable state](#scanning-the-entire-stored-input-with-reusable-state)
+provides arbitrary state updates and
+repeated scans of every mask plane.
+
 [Reusable full keys with growing state spaces](#reusable-full-keys-with-growing-state-spaces)
 allows a cubic number of bits to pass
 between nodes with arbitrary computation.
@@ -22626,6 +22630,18 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Scanning the entire stored input with reusable state
+
+[StateScan.family](../FormalProof4FHE/LWE/GSWOneCircularStateScanSecurity.lean)
+allows randomized programs to scan every mask bit in any
+fixed order, with any fixed upper bound on visits per bit.
+Initialization, transitions and the final decision may all
+consult the entire response vector. State has at most C(k+1)³
+bits for a fixed C. The schedule, states and functions may
+depend on the parameter and private coins. The proof does not
+require a bound on the cost of a transition. It does require
+the schedule to be chosen independently of the key.
 
 ### Reusable full keys with growing state spaces
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Scanning the entire stored input with reusable state](GSWOneCircular.md#scanning-the-entire-stored-input-with-reusable-state)
+proves unconditional security at bounded
+visit count for an oblivious read schedule.
+
 [Reusable full keys with growing state spaces](GSWOneCircular.md#reusable-full-keys-with-growing-state-spaces)
 allows the state space and tree to vary
 with the key parameters and random coins.

@@ -3712,6 +3712,7 @@ import FormalProof4FHE.LWE.GSWOneCircularTightGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWholeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularFormulaStateBound
 import FormalProof4FHE.LWE.GSWOneCircularWideFormulaSecurity
+import FormalProof4FHE.LWE.GSWOneCircularStateScanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28294,6 +28295,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.count_visits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.run_next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.run_from
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.realizes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.program
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.single_pass
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
