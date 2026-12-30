@@ -7915,6 +7915,10 @@ import FormalProof4FHE.HasteBoots.HayateSwitchReceipt
 import FormalProof4FHE.HasteBoots.HayateSwitchTrueHash
 import FormalProof4FHE.HasteBoots.HayateSwitchTrueVerifier
 import FormalProof4FHE.HasteBoots.HayateSwitchVerifier
+import FormalProof4FHE.HasteBoots.HayateSwitchDomains
+import FormalProof4FHE.HasteBoots.HayateSwitchSilent
+import FormalProof4FHE.HasteBoots.HayateSwitchEmits
+import FormalProof4FHE.HasteBoots.HayateSwitchTrace
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
