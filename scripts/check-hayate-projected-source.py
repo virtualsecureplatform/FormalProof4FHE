@@ -1552,7 +1552,7 @@ def check_lean(folder):
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
         "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
-        "BuildTwiddleReturn")]
+        "BuildNewRoot")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1979,7 +1979,15 @@ def check_lean(folder):
         "Build.Twiddle.Context.write", "Build.Twiddle.Context.minus_eq", "Build.Twiddle.Context.address",
         "Build.Twiddle.Context.zero", "Build.Twiddle.Context.neg", "Build.Twiddle.Context.next",
         "Build.Twiddle.Context.pass", "Build.Twiddle.Context.exit", "Build.Twiddle.Context.fill",
-        "Build.Twiddle.generate_eq")]
+        "Build.Twiddle.generate_eq", "Build.Capture.invoke_eq", "Build.Capture.test",
+        "Build.Capture.overflow", "Build.all_indices", "Build.collect_eq",
+        "Build.Read.word_eq", "Build.Read.double_eq", "Build.Read.big_eq",
+        "Build.Read.divider_eq", "Build.Read.maps", "Build.Read.vector_eq",
+        "Build.Read.indices_eq", "Build.Read.array_eq", "Build.root_eq",
+        "Build.Read.planOf_eq", "Build.Read.decode_eq", "Build.NewPlan.size",
+        "Build.NewPlan.small", "Build.NewPlan.probe", "Build.NewPlan.overflow",
+        "Build.NewPlan.unwrap", "Build.NewPlan.miss", "Build.NewPlan.enter",
+        "Build.NewPlan.rejected", "Build.NewPlan.assertion")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
