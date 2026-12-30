@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sharing the outputs of encrypted NAND gates](GSWOneCircular.md#sharing-the-outputs-of-encrypted-nand-gates)
+charges the cost and error of each encrypted
+Boolean gate only once.
+
 [An average fresh NAND test for adaptive ciphertexts](GSWOneCircular.md#an-average-fresh-nand-test-for-adaptive-ciphertexts)
 proves the reuse estimate for one fresh NAND
 on ciphertexts selected by an earlier computation.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sharing the outputs of encrypted NAND gates](#sharing-the-outputs-of-encrypted-nand-gates)
+lifts shared Boolean circuits to public computations on
+ciphertexts with additive gate costs and failure bounds.
+
 [An average fresh NAND test for adaptive ciphertexts](#an-average-fresh-nand-test-for-adaptive-ciphertexts)
 bounds the error of an encrypted NAND call on earlier
 wires by a fixed fresh-input correctness experiment.
@@ -22202,6 +22206,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sharing the outputs of encrypted NAND gates
+
+[NandWires.transfer](../FormalProof4FHE/LWE/GSWOneCircularNandWiresSimulation.lean)
+starts with Boolean functions of the secret and an
+ordinary table. Suppose each input has a ciphertext
+available from the current public wires. Their phases
+must be within R of the required bits at weight p/2
+on a common event G. Only the public table and
+previous computations are used in the implementation.
+
+Given a polynomial public operation V from FreshNand,
+replace every two-input Boolean gate by at most twelve
+NANDs. For a circuit of size m, one extension of the
+public wires realizes every output on an event H
+contained in G. It uses at most
+
+    12 m · gateCost(P)(k)
+
+additional Boolean gates for a gate program of budget
+P(k). The extra probability of failure is at most
+
+    12 m · (16 risk(V) + 2 LevelResample.price).
+
+All previously available wires are retained. In the
+parallel case the second circuit extends the result
+of the first, preserving the common success set.
+Only a single ordinary table is used no matter how
+large the circuit is. This is a correctness implication
+and leaves the construction of V open.
 
 ### An average fresh NAND test for adaptive ciphertexts
 

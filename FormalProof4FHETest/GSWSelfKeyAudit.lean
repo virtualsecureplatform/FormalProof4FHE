@@ -3605,6 +3605,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWindowBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularParityCircuitApproximation
 import FormalProof4FHE.LWE.GSWOneCircularParityDepthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshNandReuse
+import FormalProof4FHE.LWE.GSWOneCircularNandWiresSimulation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27122,6 +27123,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.loss_inter
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.restrict
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.chain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.use_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.use_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.input_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.store
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.add_rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.mux
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.constant_holds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.simulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
