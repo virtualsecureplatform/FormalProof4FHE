@@ -8087,6 +8087,9 @@ import FormalProof4FHE.HasteBoots.HayateSwitchBackLoop
 import FormalProof4FHE.HasteBoots.HayateSwitchBackLaunch
 import FormalProof4FHE.HasteBoots.HayateSwitchBackEntry
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameFile
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameSecurity
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameReplay
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
