@@ -4,25 +4,23 @@ public import FormalProof4FHE.HasteBoots.HayateDesignGold
 public import Mathlib.LinearAlgebra.Vandermonde
 
 @[expose] public section
-/-! Specialization to the cyclic projected encoder with seven independent trailing weights. -/
+/-! Specialization to the cyclic projected encoder with independent trailing weights. -/
 namespace FormalProof4FHE.HasteBoots.HayateDesign
 open Finset Module
 open scoped Classical
 noncomputable section
 
-
-
 open HayateOrbit HayateOrbit.Profile WhirParameters
 
-variable {F : Type} [Field F] {K N : ℕ}
+variable {F : Type} [Field F] {K N W : ℕ}
 
 def first (g : F) (i : Fin N) : (Fin K → F) →ₗ[F] F :=
   row Fin.val (g ^ i.val)
 
-def tailRows (g : F) (i : Fin N) : (Fin K → F) →ₗ[F] (Fin 7 → F) :=
+def tailRows (g : F) (i : Fin N) : (Fin K → F) →ₗ[F] (Fin W → F) :=
   LinearMap.pi fun u => row Fin.val (g ^ ((i.val + 1 + u.val) % N))
 
-theorem cyclic (g : F) (a : Fin N → Fin 7 → F) :
+theorem cyclic (g : F) (a : Fin N → Fin W → F) :
     encode (first (K := K) g) (tailRows g) a =
       fun i v => projected g a i v := by
   funext i v
@@ -40,32 +38,37 @@ theorem mds {g : F} (root : IsPrimitiveRoot g N) (T : Finset (Fin N)) (ht : T.ca
 
 variable [Fintype F]
 
-def countOrbit (g : F) (b : Bool) (r : ℕ) :=
-  incidence (first (K := k b) (N := n b) g) (tailRows g) r (cap b r)
+def countOrbit (g : F) (s : Stage) (r : ℕ) :=
+  incidence (first (K := s.K) (N := s.N) g) (tailRows (W := s.w-1) g) r (cap s r)
 
-theorem projected_design (b : Bool) (field : Fintype.card F = goldilocksPrime)
-    {g : F} (root : IsPrimitiveRoot g (n b))
-    (higher : ∀ r ∈ Icc 2 8, countOrbit g b r) :
-    ∃ bad : Finset (Fin (n b) → Fin 7 → F),
-      bad.card * 2^268 ≤ Fintype.card (Fin (n b) → Fin 7 → F) ∧
+/-- For each committed stage, the higher-dimensional incidence estimate
+implies a simultaneous design and list bound over the whole weight space. -/
+theorem projected_design (j : Fin 6) (field : Fintype.card F = goldilocksPrime)
+    {g : F} (root : IsPrimitiveRoot g (stage j).N)
+    (higher : ∀ r ∈ Icc 2 (stage j).w, countOrbit g (stage j) r) :
+    let s := stage j
+    ∃ bad : Finset (Fin s.N → Fin (s.w-1) → F),
+      bad.card * 2^268 ≤ Fintype.card (Fin s.N → Fin (s.w-1) → F) ∧
       ∀ a ∉ bad,
-        let C := fun i v => projected (k := k b) g a i v
-        (∀ y, design F (agreeing C y) (threshold b) 8) ∧
-        lists univ C (agreement b) 8 := by
-  have count : ∀ r ∈ Icc 1 8, countOrbit g b r := by
+        let C := fun i v => projected (k := s.K) g a i v
+        (∀ y, design F (agreeing C y) s.t s.w) ∧
+        lists univ C s.A s.w := by
+  let s := stage j
+  have count : ∀ r ∈ Icc 1 s.w, countOrbit g s r := by
     intro r hr
     obtain ⟨lo,hi⟩ := mem_Icc.mp hr
     by_cases h : r = 1
     · subst r
-      have pos : 0 < k b := by cases b <;> decide
-      have room : k b ≤ Fintype.card (Fin (n b)) := by rw [Fintype.card_fin,n]; omega
+      have room : s.K ≤ Fintype.card (Fin s.N) := by
+        rw [Fintype.card_fin]
+        exact (params j).2.1
       simpa only [countOrbit,cap,degree,one_mul,one_pow,mul_one,field] using
-        lines (first g) (tailRows g) pos room (mds root)
+        lines (first g) (tailRows (W := s.w-1) g) (params j).1 room (mds root)
     exact higher r (mem_Icc.mpr ⟨by omega,hi⟩)
-  obtain ⟨bad,h,ok⟩ := gold_design b (first g) (tailRows g) field (Fintype.card_fin _) count
+  obtain ⟨bad,h,ok⟩ := gold_design j (first g) (tailRows (W := s.w-1) g)
+    field (Fintype.card_fin _) count
   refine ⟨bad,h.trans (le_of_eq ?_),fun a ha => ?_⟩
-  · congr 1
-    apply Subsingleton.elim
+  · exact congrArg (@Fintype.card _) (Subsingleton.elim _ _)
   have good := ok a ha
   rw [cyclic] at good
   exact good

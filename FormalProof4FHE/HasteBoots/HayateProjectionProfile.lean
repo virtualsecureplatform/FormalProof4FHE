@@ -6,7 +6,7 @@ public import FormalProof4FHE.HasteBoots.WhirParameters
 /-!
 # Integer certificates for the eight-row projection experiment
 
-The random design and its list bound are external mathematical inputs.
+HayateDesignOrbit derives the list bound from higher-rank incidence counts.
 Check the exponents in the dyadic majorant of Theorem 4.5 and the
 one-stage budgets separately. No claim about a particular seed is made.
 -/
