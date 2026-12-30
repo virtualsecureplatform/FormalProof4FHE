@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeReturn
 public import FormalProof4FHE.HasteBoots.HayateSwitchHashLane
 
 @[expose] public section
@@ -26,7 +27,8 @@ variable {n d width : ℕ}
 
 def update (m : Mem) (k : ℕ) (u : Input) : Answer :=
   match m.slots k with
-  | .custom (.bytes buf) => some (.empty,m.write k (.custom (.bytes (buf ++ u))))
+  | .custom (.bytes buf) => (Shake.append buf u).map fun out =>
+      (.empty,m.write k (.custom (.bytes out)))
   | _ => none
 
 def extend (m : Mem) (k : ℕ) (hs : List Digest) : Answer :=
@@ -36,17 +38,17 @@ def extend (m : Mem) (k : ℕ) (hs : List Digest) : Answer :=
 
 def common (api : Backend) : Calls Data (List Input) := fun id xs m =>
   match id,xs with
-  | 86,[] => some (.custom (.bytes []),m)
+  | 86,[] => Shake.start.map fun b => (.custom (.bytes b),m)
   | 87,[.ptr k,.custom (.bytes u)] => update m k u
   | 90,[.ptr k] =>
     match m.slots k with
-    | .custom (.bytes u) => some (.custom (.digest (api.hash u)),
-        {m.write k (.custom (.bytes [])) with state := m.state ++ [u]})
+    | .custom (.bytes u) => (Shake.finish api.hash u).map fun (d,next,log) =>
+        (.custom (.digest d),{m.write k (.custom (.bytes next)) with state := m.state ++ log})
     | _ => none
   | 303,[.word _] => some (.custom (.hashes []),m)
   | 322,[.custom (.messages us)] =>
-    if us.length = 8 then some (.custom (.hashes (api.eight us)),{m with state := m.state ++ us})
-    else none
+    (Shake.execute (Shake.ofBackend api) us).map fun (ds,log) =>
+      (.custom (.hashes ds),{m with state := m.state ++ log})
   | 323,[.ptr k,.custom (.hashes hs)] => extend m k hs
   | 334,[.ptr k,.custom (.digest r)] => extend m k [r]
   | _,_ => none

@@ -32,7 +32,7 @@ def basic (commit : Update Bytes) (encode : Update (List K)) : Calls Data Cursor
   fun id xs m =>
     match id,xs with
     | 21,[.ptr p,.word tag,.custom (.elements ys)] => changeTape p m (encode · tag ys)
-    | 29,[.custom (.digest d)] => some (digestRef d,m)
+    | 29,[.custom (.digest d)] => (digestRef d).map (·,m)
     | 30,[.ptr p,.word tag,.custom (.bytes ys)] => changeTape p m (commit · tag ys)
     | _,_ => none
 

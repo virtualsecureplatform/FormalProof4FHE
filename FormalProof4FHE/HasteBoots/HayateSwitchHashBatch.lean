@@ -45,9 +45,9 @@ theorem parallel (api : Backend) (hs : List Digest) (t us vs : List Input)
   let m := (prepared hs t vs 16 (18,.custom (.messages us))).before (parentVM api)
     Code.hashGroups b 0
   change Code.Entry.has _ (Code.resume 17 18
-    (if us.length = 8 then some (.custom (.hashes (api.eight us)),{m with state := t ++ us})
-    else none))
-  rw [ite_eq_left size,api.lanes _ size]
+    ((Shake.execute (Shake.ofBackend api) us).map fun (ds,log) =>
+      (.custom (.hashes ds),{m with state := t ++ log})))
+  rw [Shake.execute_eq,ite_eq_left size]
   exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 theorem batch (api : Backend) (hs : List Digest) (t us : List Input) (le : 8 ≤ us.length) :

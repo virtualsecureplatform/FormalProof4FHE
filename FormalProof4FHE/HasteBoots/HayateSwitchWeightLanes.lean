@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeReturn
 public import FormalProof4FHE.HasteBoots.HayateSwitchWeightHeader
 public import FormalProof4FHE.HasteBoots.HayateSwitchWeightInit
 
@@ -49,7 +50,8 @@ def fill (write : ℕ → Values → Bytes → Option Bytes) (m : Logged) (p i n
     some (.absent,m.write p (buffers (Function.update buf ⟨i,h⟩ b)))
   else none
 
-def vm (write : ℕ → Values → Bytes → Option Bytes) : Machine Data Log :=
+def vmWith (eight : Buffers → Option (List Digest × Log))
+    (write : ℕ → Values → Bytes → Option Bytes) : Machine Data Log :=
   ⟨globals,fun id vs m =>
     match id,vs with
     | 60,[.ptr p] =>
@@ -60,10 +62,17 @@ def vm (write : ℕ → Values → Bytes → Option Bytes) : Machine Data Log :=
     | 64,[v] | 66,[v] | 67,[v,.fn 68] => some (v,m)
     | 65,[.ptr p] => moveNext m p
     | 0,[.word n,.custom (.elements ys),.subptr p [i]] => fill write m p i n ys
-    | 69,[.custom (.buffers buf)] =>
-      let keys := List.ofFn buf
-      some (.custom (.digests (keys.map H)),{m with state := m.state ++ keys})
+    | 69,[.custom (.buffers buf)] => (eight buf).map fun (out,log) =>
+      (.custom (.digests out),{m with state := m.state ++ log})
     | _,_ => none⟩
+
+def vm := vmWith fun buf => Shake.execute (Shake.lift H) (List.ofFn buf)
+
+theorem vm_eq : vm H = vmWith (fun buf => some ((List.ofFn buf).map H,List.ofFn buf)) := by
+  apply congrArg vmWith
+  funext buf
+  rw [Shake.execute_eq,ite_eq_left List.length_ofFn]
+  rfl
 
 def keys (i : Fin 8) := Wire.block (g*8+i.val) (slice xs i)
 def current : Buffers := fun i => if i.val < j then keys g xs i else old i

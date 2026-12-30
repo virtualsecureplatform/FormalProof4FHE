@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeScalar
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeBorrow
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeTape
 public import FormalProof4FHE.HasteBoots.HayateSwitchCursor
@@ -53,22 +54,23 @@ def asBytes : Val → Option Bytes
   | .vector n get => some (List.ofFn fun i : Fin n => byte (get i.val))
   | _ => none
 
-def digestRef (d : Digest) : Val := .custom (.bytes (List.ofFn d))
+def digestRef (d : Digest) : Option Val := (Shake.view d).map fun b => .custom (.bytes b)
 
 def hashCall (H : Hash) : Calls Data Cursor := fun id xs m =>
   match id,xs with
-  | 86,[] => some (.custom (.hash []),m)
-  | 29,[.custom (.digest d)] => some (digestRef d,m)
+  | 86,[] => Shake.start.map fun b => (.custom (.hash b),m)
+  | 29,[.custom (.digest d)] => (digestRef d).map (·,m)
   | 87,[.ptr p,v] => do
     let .custom (.hash buf) := m.slots p | none
     let b ← asBytes v
-    pure (.empty,m.write p (.custom (.hash (buf ++ b))))
+    let out ← Shake.append buf b
+    pure (.empty,m.write p (.custom (.hash out)))
   | 88,[v] => (asBytes v).map fun b => (.word b.length,m)
   | 89,[.word n] => some (.custom (.bytes (littleEndian 8 n)),m)
   | 90,[.ptr p] =>
     match m.slots p with
-    | .custom (.hash key) => some (.custom (.digest (H key)),
-        {(m.write p (.custom (.hash []))) with state := m.state.record [key]})
+    | .custom (.hash key) => (Shake.finish H key).map fun (d,next,log) =>
+        (.custom (.digest d),{m.write p (.custom (.hash next)) with state := m.state.record log})
     | _ => none
   | _,_ => none
 

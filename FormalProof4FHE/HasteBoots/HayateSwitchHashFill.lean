@@ -65,10 +65,9 @@ theorem hash_eight (api : Backend) (s : State) (size : s.buf.length = 8) :
     intro b
     let m := (s.frame 38).before (vm api) Code.leaves b 2
     change Code.Entry.has _ (Code.resume 74 44
-      (if s.buf.length = 8 then
-        some (.custom (.hashes (api.eight s.buf)),{m with state := s.log ++ s.buf})
-      else none))
-    rw [ite_eq_left size,api.lanes _ size]
+      ((Shake.execute (Shake.ofBackend api) s.buf).map fun (ds,log) =>
+        (.custom (.hashes ds),{m with state := s.log ++ log})))
+    rw [Shake.execute_eq,ite_eq_left size]
     exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
   exact start.trans (k := 3) (fun _ => ⟨rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩)
 

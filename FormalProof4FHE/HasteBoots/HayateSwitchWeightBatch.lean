@@ -42,7 +42,7 @@ theorem complete :
   have last : Code.Total (vm H encoded) Code.weightBatch e 5
       (fun v s => (v,s) = answer H g xs) := by
     dsimp only [e,filling]
-    rw [current_end]
+    rw [current_end,vm_eq]
     exact Code.Total.returned (v := (answer H g xs).1) (s := (answer H g xs).2)
       (fun _ => rfl) rfl
   exact last.after stop le_rfl

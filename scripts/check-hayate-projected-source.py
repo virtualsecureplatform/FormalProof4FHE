@@ -1358,7 +1358,7 @@ def check_lean(folder):
         "Shake.collect_eq", "Shake.simd_eq", "Shake.raw_eq",
         "Shake.start_path", "Shake.packed_path", "Shake.wrap_path",
         "Shake.fallback_path", "Shake.run_eq", "Shake.execute_eq",
-        "Shake.backend_eq", "Shake.borrow_eq")]
+        "Shake.backend_eq", "Shake.borrow_eq", "Weight.Batch.vm_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",

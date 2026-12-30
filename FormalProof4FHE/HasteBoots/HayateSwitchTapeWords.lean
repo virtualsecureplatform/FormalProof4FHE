@@ -33,7 +33,7 @@ def wordVM (commit : Update Bytes) : Machine Data Cursor :=
   ⟨Code.sexticGlobal,fun id xs m =>
     match id,xs with
     | 89,[.word n] => some (.custom (.bytes (littleEndian 8 n)),m)
-    | 29,[.custom (.digest d)] => some (digestRef d,m)
+    | 29,[.custom (.digest d)] => (digestRef d).map (·,m)
     | 30,[.ptr p,.word tag,.custom (.bytes ys)] => changeTape p m (commit · tag ys)
     | 187,[] => some (.custom (.xof []),m)
     | 188,[.ptr p,v] => do

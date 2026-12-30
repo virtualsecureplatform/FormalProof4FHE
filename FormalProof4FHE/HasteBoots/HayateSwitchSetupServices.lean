@@ -1,9 +1,10 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeScalar
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupPlan
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupPack
 
 @[expose] public section
-/-! External iterator, hash and allocation operations on the observations used by Setup.build. The plan and pack calls run their extracted bodies. -/
+/-! External iterator and allocation operations on the observations used by Setup.build. The hash, plan and pack calls run their extracted bodies. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -95,7 +96,8 @@ def advanceWindows (p : ℕ) (m : State) : Step :=
 def update (p : ℕ) (v : V) (m : State) : Step := do
   let .custom (.hash buf) := m.slots p | none
   let x ← asBytes v
-  pure (.absent,m.write p (hashState (buf ++ x)))
+  let out ← Shake.append buf x
+  pure (.absent,m.write p (hashState out))
 
 def construct (k rate : ℕ) (v : V) (p : ℕ) (m : State) : Step := do
   guard (p = sourceSlot)
@@ -117,7 +119,7 @@ def pushStage (p : ℕ) (v : V) (m : State) : Step := do
 def buildCall : Calls Data SourceWords := fun id args m =>
   match id,args with
   | 0,[.flag role] => (profile role).map fun gs => (sched gs,m)
-  | 54,[] => some (hashState [],m)
+  | 54,[] => Shake.start.map fun b => (hashState b,m)
   | 55,[.ptr p,v] => update p v m
   | 56,[] => some (stages [],m)
   | 57,[v] | 59,[v] | 63,[v] | 69,[v] | 72,[v] | 17,[v] => some (v,m)
@@ -132,7 +134,8 @@ def buildCall : Calls Data SourceWords := fun id args m =>
   | 66,[.word n] => some (bytes (littleEndian 8 n),m)
   | 67,[.ptr p] => do
     let .custom (.hash buf) := m.slots p | none
-    some (.custom (.digest (H buf)),m.write p (hashState []))
+    let (d,next,_) ← Shake.finish H buf
+    some (.custom (.digest d),m.write p (hashState next))
   | 68,[.custom (.base u)] => some (.word u.val,m)
   | 71,[.custom (.fields xs),.word 2048] => some (batches (Blocks.chunks 2047 xs),m)
   | 73,[.ptr p] => advanceBatches p m

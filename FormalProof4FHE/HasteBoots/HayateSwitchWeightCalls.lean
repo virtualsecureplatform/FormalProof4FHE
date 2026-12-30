@@ -62,7 +62,7 @@ def vm (H : Hash) : Machine Data Log :=
     | 24,[.custom (.batches xs _),initCap,cap] => record m (parallel H initCap cap xs)
     | 28,[.custom (.groups rows)] => some (digests rows.flatten,m)
     | 30,[.ptr p] => nextDigest m p
-    | 32,[.custom (.digest d)] => some (bytes (List.ofFn d),m)
+    | 32,[.custom (.digest d)] => (Shake.view d).map fun b => (bytes b,m)
     | 17,[.ptr p,v] => feed m p v
     | 31,[.custom (.elements xs),.word 256] => some (.custom (.blocks (Blocks.chunks 255 xs)),m)
     | 33,[.custom (.blocks ys)] => some (remaining 0 ys,m)

@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeScalar
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameHeader
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameObserve
 
@@ -51,7 +52,7 @@ def read (api : Backend) (top : Fin 6) (id : ℕ) (xs : List (Slot a)) (h : Curs
   | 24,[x] => expand x h
   | 25,[u,v] => (dotExt u v).map (·,h)
   | 26,[w] => some (initResidual top w,h)
-  | 29,[.custom (.digest r)] => some (digest r,h)
+  | 29,[.custom (.digest r)] => (Shake.borrow r).map fun b => (digest b,h)
   | 34,[.custom (.opening op),layer,.custom (.digest r),.custom (.index j ids),.flag base] =>
     if stageKey layer = some j then some (auth api a j op r ids base h) else none
   | 35,[.custom (.opening op),.custom (.index j ids),.custom (.rows _ γ),.flag base] =>

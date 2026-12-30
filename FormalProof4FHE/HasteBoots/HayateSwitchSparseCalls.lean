@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeScalar
 public import FormalProof4FHE.HasteBoots.HayateSwitchSparseBytes
 
 @[expose] public section
@@ -69,7 +70,7 @@ def pushBytes (m : Mem) (k : ℕ) (xs : Input) : Reply Data (List Input) :=
 def pathCalls (fn : Hashing) : Calls Data (List Input) := fun id xs m =>
   match id,xs with
   | 28,[.custom (.hashes hs),.word i] => hs[i]?.map fun x => (.custom (.hash x),m)
-  | 29,[.custom (.hash x)] => some (.custom (.bytes (List.ofFn x)),m)
+  | 29,[.custom (.hash x)] => (Shake.view x).map fun b => (.custom (.bytes b),m)
   | 33,[x] | 101,[x] | 208,[x] | 209,[x] | 212,[x] | 221,[x] | 224,[x] => some (x,m)
   | 99,[.custom (.raw ys)] => some (.word ys.length,m)
   | 100,[.vector n _] | 217,[.vector n _] => some (.word n,m)

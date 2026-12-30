@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeScalar
 public import FormalProof4FHE.HasteBoots.HayateSwitchWeightBlock
 
 @[expose] public section
@@ -31,16 +32,18 @@ open WhirMultiProof (Raw raw)
 def feed (m : Logged) (p : ℕ) (v : V) : Option (V × Logged) := do
   let .custom (.hash buf) := m.slots p | none
   let b ← asBytes v
-  pure (.absent,m.write p (hash (buf ++ b)))
+  let out ← Shake.append buf b
+  pure (.absent,m.write p (hash out))
 
 def output (H : Hash) (m : Logged) (p : ℕ) : Option (V × Logged) := do
   let .custom (.hash key) := m.slots p | none
-  pure (digest (H key),{m.write p (hash []) with state := m.state ++ [key]})
+  let (d,next,log) ← Shake.finish H key
+  pure (digest d,{m.write p (hash next) with state := m.state ++ log})
 
 def headerVM : Machine Data Log :=
   ⟨globals,fun id vs m =>
     match id,vs with
-    | 15,[] => some (hash [],m)
+    | 15,[] => Shake.start.map fun b => (hash b,m)
     | 17,[.ptr p,v] => feed m p v
     | 8,[.word n] => some (bytes (littleEndian 8 n),m)
     | 19,[.vector n f] => some (.iter n f 0,m)
@@ -60,7 +63,7 @@ def scalarVM (H : Hash) (write : ℕ → Values → Bytes → Option Bytes) : Ma
       let .custom (.bytes buf) := m.slots p | none
       let b ← write i xs buf
       some (.absent,m.write p (bytes b))
-    | 15,[] => some (hash [],m)
+    | 15,[] => Shake.start.map fun b => (hash b,m)
     | 16,[v] => some (v,m)
     | 17,[.ptr p,v] => feed m p v
     | 18,[.ptr p] => output H m p
