@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Repeated halving with encrypted carry correction](#repeated-halving-with-encrypted-carry-correction)
+proves that same-weight refresh gives the required
+change of bit weight.
+
 [Recoding one encrypted bit at a smaller weight](#recoding-one-encrypted-bit-at-a-smaller-weight)
 shows that correctness of a single-bit encoding
 change is sufficient.
@@ -22010,6 +22014,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Repeated halving with encrypted carry correction
+
+[RefreshStep.repeated](../FormalProof4FHE/LWE/GSWOneCircularRefreshStepAlgebra.lean)
+tracks the phase through any number of halvings at
+an even modulus p. Rounding every entry of a row
+down to half its canonical representative drops
+one low bit per entry. If the original phase is
+within E of 2x, the rounded phase is within
+
+    (E + d + 1) / 2
+
+of either x or x + p/2 modulo p. The argument
+handles the wrap in the masked dot product.
+
+For 0 ≤ x ≤ 2h, subtract h from the rounded response.
+This gives a bit at weight p/2 with error at most
+h + E. Suppose a public operation preserves the
+bit at that weight with error at most e. Subtracting
+its encrypted output from the rounded row leaves
+phase x within E whenever d + 1 + 2e ≤ E.
+
+[RefreshStep.recode](../FormalProof4FHE/LWE/GSWOneCircularRefreshStepSecurity.lean)
+takes h = p/8, e = WideCenter.radius k, and E = 4e.
+The required bounds hold eventually. Repeating this
+operation ⌊w/3⌋ times reaches the exact target of
+BitScale from a single ordinary bit ciphertext.
+The theorem assumes the correctness of each
+refresh operation, and leaves construction open.
 
 ### Recoding one encrypted bit at a smaller weight
 

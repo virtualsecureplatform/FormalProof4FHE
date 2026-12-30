@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Repeated halving with encrypted carry correction](GSWOneCircular.md#repeated-halving-with-encrypted-carry-correction)
+verifies the modular rounding argument for repeated
+halving at the short LWE parameters.
+
 [Recoding one encrypted bit at a smaller weight](GSWOneCircular.md#recoding-one-encrypted-bit-at-a-smaller-weight)
 specializes the gate condition to a single
 uniformly random bit with the same LWE secret.
