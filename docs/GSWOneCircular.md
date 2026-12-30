@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Weighted covers with rare failures](#weighted-covers-with-rare-failures)
+uses binary LWE when the selected blocks have a
+weighted cover with negligible average deficit.
+
 [Different tests in one block of high products](#different-tests-in-one-block-of-high-products)
 allows a separate choice of mask pattern or binary
 degree estimates at the high internal products.
@@ -22302,6 +22306,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Weighted covers with rare failures
+
+[PlaneCover.family](../FormalProof4FHE/LWE/GSWOneCircularPlaneCoverSecurity.lean)
+uses polynomial circuits on the actual stored wires
+and binary LWE at FreeSet.index and FreeSet.aux.
+For each parameter take stable choices of blocks
+with at least FreeSet.aux entries and assign them
+nonnegative weights of polynomial total mass.
+At each secret count only the choices satisfying
+PlanePatch.Accepts. The expected shortfall below
+unit weight must be negligible over uniform secrets.
+Theorems menu and one cover special cases.
+
+Theorem conditional bounds the mean absolute
+conditional difference by the mask and degree
+charges plus the expected deficit and twice the
+binary LWE price times the total weight bound.
+Theorem choice uses a minimum over eligible blocks
+and the empty fallback separately for each secret.
+Only stable choices go through the LWE reduction.
+Arbitrary polynomial circuits have no established
+cover of this kind.
 
 ### Different tests in one block of high products
 

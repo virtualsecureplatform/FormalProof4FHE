@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Weighted covers with rare failures](GSWOneCircular.md#weighted-covers-with-rare-failures)
+allows a negligible average cover deficit and
+charges binary LWE in proportion to total weight.
+
 [Different tests in one block of high products](GSWOneCircular.md#different-tests-in-one-block-of-high-products)
 combines a mask pattern estimate and a binary
 degree estimate within a single block.
