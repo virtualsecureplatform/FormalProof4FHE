@@ -119,17 +119,44 @@ LAYOUTS = {
 }
 
 
-def extract(rust, dest, target):
+WEIGHTS = {
+    "weightBlock": 0,
+    "weightHash": 1,
+    "weightHeader": 2,
+    "weightDigest": 3,
+    "weightPrepare": 4,
+    "weightWidth": 5,
+    "weightPack": 13,
+    "weightInitMut": 45,
+    "weightInit": 46,
+    "weightBatchMut": 48,
+    "weightBatch": 49,
+    "weightBuffer": 77,
+}
+EXTRA = {"Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt")}
+
+
+def extract(rust, dest, target, root=VERIFY):
     tools = runpy.run_path(str(ROOT / "scripts/check-hayate-source.py"))
     tools["check_tools"]()
     tools["check_rayon"](rust)
     command = [tools["TOOLS"] / "charon", "cargo", "--ullbc", "--monomorphize",
                "--sysroot", "default", "--mir", "elaborated", "--precise-drops",
-               "--start-from-if-exists", "crate::" + VERIFY, "--dest-file", dest,
+               "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
     subprocess.run(command, cwd=rust, check=True, env={
         **os.environ, "CARGO_TARGET_DIR": str(target), "RUST_MIN_STACK": "67108864"})
+
+
+def check_options(c, ids):
+    for i in ids:
+        d = c.types[i]
+        require(path(d) == "core::option::Option" and
+                [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+                 for v in d["kind"]["Enum"]] ==
+                [("None", 0, ["Isize", "0"]), ("Some", 1, ["Isize", "1"])],
+                "review Option layout", i)
 
 
 def routine(crate, name):
@@ -181,14 +208,8 @@ def check_signature(c, decl, accessor):
              for v in variant["kind"]["Enum"]] ==
             [("Rs", [], ["Isize", "0"]), ("Projected", ["width"], ["Isize", "1"]),
              ("Augmented", ["step"], ["Isize", "2"])], "review code variants")
-    for i in (9, 18, 25, 30, 35, 36, 47, 58, 74, 76, 79, 81, 88, 91, 95,
-              105, 119, 134, 135, 136, 138, 169, 173, 178, 181, 186, 188):
-        d = c.types[i]
-        require(path(d) == "core::option::Option" and
-                [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
-                 for v in d["kind"]["Enum"]] ==
-                [("None", 0, ["Isize", "0"]), ("Some", 1, ["Isize", "1"])],
-                "review Option layout", i)
+    check_options(c, (9, 18, 25, 30, 35, 36, 47, 58, 74, 76, 79, 81, 88, 91, 95,
+              105, 119, 134, 135, 136, 138, 169, 173, 178, 181, 186, 188))
     cow = c.types[37]
     require(path(cow) == "alloc::borrow::Cow" and
             [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
@@ -261,10 +282,6 @@ def check_constant(c, rust, ident, name, ty, params, filename, line):
 
 
 def check_sampling(c, rust):
-    require(c.mod["target_information"] == [{
-        "key": "x86_64-unknown-linux-gnu",
-        "value": {"target_pointer_size": 8, "is_little_endian": True},
-    }], "review verifier word size and byte order")
     bits = c.mod["global_decls"][31]
     ty = bits["item_meta"]["name"][2]["Impl"]["Ty"]["skip_binder"]
     require(path(bits) == "core::num::impl::BITS" and
@@ -304,33 +321,37 @@ def check_sampling(c, rust):
 def check_callbacks(c, rust, defs):
     # Identify callbacks by the actual captured types, even at sites
     # where different instantiations have the same display name.
-    for caller, arg, callback in [
+    check_closures(c, defs, [
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
         (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
         (144, 1, 249), (146, 3, 251), (152, 1, 262), (152, 1, 263),
         (120, 1, 240), (120, 1, 241),
         (51, 1, 55), (166, 1, 266), (172, 1, 268), (382, 1, 418), (275, 1, 372),
-    ]:
+    ], shared_ids={418, 372, 263, 241}, special={400})
+    check_method_arg(c, rust, defs, 320, 1, 321, "alloc::vec::impl::as_slice")
+    check_method_arg(c, rust, defs, 59, 1, 57, "alloc::slice::impl::to_vec")
+
+
+def check_closures(c, defs, entries, shared_ids, special=()):
+    for caller, arg, callback in entries:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
         _, inner, mode = c.resolve(receiver)["Ref"]
-        suffix = "::call_mut<134>" if callback == 400 else "::call_mut"
+        suffix = "::call_mut<134>" if callback in special else "::call_mut"
         expected = "Mut"
-        if callback in (418, 372, 263, 241):
+        if callback in shared_ids:
             suffix, expected = "::call", "Shared"
         require(defs[callback].definition.endswith(suffix) and mode == expected
                 and foreign.type_key(c, inner) == foreign.type_key(c, capture),
                 "review closure", caller, callback)
-    item = c.functions[320]["signature"]["inputs"][1]
+
+
+def check_method_arg(c, rust, defs, caller, arg, expected, name):
+    item = c.functions[caller]["signature"]["inputs"][arg]
     ident = c.resolve(item)["FnDef"]["skip_binder"]["kind"]["Fun"]["Regular"]
     decl = c.functions[ident]
-    require(ident == 321 and path(decl) == "alloc::vec::impl::as_slice", "review leaf slices")
-    defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
-    item = c.functions[59]["signature"]["inputs"][1]
-    ident = c.resolve(item)["FnDef"]["skip_binder"]["kind"]["Fun"]["Regular"]
-    decl = c.functions[ident]
-    require(ident == 57 and path(decl) == "alloc::slice::impl::to_vec", "review point copy")
+    require(ident == expected and path(decl) == name, "review function argument", caller, arg)
     defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
 
 
@@ -397,6 +418,10 @@ def inventory(c, rust, v):
                 defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
             add_calls(c, rust, f, defs)
     check_callbacks(c, rust, defs)
+    return call_inventory(c, defs)
+
+
+def call_inventory(c, defs):
     lines = [
         "# Generated by scripts/check-hayate-projected-source.py.",
         "# Calls and callbacks in the checked bodies. Rust types omit region names.",
@@ -420,12 +445,66 @@ def inventory(c, rust, v):
     return "\n".join(lines) + "\n"
 
 
-def render(file, rust=ROOT.parent / "HasteBoots"):
-    c = Crate(file)
+def check_build(c, root):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
-            and o["start_from_if_exists"] == ["crate::" + VERIFY], "unexpected build")
+            and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
+    require(c.mod["target_information"] == [{
+        "key": "x86_64-unknown-linux-gnu",
+        "value": {"target_pointer_size": 8, "is_little_endian": True},
+    }], "review verifier word size and byte order")
+
+
+def check_weights(c, rust, defs):
+    target, args = c.mod["global_decls"][0]["value"]["kind"]["Call"]
+    require(not args and target["kind"]["Fun"]["Regular"] == WEIGHTS["weightWidth"]
+            and path(c.mod["global_decls"][0]) == PREFIX + "reduction::weights::BLOCK",
+            "review preparation width")
+    check_constant(c, rust, 1, "algebra::extension::binomial_extension::impl::D#1",
+                   "usize", (GOLD, "6"), "algebra/src/extension/binomial_extension.rs",
+                   "const D: usize = D;")
+    binding = c.types[0]
+    require(path(binding) == PREFIX + "reduction::weights::Binding" and
+            [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+             for v in binding["kind"]["Enum"]] ==
+            [("Direct", 0, ["Isize", "0"]), ("Chunked", 0, ["Isize", "1"])],
+            "review weight mode tags")
+    obj = c.types[25]
+    require(path(obj) == PREFIX + "reduction::weights::Prepared" and
+            [f["name"] for f in obj["kind"]["Struct"]] == ["weights", "digest"],
+            "review prepared slice and digest")
+    check_options(c, (6, 10, 19, 22, 26, 28, 47))
+    check_closures(c, defs, [
+        (24, 1, 45), (24, 1, 46), (24, 2, 48), (24, 2, 49), (57, 0, 77),
+    ], shared_ids={46, 49})
+    check_method_arg(c, rust, defs, 67, 1, 68, "alloc::vec::impl::as_slice")
+    for ident, expected in {
+        12: "fn as_base_slice(&self) -> &[F] { &self.value }",
+        40: "fn value(self) -> Self::Value { to_canonical_u64(self.0) }",
+    }.items():
+        require(" ".join(source(c, c.functions[ident], rust).split()) == expected,
+                "review the preparation field adapter", ident)
+
+
+def independent(c, rust, root, group, validate):
+    """Each additional root has its own Charon type, function and global IDs."""
+    check_build(c, root)
+    defs = {}
+    for name, ident in group.items():
+        f, decl = helper(c, name, ident)
+        defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
+        add_calls(c, rust, f, defs)
+    require(len(set(group.values())) == len(group) and
+            {i for i in defs if c.functions[i]["item_meta"]["is_local"]} == set(group.values()),
+            "review local calls for", root)
+    validate(c, rust, defs)
+    return render_helpers(c, group), call_inventory(c, defs)
+
+
+def render(file, rust=ROOT.parent / "HasteBoots"):
+    c = Crate(file)
+    check_build(c, VERIFY)
     v, decl = routine(c, VERIFY)
     w, accessor = routine(c, "reduction::weights::impl::values")
     check_signature(c, decl, accessor)
@@ -516,7 +595,12 @@ def check_lean(folder):
         "Finish.collect_eq", "Finish.scratch", "Finish.Work.expand",
         "Finish.Work.all_terms", "Finish.Work.map_chunks", "Finish.Work.all_sums",
         "Finish.Work.execute_eq", "Finish.execute_eq", "Linked.finishAt_eq",
-        "Linked.finishRead_eq", "Linked.borrowed_top", "Linked.owned_next")]
+        "Linked.finishRead_eq", "Linked.borrowed_top", "Linked.owned_next",
+        "Weight.width_eq", "Weight.pack_eq", "Weight.encode_eq",
+        "Weight.header_eq", "Weight.scalar_eq", "Weight.init_eq",
+        "Weight.Batch.invoke_eq", "Weight.blocks_split", "Weight.workers_eq",
+        "Weight.parallel_eq", "Weight.append_rest", "Weight.compute_eq",
+        "Weight.execute_eq", "Linked.weights_eq", "Linked.prepareFrame_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
@@ -556,10 +640,19 @@ def main():
         for name, group in HELPERS.items():
             path = SOURCE.with_name(f"HayateSwitchCode{name}.lean")
             check_file(path, render_helpers(c, group), args.write)
+        extra_count = 0
+        for name, (root, group, inventory_file) in EXTRA.items():
+            extra = Path(folder) / (name + ".ullbc")
+            extract(args.rust.resolve(), extra, args.target_dir.resolve(), root)
+            content, decls = independent(Crate(extra), args.rust.resolve(), root, group,
+                                         {"Weight": check_weights}[name])
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"), content, args.write)
+            check_file(CALLS.with_name(inventory_file), decls, args.write)
+            extra_count += len(group)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
-    print(f"Checked {count} normal verifier blocks, 53 direct callees, prepared weights "
-          f"and {helpers} extracted helper bodies.")
+    print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
+          f"{helpers} verifier helpers and {extra_count} preparation bodies.")
 
 
 if __name__ == "__main__":
