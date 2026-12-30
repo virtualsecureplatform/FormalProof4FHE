@@ -3697,6 +3697,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLinearPublicSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskWaveSymmetry
 import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
 import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
+import FormalProof4FHE.LWE.GSWOneCircularMaskFormulaCuts
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28130,6 +28131,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.translations
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.randomize
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Reads.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Cut.weight_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Cut.uses_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Cut.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.subtree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.balanced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Limited.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Cut.allocate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

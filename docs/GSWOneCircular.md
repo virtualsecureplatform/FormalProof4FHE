@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Balancing formula cuts by mask reads](#balancing-formula-cuts-by-mask-reads)
+selects a balanced edge of a mask formula
+and shares the read budget on common probe rows.
+
 [From mask probes to full transcripts](#from-mask-probes-to-full-transcripts)
 bounds the full transcript deviation by
 local Walsh coefficients on selected mask bits.
@@ -22566,6 +22570,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Balancing formula cuts by mask reads
+
+[MaskFormula.Cut.allocate](../FormalProof4FHE/LWE/GSWOneCircularMaskFormulaCuts.lean)
+retains at least a fraction 1/(r+1) of the selected rows
+on which the two sides of a cut have simultaneous read bounds
+summing to r. The shape counts mask occurrences only. A balanced
+cut leaves at most two thirds of the occurrences on either side
+for any shape with at least two reads.
 
 ### From mask probes to full transcripts
 

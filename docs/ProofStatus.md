@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Balancing formula cuts by mask reads](GSWOneCircular.md#balancing-formula-cuts-by-mask-reads)
+tracks repeated occurrences through a
+cut of an arbitrary binary tree.
+
 [From mask probes to full transcripts](GSWOneCircular.md#from-mask-probes-to-full-transcripts)
 propagates bounds at each bit level to
 all response coordinates without an independence assumption.
