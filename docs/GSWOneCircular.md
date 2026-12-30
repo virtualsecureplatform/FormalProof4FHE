@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An additive gate cost for both security games](#an-additive-gate-cost-for-both-security-games)
+combines shared input words with a single
+evaluation of the adversary.
+
 [The single-evaluation challenge test](#the-single-evaluation-challenge-test)
 implements the original two-stage challenge in
 three gates beyond one circuit evaluation.
@@ -22486,6 +22490,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An additive gate cost for both security games
+
+[SharedLift.family](../FormalProof4FHE/LWE/GSWOneCircularSharedLiftSecurity.lean)
+combines shared additions and a single evaluation. For a b-gate GSW
+adversary the ordinary LWE work cap can be `4*w*(m+2*c)+b+3`.
+The statistical bounds and the sampler are unchanged. The common
+read set is certified using the block condition at `b+3`.
 
 ### The single-evaluation challenge test
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An additive gate cost for both security games](GSWOneCircular.md#an-additive-gate-cost-for-both-security-games)
+bounds reusable fresh GSW with a single additive
+cost in the LWE premise.
+
 [The single-evaluation challenge test](GSWOneCircular.md#the-single-evaluation-challenge-test)
 gives the single-evaluation test and its shared
 control positions.
