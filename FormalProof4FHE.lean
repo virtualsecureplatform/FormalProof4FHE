@@ -8008,6 +8008,7 @@ import FormalProof4FHE.HasteBoots.HayateSwitchSupplied
 import FormalProof4FHE.HasteBoots.HayateSwitchDecided
 import FormalProof4FHE.HasteBoots.HayateSwitchVecTotal
 import FormalProof4FHE.HasteBoots.HayateSwitchXofTotal
+import FormalProof4FHE.HasteBoots.HayateSwitchSource
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
