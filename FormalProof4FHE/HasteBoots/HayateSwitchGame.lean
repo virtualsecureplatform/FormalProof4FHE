@@ -8,8 +8,6 @@ open Finset Module HayateOrbit HayateAffineFold
 open scoped Classical
 noncomputable section
 
-
-
 inductive Game : Type 1 where
   | finish (accept : Prop)
   | draw {X : Type} [Fintype X] [Nonempty X] (next : X → Game)
@@ -19,7 +17,7 @@ def Game.prob : Game → ℚ
   | @Game.draw X _ _ k => (∑ x, (k x).prob) / Fintype.card X
 
 inductive Bounded (D : ℕ) : ℕ → Game → Prop where
-  | reject {p : Prop} (no : ¬p) : Bounded D 0 (.finish p)
+  | reject {p : Prop} {n : ℕ} (no : ¬p) : Bounded D n (.finish p)
   | step {n : ℕ} {X : Type} [Fintype X] [Nonempty X] {k : X → Game}
       (bad : Finset X) (small : bad.card * D ≤ Fintype.card X)
       (rest : ∀ x ∉ bad, Bounded D n (k x)) : Bounded D (n+1) (.draw k)
