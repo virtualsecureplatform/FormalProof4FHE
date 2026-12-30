@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two-word sum at logarithmic depth](#two-word-sum-at-logarithmic-depth)
+certifies both size and depth of a shared
+circuit for one specified bit of a sum.
+
 [Full stored security from one ordinary fresh NAND](#full-stored-security-from-one-ordinary-fresh-nand)
 derives the full security goal from average correctness
 of a single gate on fresh ciphertexts under binary LWE.
@@ -22218,6 +22222,22 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two-word sum at logarithmic depth
+
+[Shallow.bit](../FormalProof4FHE/LWE/GSWOneCircularShallowDecision.lean)
+computes a specified bit of the sum of two w-bit
+words using at most 3·4^h + 2 binary Boolean gates
+and depth at most 3 + 3h when w ≤ 2^h. At each
+split one circuit computes the incoming carry from
+the lower segment. Two more compute the answers for
+the upper segment given each possible carry. The
+three circuits run in parallel, then a selector
+chooses the upper result.
+
+Program records the total size and depth with shared
+intermediate signals. Theorem builds forgets the
+depth and recovers the ordinary circuit bound.
 
 ### Full stored security from one ordinary fresh NAND
 

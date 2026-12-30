@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Two-word sum at logarithmic depth](GSWOneCircular.md#two-word-sum-at-logarithmic-depth)
+uses parallel carries with both possible inputs
+to bound the depth of the final addition.
+
 [Full stored security from one ordinary fresh NAND](GSWOneCircular.md#full-stored-security-from-one-ordinary-fresh-nand)
 reduces the whole unrestricted comparison to an
 average two-bit NAND under the same ordinary key.
