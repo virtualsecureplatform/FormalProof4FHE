@@ -3769,6 +3769,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWholeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularFormulaStateBound
 import FormalProof4FHE.LWE.GSWOneCircularWideFormulaSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStateScanSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWaveSectionComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

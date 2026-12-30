@@ -3713,6 +3713,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWholeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularFormulaStateBound
 import FormalProof4FHE.LWE.GSWOneCircularWideFormulaSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStateScanSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWaveSectionComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28303,6 +28304,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StateScan.single_pass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.restrict_emit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.join_avg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.each
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.Uniform.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.Uniform.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.Uniform.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.Adaptive.inspect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveSection.Adaptive.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

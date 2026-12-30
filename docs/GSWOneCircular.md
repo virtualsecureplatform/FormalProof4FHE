@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditioning on adaptively selected exterior masks](#conditioning-on-adaptively-selected-exterior-masks)
+preserves a full transcript deviation
+bound when exterior mask rows are processed first.
+
 [Scanning the entire stored input with reusable state](#scanning-the-entire-stored-input-with-reusable-state)
 provides arbitrary state updates and
 repeated scans of every mask plane.
@@ -22630,6 +22634,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditioning on adaptively selected exterior masks
+
+[WaveSection.Adaptive.bound](../FormalProof4FHE/LWE/GSWOneCircularWaveSectionComparison.lean)
+fixes exterior mask rows, retains every response, and repeats
+on the remaining rows. The next set of rows and the final test
+may depend on the previously inspected mask data. A uniform
+mask at each branch is enough. The contribution of the exterior
+secret enters the arbitrary response offset. The estimate incurs
+no factor for the number of stages or the number of exterior
+values. `Uniform.average` also permits a cost per branch.
 
 ### Scanning the entire stored input with reusable state
 
