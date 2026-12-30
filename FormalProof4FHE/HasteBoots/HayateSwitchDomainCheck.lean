@@ -33,18 +33,18 @@ abbrev Squarer := Goldilocks → ℕ → V → Option V
 
 variable (op : Squarer)
 
-def rootCall : ℕ → List V → Option V
+def rootCall (f : FieldCall) : ℕ → List V → Option V
   | 176,[.custom (.base x),.word n,c] => op x n c
-  | 172,[op,v] => Code.evaluate (Code.plain fieldCall) Code.minusFn 4 [op,v]
+  | 172,[op,v] => Code.evaluate (Code.plain f) Code.minusFn 4 [op,v]
   | _,_ => none
 
-def checkVM := Code.plain (rootCall op)
+abbrev checkVM := Code.plain (rootCall op fieldCall)
 def checkBody := specialize 172 Code.checkedRoot
 
 def input (x : Goldilocks) (n : ℕ) (a b : V) : List V := [Material.base x,.word n,a,b]
 
 def checkedWith (x : Goldilocks) (n : ℕ) (a b : V) : Option Goldilocks := do
-  let .data 1 f ← Code.evaluate (checkVM op) checkBody 9 (input x n a b) | none
+  let .data 1 f ← Code.evaluate (Code.plain (rootCall op sourceFields)) checkBody 9 (input x n a b) | none
   let .custom (.base z) := f 0 | none
   pure z
 
@@ -98,7 +98,7 @@ theorem checkedWith_eq :
   obtain ⟨b,h⟩ := Code.Entry.restart (begin_check i cap test op)
   obtain ⟨c,r⟩ := Code.Entry.restart
     (((first_square i cap test op hsq).trans (order_check i cap test op hsq)) b)
-  rw [checkedWith,Code.evaluate,Code.eval,Code.invoke_add _ _ 3 6,h,
+  rw [checkedWith,sourceFields_eq,Code.evaluate,Code.eval,Code.invoke_add _ _ 3 6,h,
     show 6 = (1+1)+4 by rfl,Machine.run_add,r]
   rfl
 
