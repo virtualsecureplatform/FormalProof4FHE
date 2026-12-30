@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A weighted approximation of NOR by binary polynomials](#a-weighted-approximation-of-nor-by-binary-polynomials)
+fixes the random parity checks used to approximate
+an unbounded NOR gate under arbitrary weights.
+
 [Stored one-circular security against binary polynomials](#stored-one-circular-security-against-binary-polynomials)
 proves reusable correctness and full stored-key
 security against randomized low-degree tests.
@@ -22074,6 +22078,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A weighted approximation of NOR by binary polynomials
+
+[BinaryProbe.choose](../FormalProof4FHE/LWE/GSWOneCircularBinaryProbeApproximation.lean)
+approximates a NOR gate on v by
+
+    ∏ⱼ (1 + ⟨v,uⱼ⟩)
+
+over the binary field. It is always one on zero.
+For a nonzero v translate a uniform u by a unit
+vector in a nonzero coordinate. The dot product
+toggles, giving an exact probability of one half
+for a zero result. The r independent checks miss
+a nonzero vector with probability 2^(−r).
+
+Average over the checks against any nonnegative
+weights on the input domain. One fixed tuple of
+checks has weighted error at most 2^(−r) times
+the total weight. If each input already has
+degree d, theorem trial_degree bounds the new
+degree by r d. The gate comparison lemma also
+bounds the cost of replacing its input bits by
+the sum of the individual errors.
 
 ### Stored one-circular security against binary polynomials
 

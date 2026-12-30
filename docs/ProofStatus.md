@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A weighted approximation of NOR by binary polynomials](GSWOneCircular.md#a-weighted-approximation-of-nor-by-binary-polynomials)
+bounds the error of a degree-r test for an all-zero
+input by 2^(−r) times the total weight.
+
 [Stored one-circular security against binary polynomials](GSWOneCircular.md#stored-one-circular-security-against-binary-polynomials)
 handles all stored wires and arbitrary mixtures
 of bounded-degree binary polynomials.

@@ -3561,6 +3561,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskCharacterResponses
 import FormalProof4FHE.LWE.GSWOneCircularPolynomialBatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularPolynomialGapParameters
 import FormalProof4FHE.LWE.GSWOneCircularPolynomialStoredSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBinaryProbeApproximation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26567,6 +26568,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialStored.native_large
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialStored.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialStored.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.repeat_half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.trial_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.miss_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.miss_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.sum_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.dot_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.trial_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.self
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.trans
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.one_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.choose
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
