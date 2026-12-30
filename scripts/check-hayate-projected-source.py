@@ -1586,7 +1586,8 @@ def check_lean(folder):
         "CommitWriter",
         "CommitBase",
         "CommitLeafBatch",
-        "CommitOriginal")]
+        "CommitOriginal",
+        "SpongeWideDirect")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2121,7 +2122,15 @@ def check_lean(folder):
         "Sponge.Symbolic.strip_pad", "Sponge.Symbolic.assemble_eq", "Sponge.Symbolic.extract_eq",
         "Sponge.Symbolic.operand_mix", "Sponge.Symbolic.zero", "Sponge.Symbolic.absorb",
         "Sponge.Symbolic.read", "Sponge.Symbolic.finish", "Sponge.Symbolic.hash_eq",
-        "Sponge.Symbolic.tagged_correct", "Commit.Rows.originalRoot_iff", "Commit.Rows.concrete_iff")]
+        "Sponge.Symbolic.tagged_correct", "Commit.Rows.originalRoot_iff", "Commit.Rows.concrete_iff",
+        "Sponge.Wide.enter", "Sponge.Wide.startLanes", "Sponge.Wide.nextLane",
+        "Sponge.Wide.checkLane", "Sponge.Wide.sliceDirect", "Sponge.Wide.slicePadded",
+        "Sponge.Wide.sliceLane", "Sponge.Wide.readLane", "Sponge.Wide.storeLane",
+        "Sponge.Wide.laneStep", "Sponge.Wide.lanes", "Sponge.Wide.gather",
+        "Sponge.Wide.fetch", "Sponge.Wide.combine", "Sponge.Wide.store",
+        "Sponge.Wide.untouched", "Sponge.Wide.nextWord", "Sponge.Wide.word",
+        "Sponge.Wide.words", "Sponge.Wide.lane_eq", "Sponge.Wide.test",
+        "Sponge.Wide.continueLoop", "Sponge.Wide.continueState", "Sponge.Wide.direct")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
