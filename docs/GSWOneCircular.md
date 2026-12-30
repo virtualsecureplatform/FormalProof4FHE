@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A public pad on all fresh GSW messages](#a-public-pad-on-all-fresh-gsw-messages)
+states an equivalent game on the full key
+with an independent plaintext vector.
+
 [Predicting a parity between two vertex groups](#predicting-a-parity-between-two-vertex-groups)
 counts the exact list size and states the
 remaining two-group prediction question.
@@ -21874,6 +21878,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A public pad on all fresh GSW messages
+
+[StoredPad.full_iff](../FormalProof4FHE/LWE/GSWOneCircularStoredPadSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Return to the full N-bit key s and draw an
+independent uniform N-bit vector x. Under s
+encrypt x with the existing fresh GSW controls
+and give the reader the same-key public rows.
+Keep this entire distribution in both branches.
+Additionally give either
+
+* the set of positions where s and x differ, or
+* an independent uniform subset of the N positions.
+
+Full is equivalent to negligible distinguishing
+advantage for all readers with a polynomial gate
+bound at each fixed public set. The independent
+branch has negligible gap from a uniform stored
+table accompanied by an independent uniform set.
+The genuine pad comparison remains open.
+
+[StoredPad.actual and installed](../FormalProof4FHE/LWE/GSWOneCircularStoredPadGame.lean)
+implement the change of variables. At each fixed
+secret a uniform set of complemented positions
+gives uniform messages. Complementing the same
+controls twice undoes the transformation on the
+stored table. For the genuine pad the public
+operation changes the independent messages back
+to the secret, with a discrepancy bounded by
+NativeFlip.retryCost for the finite interval
+sampler. No public row is discarded.
 
 ### Predicting a parity between two vertex groups
 

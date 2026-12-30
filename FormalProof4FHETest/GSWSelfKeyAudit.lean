@@ -3453,6 +3453,8 @@ import FormalProof4FHE.LWE.GSWOneCircularVertexQueryLaw
 import FormalProof4FHE.LWE.GSWOneCircularVertexQuerySecurity
 import FormalProof4FHE.LWE.GSWOneCircularBridgeParityList
 import FormalProof4FHE.LWE.GSWOneCircularBridgeParitySecurity
+import FormalProof4FHE.LWE.GSWOneCircularStoredPadGame
+import FormalProof4FHE.LWE.GSWOneCircularStoredPadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25524,6 +25526,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.two
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.placement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.message
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.invert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.double
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.installed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.allowance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.simple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.blind_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.max
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

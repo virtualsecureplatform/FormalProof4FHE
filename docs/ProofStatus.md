@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A public pad on all fresh GSW messages](GSWOneCircular.md#a-public-pad-on-all-fresh-gsw-messages)
+introduces the public pad on the original
+key with every same-key public row.
+
 [Predicting a parity between two vertex groups](GSWOneCircular.md#predicting-a-parity-between-two-vertex-groups)
 gives a two-group criterion and the exact
 number of candidates for more groups.
