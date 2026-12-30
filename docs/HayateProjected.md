@@ -24,7 +24,8 @@ same byte stream, including for requests made by the verifier.
   table matches the submitted root, and the verifier accepts incorrect
   weighted targets or incorrect first sample replies. Equality of
   field values uses the field interpretation of the raw limbs.
-* **Extraction.** Choose any predicate on setup and measured output.
+* **Extraction.** The theorem `Rust.vector_extraction` gives the
+  bound for a concrete return type. Choose any predicate on setup and measured output.
   Let P be the probability of selected acceptance in the original
   experiment. Let E be the mass of selected acceptances with successful
   recovery in the measured experiment. Lean proves
@@ -42,6 +43,30 @@ weight binding. A submission may carry arbitrary vectors or encoded
 proof bytes. The experiment does not assume a proof was made by
 the honest prover. The binding statement charges the additional
 reads for reconstructing the full original commitment.
+
+### What the extractor returns
+
+`Rust.emit` takes the ticket, challenge coins, continuation and measured
+database. It returns either nothing or the original prover output and
+a row-major list of canonical 64-bit words. It never chooses a message
+using the claimed targets to resolve ambiguity. `Rust.decodeAt_spec`
+proves the exact singleton test and `Rust.emit_spec` includes the target
+check and logged acceptance. This is a mathematical finite search.
+
+By `Rust.replay_iff`, every successful return has a collision-free
+database and a consistent log. In **every** byte oracle extending that
+database with the same challenge feed, the submitted request accepts
+at the same cursor with the same unique message and correct claims.
+`Single.Xof.realize_consistent` constructs one such oracle. This
+completion preserves later bytes and unrecorded non-challenge inputs.
+The completed oracle need not be the original random oracle.
+
+`Rust.decides` proves that almost surely, every setup file and every
+submitted request reaches acceptance or rejection. In
+`Single.Xof.measured_total` this holds simultaneously for all finite
+address bounds, challenge prefixes and measured databases in the
+completion. Neither result puts a deterministic retry limit on the
+field sampler.
 
 ## Where to look in Lean
 
@@ -66,7 +91,7 @@ From the root of FormalProof4FHE, with HasteBoots and the paper as
 sibling repositories, run
 
 ```sh
-lake build FormalProof4FHE.HasteBoots.HayateSwitchVecBinding
+lake build FormalProof4FHE.HasteBoots.HayateSwitchXofTotal
 python3 scripts/check-hayate-alternatives.py --paper ../HayateBoots-paper
 ```
 
