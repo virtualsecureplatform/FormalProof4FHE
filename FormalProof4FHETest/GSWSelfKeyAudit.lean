@@ -3700,6 +3700,7 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskFormulaCuts
 import FormalProof4FHE.LWE.GSWOneCircularFormulaTestSemantics
 import FormalProof4FHE.LWE.GSWOneCircularFormulaProbeReduction
+import FormalProof4FHE.LWE.GSWOneCircularFormulaShrinkBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28163,6 +28164,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.Reduces.sub
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.Reduces.join
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.Reduces.apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.child
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.remaining
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.unused
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.shrink
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.local_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

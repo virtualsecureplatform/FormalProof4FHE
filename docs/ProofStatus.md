@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Shrinking on a common set of mask probes](GSWOneCircular.md#shrinking-on-a-common-set-of-mask-probes)
+charges only active cuts and propagates
+per-bit read bounds to the smaller tests.
+
 [Composing mask coefficient bounds through a cut](GSWOneCircular.md#composing-mask-coefficient-bounds-through-a-cut)
 allows shared probe positions on both
 sides of a formula cut.

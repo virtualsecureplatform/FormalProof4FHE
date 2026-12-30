@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shrinking on a common set of mask probes](#shrinking-on-a-common-set-of-mask-probes)
+reduces a formula to smaller tests without
+increasing the number of reads of any mask bit.
+
 [Composing mask coefficient bounds through a cut](#composing-mask-coefficient-bounds-through-a-cut)
 propagates bounds through both sides of
 a cut in the presence of arbitrary other factors.
@@ -22578,6 +22582,19 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shrinking on a common set of mask probes
+
+[FormulaShrink.local_bound](../FormalProof4FHE/LWE/GSWOneCircularFormulaShrinkBound.lean)
+starts with at most r reads of each selected bit and at most
+`(3/2)^p b` mask occurrences overall. If the initial selection
+has at least `(r+1)^(pr) d` rows, the next comparison uses
+tests with at most rb mask occurrences on the paired alphabet.
+The cost outside the square root is at most `|α|^(pr)`. The
+number of reads of every individual mask bit can only decrease.
+This applies to formulas. An unrestricted circuit can share
+intermediate gate outputs, which can increase read counts when
+the circuit is written as a formula.
 
 ### Composing mask coefficient bounds through a cut
 
