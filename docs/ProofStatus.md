@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The two GSW games from one short LWE assumption](GSWOneCircular.md#the-two-gsw-games-from-one-short-lwe-assumption)
+provides separate bounds for the operational game
+and the real-versus-zero stored game.
+
 [Ordinary binary LWE with short words](GSWOneCircular.md#ordinary-binary-lwe-with-short-words)
 gives the translated-view bound for a short binary
 LWE batch.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The two GSW games from one short LWE assumption](#the-two-gsw-games-from-one-short-lwe-assumption)
+bounds both the real operational challenge and the
+comparison with zero controls.
+
 [Ordinary binary LWE with short words](#ordinary-binary-lwe-with-short-words)
 takes one ordinary binary LWE assumption with an
 explicit gate count and no auxiliary information.
@@ -22454,6 +22458,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The two GSW games from one short LWE assumption
+
+[LiftGame.indCPA and stored](../FormalProof4FHE/LWE/GSWOneCircularLiftGameSecurity.lean)
+retain the existing fresh sampler and public rows. `indCPA` fixes the
+actual two-stage coins and uses a common set of control entries across
+all selectors. It needs one ordinary LWE comparison and has bias at
+most `loss + slack + ε`. The independent core is exactly fair.
+
+`stored` drops the challenge and compares each stored distribution
+to the same ideal law. Its bound is `loss + 2*(slack + ε)`.
 
 ### Ordinary binary LWE with short words
 
