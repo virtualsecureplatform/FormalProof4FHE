@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage", "PrimeEntry")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage", "PrimeEntry", "PrimeDepth")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1899,7 +1899,14 @@ def check_lean(folder):
         "Prime.Node.sweep", "Prime.Node.after_update", "Prime.Node.bottom_scalar",
         "Prime.Node.switch", "Prime.Node.bottom_four", "Prime.Node.complete",
         "Prime.Node.enter", "Prime.Node.breadth_eq", "Prime.Node.vectorize",
-        "Prime.Node.wrap_eq", "Prime.Node.bottom_eq")]
+        "Prime.Node.wrap_eq", "Prime.Node.bottom_eq", "Prime.Node.depth_enter",
+        "Prime.Node.depth_branch", "Prime.Node.cutoff", "Prime.Node.half_size",
+        "Prime.Node.parent_index", "Prime.Node.children", "Prime.Node.child_valid",
+        "Prime.Node.increments", "Prime.Node.stage_view", "Prime.Node.lower_view",
+        "Prime.Node.upper_view", "Prime.Node.join", "Prime.Node.large_start",
+        "Prime.Node.large_stage", "Prime.Node.split_parent", "Prime.Node.first_call",
+        "Prime.Node.second_call", "Prime.Node.parent", "Prime.Node.execute",
+        "Prime.Node.normal")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
