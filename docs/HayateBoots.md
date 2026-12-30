@@ -1400,11 +1400,38 @@ child frame, and `ForwardRun.edges` keeps that digest in slot zero
 through cleanup. The six routines use no external argument packets.
 
 `StackRun.forward_rules` discharges these six methods in
-`StackRun.Laws.for_call`. Together with the two dispatchers, group
-worker and leaf loop this removes ten methods from `Laws.methods`.
-The five serializers still need proofs that they absorb the bytes
-of those tuples. The remaining Merkle computation and other
-undischarged method rules are also assumptions.
+`StackRun.Laws.for_call`.
+
+### Bytes absorbed by the fixed serializers
+
+Seven monomorphizations of `hash_value_fixed` share the same control
+flow. They include the five callees above, a flat column and the lift
+parameters. `Tables.fixed_transfer` reads each tuple and its borrowed
+fields from the actual Rust heap. It gives a single encoding for every
+relocation that preserves the occupied caller cells.
+
+`Tables.buffers` uses the Aeneas bincode writers. A successful stack
+write contributes the prefix ending at the returned length, bounded
+by the 2,048-byte buffer. On an error the vector writer supplies the
+whole message. `HayateRustUllbcFixedExecution.returned` proves which
+message reached the SHAKE owner on a returning execution.
+`StackRun.fixed_output` equates that message with the typed packet
+and identifies the digest in Rust return slot zero.
+
+`FixedRun.write_tag` and `FixedRun.unwrap` recover the stack branch,
+the copy of its discriminant and the successful vector unwrap.
+`FixedRun.visit` derives creation, absorption, reset and the return
+marker from the observed calls. The update uses the actual Aeneas
+slice. Reset supplies the first return write. In the lift parameter
+instance the marker also reads the completed result from register
+zero. The ordinary caller reads the first write.
+
+`StackRun.fixed_rules` removes these seven methods from
+`StackRun.Laws.methods`. Together with the two dispatchers, group
+worker, leaf loop and six digest wrappers, Lean now supplies local
+execution rules for 17 of 183 methods. The Merkle computation,
+other method bodies, public entry rules and remaining conversions
+still require implementation proofs.
 
 ### Receiver state during digest computation
 
