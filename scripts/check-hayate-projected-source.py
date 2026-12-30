@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit the projected verifier, weight preparation, setup loader and setup generator."""
+"""Audit projected setup, weight preparation, base commitment and verification."""
 
 import argparse
 import difflib
@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import foreign, gold, packed, prime, ullbc
+from hayate_rust import commitment, foreign, gold, packed, prime, ullbc
 from hayate_rust.concrete import EXT, GOLD, instance, source
 from hayate_rust.project import Crate, Function, path, reachable, rebase_types, require
 
@@ -375,7 +375,8 @@ GOLD_BODIES = {name: ident for group in GOLD_GROUPS.values() for name, ident in 
 # explicit hash-consing forms contain these references. Declaration IDs,
 # locals, constants, branches and instruction order are untouched.
 FIRST_TYPE = {"crate::" + VERIFY: 372, "crate::reduction::weights": 428,
-              "crate::reduction::setup": 470, "crate::" + READER: 339}
+              "crate::reduction::setup": 470, "crate::" + READER: 339,
+              "crate::" + commitment.ROOT: 384}
 
 
 def projected_crate(file):
@@ -515,6 +516,7 @@ def helper(c, name, ident):
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
     external |= NATIVE_BODIES.get(name) == ident and path(decl).startswith("algebra::")
     external |= ROOT_BODIES.get(name) == ident and path(decl).startswith("algebra::")
+    external |= commitment.BODIES.get(name) == ident and path(decl).startswith("pcs::utils::")
     external |= COMPARE.get(name) == ident and path(decl).startswith(("core::", "algebra::"))
     external |= GOLD_BODIES.get(name) == ident and path(decl).startswith("algebra::")
     external |= HASHES.get(name) == ident and path(decl).startswith("pcs::utils::hash::")
@@ -704,6 +706,8 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if c.mod["options"]["include"] == commitment.PATHS and d["def_id"] in commitment.STUBS:
+        return commitment.closure_line(c, d, rust)
     if c.mod["options"]["include"] == PRIME_PATHS:
         return prime.fingerprint(c, d, rust)
     if c.mod["options"]["include"] == COMPARE_PATHS and d["def_id"] in COMPARE.values():
@@ -1268,6 +1272,30 @@ def check_compare(c, primary, words, rust):
     return report
 
 
+def check_commitment(c, primary, words, hashing, rust):
+    """Check the base call and link its inputs and shared helpers to the verifier."""
+    check_build(c, commitment.ROOT, includes=commitment.PATHS)
+    commitment.inspect_graph(c, helper, resolve_call)
+    commitment.layouts(c, primary, words, hashing)
+    check_options(c, [i for i, d in enumerate(c.types)
+                      if d and path(d) == "core::option::Option" and isinstance(d["kind"], dict)])
+    for i, name, n in [(183, "RATE_BYTES", 136), (184, "RATE_WORDS", 17)]:
+        check_constant(c, rust, i, "pcs::utils::keccak_avx512::" + name, "usize", (),
+                       "pcs/src/utils/keccak_avx512.rs", f"const {name}: usize = {n};")
+    defs, report = plan_inventory(c, rust, commitment.BODIES,
+                                  "Projected base commitment and eight-lane SHAKE framing.",
+                                  commitment.UNSAFE)
+    check_method_arg(c, rust, defs, 500, 1, 501, "alloc::vec::impl::as_slice")
+    check_closures(c, defs, commitment.CLOSURES, commitment.SHARED, suffixes=commitment.SUFFIXES)
+    link_entry(primary, 168, defs[294], rust)
+    link_entry(words, GOLD_BODIES["goldValue"], defs[330], rust)
+    for i, name in [(192, "shakeNew"), (142, "shakeUpdate"), (145, "shakeReset"),
+                    (52, "digestView"), (502, "shakeEight")]:
+        link_entry(hashing, HASHES[name], defs[i], rust)
+    link_entry(hashing, 401, defs[commitment.BODIES["absorbEight"]], rust, unsafe=True)
+    return report
+
+
 def check_reader(c, primary, words, algebra, rust):
     """Match decoder output and verification input, including the nested field order."""
     check_build(c, READER)
@@ -1549,6 +1577,8 @@ def check_lean(folder):
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
         "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored",
+        "CodeCommitRows", "CodeCommitLeaves", "CodeCommitTree", "CodeCommitLayers", "CodeCommitHash",
+        "CodeCommitTagged", "CodeShakeSqueeze", "CodeShakeWide",
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
         "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
@@ -2146,7 +2176,17 @@ def main():
         for name, group in READER_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(reader, group), args.write)
-        tables = {**roots, "gold": with_gold, "hash": with_hash, "plan": with_plans, "native": with_native,
+        base = Path(folder) / "commitment.ullbc"
+        extract(args.rust.resolve(), base, args.target_dir.resolve(),
+                root=commitment.ROOT, includes=commitment.PATHS)
+        committed = projected_crate(base)
+        base_calls = check_commitment(committed, roots["verify"], with_gold, with_hash, args.rust.resolve())
+        check_file(CALLS.with_name("projected-commitment.txt"), base_calls, args.write)
+        for name, group in commitment.GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(committed, group), args.write)
+        tables = {**roots, "commitment": committed, "gold": with_gold, "hash": with_hash,
+                  "plan": with_plans, "native": with_native,
                   "compare": with_compare, "reader": reader, "prime": with_prime}
         check_file(CALLS.with_name("projected-types.txt"), type_inventory(tables), args.write)
         check_lean(Path(folder))
@@ -2157,7 +2197,7 @@ def main():
           f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies, "
           f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies, "
           f"{len(NATIVE_BODIES)} native FFT bodies, {len(prime.BODIES)} prime64 and pulp bodies, "
-          f"{len(COMPARE)} comparison bodies and "
+          f"{len(COMPARE)} comparison bodies, {len(commitment.BODIES)} commitment and SHAKE bodies and "
           f"{len(READERS)} decoding bodies.")
 
 

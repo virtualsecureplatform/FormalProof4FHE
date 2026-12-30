@@ -1,6 +1,7 @@
 # Projected Charon type tables after uniform renumbering.
 # Root, number of entries, SHA-256 of the complete table.
 algebra 2469 8a04125d26861f3116935086a249e07146417df597d83ea248ad64698eff0b2d
+commitment 3896 99e52f6ed96b52d780e25705a7e1368266982ae63869621dd142768b43fb0f84
 compare 2313 98097ea5a659a6de00a7b77971b06c1d4d63d23fccfdbf60faee1a34da7d5f52
 fft 2708 a22ce2de97506ea067abd66b0e6585d123100b17ee41f82ffa5d325c37ca1106
 gold 2857 62c9bfe953606e490faddae61cb78231d2568cfde6b6ca75f083f182805f7f75
