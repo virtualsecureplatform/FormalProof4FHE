@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Changing selected high digits of the responses](GSWOneCircular.md#changing-selected-high-digits-of-the-responses)
+bounds a change only above the
+specified levels and preserves the other responses.
+
 [Linear total size with an unrestricted first stage](GSWOneCircular.md#linear-total-size-with-an-unrestricted-first-stage)
 combines shared exterior processing and
 the full stored input in the native randomized circuit game.

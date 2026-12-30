@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing selected high digits of the responses](#changing-selected-high-digits-of-the-responses)
+gives a comparison with a different
+starting level for each column.
+
 [Linear total size with an unrestricted first stage](#linear-total-size-with-an-unrestricted-first-stage)
 allows every fixed linear budget when
 only the second stage has an excess gate constraint.
@@ -22646,6 +22650,18 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing selected high digits of the responses
+
+[SelectiveWave.lift](../FormalProof4FHE/LWE/GSWOneCircularSelectiveWaveComparison.lean)
+compares two arbitrary response offsets that agree below a
+specified level in each column. The reference offset may depend
+on the secret. The proof bounds the effect of adding a uniform
+multiple of the indicated power of two. This operation gives
+identical averages at the two offsets, for each secret. A bound
+for every fixed translation at the reference offset completes the
+comparison. Taking a starting level equal to the width exempts
+the entire column from the mask conditions.
 
 ### Linear total size with an unrestricted first stage
 
