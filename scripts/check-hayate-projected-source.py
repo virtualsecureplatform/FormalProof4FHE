@@ -1582,7 +1582,8 @@ def check_lean(folder):
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
         "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
-        "BuildNew", "CommitGenerate")]
+        "BuildNew", "CommitGenerate",
+        "CommitWriter")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2045,7 +2046,14 @@ def check_lean(folder):
         "Commit.Walk.run_eq", "Commit.Grow.measure", "Commit.Grow.dimensions",
         "Commit.Grow.prepare", "Commit.Grow.replace", "Commit.Grow.fill",
         "Commit.Grow.view", "Commit.Grow.read", "Commit.Grow.build_eq",
-        "Commit.Tree.new_eq", "Commit.Tree.fill_eq", "Commit.Tree.complete_eq")]
+        "Commit.Tree.new_eq", "Commit.Tree.fill_eq", "Commit.Tree.complete_eq",
+        "Commit.Node.scalar_eq", "Commit.Node.group_eq", "Commit.Node.unwrap_eq",
+        "Commit.Node.wrap_eq", "Commit.Node.Dispatch.prepare", "Commit.Node.Dispatch.dispatch",
+        "Commit.Node.Dispatch.result", "Commit.Node.packed_eq", "Commit.Node.single_write",
+        "Commit.Node.narrow_eq", "Commit.Node.Eight.load", "Commit.Node.Eight.applyBatch",
+        "Commit.Node.Eight.write", "Commit.Node.wide_eq", "Commit.Node.two_inputs",
+        "Commit.Node.one_eq", "Commit.Node.sixteen", "Commit.Node.at_parent",
+        "Commit.Node.eight_eq", "Commit.Node.execute_eq", "Commit.Node.writer_correct")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
