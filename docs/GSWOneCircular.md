@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reading the stored GSW wires in each formula branch](#reading-the-stored-gsw-wires-in-each-formula-branch)
+charges mask occurrences to distinct
+input signals of the actual stored-key representation.
+
 [Expanding arbitrary shared circuits by their input support](#expanding-arbitrary-shared-circuits-by-their-input-support)
 expands any single-output circuit into
 formulas with a common determining set.
@@ -22602,6 +22606,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reading the stored GSW wires in each formula branch
+
+[WireFormula.reduction](../FormalProof4FHE/LWE/GSWOneCircularWireFormulaReduction.lean)
+bounds the deviation of a circuit indicator by 2ᵇ times a
+uniform bound for read-once mask tests, when the gate count
+plus one exceeds a lower bound on the determining set by at
+most b. The translation uses the actual storage operation and
+the standard public and control bit encoding.
 
 ### Expanding arbitrary shared circuits by their input support
 

@@ -3706,6 +3706,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFormulaDecayBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaGameSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOnePassExpansion
 import FormalProof4FHE.LWE.GSWOneCircularGateExpansionBound
+import FormalProof4FHE.LWE.GSWOneCircularWireFormulaReduction
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28230,6 +28231,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.needs_of_sensitive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.wire_save
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.mask_save
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.wires_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.Tracks.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.Tracks.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.primitive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.leaf
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.additive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WireFormula.reduction
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

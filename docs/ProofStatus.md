@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reading the stored GSW wires in each formula branch](GSWOneCircular.md#reading-the-stored-gsw-wires-in-each-formula-branch)
+connects the circuit expansion to the
+mask formula security estimate.
+
 [Expanding arbitrary shared circuits by their input support](GSWOneCircular.md#expanding-arbitrary-shared-circuits-by-their-input-support)
 counts the expansion depth using gates
 and distinct input signals through circuit composition.
