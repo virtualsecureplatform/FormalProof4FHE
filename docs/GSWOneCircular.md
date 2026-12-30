@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Predicates of the short vertex hint](#predicates-of-the-short-vertex-hint)
+gives sufficient and proved bounds for
+predicates tested with candidate lists.
+
 [Perfect privacy of the absolute reference bit](#perfect-privacy-of-the-absolute-reference-bit)
 separates one independent fair bit from the
 relative part of the vertex hint.
@@ -21866,6 +21870,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Predicates of the short vertex hint
+
+[VertexQuery.full_iff](../FormalProof4FHE/LWE/GSWOneCircularVertexQuerySecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. In
+the VertexPad experiment give the full table and
+a list A(h) of pair bit strings determined by
+h = s XOR x. Let the predicate b(h) be true exactly
+when the pairwise XORs of h occur in A(h). For
+a polynomial list length, Full is equivalent to
+eventual inverse-polynomial error at guessing b(h)
+for each compiled reader. Theorem family suffices
+under the stronger premise for all polynomial
+readers using the list.
+
+[VertexQuery.near](../FormalProof4FHE/LWE/GSWOneCircularVertexQuerySecurity.lean)
+uses ordinary binary LWE at u and allows arbitrary
+list lengths. Suppose A(h) depends only on a
+VertexGroups record with u reference bits. Also
+suppose a permutation of h preserves the list and
+reverses b(h). The guessing advantage over one half
+is then negligible for all polynomial readers using
+the list. This estimate does not require the list
+membership interpretation of b.
+
+[VertexQuery.identity and records](../FormalProof4FHE/LWE/GSWOneCircularVertexQueryLaw.lean)
+give the reductions. The first uses the exact law
+of the table given the vertex hint. The second uses
+the predicate as one additional binary label when
+checking success. A common instance meeting both
+sets of hypotheses is still needed for Full.
 
 ### Perfect privacy of the absolute reference bit
 

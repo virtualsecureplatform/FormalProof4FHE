@@ -3449,6 +3449,8 @@ import FormalProof4FHE.LWE.GSWOneCircularVertexGroupsRank
 import FormalProof4FHE.LWE.GSWOneCircularVertexGroupsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAnchorHintCoordinates
 import FormalProof4FHE.LWE.GSWOneCircularAnchorHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularVertexQueryLaw
+import FormalProof4FHE.LWE.GSWOneCircularVertexQuerySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25483,6 +25485,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.private_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.score_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.records
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.private_of_groups
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.sees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
