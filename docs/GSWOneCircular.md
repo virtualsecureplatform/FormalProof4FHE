@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Restoring shared aggregate coefficients](#restoring-shared-aggregate-coefficients)
+permits a polynomial list of translations
+alongside the marked products.
+
 [Restoring missing products by changing mask entries](#restoring-missing-products-by-changing-mask-entries)
 allows the ordinary-table map to omit marked
 products depending on its input.
@@ -21922,6 +21926,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Restoring shared aggregate coefficients
+
+[AggregateRepair.family](../FormalProof4FHE/LWE/GSWOneCircularAggregateRepairSecurity.lean)
+keeps the marked column and bounded error conditions
+of IncidentRepair. Write n = d choose 2. Fix r tables
+D_j = (B_j,y_j), whose entries can be arbitrary.
+The proposed output may additionally lack
+
+    ∑_j u_j (y_j − sᵀB_j)
+
+from its responses. Each u_j is an integer in [0,n]
+and may depend on the particular input and witnesses.
+For instance it can count the pairs in any one set
+whose two bits are both one. This can affect all
+columns at once. For r ≤ ExactFamily.limit y k the
+common list of choices has size at most (k+1)^(2y)
+eventually. The choice may be different on every
+successful input.
+
+[AggregateRepair.menu](../FormalProof4FHE/LWE/GSWOneCircularAggregateRepairChoice.lean)
+selects one fixed translation for each parameter,
+paying the size of the list in the lower bound on
+success. Adding a constant table composes the seed
+permutations with a translation. Neither permutation
+list needs any additional space. The theorem includes
+the cost of adding the constants.
+
+An admissible polynomial map with this aggregate
+and marked success property would suffice for Full
+under the outer binary LWE assumption. The map is
+still missing.
 
 ### Restoring missing products by changing mask entries
 

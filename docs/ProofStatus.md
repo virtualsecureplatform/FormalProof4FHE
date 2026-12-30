@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Restoring shared aggregate coefficients](GSWOneCircular.md#restoring-shared-aggregate-coefficients)
+pays once per aggregate coefficient, including
+when all columns depend on every aggregate.
+
 [Restoring missing products by changing mask entries](GSWOneCircular.md#restoring-missing-products-by-changing-mask-entries)
 restores omitted products with an efficient
 mask adjustment and no extra seed loss.

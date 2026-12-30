@@ -3477,6 +3477,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSeedRepairAverage
 import FormalProof4FHE.LWE.GSWOneCircularSeedRepairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIncidentRepairFilling
 import FormalProof4FHE.LWE.GSWOneCircularIncidentRepairSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAggregateRepairChoice
+import FormalProof4FHE.LWE.GSWOneCircularAggregateRepairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25723,6 +25725,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.efficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentRepair.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.choose_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.pick
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.sum_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.count_choices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AggregateRepair.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
