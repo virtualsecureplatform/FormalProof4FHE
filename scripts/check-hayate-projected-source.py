@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage", "PrimeEntry")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1882,7 +1882,24 @@ def check_lean(folder):
         "Prime.Loop.load", "Prime.Loop.multiply", "Prime.Loop.plus",
         "Prime.Loop.minus", "Prime.Loop.publish", "Prime.Loop.step",
         "Prime.Loop.walk", "Prime.Loop.group", "Prime.Loop.visit",
-        "Prime.Loop.whole")]
+        "Prime.Loop.whole", "Prime.window_length", "Prime.window_read",
+        "Prime.window_words", "Prime.patch_inside", "Prime.patch_outside",
+        "Prime.patch_window", "Prime.window_patch", "Prime.patch_twice",
+        "Prime.window_left", "Prime.window_right", "Prime.patch_halves",
+        "Prime.Schedule.positions", "Prime.Schedule.stage_pairs", "Prime.Node.multiple",
+        "Prime.Node.full", "Prime.Node.groups8", "Prime.Node.cap_lt",
+        "Prime.Node.small", "Prime.Node.positive", "Prime.Node.size",
+        "Prime.Node.end_le", "Prime.Node.index_lt", "Prime.Node.equations",
+        "Prime.Node.valid", "Prime.Node.depth_lt", "Prime.Node.first_scale",
+        "Prime.Node.first_start", "Prime.Node.first_size", "Prime.Node.scale_lt",
+        "Prime.Node.start_lt", "Prime.Node.shift_eq", "Prime.Node.next_scale",
+        "Prime.Node.next_start", "Prime.Node.next_size", "Prime.Node.step_scalar",
+        "Prime.Node.step_four", "Prime.Node.tail_count", "Prime.Node.main",
+        "Prime.Node.branch", "Prime.Node.select_twiddles", "Prime.Node.advance",
+        "Prime.Node.sweep", "Prime.Node.after_update", "Prime.Node.bottom_scalar",
+        "Prime.Node.switch", "Prime.Node.bottom_four", "Prime.Node.complete",
+        "Prime.Node.enter", "Prime.Node.breadth_eq", "Prime.Node.vectorize",
+        "Prime.Node.wrap_eq", "Prime.Node.bottom_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
