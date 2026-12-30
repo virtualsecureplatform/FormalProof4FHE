@@ -7941,6 +7941,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchReadSteps
 import FormalProof4FHE.HasteBoots.HayateSwitchReadBody
 import FormalProof4FHE.HasteBoots.HayateSwitchReadPacket
 import FormalProof4FHE.HasteBoots.HayateSwitchReadReceipt
+import FormalProof4FHE.HasteBoots.HayateSwitchReadForest
+import FormalProof4FHE.HasteBoots.HayateSwitchReadHonest
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
