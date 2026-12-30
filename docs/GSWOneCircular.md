@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Linear total size with an unrestricted first stage](#linear-total-size-with-an-unrestricted-first-stage)
+allows every fixed linear budget when
+only the second stage has an excess gate constraint.
+
 [Arbitrary shared gates on exterior masks and responses](#arbitrary-shared-gates-on-exterior-masks-and-responses)
 lifts a shared circuit on exterior inputs
 to the stored view with all responses retained.
@@ -22642,6 +22646,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Linear total size with an unrestricted first stage
+
+[ExteriorBudget.family](../FormalProof4FHE/LWE/GSWOneCircularExteriorBudgetSecurity.lean)
+allows any fixed multiple of the full key bit count as the total
+gate budget. The first circuit can use every response and all but
+`2(k+1)^(t+2)` mask rows. The second can use all inputs and all
+outputs from the first. Both stages may have arbitrary fanout.
+Only the second pays for the excess of gates plus one over the
+number of necessary input signals. See `expense k 1 t C` for
+the precise allowance, of order (k+1)ᵗ log(k+1) at fixed C.
+
+The theorem proves membership in `KeyLinear.Linear` and security
+of that subclass. A size bound alone does not supply the
+two-stage decomposition and its excess gate bound.
 
 ### Arbitrary shared gates on exterior masks and responses
 

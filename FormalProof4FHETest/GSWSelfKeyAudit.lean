@@ -3716,6 +3716,7 @@ import FormalProof4FHE.LWE.GSWOneCircularStateScanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWaveSectionComparison
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveFormulaSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorGateSignalsBound
+import FormalProof4FHE.LWE.GSWOneCircularExteriorBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28333,6 +28334,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.Occurs.pair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.primitive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.leaf
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.leaf_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.nonneg_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.Circuit.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.Observer.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.Observer.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorBudget.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

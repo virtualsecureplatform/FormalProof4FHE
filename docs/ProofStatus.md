@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Linear total size with an unrestricted first stage](GSWOneCircular.md#linear-total-size-with-an-unrestricted-first-stage)
+combines shared exterior processing and
+the full stored input in the native randomized circuit game.
+
 [Arbitrary shared gates on exterior masks and responses](GSWOneCircular.md#arbitrary-shared-gates-on-exterior-masks-and-responses)
 tracks the remaining mask positions
 through a read-once expansion of the final stage.
