@@ -110,11 +110,46 @@
 189 digest::core_api::wrapper::impl::finalize_xof<sha3::Shake256Core>(digest::core_api::wrapper::CoreWrapper<sha3::Shake256Core>) -> digest::core_api::xof_reader::XofReaderCoreWrapper<sha3::Shake256ReaderCore>
 190 core::iter::sources::repeat_with::repeat_with<u64,hayate_codes::reduction::impl::words::closure>(hayate_codes::reduction::impl::words::closure) -> core::iter::sources::repeat_with::RepeatWith<hayate_codes::reduction::impl::words::closure>
 200 hayate_codes::reduction::impl::indices::impl::call_mut(&mut hayate_codes::reduction::impl::indices::closure, (u64,)) -> usize
+201 core::slice::impl::is_empty<usize>(&[usize]) -> bool
+202 core::slice::impl::windows<usize>(&[usize], usize) -> core::slice::iter::Windows<usize>
+203 core::iter::traits::iterator::Iterator::any<core::slice::iter::Windows<usize>,hayate_codes::reduction::sparse::authenticate::closure>(&mut core::slice::iter::Windows<usize>, hayate_codes::reduction::sparse::authenticate::closure) -> bool
+204 core::num::impl::checked_mul(usize, usize) -> core::option::Option<usize>
+205 core::cmp::PartialEq::ne<core::option::Option<usize>,core::option::Option<usize>>(&core::option::Option<usize>, &core::option::Option<usize>) -> bool
+206 alloc::slice::impl::to_vec<usize>(&[usize]) -> alloc::vec::Vec<usize,alloc::alloc::Global>
+207 hayate_codes::reduction::sparse::leaves(&[usize], &[algebra::goldilocks::Goldilocks], usize) -> alloc::vec::Vec<pcs::utils::hash::Digest512,alloc::alloc::Global>
+208 alloc::vec::impl::deref<pcs::utils::hash::Digest512,alloc::alloc::Global>(&alloc::vec::Vec<pcs::utils::hash::Digest512,alloc::alloc::Global>) -> &[pcs::utils::hash::Digest512]
+209 core::slice::impl::iter<pcs::utils::hash::Digest512>(&[pcs::utils::hash::Digest512]) -> core::slice::iter::Iter<pcs::utils::hash::Digest512>
+210 alloc::vec::impl::with_capacity<[u8;134]>(usize) -> alloc::vec::Vec<[u8;134],alloc::alloc::Global>
+211 core::ops::range::impl::new<usize>(usize, usize) -> core::ops::range::RangeInclusive<usize>
+212 core::iter::traits::collect::impl::into_iter<core::ops::range::RangeInclusive<usize>>(core::ops::range::RangeInclusive<usize>) -> core::ops::range::RangeInclusive<usize>
+213 core::iter::range::impl::next<usize>(&mut core::ops::range::RangeInclusive<usize>) -> core::option::Option<usize>
+214 core::slice::iter::impl::next<pcs::utils::hash::Digest512>(&mut core::slice::iter::Iter<pcs::utils::hash::Digest512>) -> core::option::Option<&pcs::utils::hash::Digest512>
+215 alloc::vec::impl::clear<[u8;134],alloc::alloc::Global>(&mut alloc::vec::Vec<[u8;134],alloc::alloc::Global>) -> ()
+216 core::option::impl::is_none<&pcs::utils::hash::Digest512>(&core::option::Option<&pcs::utils::hash::Digest512>) -> bool
+217 alloc::vec::impl::len<usize,alloc::alloc::Global>(&alloc::vec::Vec<usize,alloc::alloc::Global>) -> usize
+218 alloc::vec::partial_eq::impl::eq<usize,usize,alloc::alloc::Global,1>(&alloc::vec::Vec<usize,alloc::alloc::Global>, &[usize;1]) -> bool
+219 alloc::vec::impl::index<usize,usize,alloc::alloc::Global>(&alloc::vec::Vec<usize,alloc::alloc::Global>, usize) -> &usize
+220 alloc::vec::impl::len<[u8;134],alloc::alloc::Global>(&alloc::vec::Vec<[u8;134],alloc::alloc::Global>) -> usize
+221 alloc::vec::impl::as_slice<pcs::utils::hash::Digest512,alloc::alloc::Global>(&alloc::vec::Vec<pcs::utils::hash::Digest512,alloc::alloc::Global>) -> &[pcs::utils::hash::Digest512]
+222 alloc::vec::impl::truncate<usize,alloc::alloc::Global>(&mut alloc::vec::Vec<usize,alloc::alloc::Global>, usize) -> ()
+223 core::slice::raw::from_ref<pcs::utils::hash::Digest512>(&pcs::utils::hash::Digest512) -> &[pcs::utils::hash::Digest512]
+224 alloc::vec::impl::deref<[u8;134],alloc::alloc::Global>(&alloc::vec::Vec<[u8;134],alloc::alloc::Global>) -> &[[u8;134]]
+225 core::cmp::impls::impl::eq<[pcs::utils::hash::Digest512],[pcs::utils::hash::Digest512]>(&&[pcs::utils::hash::Digest512], &&[pcs::utils::hash::Digest512]) -> bool
+226 hayate_codes::reduction::sparse::hash_groups<134>(&[[u8;134]]) -> alloc::vec::Vec<pcs::utils::hash::Digest512,alloc::alloc::Global>
+227 core::slice::impl::get<usize,usize>(&[usize], usize) -> core::option::Option<&usize>
+228 core::option::impl::eq<&usize>(&core::option::Option<&usize>, &core::option::Option<&usize>) -> bool
+229 alloc::vec::impl::index_mut<usize,usize,alloc::alloc::Global>(&mut alloc::vec::Vec<usize,alloc::alloc::Global>, usize) -> &mut usize
+230 core::array::impl::index_mut<u8,core::ops::range::Range<usize>,134>(&mut [u8;134], core::ops::range::Range<usize>) -> &mut [u8]
+231 core::num::impl::to_le_bytes(u32) -> [u8;4]
+232 core::slice::impl::copy_from_slice<u8>(&mut [u8], &[u8]) -> ()
+233 core::array::impl::index_mut<u8,core::ops::range::RangeFrom<usize>,134>(&mut [u8;134], core::ops::range::RangeFrom<usize>) -> &mut [u8]
+234 alloc::vec::impl::push<[u8;134],alloc::alloc::Global>(&mut alloc::vec::Vec<[u8;134],alloc::alloc::Global>, [u8;134]) -> ()
 236 hayate_codes::reduction::impl::values::impl::call_mut(&mut hayate_codes::reduction::impl::values::closure, (&[algebra::goldilocks::Goldilocks],)) -> algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>
 238 hayate_codes::reduction::linear::impl::new::impl::call_mut(&mut hayate_codes::reduction::linear::impl::new::closure, (&[algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>],)) -> algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>
 290 digest::core_api::xof_reader::impl::read<sha3::Shake256ReaderCore>(&mut digest::core_api::xof_reader::XofReaderCoreWrapper<sha3::Shake256ReaderCore>, &mut [u8]) -> ()
 291 core::num::impl::from_le_bytes([u8;8]) -> u64
 295 algebra::extension::binomial_extension::impl::from_base_fn<algebra::goldilocks::Goldilocks,hayate_codes::reduction::impl::draw::closure#1::closure,6>(hayate_codes::reduction::impl::draw::closure#1::closure) -> algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>
+301 hayate_codes::reduction::sparse::authenticate::impl::call_mut(&mut hayate_codes::reduction::sparse::authenticate::closure, (&[usize],)) -> bool
 337 algebra::extension::binomial_extension::impl::dot_base<algebra::goldilocks::Goldilocks,6>(&[algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>], &[algebra::goldilocks::Goldilocks]) -> algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>
 338 core::iter::traits::iterator::Iterator::zip<core::slice::iter::Iter<algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>>,core::slice::iter::ChunksExact<algebra::goldilocks::Goldilocks>>(core::slice::iter::Iter<algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>>, core::slice::iter::ChunksExact<algebra::goldilocks::Goldilocks>) -> core::iter::adapters::zip::Zip<core::slice::iter::Iter<algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>>,core::slice::iter::ChunksExact<algebra::goldilocks::Goldilocks>>
 339 core::iter::adapters::zip::impl::fold<core::slice::iter::Iter<algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>>,core::slice::iter::ChunksExact<algebra::goldilocks::Goldilocks>,algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>,hayate_codes::reduction::impl::values::closure::closure>(core::iter::adapters::zip::Zip<core::slice::iter::Iter<algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>>,core::slice::iter::ChunksExact<algebra::goldilocks::Goldilocks>>, algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>, hayate_codes::reduction::impl::values::closure::closure) -> algebra::extension::binomial_extension::BinomialExtensionField<algebra::goldilocks::Goldilocks,6>

@@ -56,6 +56,10 @@ HELPERS = {
         "oneColumn": 236,
         "extensionStep": 404,
     },
+    "Sparse": {
+        "outOfOrder": 301,
+        "sparse": 97,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -106,10 +110,18 @@ def check_signature(c, decl, accessor):
         require(path(ty) == PREFIX + layout and
                 [f["name"] for f in ty["kind"]["Struct"]] == fields.split(),
                 "review verifier field projections", n, layout)
+    for ident, layout, fields in (
+        (42, "pcs::utils::merkle_tree::MerkleMultiProof", ["aux_hashes"]),
+        (31, "core::ops::range::Range", ["start", "end"]),
+    ):
+        ty = c.types[ident]
+        require(path(ty) == layout and
+                [f["name"] for f in ty["kind"]["Struct"]] == fields,
+                "review sparse proof field projections", ident)
     require(path(c.types[89]) == "core::ops::range::RangeFrom" and
             [f["name"] for f in c.types[89]["kind"]["Struct"]] == ["start"],
             "check the range used to index the coefficient tail")
-    for i in (9, 18, 25, 30, 35, 36, 47, 119):
+    for i in (9, 18, 25, 30, 35, 36, 47, 58, 119, 134, 135):
         d = c.types[i]
         require(path(d) == "core::option::Option" and
                 [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
@@ -182,6 +194,16 @@ def check_constant(c, rust, ident, name, ty, params, filename, line):
 
 
 def check_sampling(c, rust):
+    require(c.mod["target_information"] == [{
+        "key": "x86_64-unknown-linux-gnu",
+        "value": {"target_pointer_size": 8, "is_little_endian": True},
+    }], "review verifier word size and byte order")
+    bits = c.mod["global_decls"][31]
+    ty = bits["item_meta"]["name"][2]["Impl"]["Ty"]["skip_binder"]
+    require(path(bits) == "core::num::impl::BITS" and
+            foreign.rust_type(c, ty) == "usize" and foreign.rust_type(c, bits["ty"]) == "u32",
+            "review usize::BITS")
+
     check_constant(c, rust, 0, "algebra::extension::binomial_extension::impl::D#1",
                    "usize", (GOLD, "6"), "algebra/src/extension/binomial_extension.rs",
                    "const D: usize = D;")
@@ -218,6 +240,7 @@ def check_callbacks(c, rust, defs):
     for caller, arg, callback in [
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
+        (203, 1, 301),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
@@ -344,7 +367,11 @@ def check_lean(folder):
         "Sampling.indices_eq", "Linked.pointDraw_eq", "Linked.coeffDraw_eq",
         "Linked.indexDraw_eq", "Linked.drawWrite_eq", "Linked.challengeWrite_eq",
         "Columns.one_base", "Columns.one_ext", "Columns.values_eq",
-        "Linked.observed_eq", "Linked.auth_eq", "Linked.openRead_eq")]
+        "Linked.observed_eq", "Linked.auth_eq", "Linked.openRead_eq",
+        "Merkle.parent_bytes", "Merkle.emit_parent", "Merkle.traverse",
+        "Merkle.levels", "Merkle.guards", "Merkle.total",
+        "Merkle.accepts_iff", "Merkle.verify_eq", "Merkle.backend_eq",
+        "Linked.schedule_shape")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
