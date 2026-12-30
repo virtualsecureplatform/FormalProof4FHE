@@ -3568,6 +3568,7 @@ import FormalProof4FHE.LWE.GSWOneCircularVariableLevelBounds
 import FormalProof4FHE.LWE.GSWOneCircularVariableLevelReader
 import FormalProof4FHE.LWE.GSWOneCircularLevelMomentBound
 import FormalProof4FHE.LWE.GSWOneCircularLevelAccuracySecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelRoundSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26652,6 +26653,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.near
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.clear_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.clear_low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.clear_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.image_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.wires
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.ample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

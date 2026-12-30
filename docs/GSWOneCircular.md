@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Removing the low phase condition by public rounding](#removing-the-low-phase-condition-by-public-rounding)
+reduces the phase requirement to a centered error
+bound without any congruence constraint.
+
 [Logarithmically many levels for each precision](#logarithmically-many-levels-for-each-precision)
 proves full stored security from a family of
 polynomial-accuracy phase corrections.
@@ -22098,6 +22102,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Removing the low phase condition by public rounding
+
+[LevelRound.family](../FormalProof4FHE/LWE/GSWOneCircularLevelRoundSecurity.lean)
+requires a polynomial program on one ordinary short
+LWE table. For each depth z = Query.depth c k it
+must produce all product phases at weight 2^(w−z)
+to centered error at most floor(2^(w−2z)/2), with
+inverse-polynomial joint success probability.
+
+For v = 2^floor(w/3), rounding each word down to a
+multiple of v costs zero Boolean gates and moves
+each phase by at most (d+1)v. This makes every
+projected phase vanish modulo v. Eventually the
+narrow noise bound plus this rounding loss fits in
+the remaining half of the error budget. The resulting
+program therefore satisfies LevelAccuracy.Programs.
+
+The projection acts on the output of the public
+program in the reduction. The stored fresh GSW
+distribution and its correctness theorem are unchanged.
+The unrounded phase program is still required.
 
 ### Logarithmically many levels for each precision
 
