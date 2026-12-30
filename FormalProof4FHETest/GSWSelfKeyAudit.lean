@@ -3539,6 +3539,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPublicRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPublicRefreshState
 import FormalProof4FHE.LWE.GSWOneCircularSmudgedRowDensity
 import FormalProof4FHE.LWE.GSWOneCircularSmudgedRowError
+import FormalProof4FHE.LWE.GSWOneCircularRefreshTraceCalls
+import FormalProof4FHE.LWE.GSWOneCircularRefreshTraceSampler
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26308,6 +26310,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.cardinal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.represent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.before
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.later
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.repeated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.instructions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.result
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.unseen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.exposed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

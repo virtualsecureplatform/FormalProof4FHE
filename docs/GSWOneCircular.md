@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Dependence between successive refresh calls](#dependence-between-successive-refresh-calls)
+tracks the visited inputs and verifies that each
+reserved random mask is still unused.
+
 [A randomized call with a fresh zero row](#a-randomized-call-with-a-fresh-zero-row)
 relates error in one randomized call to average
 error on a fresh uniform bit.
@@ -22022,6 +22026,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Dependence between successive refresh calls
+
+[RefreshTrace.loss](../FormalProof4FHE/LWE/GSWOneCircularRefreshTraceCalls.lean)
+bounds the failure indicator of the recoder by the
+sum of penalties on the actual refresh inputs. It
+does not assume that these inputs are independent.
+Earlier outputs determine the next prepared row.
+
+[RefreshTrace.Slots and unseen](../FormalProof4FHE/LWE/GSWOneCircularRefreshTraceSampler.lean)
+assign a distinct ordinary zero column to each
+round, separate from the live ciphertext. The
+refresh circuit can use all other columns. It
+ignores the reserved columns, which the recoder
+itself uses for randomization. The prepared input
+before a round is invariant under arbitrary changes
+to that round's reserved row and response offset.
+
+Theorem randomized adds a uniform exact mask row
+under the same secret to the unused sample and a
+uniform shift to the unused offset. For any fixed
+initial table and coins the mean penalty over these
+translations is at most eight times the fresh bit
+error with the same helpers. Theorem bound relates
+the sum of penalties to the public program applied
+to the ordinary input of BitScale.
 
 ### A randomized call with a fresh zero row
 

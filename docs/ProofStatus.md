@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Dependence between successive refresh calls](GSWOneCircular.md#dependence-between-successive-refresh-calls)
+bounds failure on the actual sequence of calls
+using one unused public column per round.
+
 [A randomized call with a fresh zero row](GSWOneCircular.md#a-randomized-call-with-a-fresh-zero-row)
 bounds the error of one randomized refresh input
 by the error of an ordinary bit experiment.
