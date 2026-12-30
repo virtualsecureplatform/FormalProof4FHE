@@ -8409,6 +8409,10 @@ import FormalProof4FHE.HasteBoots.HayateSwitchCoeffAssign
 import FormalProof4FHE.HasteBoots.HayateSwitchCoeffConst
 import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 import FormalProof4FHE.HasteBoots.HayateSwitchCoeffCast
+import FormalProof4FHE.HasteBoots.HayateSwitchBaseWrapper
+import FormalProof4FHE.HasteBoots.HayateSwitchBaseZip
+import FormalProof4FHE.HasteBoots.HayateSwitchBaseAll
+import FormalProof4FHE.HasteBoots.HayateSwitchBaseList
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainRoots
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainSquare
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainCheck

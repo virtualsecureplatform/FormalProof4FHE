@@ -1121,7 +1121,7 @@ def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
-        "MixedDot", "CheckedDot", "BaseSelect")]
+        "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1275,7 +1275,22 @@ def check_lean(folder):
         "Arithmetic.BaseDot.view", "Arithmetic.BaseDot.finish_run", "Arithmetic.BaseDot.view_run",
         "Arithmetic.BaseDot.Task.result_value", "Arithmetic.BaseDot.Task.vector_eq", "Arithmetic.BaseDot.Task.bound",
         "Arithmetic.BaseDot.Task.choose", "Arithmetic.BaseDot.Task.sextic", "Arithmetic.BaseDot.Task.short",
-        "Arithmetic.BaseDot.Task.packed", "Arithmetic.BaseDot.Task.select_run")]
+        "Arithmetic.BaseDot.Task.packed", "Arithmetic.BaseDot.Task.select_run", "Arithmetic.Coeff.visit_run",
+        "Arithmetic.Coeff.map_run", "Arithmetic.Coeff.scale_run", "Arithmetic.Coeff.scale_value",
+        "Arithmetic.Coeff.merge_value", "Arithmetic.Coeff.update_eq", "Arithmetic.Coeff.lane",
+        "Arithmetic.Coeff.six", "Arithmetic.Coeff.sum_run", "Arithmetic.Coeff.sum_value",
+        "Arithmetic.Coeff.write_sum", "Arithmetic.Coeff.write_scale", "Arithmetic.Coeff.write_sum_value",
+        "Arithmetic.Coeff.write_scale_value", "Arithmetic.Coeff.lift_value", "Arithmetic.Coeff.zero_run",
+        "Arithmetic.Coeff.one_run", "Arithmetic.Coeff.zero_value", "Arithmetic.Coeff.one_value",
+        "Arithmetic.Coeff.read_ok", "Arithmetic.Coeff.read_error", "Arithmetic.Coeff.view_eq",
+        "Arithmetic.Coeff.binary_eq", "Arithmetic.Coeff.scale_eq", "Arithmetic.Coeff.source_eq",
+        "Arithmetic.BaseDot.Task.decline", "Arithmetic.BaseDot.Task.dispatch", "Arithmetic.BaseDot.Task.check_run",
+        "Arithmetic.BaseDot.Task.begin_zip", "Arithmetic.BaseDot.Task.next_pair", "Arithmetic.BaseDot.Task.mult_pair",
+        "Arithmetic.BaseDot.Task.add_pair", "Arithmetic.BaseDot.Task.zip_step", "Arithmetic.BaseDot.Task.updated_value",
+        "Arithmetic.BaseDot.Task.exit_zip", "Arithmetic.BaseDot.Task.shortcut", "Arithmetic.BaseDot.Task.zip_all",
+        "Arithmetic.BaseDot.Task.wrapper_run", "Arithmetic.BaseDot.Task.extension_value", "Arithmetic.BaseDot.Task.raw_dot",
+        "Arithmetic.BaseDot.compute_eq", "Columns.step_eq", "Columns.accumulate_eq",
+        "Columns.zipped_width")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
