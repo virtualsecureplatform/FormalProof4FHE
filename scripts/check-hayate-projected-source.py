@@ -60,6 +60,14 @@ HELPERS = {
         "outOfOrder": 301,
         "sparse": 97,
     },
+    "Hash": {
+        "sliceAt": 400,
+        "hashGroups": 226,
+        "makeBuffer": 392,
+        "leafHash": 428,
+        "leafStep": 394,
+        "leaves": 207,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -121,7 +129,7 @@ def check_signature(c, decl, accessor):
     require(path(c.types[89]) == "core::ops::range::RangeFrom" and
             [f["name"] for f in c.types[89]["kind"]["Struct"]] == ["start"],
             "check the range used to index the coefficient tail")
-    for i in (9, 18, 25, 30, 35, 36, 47, 58, 119, 134, 135):
+    for i in (9, 18, 25, 30, 35, 36, 47, 58, 119, 134, 135, 169, 173, 178, 181):
         d = c.types[i]
         require(path(d) == "core::option::Option" and
                 [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
@@ -240,14 +248,20 @@ def check_callbacks(c, rust, defs):
     for caller, arg, callback in [
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
-        (203, 1, 301),
+        (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
         _, inner, mode = c.resolve(receiver)["Ref"]
-        require(defs[callback].definition.endswith("::call_mut") and mode == "Mut"
+        suffix = "::call_mut<134>" if callback == 400 else "::call_mut"
+        require(defs[callback].definition.endswith(suffix) and mode == "Mut"
                 and foreign.type_key(c, inner) == foreign.type_key(c, capture),
                 "review closure", caller, callback)
+    item = c.functions[320]["signature"]["inputs"][1]
+    ident = c.resolve(item)["FnDef"]["skip_binder"]["kind"]["Fun"]["Regular"]
+    decl = c.functions[ident]
+    require(ident == 321 and path(decl) == "alloc::vec::impl::as_slice", "review leaf slices")
+    defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
     item = c.functions[59]["signature"]["inputs"][1]
     ident = c.resolve(item)["FnDef"]["skip_binder"]["kind"]["Fun"]["Regular"]
     decl = c.functions[ident]
@@ -371,7 +385,11 @@ def check_lean(folder):
         "Merkle.parent_bytes", "Merkle.emit_parent", "Merkle.traverse",
         "Merkle.levels", "Merkle.guards", "Merkle.total",
         "Merkle.accepts_iff", "Merkle.verify_eq", "Merkle.backend_eq",
-        "Linked.schedule_shape")]
+        "Linked.schedule_shape", "Hashing.eight", "Hashing.full_loop",
+        "Hashing.groups_eq", "Hashing.one_eq", "Hashing.step_eq",
+        "Hashing.chunk_symbols", "Hashing.one_lane", "Hashing.filled",
+        "Hashing.chunk_path", "Hashing.leaves_eq", "Hashing.verify_eq",
+        "Linked.sparse_iff", "Linked.eight_width")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
