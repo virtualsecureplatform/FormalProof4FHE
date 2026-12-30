@@ -7860,6 +7860,9 @@ import FormalProof4FHE.HasteBoots.HayateSwitchChannels
 import FormalProof4FHE.HasteBoots.HayateSwitchChoice
 import FormalProof4FHE.HasteBoots.HayateSwitchAverage
 import FormalProof4FHE.HasteBoots.HayateSwitchPQ
+import FormalProof4FHE.HasteBoots.HayateSwitchNames
+import FormalProof4FHE.HasteBoots.HayateSwitchRecover
+import FormalProof4FHE.HasteBoots.HayateSwitchConditioned
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts

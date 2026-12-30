@@ -36,10 +36,10 @@ theorem price_budget :
 
 variable {Z : Type} [Fintype Z] [DecidableEq Z]
 
-theorem Attack.fixed (b : Attack Z) (route : (joint g a).Routing Z b.Leaf)
-    (ok : Dialogue.Protected 25 (joint g a)) :
-    b.probability (route.event 25) ≤ ENNReal.ofReal price := by
-  refine (route.quantum b.I b.adv b.ρ ok (by decide) b.total b.points).trans ?_
+theorem Attack.cost (b : Attack Z) :
+    ENNReal.ofReal (((25 : ℕ) : ℝ) / ((2^266 : ℕ) : ℝ)) *
+      ENNReal.ofReal ((1 + 2 * Real.sqrt ((b.q : ℝ) * b.Q)) ^ 2) ≤
+      ENNReal.ofReal price := by
   have limit : Real.sqrt ((b.q : ℝ) * b.Q) ≤ (2:ℝ)^64 := by
     rw [Real.sqrt_le_iff,sq]
     exact ⟨by positivity,mul_le_mul (by exact_mod_cast b.qt) (by exact_mod_cast b.pt)
@@ -51,6 +51,11 @@ theorem Attack.fixed (b : Attack Z) (route : (joint g a).Routing Z b.Leaf)
   gcongr
   norm_num
 
+
+theorem Attack.fixed (b : Attack Z) (route : (joint g a).Routing Z b.Leaf)
+    (ok : Dialogue.Protected 25 (joint g a)) :
+    b.probability (route.event 25) ≤ ENNReal.ofReal price := by
+  exact (route.quantum b.I b.adv b.ρ ok (by decide) b.total b.points).trans b.cost
 
 theorem linked_quantum (b : Setup → Attack Z)
     (route : ∀ a, (joint liveRoots a).Routing Z (b a).Leaf) :
