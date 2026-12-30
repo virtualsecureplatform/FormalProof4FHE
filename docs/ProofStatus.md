@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Growing the number of bits between subformulas](GSWOneCircular.md#growing-the-number-of-bits-between-subformulas)
+bounds the accumulated state cost through
+the square roots in the recursive estimate.
+
 [An observer that needs every bit in the key](GSWOneCircular.md#an-observer-that-needs-every-bit-in-the-key)
 exhibits an observer in the linear-size
 class that requires the complete encoded key.

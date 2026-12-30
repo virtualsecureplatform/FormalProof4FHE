@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Growing the number of bits between subformulas](#growing-the-number-of-bits-between-subformulas)
+permits a growing alphabet by charging
+the bit count at each cut.
+
 [An observer that needs every bit in the key](#an-observer-that-needs-every-bit-in-the-key)
 verifies full input dependence and a linear
 gate count for parity of the stored key.
@@ -22618,6 +22622,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Growing the number of bits between subformulas
+
+[FormulaState.polynomial](../FormalProof4FHE/LWE/GSWOneCircularFormulaStateBound.lean)
+charges the logarithm of the alphabet size in the exponent.
+When the two child evaluations are paired, the state size in
+bits doubles. Taking a square root restores the original state
+cost. The exponent is thus linear in the number of rounds.
+`negligible_scaled` covers up to C(k+1)³ state bits for any
+fixed C at the native dimension.
 
 ### An observer that needs every bit in the key
 

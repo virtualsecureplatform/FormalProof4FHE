@@ -3710,6 +3710,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWireFormulaReduction
 import FormalProof4FHE.LWE.GSWOneCircularExpansionLossBound
 import FormalProof4FHE.LWE.GSWOneCircularTightGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWholeParitySecurity
+import FormalProof4FHE.LWE.GSWOneCircularFormulaStateBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28273,6 +28274,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.lower
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WholeParity.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.square_le_pow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.log_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.negligible_scaled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
