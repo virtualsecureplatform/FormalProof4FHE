@@ -7767,6 +7767,7 @@ import FormalProof4FHE.HasteBoots.HayateOod
 import FormalProof4FHE.HasteBoots.HayateAffineFold
 import FormalProof4FHE.HasteBoots.HayateFoldTriples
 import FormalProof4FHE.HasteBoots.HayateFoldSurvival
+import FormalProof4FHE.HasteBoots.HayateFoldSampling
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
