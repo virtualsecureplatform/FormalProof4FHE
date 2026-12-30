@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An inverse polynomial chance of a valid short table](GSWOneCircular.md#an-inverse-polynomial-chance-of-a-valid-short-table)
+allows a polynomial fraction of valid
+short tables in an auxiliary comparison.
+
 [Selecting among exponentially many input tables](GSWOneCircular.md#selecting-among-exponentially-many-input-tables)
 preserves the two conditional bounds under
 adaptive choice from exponentially large lists.

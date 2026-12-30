@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An inverse polynomial chance of a valid short table](#an-inverse-polynomial-chance-of-a-valid-short-table)
+reduces security to two evaluations of the
+shuffled reader on a single shared sample.
+
 [Selecting among exponentially many input tables](#selecting-among-exponentially-many-input-tables)
 allows adaptive choice among nearly one
 bit of alternatives per triangular column.
@@ -21906,6 +21910,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An inverse polynomial chance of a valid short table
+
+[UniversalShuffle.family](../FormalProof4FHE/LWE/GSWOneCircularUniversalShuffleSecurity.lean)
+gives a sufficient condition for the full fresh
+comparison under OuterLWE.Secure FreeSet.index FreeSet.aux.
+Supply two laws P and Q on the short table which
+are indistinguishable for polynomial randomized tests.
+
+* Under P require negligible expected maskError
+  and at least inverse polynomial probability of a
+  valid table for some short binary secret and some
+  bounded error tape.
+* Under Q require negligible expected idealError.
+
+[UniversalShuffle.genuine_at and ideal_at](../FormalProof4FHE/LWE/GSWOneCircularUniversalShuffleFixed.lean)
+average the two SeedEnvelope bounds over the public
+short secret shuffle. The resulting bounds on the
+deviation from the genuine and ideal stored scores
+use only the masks and the joint table respectively.
+They keep the same second moment estimates and hold
+for every fixed input.
+
+Theorem finite compares the mean squared difference
+from the ideal stored score. Its expansion needs just
+the shuffled reader and the conjunction of two
+independent evaluations on a shared input. Invalid
+samples contribute a nonnegative quantity. The bound
+controls the squared stored gap times the probability
+of validity. A suitable indistinguishable pair with
+the stated properties is still needed.
 
 ### Selecting among exponentially many input tables
 

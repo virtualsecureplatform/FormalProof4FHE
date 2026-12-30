@@ -3469,6 +3469,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSeedEnvelopeNative
 import FormalProof4FHE.LWE.GSWOneCircularSeedEnvelopeSeed
 import FormalProof4FHE.LWE.GSWOneCircularSeedMenuBudget
 import FormalProof4FHE.LWE.GSWOneCircularSeedMenuSecurity
+import FormalProof4FHE.LWE.GSWOneCircularUniversalShuffleFixed
+import FormalProof4FHE.LWE.GSWOneCircularUniversalShuffleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25660,6 +25662,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMenu.price_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMenu.both
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMenu.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.ideal_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.genuine_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.ideal_positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.mask_positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.ideal_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.mask_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.cost_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.honest_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.ideal_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.second_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.tested
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniversalShuffle.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
