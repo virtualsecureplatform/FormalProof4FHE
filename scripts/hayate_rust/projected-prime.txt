@@ -49,12 +49,17 @@
 712 concrete_ntt::prime64::generic_solinas::impl::add(concrete_ntt::prime64::generic_solinas::Solinas, u64, u64) -> u64 sha256=f363e75f1273f4666348039bb3bcce22a38b12ac5d09ee6faa45524be1529d19
 713 concrete_ntt::prime64::generic_solinas::impl::sub(concrete_ntt::prime64::generic_solinas::Solinas, u64, u64) -> u64 sha256=f723285a99d2f43b448e1f6c4a6211eb06d8a446ecc7be59e2686918b4933589
 732 concrete_ntt::prime64::RECURSION_THRESHOLD() -> usize sha256=0ecf48cec5d4b131a6144230bb8b4b48bd06842d3b8c7d9cfa81937c4a12cd06
+741 unsafe core::ptr::const_ptr::impl::add<core::mem::maybe_uninit::MaybeUninit<usize>>(*const core::mem::maybe_uninit::MaybeUninit<usize>, usize) -> *const core::mem::maybe_uninit::MaybeUninit<usize>
+759 core::mem::manually_drop::impl::new<concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>) -> core::mem::manually_drop::ManuallyDrop<concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>
+760 unsafe pulp::x86::v3::impl::vectorize::imp<concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>) -> () sha256=dde9a37a8a0fa517a66ea67622c7e8894bdf4ec3050aa770c4bf205300148d7b
+761 unsafe pulp::x86::v3::impl::vectorize::imp_fastcall<concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>) -> () sha256=a67580b737f5cb4e330c42537ab547516cf6cc2d4083142c57d42c10eb1f954a
 762 core::num::impl::wrapping_sub(u64, u64) -> u64
 763 core::num::impl::wrapping_add(u64, u64) -> u64
 807 concrete_ntt::impl::widening_mul_u64x4(concrete_ntt::V3, pulp::u64x4, pulp::u64x4) -> (pulp::u64x4,pulp::u64x4) sha256=3e28a01eea34cd3c063d179d431d04ecaaa740d8b62735f215a28fc4ab82eeea
 808 pulp::x86::v3::impl::wrapping_add_u64x4(pulp::x86::v3::V3, pulp::u64x4, pulp::u64x4) -> pulp::u64x4 sha256=800e5a9ff1e7007ca162541bb58add1374cfbf9260d071015f107d4b11e6a665
 809 pulp::x86::v3::impl::wrapping_sub_u64x4(pulp::x86::v3::V3, pulp::u64x4, pulp::u64x4) -> pulp::u64x4 sha256=78a09ce930386cbc1e01ed3e4ff02f4e74e57ca60099361c00d976becd32c0dc
 818 concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::impl::call<concrete_ntt::prime64::generic_solinas::Solinas>(concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>) -> () sha256=ccdac7e4e4b542050df2a4595f7d87c2af871d35803ce8e0e6edb8f457072689
+819 unsafe core::mem::transmute_copy<[core::mem::maybe_uninit::MaybeUninit<usize>;8],concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(&[core::mem::maybe_uninit::MaybeUninit<usize>;8]) -> concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>
 835 pulp::x86::v3::impl::cmp_gt_u64x4(pulp::x86::v3::V3, pulp::u64x4, pulp::u64x4) -> pulp::m64x4 sha256=c936cc392dde312f3c03e0ece7b54519e6090d0a1e5777219c60f043b609a388
 836 pulp::x86::v3::impl::select_u64x4(pulp::x86::v3::V3, pulp::m64x4, pulp::u64x4, pulp::u64x4) -> pulp::u64x4 sha256=3c54c067b9501d0274e887faac3823e141e6c23f5e741b23d138e9e21f7bb859
 837 pulp::cast<pulp::u64x4,core::core_arch::x86::__m256i>(pulp::u64x4) -> core::core_arch::x86::__m256i
@@ -92,8 +97,12 @@
 888 pulp::cast<pulp::i64x4,core::core_arch::x86::__m256i>(pulp::i64x4) -> core::core_arch::x86::__m256i
 889 pulp::core_arch::x86::avx2::impl::_mm256_cmpgt_epi64(pulp::core_arch::x86::Avx2, core::core_arch::x86::__m256i, core::core_arch::x86::__m256i) -> core::core_arch::x86::__m256i
 890 pulp::cast<core::core_arch::x86::__m256i,pulp::m64x4>(core::core_arch::x86::__m256i) -> pulp::m64x4
+898 core::mem::manually_drop::impl::new<concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>) -> core::mem::manually_drop::ManuallyDrop<concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>
+899 unsafe pulp::x86::v3::impl::vectorize::imp<concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>) -> () sha256=9d8a40470e5adcde9ce316e8d8ca7e1730ab49b508e2595a4ea5249dd6efd238
+900 unsafe pulp::x86::v3::impl::vectorize::imp_fastcall<concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>, core::mem::maybe_uninit::MaybeUninit<usize>) -> () sha256=5c32d8137b66ec91696a642f66fee2eac9308a1bbd5b44a609a213ffe5ff8342
 901 pulp::core_arch::x86::avx2::impl::_mm256_andnot_si256(pulp::core_arch::x86::Avx2, core::core_arch::x86::__m256i, core::core_arch::x86::__m256i) -> core::core_arch::x86::__m256i
 925 concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::impl::call<concrete_ntt::prime64::generic_solinas::Solinas>(concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>) -> () sha256=e157473a8a3e79c5210d0fc03cd39c848923888936b4aa3fd85f0ac9a7f4c279
+926 unsafe core::mem::transmute_copy<[core::mem::maybe_uninit::MaybeUninit<usize>;8],concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>>(&[core::mem::maybe_uninit::MaybeUninit<usize>;8]) -> concrete_ntt::prime64::generic_solinas::fwd_breadth_first_avx2::Impl<concrete_ntt::prime64::generic_solinas::Solinas>
 939 pulp::as_arrays<u64,2>(&[u64]) -> (&[[u64;2]],&[u64])
 940 pulp::as_arrays_mut<[u64;4],2>(&mut [[u64;4]]) -> (&mut [[[u64;4];2]],&mut [[u64;4]])
 945 concrete_ntt::prime64::impl::permute2_u64x4(concrete_ntt::V3, [u64;2]) -> pulp::u64x4 sha256=251db3cd556c289314b3469979f17f1cb9a39d1a4c69045c1221d59a23d8dcb1
@@ -155,5 +164,7 @@
 # wideFour b8.6 bit view u64 -> i64
 # permute2 b6.1 bit view u64 -> i64
 # permute2 b12.1 bit view u64 -> i64
+# packDepth b4.1 Pad 64/8 at offset 0, payload 48/8, fields 48 0 48 48 16 32 40
+# packBreadth b4.1 Pad 64/8 at offset 0, payload 48/8, fields 48 0 48 48 16 32 40
 # fwdPlan b5.14 nonnegative shift 62i32
 # fwdPlan b8.6 nonnegative shift 63i32

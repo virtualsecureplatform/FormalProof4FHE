@@ -22,6 +22,36 @@ def projection(p):
 
 
 class PrimeViews(unittest.TestCase):
+    def test_fast_call_layout(self):
+        ty = {"Adt": {"id": {"Adt": 0}}}
+        variant = {"field_offsets": [0, 0], "uninhabited": False, "tagger": []}
+        info = {"size": 64, "align": 8, "uninhabited": False, "variant_layouts": [variant]}
+        entry = {"key": "x86_64-unknown-linux-gnu", "value": info}
+        decl = {"kind": {"Union": []}, "layout": [entry]}
+        c = SimpleNamespace(resolve=lambda t: t, mod={"type_decls": [decl]})
+        args = (c, ty, 64, 8, [0, 0])
+        self.assertEqual(prime.layout(*args), decl["kind"])
+        for obj, key, other in [
+                (info, "align", 4), (info, "size", 48), (info, "uninhabited", True),
+                (variant, "field_offsets", [0, 8]), (variant, "tagger", [1]),
+                (entry, "key", "i686-unknown-linux-gnu"), (decl, "layout", [entry, entry])]:
+            with self.subTest(key=key):
+                old, obj[key] = obj[key], other
+                with self.assertRaisesRegex(ValueError, "layout"):
+                    prime.layout(*args)
+                obj[key] = old
+
+    def test_only_active_pad_field_can_be_erased(self):
+        ty = {"Adt": {"id": {"Adt": 0}}}
+        c = SimpleNamespace(resolve=lambda t: t)
+        f = SimpleNamespace(key="packDepth", locals=[{"ty": ty}] * 6)
+        lhs = {"kind": {"Local": 4}, "ty": ty}
+        move = {"Move": {"kind": {"Local": 5}, "ty": ty}}
+        for active, fields in [(1, [move]), (0, []), (0, [move, move])]:
+            rhs = {"Aggregate": [{"Adt": [ty["Adt"], None, active]}, fields]}
+            with self.assertRaisesRegex(ValueError, "union initialization"):
+                prime.padded(c, f, lhs, rhs, "fixture", None)
+
     def test_register_bit_casts(self):
         def view(a, b, types):
             c = SimpleNamespace(resolve=lambda t: t)

@@ -36,6 +36,10 @@ GROUPS = {
     "PrimeBreadth": {
         "fourBreadth": 925, "fourBreadthEntry": 856
     },
+    "PrimeVectorize": {
+        "packDepth": 709, "packBreadth": 875, "fastDepth": 761, "fastBreadth": 900,
+        "directDepth": 760, "directBreadth": 899
+    },
     "PrimeFeature": {"v3Try": 614, "makeV3": 616},
     "PrimeEntry": {
         "fwdCount": 581, "fwdPlan": 546, "simdTry": 582, "fwdFour": 589, "fwdOne": 590,
@@ -63,10 +67,70 @@ def bit_view(c, lhs, op, operand):
     return pair
 
 
+VECTORIZE = {"packDepth", "packBreadth"}
+UNSAFE = set(range(646, 660)) | {741, 760, 761, 819, 899, 900, 926}
+
+
+def layout(c, ty, size, align, fields):
+    """Pin the layout used when reading the closure through MaybeUninit words."""
+    ident = c.resolve(ty)["Adt"]["id"]["Adt"]
+    decl = c.mod["type_decls"][ident]
+    layouts = decl["layout"]
+    require(len(layouts) == 1 and layouts[0]["key"] == "x86_64-unknown-linux-gnu",
+            "prime target layout", ident)
+    info = layouts[0]["value"]
+    variants = info["variant_layouts"]
+    require(info["size"] == size and info["align"] == align and not info["uninhabited"] and
+            len(variants) == 1 and variants[0]["field_offsets"] == fields and
+            not variants[0]["uninhabited"] and not variants[0]["tagger"],
+            "prime layout", ident)
+    return decl["kind"]
+
+
+def padded(c, f, lhs, rhs, where, notes):
+    """Represent the active Pad field as the same storage as ManuallyDrop.
+    Both start at offset zero. The two remaining words are never decoded.
+    """
+    def ty(i):
+        return f.locals[i]["ty"]
+
+    tag, payload = rhs["Aggregate"]
+    require(f.key in VECTORIZE and lhs["kind"] == {"Local": 4}
+            and c.resolve(lhs["ty"]) == c.resolve(ty(4))
+            and tag == {"Adt": [c.resolve(ty(4))["Adt"], None, 0]}
+            and len(payload) == 1 and payload[0]["Move"]["kind"] == {"Local": 5}
+            and c.resolve(payload[0]["Move"]["ty"]) == c.resolve(ty(5)),
+            "prime union initialization", where)
+    prefix = "concrete_ntt::prime64::generic_solinas::"
+    fields = layout(c, ty(2), 48, 8, [48, 0, 48, 48, 16, 32, 40])["Struct"]
+    require([(a["name"], rust_type(c, a["ty"])) for a in fields] == [
+        ("simd", "concrete_ntt::V3"), ("data", "&mut [u64]"), ("p", prefix + "Solinas"),
+        ("p_div", "()"), ("twid", "&[u64]"), ("recursion_depth", "usize"),
+        ("recursion_half", "usize")], "prime closure", f.key)
+    layout(c, fields[0]["ty"], 0, 1, [0])
+    layout(c, fields[2]["ty"], 0, 1, [])
+    union = layout(c, ty(4), 64, 8, [0, 0])["Union"]
+    word = "core::mem::maybe_uninit::MaybeUninit<usize>"
+    require([v["name"] for v in union] == ["t", "__u"] and
+            c.resolve(union[0]["ty"]) == c.resolve(ty(5)) and
+            rust_type(c, union[1]["ty"]) == "core::mem::maybe_uninit::MaybeUninit<[usize;8]>" and
+            rust_type(c, ty(5)) ==
+            "core::mem::manually_drop::ManuallyDrop<" + rust_type(c, ty(2)) + ">" and
+            rust_type(c, ty(7)) == "*const " + word and rust_type(c, ty(11)) == word,
+            "prime closure fields", f.key)
+    layout(c, ty(5), 48, 8, [0])
+    layout(c, union[1]["ty"], 64, 8, [0, 0])
+    layout(c, ty(11), 8, 8, [0, 0])
+    if notes is not None:
+        notes.append(f"# {where} Pad 64/8 at offset 0, payload 48/8, fields 48 0 48 48 16 32 40")
+    return {"Use": [payload[0], "Yes"]}
+
+
 def lower(c, f, notes=None):
     """Keep source and destination types checked even for erased bit views."""
     require(f.key in BODIES and f.full_name.startswith(("concrete_ntt::", "pulp::x86::v3::")),
             "unexpected transform helper", f.full_name)
+    pads = casts = 0
     out = deepcopy(f)
     for j in reachable(out):
         for k, stmt in enumerate(out.blocks[j]["statements"]):
@@ -75,11 +139,26 @@ def lower(c, f, notes=None):
                 continue
             lhs, rhs = assignment
             where = f"{f.key} b{j}.{k}"
+            if "Aggregate" in rhs and "Adt" in rhs["Aggregate"][0] and (
+                    rhs["Aggregate"][0]["Adt"][2] is not None):
+                assignment[1] = padded(c, f, lhs, rhs, where, notes)
+                pads += 1
+                continue
             if "UnaryOp" in rhs:
                 op, operand = rhs["UnaryOp"]
                 if "Cast" not in op:
                     continue
                 cast = op["Cast"]
+                if "RawPtr" in cast:
+                    src, dst = cast["RawPtr"]
+                    require(f.key in VECTORIZE and
+                            c.resolve(src) == c.resolve(operand["Move"]["ty"]) and
+                            c.resolve(dst) == c.resolve(lhs["ty"]) and
+                            rust_type(c, src) == "*const " + rust_type(c, f.locals[4]["ty"]) and
+                            rust_type(c, dst) == "*const core::mem::maybe_uninit::MaybeUninit<usize>",
+                            "vectorize pointer cast", where)
+                    casts += 1
+                    continue
                 if "Transmute" not in cast and "Int" not in cast.get("Scalar", [{}, {}])[1]:
                     continue
                 pair = bit_view(c, lhs, cast, operand)
@@ -97,6 +176,8 @@ def lower(c, f, notes=None):
                     shift["kind"]["Literal"]["Scalar"] = {"Unsigned": ["U32", n]}
                     if notes is not None:
                         notes.append(f"# {where} nonnegative shift {n}i32")
+    if f.key in VECTORIZE:
+        require(pads == casts == 1, "expected one Pad and pointer cast", f.key)
     return out
 
 

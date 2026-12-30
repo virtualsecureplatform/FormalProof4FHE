@@ -1,10 +1,10 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchPrimeBreadth
+public import FormalProof4FHE.HasteBoots.HayateSwitchPrimeVectorize
 
 @[expose] public section
 /-! The two AVX2 wrappers construct the concrete closure passed
-to pulp. Keep feature dispatch separate, and require the matching
-vectorize callback to return the caller's updated buffer. -/
+to pulp. Evaluate the matching vectorize implementation all the way
+through the inner return and back to the caller. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -35,8 +35,9 @@ def entryVM (recursive : Bool) (work : Effect) : VM :=
   ⟨globals,fun id xs m =>
     match id,xs with
     | 680,[v] => (refOp 680 [v]).map (·,m)
-    | 709,[_,closure] | 875,[_,closure] =>
-      if id = (if recursive then 709 else 875) then callAt p.locals.length work [closure] m
+    | 709,[receiver,closure] | 875,[receiver,closure] =>
+      if id = (if recursive then 709 else 875) then
+        callAt p.locals.length (Fast.vectorize recursive work .empty .empty) [receiver,closure] m
       else none
     | _,_ => none⟩
 
@@ -54,9 +55,10 @@ theorem vectorize (recursive : Bool) (work : Effect) (a b : V)
       refine congrArg (Cell.data (X := Data) 0) ?_ <;>
       funext i <;> rcases i with _|_|_|_|_|_|_|i <;> rfl
   have e : Code.invoke vm p 2 (Code.external p (s.args true) a) () =
-      Code.resume 8 4 ((work [m.slots 12] a).map (fun r => (r.1,m.write p.locals.length r.2))) :=
+      Code.resume 8 4 ((Fast.vectorize recursive work .empty .empty [.empty,m.slots 12] a).map
+        (fun r => (r.1,m.write p.locals.length r.2))) :=
     by cases recursive <;> rfl
-  rw [c,ok] at e
+  rw [c,Fast.vectorize_eq _ _ _ _ _ _ _ ok] at e
   refine invoke_eq ⟨2,?_⟩
   change Code.observe vm p (Code.invoke vm p 2 (Code.external p (s.args true) a) ()) = _
   rw [e]

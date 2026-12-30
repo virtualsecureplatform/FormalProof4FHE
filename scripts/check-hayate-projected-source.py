@@ -1189,9 +1189,8 @@ def check_prime(c, native, rust):
     notes = []
     for name, i in prime.BODIES.items():
         prime.lower(c, helper(c, name, i)[0], notes)
-    tokens = set(range(646, 660))
     defs, inventory = plan_inventory(c, rust, prime.BODIES,
-                                     "Scalar and AVX2 Goldilocks transforms.", tokens)
+                                     "Scalar and AVX2 Goldilocks transforms.", prime.UNSAFE)
     prime.check_constants(c, defs)
     prime.check_vectorize(c, defs, resolve_call)
     link_entry(native, 546, defs[prime.BODIES["fwdPlan"]], rust)
@@ -1544,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage", "PrimeEntry", "PrimeDepth", "PrimeForward")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1912,7 +1911,9 @@ def check_lean(folder):
         "Prime.Plan.compare", "Prime.Plan.solinas", "Prime.Plan.choose",
         "Prime.Plan.call", "Prime.Plan.run_eq", "Prime.loadWord_eq",
         "Prime.collect_eq", "Prime.root_valid", "Prime.forward_eq",
-        "Prime.feature_independent", "Native.feature_independent")]
+        "Prime.feature_independent", "Native.feature_independent", "Prime.Fast.store_eq",
+        "Prime.Fast.restore_eq", "Prime.Fast.ignores_tail", "Prime.Fast.fast_call",
+        "Prime.Fast.direct_call", "Prime.Fast.vectorize_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
