@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchOrbitWindow
 public import FormalProof4FHE.HasteBoots.HayateSwitchOrbitIndex
 
@@ -33,7 +34,7 @@ def closure (cap arg : V) : Option V := do
   let .word i := arg.field 0 | none
   atValue (cap.field 0) i
 
-def applyCalls (win : V → ℕ → Option V) : Calls Goldilocks Unit := fun id xs m =>
+def applyCalls (op : Words.FieldOps) (win : V → ℕ → Option V) : Calls Goldilocks Unit := fun id xs m =>
   if id = Machine.fnShared then
     match xs with
     | [cap,arg] => (closure cap arg).map (·,m)
@@ -45,16 +46,23 @@ def applyCalls (win : V → ℕ → Option V) : Calls Goldilocks Unit := fun id 
   | 257,[x] => some (x,m)
   | 258,[.ptr k] => moveNext m k
   | 446,[.flag b] => some (.word b.toNat,m)
-  | 447,[.custom x,.custom y] => some (.custom (x*y),m)
+  | 447,[.custom x,.custom y] => some (.custom (op.binary .times x y),m)
   | 415,[.ptr k,.custom y] => do
     let .custom x := m.slots k | none
-    return (.empty,m.write k (.custom (x+y)))
+    return (.empty,m.write k (.custom (op.write .plus x y)))
   | _,_ => none
 
 def usingWindow (win : V → ℕ → Option V) : Machine Goldilocks Unit :=
-  ⟨Code.sexticGlobal,applyCalls win⟩
+  ⟨Code.sexticGlobal,applyCalls Words.fieldModel win⟩
 
 abbrev vm := usingWindow window
+
+def sourceVM : Machine Goldilocks Unit :=
+  ⟨Code.sexticGlobal,applyCalls Words.fieldSource window⟩
+
+theorem sourceVM_eq : sourceVM = vm := by
+  rw [sourceVM,Words.fieldSource_eq]
+  rfl
 
 structure Work (p : Plan K) where
   enc : Encoder p

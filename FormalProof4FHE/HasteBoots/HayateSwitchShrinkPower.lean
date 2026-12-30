@@ -47,7 +47,7 @@ theorem read_power (h : i < q.heap.powers) :
       else .empty).field 0 = _
     rw [ite_eq_left h]
     rfl
-  change Code.Entry.has _ (Code.resume 56 29 (calls Arithmetic.Coeff.spec 153 [m.slots 57,.word q.k] m))
+  change Code.Entry.has _ (Code.resume 56 29 (calls Words.fieldModel Arithmetic.Coeff.spec 153 [m.slots 57,.word q.k] m))
   rw [key]
   change Code.Entry.has _ (Code.resume 56 29 ((power (q.x i) q.k).map (·,m)))
   rw [power_eq]

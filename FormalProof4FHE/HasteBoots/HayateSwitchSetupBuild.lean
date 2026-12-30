@@ -38,7 +38,7 @@ def fuel (role : Bool) :=
   (49*(indices role).length + 9*wordCount role) + (6+(7*((indices role).length-1)+4))
 
 def build (ys : SourceWords) : Option (Installed × SourceWords) := do
-  let (v,s) ← Code.eval (buildVM H) Code.buildSetup (6+fuel role) (args role) ys
+  let (v,s) ← Code.eval (sourceBuildVM H) Code.buildSetup (6+fuel role) (args role) ys
   pure (← readInstalled v,s)
 
 theorem body_total :
@@ -54,7 +54,7 @@ theorem body_total :
 theorem build_eq :
     build H role (inputWords a role) = some (expected H a role,[]) := by
   obtain ⟨v,s,done,ok,rfl⟩ := (body_total H a role).use (begin_build H (inputWords a role) role)
-  rw [build,Code.eval,Code.invoke_add,done]
+  rw [build,sourceBuildVM_eq,Code.eval,Code.invoke_add,done]
   change (show Option (Installed × SourceWords) from do pure (← readInstalled v,[])) = _
   rw [ok]
   rfl

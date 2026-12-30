@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchFieldArray
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeLane
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
@@ -48,30 +49,32 @@ def baseSlice (x : K) : V p :=
   .vector 6 fun i =>
     if h : i < 6 then .custom (.base (coordinate x ⟨i,h⟩)) else .empty
 
-def primitive (id : ℕ) (xs : List (V p)) : Option (V p) :=
+def primitive (op : Words.FieldOps) (id : ℕ) (xs : List (V p)) : Option (V p) :=
   match id,xs with
   | 66,[.custom (.scalar x)] => FieldArray.view (baseSlice x)
   | 368,[.custom (.code code),.custom (.index i)] => some (.custom (.base (code i)))
-  | 369,[.custom (.base x),.custom (.base y)] => some (.flag (decide (x = y)))
+  | 369,[.custom (.base x),.custom (.base y)] => some (.flag (op.equal x y))
   | _,_ => none
 
 def project (p : Plan K) (d : ℕ) (x : K) : Option Goldilocks := do
-  let .custom (.base v) ← Code.evaluate (Code.plain (primitive (p := p))) Code.laneCoordinate 3
+  let .custom (.base v) ← Code.evaluate (Code.plain (primitive (p := p) Words.fieldSource)) Code.laneCoordinate 3
     [.pair (.word d) .empty,.pair (.custom (.scalar x)) .empty] | none
   return v
 
 def equal (code : Word p) (d : ℕ) (x : p.Col × K) : Option Bool := do
-  let .flag b ← Code.evaluate (Code.plain primitive) Code.laneEqual 5
+  let .flag b ← Code.evaluate (Code.plain (primitive Words.fieldSource)) Code.laneEqual 5
     [.pair (.custom (.code code)) (.word d),
       .pair (.pair (.custom (.index x.1)) (.custom (.scalar x.2))) .empty] | none
   return b
 
 theorem project_eq (p : Plan K) (d : Fin 6) (x : K) :
     project p d x = some (coordinate x d) := by
+  rw [project,Words.fieldSource_eq]
   fin_cases d <;> rfl
 
 theorem equal_eq (code : Word p) (d : Fin 6) (x : p.Col × K) :
     equal code d x = some (decide (code x.1 = coordinate x.2 d)) := by
+  rw [equal,Words.fieldSource_eq]
   fin_cases d <;> rfl
 
 theorem coords_eq (p : Plan K) (d : Fin 6) (xs : List K) :

@@ -1469,7 +1469,11 @@ def check_lean(folder):
         "Serialize.value", "Serialize.value_eq", "Serialize.lift_eq",
         "Serialize.coeffs", "Serialize.extension", "Serialize.word_eq",
         "Serialize.opening_eq", "Hashing.message_eq", "Model.observe_normalized",
-        "Weight.chunks_lift", "Weight.serial_lift", "Arithmetic.Coeff.assigned_eq")]
+        "Weight.chunks_lift", "Weight.serial_lift", "Arithmetic.Coeff.assigned_eq",
+        "Words.Op.field_eq", "Words.binary_field", "Words.write_field",
+        "Words.value_field", "Words.equal_field", "Words.lift_eq",
+        "Words.fieldSource_eq", "Binary.sourceVM_eq", "Material.sourcePackVM_eq",
+        "Material.sourceBuildVM_eq", "Orbit.sourceVM_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",

@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupNext
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeLive
 
@@ -28,7 +29,7 @@ open WhirMultiProof (Raw raw baseValue array)
 open NativeIndexInputView (readU64)
 open Parameters (limb)
 
-def packCall : Calls Data Unit := fun id xs m =>
+def packCall (native : Words.FieldOps) : Calls Data Unit := fun id xs m =>
   match id,xs with
   | 111,[.custom (.fields ys)] => some (.custom (.fields ys),m)
   | 112,[.ptr p] =>
@@ -37,7 +38,7 @@ def packCall : Calls Data Unit := fun id xs m =>
     | .custom (.fields (x::ys)) => some (.present (.custom (.base x)),
         m.write p (.custom (.fields ys)))
     | _ => none
-  | 68,[.custom (.base x)] => some (.word x.val,m)
+  | 68,[.custom (.base x)] => some (.word (native.value x),m)
   | 66,[.word n] => some (.custom (.bytes (littleEndian 8 n)),m)
   | 113,[.ptr p,.custom (.bytes ys)] =>
     match m.slots p with
@@ -45,7 +46,13 @@ def packCall : Calls Data Unit := fun id xs m =>
     | _ => none
   | _,_ => none
 
-def packVM : Machine Data Unit := ⟨globals,packCall⟩
+def packVM : Machine Data Unit := ⟨globals,packCall Words.fieldModel⟩
+
+def sourcePackVM : Machine Data Unit := ⟨globals,packCall Words.fieldSource⟩
+
+theorem sourcePackVM_eq : sourcePackVM = packVM := by
+  rw [sourcePackVM,Words.fieldSource_eq]
+  rfl
 
 def packing (buf : Bytes) (xs : List Goldilocks) : Live Data :=
   [(2,Code.borrow Code.setupPack),(5,.custom (.fields xs)),(Code.setupPack.locals.length,.custom (.bytes buf))]
@@ -65,7 +72,7 @@ theorem pack_loop (buf : Bytes) (xs : List Goldilocks) :
     exact (ih (buf ++ limb x)).advance 6 ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 def pack (buf : Bytes) (xs : List Goldilocks) : Option Bytes := do
-  let (_,.custom (.bytes ys),_) ← Code.mutate packVM Code.setupPack (2+(6*xs.length+2))
+  let (_,.custom (.bytes ys),_) ← Code.mutate sourcePackVM Code.setupPack (2+(6*xs.length+2))
     [.custom (.fields xs),Code.borrow Code.setupPack] (.custom (.bytes buf)) () | none
   pure ys
 
@@ -75,7 +82,7 @@ theorem pack_eq (buf : Bytes) (xs : List Goldilocks) :
       [.custom (.fields xs),Code.borrow Code.setupPack] (.custom (.bytes buf)) () =
       some (.absent,.custom (.bytes (buf ++ xs.flatMap limb)),()) :=
     (pack_loop buf xs).advance 2 ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
-  rw [pack,run]
+  rw [pack,sourcePackVM_eq,run]
   rfl
 
 end Material

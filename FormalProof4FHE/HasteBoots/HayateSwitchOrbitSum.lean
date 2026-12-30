@@ -53,7 +53,7 @@ def count (v : V) : ℕ :=
   | _ => 0
 
 def applyRow (v : V) (i : ℕ) (f : V) :=
-  Code.evaluate vm Code.applyRow (8+7*count v+4) [v,.word i,.pair f .empty]
+  Code.evaluate sourceVM Code.applyRow (8+7*count v+4) [v,.word i,.pair f .empty]
 
 theorem apply_eq (ok : Fits q.enc) :
     applyRow (view q.enc) q.i (vec q.f) = some (.custom (q.prefix q.enc.width)) := by
@@ -61,6 +61,7 @@ theorem apply_eq (ok : Fits q.enc) :
   have done := (exhausted q (q.prefix q.enc.width)).after path le_rfl
   obtain ⟨x,h,run,hx⟩ := done.use (o := .atBlock 0 (Code.args q.args ()))
     ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
+  rw [applyRow,sourceVM_eq]
   change Code.evaluate vm Code.applyRow (8+7*q.enc.width+4) q.args = _
   unfold Code.evaluate Code.eval Code.invoke
   rw [run,hx]

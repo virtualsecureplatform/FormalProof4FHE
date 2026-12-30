@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchShrinkView
 
@@ -85,7 +86,7 @@ theorem power_eq (x : Goldilocks) (k : ℕ) :
   rw [power,Binary.power_eq]
   rfl
 
-def calls (op : Arithmetic.Coeff.Ops) : Calls Data Heap := fun id xs m =>
+def calls (native : Words.FieldOps) (op : Arithmetic.Coeff.Ops) : Calls Data Heap := fun id xs m =>
   match id,xs with
   | 24,[.custom (.values d z)] => (equality d z).map (·,m)
   | 148,[cow] => some (cow.field 0,m)
@@ -102,8 +103,8 @@ def calls (op : Arithmetic.Coeff.Ops) : Calls Data Heap := fun id xs m =>
   | 22,[.word k] => if k = 0 then none else some (.word k.log2,m)
   | 153,[.custom (.base x),.word k] => (power x k).map (·,m)
   | 74,[] => some (ext op.one,m)
-  | 155,[] => some (base 1,m)
-  | 157,[.custom (.base x),.custom (.base y)] => some (base (x-y),m)
+  | 155,[] => some (base native.one,m)
+  | 157,[.custom (.base x),.custom (.base y)] => some (base (native.binary .minus x y),m)
   | 159,[.custom (.ext x),.custom (.base y)] => some (ext (op.scale x y),m)
   | 136,[.custom (.ext x),.custom (.ext y)] => some (ext (op.add x y),m)
   | 111,[.subptr k [3,i,1],.custom (.ext x)] =>
@@ -114,7 +115,7 @@ def calls (op : Arithmetic.Coeff.Ops) : Calls Data Heap := fun id xs m =>
     else none
   | 161,[.ptr k,.custom (.base x)] => do
     let .custom (.base y) := m.slots k | none
-    some (.empty,m.write k (base (y*x)))
+    some (.empty,m.write k (base (native.write .times y x)))
   | 154,[.subptr k [2,i,1],range] => drain m k i range
   | 156,[.iter n f 0,.iter k g 0] =>
     some (.iter (min n k) (fun i => .pair (f i) (g i)) 0,m)
@@ -123,13 +124,13 @@ def calls (op : Arithmetic.Coeff.Ops) : Calls Data Heap := fun id xs m =>
   | _,_ => none
 
 def vm : Machine Data Heap :=
-  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.spec⟩
+  ⟨Code.sexticGlobal,calls Words.fieldModel Arithmetic.Coeff.spec⟩
 
 def sourceVM : Machine Data Heap :=
-  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.source⟩
+  ⟨Code.sexticGlobal,calls Words.fieldSource Arithmetic.Coeff.source⟩
 
 theorem sourceVM_eq : sourceVM = vm := by
-  rw [sourceVM,Arithmetic.Coeff.source_eq]
+  rw [sourceVM,Words.fieldSource_eq,Arithmetic.Coeff.source_eq]
   rfl
 
 abbrev Path := Code.Path vm Code.fold

@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchShakeScalar
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupPlan
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupPack
@@ -116,7 +117,7 @@ def pushStage (p : ℕ) (v : V) (m : State) : Step := do
   let s ← readStage v
   pure (.absent,m.write p (stages (ss ++ [s])))
 
-def buildCall : Calls Data SourceWords := fun id args m =>
+def buildCall (native : Words.FieldOps) : Calls Data SourceWords := fun id args m =>
   match id,args with
   | 0,[.flag role] => (profile role).map fun gs => (sched gs,m)
   | 54,[] => Shake.start.map fun b => (hashState b,m)
@@ -136,7 +137,7 @@ def buildCall : Calls Data SourceWords := fun id args m =>
     let .custom (.hash buf) := m.slots p | none
     let (d,next,_) ← Shake.finish H buf
     some (.custom (.digest d),m.write p (hashState next))
-  | 68,[.custom (.base u)] => some (.word u.val,m)
+  | 68,[.custom (.base u)] => some (.word (native.value u),m)
   | 71,[.custom (.fields xs),.word 2048] => some (batches (Blocks.chunks 2047 xs),m)
   | 73,[.ptr p] => advanceBatches p m
   | 74,[.ptr p,v] => pushStage p v m
@@ -145,7 +146,13 @@ def buildCall : Calls Data SourceWords := fun id args m =>
   | 77,[.custom (.fields xs),.ptr p] => accumulate xs p m
   | _,_ => none
 
-def buildVM : Machine Data SourceWords := ⟨globals,buildCall H⟩
+def buildVM : Machine Data SourceWords := ⟨globals,buildCall H Words.fieldModel⟩
+
+def sourceBuildVM : Machine Data SourceWords := ⟨globals,buildCall H Words.fieldSource⟩
+
+theorem sourceBuildVM_eq : sourceBuildVM H = buildVM H := by
+  rw [sourceBuildVM,Words.fieldSource_eq]
+  rfl
 
 end Material
 

@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodePower
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodePath
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameLinear
@@ -28,15 +29,20 @@ variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 
 abbrev Entry := Code.Entry Goldilocks Unit
 
-def calls : Calls Goldilocks Unit := fun id xs m =>
+def calls (op : Words.FieldOps) : Calls Goldilocks Unit := fun id xs m =>
   match id,xs with
-  | 155,[] => some (.custom 1,m)
+  | 155,[] => some (.custom op.one,m)
   | 161,[.ptr p,.custom x] => do
     let .custom y := m.slots p | none
-    some (.empty,m.write p (.custom (y*x)))
+    some (.empty,m.write p (.custom (op.write .times y x)))
   | _,_ => none
 
-def vm : Machine Goldilocks Unit := ⟨Code.sexticGlobal,calls⟩
+def engine (op : Words.FieldOps) : Machine Goldilocks Unit := ⟨Code.sexticGlobal,calls op⟩
+def vm := engine Words.fieldModel
+def sourceVM := engine Words.fieldSource
+
+theorem sourceVM_eq : sourceVM = vm := congrArg engine Words.fieldSource_eq
+
 abbrev Path := Code.Path vm Code.power
 
 def state (x : Goldilocks) (n : ℕ) (acc : Goldilocks) (pc : ℕ := 2) : Entry :=
@@ -101,7 +107,7 @@ theorem loop (k : ℕ) (h : n < 2^k) :
       exact (ih x acc 0 (by positivity)).weaken (m := 6*(k+1)+2) (by omega)
 
 def power (x : Goldilocks) (n : ℕ) :=
-  Code.evaluate vm Code.power (1+(6*(n.log2+1)+2)) [.custom x,.word n]
+  Code.evaluate sourceVM Code.power (1+(6*(n.log2+1)+2)) [.custom x,.word n]
 
 theorem power_eq : power x n = some (.custom (x^n)) := by
   let e : Entry := ⟨0,[(1,.custom x),(2,.word n)],()⟩
@@ -110,7 +116,7 @@ theorem power_eq : power x n = some (.custom (x^n)) := by
   obtain ⟨v,u,run,hv⟩ := done.use (o := .atBlock 0 (Code.args [.custom x,.word n] ()))
     ⟨rfl,rfl,rfl,rfl,trivial⟩
   unfold power Code.evaluate Code.eval Code.invoke
-  rw [run,hv,one_mul]
+  rw [sourceVM_eq,run,hv,one_mul]
   rfl
 
 end Binary

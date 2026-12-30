@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupWord
 
 @[expose] public section
@@ -53,7 +54,7 @@ def nextVM : Machine Data SourceWords :=
         | x::xs => some (.present (bytes x),{m with state := xs})
       else none
     | 91,[.data 1 f] => some (f 0,m)
-    | 92,[.word x] => some (base (x : Goldilocks),m)
+    | 92,[.word x] => some (base (Words.make x : Goldilocks),m)
     | _,_ => (wordCall id args).map (·,m)⟩
 
 def next (xs : SourceWords) :=

@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchFieldArray
 public import FormalProof4FHE.HasteBoots.HayateSwitchDrawWord
 
@@ -40,7 +41,7 @@ def limbVM : Machine Data (List ℕ) :=
       | [] => some (.absent,m)
       | x::ys => some (.present (.word x),{m with state := ys})
     | 423,[.data 1 get] => some (get 0,m)
-    | 424,[.word x] => some (.custom (.base x),m)
+    | 424,[.word x] => some (.custom (.base (Words.make x)),m)
     | _,_ => none⟩
 
 def limb (cap : Val) (j : ℕ) (xs : List ℕ) : Option (Goldilocks × List ℕ) := do
