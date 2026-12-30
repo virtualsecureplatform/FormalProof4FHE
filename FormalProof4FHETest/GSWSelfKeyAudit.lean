@@ -3564,6 +3564,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPolynomialStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBinaryProbeApproximation
 import FormalProof4FHE.LWE.GSWOneCircularParityFormulaApproximation
 import FormalProof4FHE.LWE.GSWOneCircularParityStoredSecurity
+import FormalProof4FHE.LWE.GSWOneCircularVariableLevelBounds
+import FormalProof4FHE.LWE.GSWOneCircularVariableLevelReader
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26614,6 +26616,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityStored.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityStored.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityStored.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.scales
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.fair_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.honest_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.jointly_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

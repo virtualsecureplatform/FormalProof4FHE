@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Separating mask precision from the product level](#separating-mask-precision-from-the-product-level)
+keeps the recycled mask digits fixed while choosing
+the coefficient of the quadratic correction.
+
 [Reusable fresh GSW security for randomized parity formulas](#reusable-fresh-gsw-security-for-randomized-parity-formulas)
 establishes the full stored comparison when
 the observer can use unbounded parity gates.
@@ -22086,6 +22090,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Separating mask precision from the product level
+
+[VariableLevel.separate](../FormalProof4FHE/LWE/GSWOneCircularVariableLevelBounds.lean)
+distinguishes the error seen modulo the recycled
+mask modulus from the full error seen by the
+product compiler. Write w for the auxiliary
+width and t = floor(w/3). Recycling always
+uses modulus 2^t. Choose any 0 ≤ z ≤ t and
+use product weight 2^(w−z). The sufficient
+bounds on each error are
+
+    |centered error| ≤ 2^(w−2z)
+    |centered error modulo 2^t| ≤ narrowPrecision J.
+
+The first bound controls lifting the high levels
+into the stored key. The second controls the
+binary subset sums used for mask expansion.
+[VariableLevel.honest_average](../FormalProof4FHE/LWE/GSWOneCircularVariableLevelReader.lean)
+tracks both through random secret complements.
+The expected absolute difference from the
+honest score is at most IntervalTriangle.cost
+plus IntervalBits.loss at z. Under a uniform
+table the comparison with the ideal score
+still costs at most IntervalTriangle.cost.
+The circuit bounds for one copy and for the
+conjunction of two copies are independent of z.
+
+This lemma makes no assumption about the stored
+test's depth. Supplying a table meeting the two
+error bounds is a separate requirement.
 
 ### Reusable fresh GSW security for randomized parity formulas
 

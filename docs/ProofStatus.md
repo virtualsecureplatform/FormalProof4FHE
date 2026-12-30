@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Separating mask precision from the product level](GSWOneCircular.md#separating-mask-precision-from-the-product-level)
+proves a uniform circuit bound and a separate
+error budget for the high product digits.
+
 [Reusable fresh GSW security for randomized parity formulas](GSWOneCircular.md#reusable-fresh-gsw-security-for-randomized-parity-formulas)
 adds parity to the bounded-depth stored observer
 class at both existing noise distributions.
