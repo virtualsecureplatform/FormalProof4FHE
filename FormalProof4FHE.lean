@@ -7805,6 +7805,9 @@ import FormalProof4FHE.HasteBoots.HayateDesignIncidence
 import FormalProof4FHE.HasteBoots.HayateDesignOrbit
 import FormalProof4FHE.HasteBoots.HayateDesignSetup
 import FormalProof4FHE.HasteBoots.HayateDesignConcrete
+import FormalProof4FHE.HasteBoots.HayateSwitchRows
+import FormalProof4FHE.HasteBoots.HayateSwitchExtension
+import FormalProof4FHE.HasteBoots.HayateSwitchClean
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
