@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One phase prediction at a short uniform mask](#one-phase-prediction-at-a-short-uniform-mask)
+uses a single phase prediction on the helpers
+and a short mask with zero response.
+
 [A correlation condition with doubly logarithmic query modulus](#a-correlation-condition-with-doubly-logarithmic-query-modulus)
 uses two short queries with one common mask and
 an explicit first harmonic correlation condition.
@@ -22334,6 +22338,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One phase prediction at a short uniform mask
+
+[QuerySingle.family](../FormalProof4FHE/LWE/GSWOneCircularQuerySingleSecurity.lean)
+retains the binary LWE hypothesis. Keep the notation of
+QueryTransfer and choose a single uniformly random
+mask A modulo v. Evaluate the circuit once with the
+query (A,0) in the high digits. Let g denote the
+centered phase of this output and set
+
+    T = Re(b exp(−2πi⟨s,A⟩/v)),   |b| ≤ 1,
+    a = h / (8(k+1)).
+
+A sufficient condition is an improvement in mean
+squared error over the constant zero prediction
+
+    p² ≤ Q(k) E[(a T)² − (g − a T)²].
+
+The circuit for QueryTransfer outputs zero unless
+its response is zero. Theorem pair averages over
+both responses. The half-modulus tie is covered by
+sign_pair, without assuming centered lifting commutes
+with negation. The loss in Q is bounded by 128(k+1).
+The polynomial circuit achieving this improvement
+remains an additional requirement.
 
 ### A correlation condition with doubly logarithmic query modulus
 

@@ -3634,6 +3634,7 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQueryCharacterBound
 import FormalProof4FHE.LWE.GSWOneCircularQueryKernelComparison
 import FormalProof4FHE.LWE.GSWOneCircularQueryTransferSecurity
+import FormalProof4FHE.LWE.GSWOneCircularQuerySingleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27496,6 +27497,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.sign_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.lift_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.digit_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.filter_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -27,6 +27,9 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One phase prediction at a short uniform mask](GSWOneCircular.md#one-phase-prediction-at-a-short-uniform-mask)
+uses one prediction with the public response set to zero.
+
 [A correlation condition with doubly logarithmic query modulus](GSWOneCircular.md#a-correlation-condition-with-doubly-logarithmic-query-modulus)
 requires a weighted correlation on two queries
 at modulus of order log log k.
