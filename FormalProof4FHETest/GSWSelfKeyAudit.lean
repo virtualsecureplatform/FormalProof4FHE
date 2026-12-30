@@ -3701,6 +3701,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskFormulaCuts
 import FormalProof4FHE.LWE.GSWOneCircularFormulaTestSemantics
 import FormalProof4FHE.LWE.GSWOneCircularFormulaProbeReduction
 import FormalProof4FHE.LWE.GSWOneCircularFormulaShrinkBound
+import FormalProof4FHE.LWE.GSWOneCircularFormulaEstimateBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28171,6 +28172,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.unused
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.shrink
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaShrink.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.Sparse.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.round
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.shrink_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.polynomial
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

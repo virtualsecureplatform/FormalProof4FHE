@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full transcript comparison for repeated-read formulas](#full-transcript-comparison-for-repeated-read-formulas)
+iterates the shrinking estimate to cover
+any fixed polynomial number of mask occurrences.
+
 [Shrinking on a common set of mask probes](#shrinking-on-a-common-set-of-mask-probes)
 reduces a formula to smaller tests without
 increasing the number of reads of any mask bit.
@@ -22582,6 +22586,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full transcript comparison for repeated-read formulas
+
+[FormulaEstimate.polynomial](../FormalProof4FHE/LWE/GSWOneCircularFormulaEstimateBound.lean)
+assumes at most xᵉ mask occurrences and at least xd rows
+with at most r reads on every column and level. The selected
+rows may vary. The number of rounds depends only on r and e.
+At each round the formula gets smaller, the alphabet is squared,
+and the cost outside the square root is polynomial in x and the
+transcript dimensions. The resulting rate is independent of
+the secret-dependent response offset.
 
 ### Shrinking on a common set of mask probes
 

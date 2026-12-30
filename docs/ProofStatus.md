@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Full transcript comparison for repeated-read formulas](GSWOneCircular.md#full-transcript-comparison-for-repeated-read-formulas)
+controls the number of cuts and the
+alphabet growth at each step.
+
 [Shrinking on a common set of mask probes](GSWOneCircular.md#shrinking-on-a-common-set-of-mask-probes)
 charges only active cuts and propagates
 per-bit read bounds to the smaller tests.
