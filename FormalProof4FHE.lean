@@ -7985,6 +7985,11 @@ import FormalProof4FHE.HasteBoots.HayateSwitchBincode
 import FormalProof4FHE.HasteBoots.HayateSwitchSlices
 import FormalProof4FHE.HasteBoots.HayateSwitchPreflight
 import FormalProof4FHE.HasteBoots.HayateSwitchProjection
+import FormalProof4FHE.HasteBoots.HayateSwitchVecSteps
+import FormalProof4FHE.HasteBoots.HayateSwitchVecLoop
+import FormalProof4FHE.HasteBoots.HayateSwitchVecRefine
+import FormalProof4FHE.HasteBoots.HayateSwitchVecEntry
+import FormalProof4FHE.HasteBoots.HayateSwitchVecVerifier
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
