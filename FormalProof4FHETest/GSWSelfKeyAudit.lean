@@ -3575,6 +3575,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelAmplitudeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelResampleCircuit
 import FormalProof4FHE.LWE.GSWOneCircularLevelResampleDistance
 import FormalProof4FHE.LWE.GSWOneCircularLevelFreshSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelBitDistribution
+import FormalProof4FHE.LWE.GSWOneCircularLevelBitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26727,6 +26729,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.prepare_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.fresh_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.phase_restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.phase_signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.orient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.signal_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

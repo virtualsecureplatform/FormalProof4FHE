@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two average moments for one encrypted random bit](#two-average-moments-for-one-encrypted-random-bit)
+reduces the full comparison to a weak signed
+phase response to an independent encrypted bit.
+
 [Fresh interval samples suffice for the signed signal](#fresh-interval-samples-suffice-for-the-signed-signal)
 uses a weak public parity row on a fresh
 interval-noise batch with exact conditional mean.
@@ -22122,6 +22126,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two average moments for one encrypted random bit
+
+[LevelBit.family](../FormalProof4FHE/LWE/GSWOneCircularLevelBitSecurity.lean)
+uses an experiment on the short modulus p = 2^w
+with a uniform binary secret, an independent uniform
+bit b and n fresh masks. The errors are uniform on
+[−R,R] with R = WideCenter.radius k. At positions
+in a fixed set U the plaintext is b at weight p/2.
+Every other row encrypts zero under the same secret.
+One selected position is allowed. The public program
+returns one row under that secret. Let f be an integer
+lift of its phase of magnitude at most p.
+
+At each z = Query.depth c k put h = 2^(w−6z).
+The required average moments are
+
+    E[(2b−1) f] ≥ h/4
+    E[f²] ≤ 4 h².
+
+The expectations include the secret, bit, input batch
+and program coins. The upper bound on the signed mean
+follows from the second moment.
+
+[LevelBit.law](../FormalProof4FHE/LWE/GSWOneCircularLevelBitDistribution.lean)
+translates fresh zero masks to encrypt a randomly
+flipped parity and complements a random set of secret
+coordinates. The output transformation restores the
+original secret and compensates for the flip. This
+gives the conditional moments in LevelFresh for each
+original secret. All transformations have polynomial
+circuit bounds.
+
+The result proves the full stored comparison and
+reusable correctness given ordinary binary LWE
+and a program satisfying these two moments.
+Construction of that program remains open.
 
 ### Fresh interval samples suffice for the signed signal
 
