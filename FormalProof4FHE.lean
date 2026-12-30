@@ -7771,6 +7771,7 @@ import FormalProof4FHE.HasteBoots.HayateFoldSampling
 import FormalProof4FHE.HasteBoots.HayateFoldMLE
 import FormalProof4FHE.HasteBoots.HayateProjectedRows
 import FormalProof4FHE.HasteBoots.HayateProjectionProfile
+import FormalProof4FHE.HasteBoots.HayateProjectionBatch
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
