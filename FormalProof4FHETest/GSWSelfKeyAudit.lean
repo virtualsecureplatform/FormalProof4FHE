@@ -3490,6 +3490,8 @@ import FormalProof4FHE.LWE.GSWOneCircularOneProductPrecision
 import FormalProof4FHE.LWE.GSWOneCircularOneProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProductBaselinePlain
 import FormalProof4FHE.LWE.GSWOneCircularProductBaselineSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHighWordCarry
+import FormalProof4FHE.LWE.GSWOneCircularHighWordSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25824,6 +25826,35 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.private_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.lo_join
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.hi_join
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.join_parts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.join_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.elevate_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.add_high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.add_parts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.join_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.lo_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.upper_together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.lower_together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.project_lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.high_carry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.equation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.add_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.take
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.give
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.extra_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.project_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

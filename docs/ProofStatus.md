@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Adding an independent uniform lower word](GSWOneCircular.md#adding-an-independent-uniform-lower-word)
+removes an arbitrary lower correction with a
+fresh uniform pad and a bounded upper carry.
+
 [The same packed sample without the product](GSWOneCircular.md#the-same-packed-sample-without-the-product)
 removes the packed baseline without assuming
 security at the wide modulus.

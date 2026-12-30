@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adding an independent uniform lower word](#adding-an-independent-uniform-lower-word)
+lifts the comparison to double width while
+retaining both words in the reader’s input.
+
 [The same packed sample without the product](#the-same-packed-sample-without-the-product)
 proves the ordinary packed comparison for all
 polynomial readers at the original assumption.
@@ -21942,6 +21946,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adding an independent uniform lower word
+
+[HighWord.compare](../FormalProof4FHE/LWE/GSWOneCircularHighWordSecurity.lean)
+uses modulus Q² and an arbitrary correction Z(s).
+Give the reader a uniform mask and the full response
+
+    sᵀa + Z(s) + u + Q E  modulo Q².
+
+Here u is uniform in [0,Q) independently of all
+other variables. E has the RadixDrift.one law at
+modulus Q for radix p, positive length L, radius
+R and t retries. Simulate the full input from the
+one-row game at Q with correction ⌊val(Z(s))/Q⌋
+by supplying independent uniform lower words.
+For every reader the absolute difference in scores
+is at most L ((d+1)/(2R+1) + 2·2^(−t)).
+
+[HighWord.fixed](../FormalProof4FHE/LWE/GSWOneCircularHighWordCarry.lean)
+conditions on the complete mask and on u. The
+remaining carry of at most d+1 fits in the first
+error coordinate. The comparison removes this
+carry before averaging the lower response. That
+order accounts for the correlation between the two.
+
+Theorem projected gives the reverse comparison
+for readers discarding the lower words. Uniform
+inputs match exactly. For power-of-two Q both
+reader conversions need no additional gates.
 
 ### The same packed sample without the product
 
