@@ -8091,6 +8091,7 @@ import FormalProof4FHE.HasteBoots.HayateSwitchCodeLinear
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeBorrow
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeLive
+import FormalProof4FHE.HasteBoots.HayateSwitchCodePath
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeTape
 import FormalProof4FHE.HasteBoots.HayateSwitchTapeBind
 import FormalProof4FHE.HasteBoots.HayateSwitchTapePack
