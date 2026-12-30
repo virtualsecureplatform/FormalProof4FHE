@@ -1,0 +1,385 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace StackRun
+open SourceRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+open HayateRustUllbcWriter (Fields Writer vector fixed)
+open HayateRustRepresentation (Encoder)
+open HayateRustSource.Proofs
+open HayateRustUllbcPublic (proofType)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+open Typed (Object encoder types)
+variable {y₁ y₂ : Object surface}
+open wiring (WireRef WiredProgram Goldilocks)
+open ProofMemory (gold gold_inj coefficients coefficients_inj ciphertext ciphertext_inj)
+open HayateRustUllbcPublic (pointer deref)
+open HayateRustUllbcHeap (Address)
+variable {q₁ q₂ : WiredProgram Goldilocks} {row₁ row₂ : wiring.Concrete.S}
+    {n₀ : Nat} {xs ys : Slice wiring.Concrete.S} {stmt₁ stmt₂ : Public surface}
+open HayateRustUllbcGlobalTrace (Contains Holds preserved)
+open KeyMemory (format publicMemory memory Arguments)
+variable {cb : Nat} {g : Nat → Datum} {seen₀ : List (V α)} {pcNext : Option Nat}
+open HayateRustUllbcDriver (Handler Receipt Matches Next)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcReplay (Good)
+open StaticRun (globalImage linked)
+variable {G : Type} {state state' state₀ : G} {handler : Handler G} {dis : Dispose}
+    {step₀ : Next G} {inner : Nat}
+open HayateRustUllbcCapture (capture)
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcPhases (instructions phases)
+open HayateRustUllbcConditions (source_number)
+open Fallible (site)
+variable {seg : HayateRustUllbcCapture.Segment} {acc : List (V α)}
+variable {R : SourceRun.Rel α G}
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcExit (checked)
+open HayateRustUllbcCapture (Write collect)
+open HayateRustUllbcPhases (Phase)
+open HayateRustUllbcBlock (tick)
+variable {ph : Phase} {patch : Write} {log : List Write} {out : Heap}
+open Direct (Need access instructionNeed assignmentNeed branchNeed)
+open HayateRustUllbcProjection (Hook terminator)
+open HayateRustUllbc (BasicBlock End)
+open HayateRustUllbcEval (tagOrBits)
+variable {ans : Fallible.Packet α} {label : Hook} {phs : List Phase} {dstHeap : Heap}
+open HayateRustUllbcOperands (Operands arguments)
+open HayateRustUllbcCall (Service)
+variable {oper : Operands} {after : Heap} {lib : Service}
+open HayateRustUllbcCapture (Segment)
+open HayateRustUllbcPhases (instructions)
+open HayateRustUllbcInteractions (Fits)
+open HayateRustUllbcEvent (observed)
+variable {rc : Option Nat}
+variable {x₀ : StepData G} {mark : Mark α G}
+open RustMachine.Native.Release (receive writeCall)
+variable {extra : Locals α → C α} {e : End}
+variable {abi : ABI α G}
+open HayateRustUllbcStack (Imports Frame)
+open HayateRustUllbcCall (Reply prepare)
+open HayateRustUllbcCallPrefix (name)
+open HayateRustUllbcStackReturn (Returned)
+open HayateRustUllbcRelocate (push)
+open HayateRustUllbcSchedule (clear)
+open HayateRustUllbcEvent (Event)
+variable {inv : HayateRustUllbc.Invocation} {req : HayateRustUllbcCall.Request}
+    {answer : Reply} {lastHeap changed initHeap : Heap}
+
+variable {system : System G}
+open HayateRustUllbcPrivateImage (Words)
+open HayateRustUllbcTargets (implementation)
+variable {enc : Encoding α} {ctx : Context α}
+variable {meaning : Interpretation α G}
+open HayateRustUllbcCall (Request)
+open HayateRustUllbc (Invocation)
+open HayateRustUllbcExit (success)
+open HayateRustUllbcWorkerInputs (Plan)
+open HayateRustUllbcParallel (accepted Each)
+open HayateRustUllbcWorkerTargets (resolve)
+open HayateRustUllbcWorkerLibrary (libraryFor report)
+open HayateRustUllbcCallSites (primary)
+variable {plan : Plan} {job : SiteRef} {ns : List Nat} {gs : Workers (Item α)}
+open HayateRustLibraryCalls (symbol)
+open HayateRustSource (siteHooks sourceBody)
+variable {bs : List Nat} {suffix : List (V α)}
+open HayateRustSchedules (number)
+open HayateRustMarshal (store)
+open Ordinary (Callbacks)
+variable {schedule : List Nat} {q : G}
+namespace NodeRun
+open HayateRustUllbcNodeServices (method)
+open HayateRustUllbcNodeFields (Recorded)
+open HayateRustUllbcNodeSites (Stage entering during watch Guard Observed)
+open HayateRustUllbcNodeControl (instruction observed_at)
+open HayateRustUllbcNodeReplay (active outside update_reply)
+open HayateRustUllbcHashState (Read)
+open HayateRustUllbcFixedReplay (from_receipt)
+open HayateRustUllbcReport (Reports)
+open HayateOracleSetup (hash)
+open Shake (primitive)
+open stream (data)
+open HayateRustReturnValues (source)
+open Runtime.Packets (packet)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+local notation "requestAt" => HayateRustUllbcNodeServices.request
+local notation "shakePtr" => HayateRustUllbcFixedFrame.ptr
+local notation "ownerAt" => HayateRustUllbcHashState.owner
+local notation "changedAt" => HayateRustUllbcHashState.update
+local notation "answerAt" => HayateRustUllbcHashState.digest
+local notation "RustFrame" => HayateRustUllbcNodeExecution.Frame
+variable {stage : Stage} {mem₀ : Borrowed.Memory} {read : Read}
+variable {vs₀ : List Datum} {host : Heap} {dg : Digest} {info : Parameters}
+    {msg prior : Input} {ref₀ : SiteRef} {idx n : Nat}
+def automatic (b : BasicBlock) :=
+  (List.range (cmds method b).length).all fun k =>
+    !(decide (access method b.number k = .word) &&
+      !(Checked.formula method b.number k).isSome &&
+      !(HayateRustLiveWords.discard method b.number k))
+
+theorem verified : (sourceBody method).blocks.all automatic = true := by decide +kernel
+
+theorem unwatched (hit : lookup method raw.number = some raw)
+    (pos : (commands method raw)[k]? = some (.put d rhs)) :
+    Written method raw.number k d post 0 := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp verified raw (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [Written]
+  split
+  · rename_i kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand method raw.number k = .word ∧
+        (Checked.formula method raw.number k).isSome = false := by
+      cases h : Direct.demand method raw.number k <;>
+        cases form : Checked.formula method raw.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    simp [(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rfl
+theorem separate (s : Locals α) : verdict method s = s.reg := rfl
+
+abbrev assign (j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) (n : Nat) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower method j k a s d rhs
+
+theorem lower_word (p : Program α) :
+    (p.source.lower.operands method a j k s).word =
+    (p.direct.erased.operands method a j k s).word := by
+  have empty : procedureTable (α := α) fixed method = none := rfl
+  have plain : method ≠ tablePaths.id ∧ ¬roundDriver method ∧ ¬visiting method := by
+    unfold roundDriver visiting gateDriver
+    decide +kernel
+  change (Procedures.operand (procedureTable fixed)
+    (p.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).word = _
+  rw [Procedures.operand,empty]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right plain.1,ite_eq_right plain.2.1,
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h => plain.2.2 h.1)]
+  rfl
+def scalar (a : C α) (j k : Nat) (s : Locals α) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word (0 : Nat))
+  (prog.source.lower.operands method a j k s).word
+
+theorem read_word (need : access method j k = .word) :
+    scalar a j k s =
+      let shape := Ullbc.calculation method j k
+      let prog := Ullbc.constant (Ullbc.decode a .word (0 : Nat))
+      Ullbc.evaluate prog (site method a j k s) (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard method j k) := by
+  have required : Direct.demand method j k = .word := by
+    refine Direct.word_iff.mpr ⟨need,?_,?_⟩
+    · rw [Direct.driven,ite_eq_right (by unfold roundDriver; decide +kernel)]
+      exact fun h => (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1
+    · unfold Direct.guarded
+      simp [method,internalNode.id,helper92.id,helper105.id,helper39.id,helper54.id]
+  unfold scalar
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [required]
+  rfl
+def Guarded (s : Locals α) (j k : Nat) :=
+  ∀ d n, watch j k = some (d,n) → s.origins d = none ∧ s.reg d = n
+
+theorem Guarded.guards (h : Guarded s j k) : Guard s.reg j k :=
+  fun d n eq => (h d n eq).2
+
+theorem no_guard (s : Locals α) (off : watch j k = none) : Guarded s j k :=
+  fun _ _ seen => by rw [off] at seen; contradiction
+
+/-- The four literals and less-than results all come from computed
+    expressions. The erased operand cannot choose a guard. -/
+theorem put_guard (a : C α) (hit : lookup method raw.number = some raw)
+    (pos : (cmds method raw)[k]? = some (.put d rhs))
+    (before : Guarded s raw.number k) :
+    Guarded (assign raw.number k a s d rhs 0) raw.number (k+1) := by
+  intro t u next
+  rcases HayateRustUllbcNodeReplay.live next with
+    ⟨here,rfl,rfl,rfl⟩|⟨here,rfl,rfl,rfl⟩|⟨here,rfl,rfl,rfl⟩|⟨here,rfl,rfl,rfl⟩|
+    ⟨here,rfl,rfl,rfl⟩|⟨here,rfl,rfl,rfl⟩|⟨here,rfl,rfl,rfl⟩|⟨here,rfl,rfl,rfl⟩
+  all_goals
+    rw [here] at before ⊢
+    rw [HayateRustUllbcFixedTags.same_block hit here] at pos
+    cases pos
+    refine ⟨rfl,?_⟩
+  · change scalar a 4 11 s = 0
+    rw [read_word (by decide +kernel)]
+    rfl
+  · change scalar a 4 12 s = 1
+    rw [read_word (by decide +kernel)]
+    change HayateRustUllbcGroupSlice.flag (LeafRun.scalar a s 16) 4 = 1
+    obtain ⟨written,eq⟩ := before 16 0 rfl
+    rw [LeafRun.scalar_eq a s 16 written,eq]
+    rfl
+  · change scalar a 7 3 s = 1
+    rw [read_word (by decide +kernel)]
+    rfl
+  · change scalar a 7 4 s = 1
+    rw [read_word (by decide +kernel)]
+    change HayateRustUllbcGroupSlice.flag (LeafRun.scalar a s 19) 4 = 1
+    obtain ⟨written,eq⟩ := before 19 1 rfl
+    rw [LeafRun.scalar_eq a s 19 written,eq]
+    rfl
+  · change scalar a 8 3 s = 2
+    rw [read_word (by decide +kernel)]
+    rfl
+  · change scalar a 8 4 s = 1
+    rw [read_word (by decide +kernel)]
+    change HayateRustUllbcGroupSlice.flag (LeafRun.scalar a s 22) 4 = 1
+    obtain ⟨written,eq⟩ := before 22 2 rfl
+    rw [LeafRun.scalar_eq a s 22 written,eq]
+    rfl
+  · change scalar a 9 3 s = 3
+    rw [read_word (by decide +kernel)]
+    rfl
+  · change scalar a 9 4 s = 1
+    rw [read_word (by decide +kernel)]
+    change HayateRustUllbcGroupSlice.flag (LeafRun.scalar a s 25) 4 = 1
+    obtain ⟨written,eq⟩ := before 25 3 rfl
+    rw [LeafRun.scalar_eq a s 25 written,eq]
+    rfl
+end NodeRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.NodeRun.verified
+#print axioms Native.StackRun.NodeRun.unwatched
+#print axioms Native.StackRun.NodeRun.separate
+#print axioms Native.StackRun.NodeRun.lower_word
+#print axioms Native.StackRun.NodeRun.read_word
+#print axioms Native.StackRun.NodeRun.Guarded.guards
+#print axioms Native.StackRun.NodeRun.no_guard
+#print axioms Native.StackRun.NodeRun.put_guard
+end
+end RustMachine

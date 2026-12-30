@@ -1,0 +1,195 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace LinkedRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+abbrev Formats (α : Type) := Surface → Layout (Item α)
+
+/-- Override only the verifier entries. Layout is determined by the
+    version and the typed arguments of the particular call. -/
+def install (api : Platform α) (formats : Formats α) : Platform α :=
+  {api with layout := route formats api.layout}
+
+theorem initial :
+    (computer (install api formats)).initial surface.id (HayateRustUllbcPacking.child a) =
+      some (beginFrame (formats surface) surface a) :=
+  HayateRustUllbcLink.route_entry _ _
+
+theorem initialized
+    (ok : (computer (install api formats)).initial surface.id
+      (HayateRustUllbcPacking.child a) = some heap) :
+    readBack heap = some ((pack (formats surface) a).verifierArgs surface) ∧
+      (heap (.localSlot 3)).metadata = (pack (formats surface) a).metadata surface := by
+  rw [initial] at ok
+  cases ok
+  exact ⟨HayateRustUllbcLink.read,HayateRustUllbcLink.metadata⟩
+/-- Run the verifier from its input memory. The trace supplies every
+    intermediate heap and the final return place. Only nested protocol
+    interactions and local observations require validation. -/
+def Returned (api : Platform α) (w : World) (id : Block) (surface : Surface)
+    (c : C α) (heap : Heap) (left right : Session) : Prop :=
+  ∃ (fuel depth : Nat) (xs : List (Replies α)) (record : List (BlockRecord α))
+      (post : Heap) (last : Locals α) (writes : List (V α)),
+    xs.length ≤ fuel ∧
+    RawRun.trace api surface.id xs (some 0) heap [] = some (record,post,last.returns) ∧
+    post (.localSlot 0) = unitResult ∧
+    RawRun.validate api w id (RawRun.tree api w id fuel depth) surface.id c record
+      (PublicRun.initial surface.id c) left last writes right
+theorem read_result :
+    ∃ val, Ordinary.readResult (Fallible.plain a).source surface.id a t vs = some val := by
+  cases vs with
+  | cons v _ => exact ⟨v,rfl⟩
+  | nil =>
+    refine ⟨.fields [],?_⟩
+    cases surface <;> apply PublicRun.unit <;> first
+      | rfl
+      | unfold roundDriver; decide +kernel
+      | unfold visiting gateDriver; decide +kernel
+
+theorem Returned.call (init : (computer api).initial surface.id c = some heap)
+    (ok : Returned api w id surface c heap left right) :
+    ∃ val, RawRun.call api w id surface.id c left val right := by
+  obtain ⟨image,layout,start⟩ := Option.bind_eq_some_iff.mp init
+  obtain ⟨fuel,depth,xs,record,post,last,writes,len,ran,_,valid⟩ := ok
+  obtain ⟨val,h⟩ := read_result (surface := surface) (a := c) (t := last) (vs := writes)
+  exact ⟨val,fuel,depth+1,image,heap,post,xs,record,last,writes,
+    by cases surface <;> decide +kernel,layout,start,len,ran,valid,h⟩
+end LinkedRun
+end Native
+
+#print axioms Native.LinkedRun.initial
+#print axioms Native.LinkedRun.initialized
+#print axioms Native.LinkedRun.read_result
+#print axioms Native.LinkedRun.Returned.call
+end
+end RustMachine

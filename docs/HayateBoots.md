@@ -7,6 +7,10 @@ profiles using Goldilocks. The native dimension is 728 and the polynomial
 degree is 1024. All Lean module names below are relative to
 `FormalProof4FHE.HasteBoots`.
 
+The [projected code proof guide](HayateProjected.md) covers the separate
+`hayate_codes` experiment, its fresh setup and the two security theorems
+for a single recursive opening.
+
 ## What follows from the proofs
 
 For one to 1,024 gates at blowups 2, 4 and 8, the **ideal byte
@@ -25,11 +29,12 @@ actual calls in accepting runs. For a verifier that computes its own
 public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
-For the four projected Rust entry points, start with
-[`RustMachine.Native.Erased.any_return`](#what-an-ordinary-verifier-return-establishes).
-It derives the execution obligations for accepted typed proofs.
-The source checker, ideal oracle and explicit resource limits define
-the scope of this result.
+For the raw Rust evaluator, start with
+[`RustMachine.Native.SourceRun.any_return`](#from-the-ordinary-rust-evaluator-to-the-security-bound).
+It covers arbitrary typed submissions subject to the local simulation
+contract, the ideal oracle and the resource limits below.
+[`Native.Checked.any_return`](#what-an-ordinary-verifier-return-establishes)
+is the corresponding result for the projected entry points.
 
 For a general verifier the four layout theorems require
 `HayateConformance.Conforms`. It says that acceptance and the claim
@@ -350,13 +355,18 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Erased.any_return`, in
-`Erasedbounds.lean.in`. The input is a successful prepared key
+`RustMachine.Native.Ullbc.any_return` in `Ullbcsecurity.lean.in`
+executes the raw normal block lists using the live local inputs
+from `RustMachine.Native.LiveCode`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
+Execution starts at Rust block zero. It follows the statements of
+each block in order and takes the normal edge of its terminator.
+For a compiler assertion the moved Boolean must match the expected
+result. There is no fixed bound on block count or call depth.
 The execution carries the transcript receiver, hash memory, registers,
-local call results and return writes. The caller supplies the local
-computations erased by the projection. The proof derives the return
-values and request history from the execution.
+local call results and return writes. The caller supplies the remaining
+local computations erased by the projection. The proof derives the
+return values, request history and local safety facts.
 
 The source check uses the four `Prepared::verify_pq128_*` methods and
 the corresponding release examples in HasteBoots at `4336c60`. The
@@ -402,6 +412,46 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Control.trees_iff` | For the same normalized operand calculations the two partial implementations agree at every stack depth and fuel bound. |
 | `Native.Erased.projection` and `.project` | A normalized return is equivalent to an ordinary acceptance for some service. Projection preserves the replay point and usage. |
 | `Native.Erased.union_eq` | For fixed normalized operand calculations, allowing arbitrary entry registers, services and return functions gives the same measured failure event. |
+| `Native.Indexed.legal` and `.record_iff` | The chosen round counts exclude the other parallel call sites. Replacing unused callback inputs preserves and reflects recorded acceptance. |
+| `Native.Indexed.returns_iff` and `.determined` | An indexed return is equivalent to an ordinary return for some implementing machine and service. Any two successes agree on the setup, replay point and usage. |
+| `Native.Indexed.Code.Returns.records` | The group indices read from actual table worker calls form a permutation of the input range without duplicates. |
+| `Native.Indexed.union_eq` | The failure event over all implementing machines and services equals the event for one fixed implementation. |
+| `Native.Direct.actual_replies` | A completed parallel dispatch produces exactly one unit payload per group. |
+| `Native.Direct.table_site_iff` | The only position needing table workers is block 4, instruction 10 of `tablePaths`. |
+| `Native.Direct.record_iff` | Agreement on the inputs at each instruction preserves the complete recorded acceptance in both directions. |
+| `Native.Direct.recover_all` and `.returns_iff` | Every machine has an implementation with position-specific inputs, and every return in this interface has an ordinary execution. |
+| `Native.Direct.project` and `.determined` | Projection preserves the replay point and usage, and the setup, replay point and usage agree on all successes. |
+| `Native.Direct.union_eq` | All machines with the same required local operands share the fixed implementation's measured failure event. |
+| `Native.Direct.ordinary_linkage` and `.Code.Returns.linkage` | Each external call in the completed frames has a unique declaration, except for the synthetic MIR markers. |
+| `Native.Direct.imports` | Only four comparisons and the indexed table iterator remain among calls without an extracted body. |
+| `Native.Direct.base_test` and `.extension_test` | The extracted scalar and extension comparisons terminate and compare decoded field elements for every raw representation. |
+| `Native.Direct.library_iff` | For those five library operations the local value rule and primitive semantics agree for arbitrary receiver and memory. |
+| `Native.Direct.helper_silent` and `.helper_unchanged` | No reachable local helper dispatches to a modeled transcript or hash primitive. Successful machine primitives on these paths preserve both states. |
+| `Native.Direct.dispatch_iff` | Each completed external call with its declaration and library obligations is equivalent to a transcript, digest, local body or library step at its site. |
+| `Native.Direct.ordinary_calls` and `.Code.Returns.calls` | Every completed frame has a checked worker order, coverage for erased calls, and a unique declaration and a classification for each monitored external operation. |
+| `Native.Release.atomic` and `.normal_blocks` | Successful instruction and block executions can be recovered from the passing paths of the projected machine. |
+| `Native.Release.same_tree` and `.call_iff` | The block semantics and ordinary semantics agree for finite call trees, including their returned values and final receivers. |
+| `Native.Release.accepted_iff` and `.machine_iff` | Acceptance at the release blocks is equivalent both to a direct return and to an ordinary execution for some implementing machine and service. |
+| `Native.Release.Accepted.calls` and `.unique` | All completed calls are classified. Acceptances agree on setup, replay point and usage. |
+| `Native.Release.failure_eq` | The measured failure event for release blocks equals the union of the ordinary events for the same effective local calculations. |
+| `Native.Checked.no_guard` and `.expression_passes` | The extracted scalar calculations are disjoint from all installed control overrides. |
+| `Native.Checked.storage` and `.internal` | Storage allocation and a recognized expression both use the unit input. |
+| `Native.Checked.value_of_test` and `.passed_iff` | The moved Boolean is the actual result of the recorded comparison. It passes exactly when the unsigned index is in range or the divisor is nonzero. |
+| `Native.Checked.calculation` and `.at_access` | The proof splits the execution at the actual assignment or access. The expressions are defined and the indices are in range at those positions. |
+| `Native.Checked.same_tree` and `.annotated_iff` | Retaining these facts in all frames, including worker calls, preserves and reflects acceptance at the same depth and fuel. |
+| `Native.Checked.Returns.project` and `.calls` | A checked return gives a release return and a replay with the same final receiver and classified calls. |
+| `Native.Checked.contained` | The checked failure event is included in the earlier release event. |
+| `Native.LocalReplay.Route.reconstruct` and `.Reaches.restore_eq` | An instruction position and the visible replies in a frame determine its reachable locals from its arguments. Empty blocks can only clear the previous result at entry. |
+| `Native.LocalReplay.accepted_iff`, `.recorded_iff` and `.metered` | Removing access to the whole frame preserves acceptance, the recorded execution, the final replay point and usage. |
+| `Native.CheckedTrace.accepted_iff` | A checked return is equivalent to a recorded path including the compiler assertions. The request history is derived from execution. |
+| `Native.LiveCode.Equivalent.recorded` and `.metered` | Altering dead words preserves the entire checked record and the measured usage. |
+| `Native.LiveCode.inventory`, `.unique_positions` and `.counts` | A scalar input is required exactly at a position marked live by the word inventory. |
+| `Native.LiveCode.failure_eq` and `.recover_failure` | The failure event is unchanged when all implementations represented by the same live code are allowed. |
+| `Native.Ullbc.word`, `.same_need` and `Program.source_eq` | The raw statement evaluator selects the same local data and calculates the same independent words as checked execution. |
+| `Native.Ullbc.execute_eq` and `.leave_iff` | Traversing the raw statements and taking a normal edge reproduces the projected effects and the moved Boolean check. |
+| `Native.Ullbc.blocks_iff`, `.tree_eq` and `.accepted_iff` | Raw normal execution and checked execution agree in both directions, with the same receiver, finite block budget and depth. |
+| `Native.Ullbc.complete`, `.metered` and `.realized_failure` | A single program realizes every return of a fixed checked implementation and preserves its query usage and failure event. |
+| `Native.Ullbc.concrete`, `.pq128` and `.any_return` | The finite-read bound covers arbitrary typed submissions accepted by that normal execution. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -481,8 +531,105 @@ To share one exceptional event, the machines must agree on this
 adapted calculation. `Native.Erased.record_operands` proves that a
 calculation written for snapshots is independent of the initial tags.
 
-The quantity `Native.Erased.Returns.usage` is determined by the
-replay. `Native.Erased.Returns.records` connects its verifier
+The release extraction also checks 546 monitored external calls.
+Their 127 projected symbols select 203 monomorphized declarations,
+including 62 implementations of `append_message`. The source checker
+compares the ULLBC operand and destination types to the selected
+declaration, retaining mutability, type identities and constants while
+ignoring lifetime names. `HayateRustSource.External` records the
+signatures, block numbers and source digests for the 193 declarations
+with available bodies. The digests help detect changes during review.
+They do not establish correctness of those bodies.
+
+`HayateRustExternalSites` checks the block, operand form, argument
+count and return test for each monitored external call. Return markers
+and three kinds of synthetic MIR comparisons have no external target.
+For the ten declarations without bodies, `Native.Direct.boundaries`
+excludes the alternative digest, the disabled BEEP slice-length call
+and three inactive Rayon instances. `HayateRustLibraryCalls` identifies
+the remaining signatures by their concrete operand types.
+
+The four comparisons concern 512-bit digests, suite strings, Goldilocks
+words and degree-six extension elements. The fifth operation is the
+indexed Rayon iterator. In this model, the only extra arithmetic
+condition inside the five primitive rules is the extension comparison.
+Its Boolean result is inequality of the decoded elements. The separate
+instruction, operand and scheduling checks still apply. This
+classification concerns monitored calls in the projection. It leaves
+the other external operation contracts in place.
+
+The checker resolves 4,793 call terminators in the projected blocks.
+There are 407 calls to projected bodies, 546 monitored external calls
+and 3,840 calls represented by local instructions. The last group
+includes 402 `Result::branch` operations, 402 residual conversions,
+169 maps and 14 unwrap checks. The extractor compares the Rust
+signature to the operands and destination, including local types when
+the place is a local. It checks the discriminants of `ControlFlow`,
+its continuation payload and the type of the residual. The single
+dynamic call follows the checked `FIXED_LE_BYTES` global and has a
+shared Goldilocks slice as input and a shared byte slice as output.
+
+For the 3,840 unmonitored calls, 264 monitored helper calls and
+789 explicit MIR drops, the checker follows calls inside the release
+bodies. It includes function arguments, captured fields, concrete
+iterator parameters and every available call mode of each closure. The adapter for
+calling a Rust function item checks the receiver, tuple and return
+type. The transcript remains a separate receiver. Its stored sampling
+pointers are not treated as closure arguments. An indirect call still
+has to resolve when encountered.
+
+The resulting graph includes 1,233 helper bodies. It combines
+declarations with the same printed path by taking the union of their
+successors. This can add paths. `HayateRustSupportGraph.imports`
+lists 235 boundary names with 1,540 declarations in total, including
+the fixed encoder. The graph stops at those boundaries.
+It includes two fixed-domain transcript constructors that reach
+Merlin initialization, and a read of the atomic ZeroCheck flag.
+`HayateRustSupportCoverage.covered` and `.actual` match the graph
+roots with the selected MIR terminators in both directions. Every
+finite walk from those roots avoids the reserved transcript and
+digest interfaces.
+
+The graph includes 230 destructor bodies and 88 destructor imports.
+`HayateRustCleanup.cleanup` and `Native.Release.drop_calls` show
+that a direct drop has no callbacks and all paths from that site stay
+in Rust drop glue. This relies on the extraction of calls, drops and
+callbacks and the behavior of the listed imports. The projection
+covers normal completion. It omits unwinding and models a completed
+drop as having no effect on the abstract state.
+
+The configured lifted and plain WHIR roles have four and three
+rounds respectively. `HayateRustWorkerSites` checks the locations
+of parallel calls in the extracted graph. The one-round branch
+and two other parallel sites cannot run on an accepting path.
+For `tablePaths`, `Native.Indexed.Code.table` supplies a proposed
+order and worker operands indexed by group. `HayateRustJobIndex`
+uses that order if it permutes the range and otherwise uses the
+range in order. It installs the group argument in each job.
+`Native.Indexed.recover_all` handles existing machines, including
+their fallback for malformed schedules. `Native.Indexed.Implements`
+compares the normalized calculations and the resulting ordered
+table jobs. The proof allows the order to depend on the frame.
+
+The last step inspects the block and instruction ordinal, including
+the position after the final instruction for a branch hook.
+`Native.Direct.demand` determines the result type of
+`Native.Direct.Code.run` from those indices. It can require a word
+for an untracked assignment, a single bundle of call operands, or
+the table operands and indexed workers at the parallel site. All
+other positions use the unit type. In particular, an assignment
+that reads a register, computes a comparison or uses an installed
+loop guard requires no word from the caller.
+
+The Rust callback at the table site has a unit success payload.
+The proof derives the list of replies from the input group count,
+even for the empty range. The local operation has no argument for
+a proposed list of callback results. It can still use earlier child
+returns in its frame. `Native.Direct.Implements` compares only the
+inputs selected by the instruction, after schedule normalization.
+
+The quantity `Native.Direct.Code.Returns.usage` is determined by the
+replay. `Native.Direct.Code.Returns.records` connects its verifier
 component to the sum of `Native.methodInputs` over the reconstructed
 calls, including callbacks. A hash reset or byte read contributes one
 input. A scalar or prime vector draw contributes two, including the
@@ -548,28 +695,918 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Erased.any_return` gives one exceptional event covering all
-finite accepting executions with fixed normalized operand calculations
-and submission selector. It covers all register initializations, return
-functions, transform caches and fallbacks. Outside that event the
-statement is in range, the key has the required dimensions and the
-proof header is bound. The typed correctness
+### From Charon statements to monitored instructions
+
+`scripts/hayate_rust/ullbc.py` reads the pinned monomorphized release
+bodies independently of the renderer for the monitored block table.
+The Lean syntax retains the type IDs, projection paths, constants,
+local numbers, operand modes, call and drop targets, assertion
+conditions and unwind destinations. The 183 methods have 9,930 normal
+blocks and 75,368 statements, including 36,607 storage deaths and 11
+place mentions. Spans and region arguments are omitted. The panic
+payloads are diagnostic data. In this extraction 128 references there
+carry type IDs different from the corresponding local declarations.
+A normal assertion only reads the moved Boolean.
+
+`HayateRustSource.sourceOK` checks the type ID of each normal reference
+to a local, the destinations of calls and assignments, and the shape
+and position of each monitoring hook. `HayateRustUllbcAlignment.local_type`
+reduces the compact type lookup to list lookup. `HayateRustSource.projected`
+proves equality with the monitored statements and terminators at every
+method index. This comparison leaves serial numbers and probe keys to
+the separate control analysis. `HayateRustUllbcConditions.find_source`
+and `.find_control` preserve the first matching block in both directions.
+
+`HayateRustUllbcWords.verified` checks the exact expressions selected
+for independent arithmetic and the condition, polarity, cause and
+normal successor of every assertion. `HayateRustUllbcOperations.same`
+reads the operators and operands from the source. The analysis supplies
+the set of selected positions. `HayateRustUllbcConditions.guard_iff`
+identifies success with the test on the original moved local.
+These checks still rely on Charon, its reader, the primitive type
+layout and the association of calls with protocol operations.
+
+### Execution of the raw normal blocks
+
+`Native.Ullbc.Accepted` takes a preparation result and a finite
+execution starting at block zero. Every frame looks up its own ULLBC
+body. For an assignment the evaluator reads the original place,
+right-hand side and monitoring label. Storage deaths and place
+mentions leave the observed state unchanged. An unwrapped call first
+checks the receiver tag. A monitored call can update the transcript,
+issue indexed worker calls and deliver a value to a subsequent write.
+A failed assertion, abort or unwind has no accepting continuation.
+
+The functions in `Native.Ullbc.Program` supply scalar values, call
+arguments and workers at the remaining positions. A function sees
+the method and arguments, block number, instruction offset, position
+and earlier visible replies. `Context.atSite` identifies the statement
+or terminator phase at that position. A program is fixed before the
+world and submission are chosen. `Native.Ullbc.realize` constructs one
+such program for each checked local implementation. The recovered
+program is a mathematical witness and can use classical choice.
+
+The proof concerns the monitored semantics of the raw ULLBC lists.
+It does not implement Rust's heap, lifetimes or the complete source
+of external library functions. Relating an actual process to the
+model still requires the local code and external contracts below.
+
+### Frame-local Rust state
+
+`Native.Stateful.Computer` specifies a type of private data, its initial
+value for each method and call, access to local code and its update
+at an instruction or block boundary. The update can see both frame
+states. It has no access to the oracle, receiver or private request
+log. A child starts from the arguments supplied to that call.
+The passing of shared data between frames still has to follow the
+modeled calling convention.
+
+The checker assigns ranks to the 2,209 blocks with no monitored
+instruction. `HayateRustBlockDepth.decrease` proves that a normal
+exit strictly lowers a counter bounded by 19. At block entry the
+counter is at most 18. Each instruction advances the position.
+This excludes cycles at a fixed position, including paths made of
+drops or jumps. With a common prefix of visible replies,
+`Native.Stateful.Route.reconstruct` recovers the entire frame,
+including the private data.
+
+`Native.Stateful.accepted_iff` proves equivalence to the ULLBC return
+for one fixed replay program at all block budgets and nesting depths.
+It requires no witness of a successful replay from the caller.
+`Native.Stateful.Accepted.calls` preserves the final receiver, return
+classification and usage. `Native.Stateful.pq128` and `.any_return`
+use the same budgets as the ULLBC theorems. The result applies to
+every fixed deterministic computer. Identifying its layouts,
+arguments and external effects with a Rust process is a separate
+obligation.
+
+### Frame memory and scalar sources
+
+`HayateRustUllbcInventory.covers` locates the typed computation at
+each of the 966 live scalar inputs. Kernel evaluation finds 309
+assignments, 263 calls to built-in operations and 394 further calls.
+The built-ins are vector and slice length, vector emptiness, option
+discriminant tests, saturating subtraction and powers of two. The
+other calls require a result from their implementation.
+
+`HayateRustUllbcHeap` represents slots, globals, allocations, variants,
+references, metadata and indexed elements. `HayateRustUllbcStore.load_store`
+proves the effect of a write at its resolved address, including an
+alias of that address. `HayateRustUllbcMove.moved` proves that reading
+a moved place at that address fails until it is initialized again.
+An invalid projection or a missing value can stop execution.
+
+Slice writes replace exactly the selected prefix and keep the backing
+array or vector's remaining elements. `HayateRustUllbcSliceSync.synchronized`
+handles overlapping addresses. Suppose a reference heap agrees with a
+write at its target and has the same successful read at a second address
+as the original heap. After the write the second read still agrees.
+This also covers nested field and element paths through a slice.
+
+`HayateRustUllbcTypes.verified` checks the operand widths and metadata
+forms for the evaluator over all 17,577 assignments. The reader
+also checks array lengths and mutability at slice coercions, box
+pointer casts and a duplicate declaration used in a constant.
+`HayateRustUllbcSchedule.complete` groups storage deaths at the next
+instruction or the end of a block and proves equality to evaluating
+the original list in order. These are properties of the frame model.
+They do not establish Rust alias safety or the behavior of external
+calls.
+
+### Heap-backed execution
+
+`Native.Fallible.Computer` permits initialization, a query, an instruction
+or an exit to fail. A failure has no successful continuation in
+`Fallible.Blocks`. The projection theorem works for every choice of
+default response in the total machine used for the security proof.
+It only transfers runs whose operations succeeded.
+
+`Native.HeapRun.computer` uses the frame memory for this private state.
+The initial image supplies allocations, globals and non-word arguments.
+`HayateRustUllbcFrame.live_word` pins each live entry word to the
+corresponding 64-bit argument. Return and temporary slots start vacant.
+String literals carry immutable UTF-8 data and a byte length.
+Calls resolve the target and take the operands in order. The returned
+changes can allocate vacant cells or write through references reached
+from the original arguments. `HayateRustUllbcEffects.global` and
+`.local_unchanged` protect globals and unreachable frame slots.
+Checking the authority to mutate a reachable reference still relies
+on Rust's ownership and library contracts.
+
+All 4,793 call destinations are direct slots. Across all calls,
+386 use the local built-ins and 4,407 use the service interface.
+Those counts include dead destinations and monitored calls. The
+live subset is counted above. `HayateRustUllbcPhases.unique` shows
+that a visit or unwrap followed by a write executes the Rust call
+exactly once. `HayateRustUllbcLiveSlots.covers` identifies the same
+direct destination in the source and the verifier at every live word
+request. `Native.HeapRun.agreement` proves equality of the written
+bits or variant tag and the new raw register at such a request.
+
+`Native.HeapRun.replay` derives an evaluation of the original list of
+statements followed by its terminator. Its inputs are the initial
+heap and the new visible replies grouped by block. This evaluator
+computes its own branch destinations. It needs no instruction offsets,
+registers or intermediate heaps in the replay data. `HeapRun.entry`
+gives this execution and a successful Result variant at slot zero for
+each accepting prepared method or wrapper. `HeapRun.records` also
+gives the final receiver and usage. `HeapRun.any_return` and
+`.pq128` use the same exceptional event bounds as the monitored
+verifier.
+
+### Which raw returns are covered
+
+`Native.RawRun.trace` evaluates a method from block zero, using a
+list of visible replies grouped by block. Each step records the
+heaps computed by the evaluator, the actual successor and the new
+replies. `RawRun.erase` proves equality with `HeapRun.execute` after
+discarding the records. This equality includes failed evaluations.
+
+`RawRun.validate` checks the observations on those records. It reads
+live scalar values from the destination after the write. It uses
+the input memory for call arguments and worker requests. It checks
+control observations against the raw successor, the visible operations
+against the protocol and each prefix of replies against the one used
+by the library. Nested calls must pass the same checks.
+`RawRun.to_blocks` derives a monitored execution from these conditions.
+`RawRun.of_blocks` constructs suitable replies in the reverse direction.
+`RawRun.call_eq` extends the equivalence to finite trees of calls.
+
+For every fixed platform, `RawRun.accepted_iff` identifies the two
+acceptance predicates at the same prepared input and final receiver.
+`RawRun.failure_eq` identifies the incorrect in-budget acceptance
+events, preserving the measured usage. `RawRun.any_return` and
+`.pq128` give the corresponding ideal byte bounds.
+
+`HeapRun.Returned` alone gives no guarantee about the replies. The
+reverse theorem requires validation. Applying it to a Rust execution
+requires the argument layout, library calls and drop glue, marshalling
+of protocol values, callback ordering and visible replies to follow
+the model. The compiler and extraction boundary also remains.
+
+### The public Rust entry points
+
+`Native.PublicRun.invokeEntry` starts from a typed submission and
+executes the raw public caller. The four prepared methods can be
+entered directly or through the four example wrappers.
+`HayateRustUllbcEntry.returned` computes their return condition on
+the release bodies. The wrapper passes the three objects read from
+memory to its prepared method. A prepared method passes the profile,
+verifier key, statement and proof to the declaration for its version.
+The direct method uses two blocks, the other three use five on an
+accepting path, and each optional wrapper uses two more.
+
+`PublicRun.invoke_iff` characterizes the result at arbitrary block
+budgets. It requires sufficient blocks, an in-range statement and
+one successful `RawRun.call` on those four verifier arguments.
+`PublicRun.gate_window_iff` relates the count test to the extracted
+Aeneas function. The only successful result is Rust's `Ok(())`.
+`PublicRun.simulated` constructs the actions, arguments, register
+updates and control edges of the outer frames from that result.
+It needs no validation record for a wrapper or prepared method.
+
+`PublicRun.Accepted` adds initialization by the extracted constructor.
+`PublicRun.Accepted.verifier` recovers the inner heap return and
+`.calls` recovers the charged requests. `PublicRun.any_return`
+and `.pq128` cover all public layouts together for each platform
+and selector, with the resource limits below.
+
+`HayateRustLibraryScope.closed` checks every monitored body target,
+including worker and conditional calls, in the 175 internal methods.
+`PublicRun.library_iff` proves that disabling entry into the eight
+public methods leaves each internal call unchanged. In particular,
+`PublicRun.accepted_iff` uses the original platform for the verifier.
+It requires exactly successful preparation, the range check and a
+validated return of the verifier on the four typed arguments.
+
+The inner call is a relational interpretation of the verifier
+declaration. It checks the forwarded memory values against the
+public encoding and uses the original typed arguments for the
+inner execution. The verifier library has its own frame layouts
+and still requires validated replies. The public proof does not
+establish that a Rust deserializer or a library layout implements
+the encoding. The argument starts with typed proof objects.
+
+### Passing the arguments into verifier memory
+
+`Native.LinkedRun.invokeEntry` runs the public caller with a verifier
+that starts from the four objects the caller actually dereferenced.
+`HayateRustUllbcArguments.bind` creates the argument pointers and
+preserves backing allocations from index four onwards. It gives
+the verifier key its own base in place of the enclosing prepared
+structure. `HayateRustUllbcLink.route_at` identifies this image
+with the layout computed by the verifier from its own arguments.
+`LinkedRun.initialized` reads the four objects back from slots one
+through four, including the length metadata of a statement slice.
+
+`LinkedRun.returned_iff` requires the verifier to put exactly
+`Ok(())` in slot zero. It requires validated inner interactions,
+as in `RawRun`. `LinkedRun.Accepted.replay` recovers a frame
+execution on that same initial heap and with that same return.
+`LinkedRun.Accepted.unique` and `.calls` preserve the point and
+request accounting. `LinkedRun.any_return` and `.pq128` hold for
+each fixed platform, choice of field encoders for the four versions
+and submission selector. The field encoders now feed verifier
+memory and must be fixed across the experiment.
+
+These statements concern the declared argument fields and the
+frame model. They do not prove an address-level alias invariant
+for arbitrary encoders or convert an unvalidated reply trace
+into an accepting run.
+
+### Which proof is in the verifier frame
+
+`HayateRustSource.ProofMemory` derives writers for all 41 proof
+records and enums from the monomorphized declarations. The generated
+functions use the declaration number, variant and ordered fields.
+`HayateRustUllbcWriter` handles vectors, arrays, optional payloads
+and marker fields. The reader also checks the public signatures,
+shared references, result variants and two transparent algebra
+records whose fields Charon hides.
+
+`Native.ProofMemory.writer` instantiates these functions for each
+of the four proof types. A Goldilocks element retains its original
+64-bit word. A sextic retains all six such words and a digest retains
+all 64 bytes. `ProofMemory.faithful` proves injectivity without
+a canonicality requirement. `ProofMemory.initialized` shows that
+the reference in slot four points to exactly one typed proof object.
+
+`ProofMemory.failure_eq` shows that choosing an incorrect proof
+from the initial verifier memory gives exactly the typed failure
+event. `ProofMemory.pq128` and `.any_return` apply to every such
+object under the linked execution assumptions above. This is an
+in-memory result for arbitrary typed proof contents. It does not
+establish a Rust byte parser or a native binary layout.
+
+### Reading the statement and proof together
+
+`Native.StatementMemory` also fixes the layout of the third
+argument. A direct NAND statement has three borrowed coefficient
+slices and three scalar coefficients. For a batch, row $j$ uses
+allocations $4+3j$, $5+3j$ and $6+3j$. The wired version carries
+four vectors. A wire reference retains its input or gate-output
+tag and the corresponding index.
+
+`StatementMemory.execution` follows the statement and proof
+references in the same verifier heap and proves that they determine
+a unique pair of typed objects. It recovers the execution on that
+heap through the exact unit result. `StatementMemory.failure_eq`
+identifies the event for any pair read from the frame with the
+typed event. `.pq128` and `.any_return` use the same ideal-byte
+bounds. The proof still uses layouts for the profile and key,
+private library frames and validated interactions in the verifier.
+
+### Matching the constructor and all verifier arguments
+
+`Native.KeyMemory` fixes every field encoder at the public
+boundary. The caller reads a prepared object containing a reference
+to the profile, the verifier key and eight parameter digests. The
+verifier reads the same profile and key from slots one and two.
+`KeyMemory.Arguments` also reads the statement and proof through
+slots three and four. Each unused backing allocation starts vacant.
+
+`KeyMemory.execution` recovers the profile supplied to the
+constructor and the complete key returned by it. It proves that
+the five values read from the two heaps are unique. The proof
+covers the four WHIR roles, both schedule variants, both lists
+of commitments, the optional embedded commitment and the key
+contexts. The extraction checks the types, field order and tags
+against the release declarations. Owned strings are modeled by
+their UTF-8 bytes.
+
+`KeyMemory.failure_eq` allows the failure event to include a
+mismatched profile, key or parameter array. It proves equality
+with the typed failure event. `.pq128` and `.any_return` hold
+for each fixed global image and library platform. The latter
+identifies the profile identifier in the proof header with the one
+in the key read from memory. The inner verifier still requires
+validated interactions and a layout for each private frame.
+
+### Preserving the release constants
+
+The raw verifier reads ten globals. `HayateRustUllbcStatic.initialized`
+executes the six available initializer bodies. It checks both protocol
+versions, the suite identifier and the contents and metadata of the
+three domain labels. The extractor checks the remaining declarations
+and the relevant dependency source for the modulus, extension
+dimension and little-endian byte callback. The fourth constant is
+the target's maximum `usize`. The entry for the callback carries an
+external function token. `HayateRustUllbcStaticUse.load` follows
+the copy, conversion of duplicate declaration IDs and branch on
+that option in helper 104.
+
+`Native.StaticRun` installs this image in both entry frames and every
+private layout. `StaticRun.frame` proves that every trace from the
+installed layout keeps the same image at each recorded write, exit
+and final heap, even for external calls and drop glue. Its statement
+does not require protocol validation. `StaticRun.execution` gives
+this invariant and the input identities for an accepted call.
+The bounds in `KeyMemory` specialize to this installation.
+
+### From the ordinary Rust evaluator to the security bound
+
+Use `RustMachine.Native.SourceRun.Accepted` for a submission to
+one of the four prepared methods, with or without its wrapper.
+It requires the extracted constructor to succeed and the evaluator
+to return Rust's `Ok(())`. The evaluator reads the raw blocks, moves
+operands and runs the stateful handler for external functions.
+A Rust `Err` can be passed back to a caller. Exhausting the block
+budget or reaching a panic cannot produce acceptance. The block
+budgets and nesting depth can be any finite values.
+
+`Accepted.inputs` identifies the five values in the public heaps
+without assumptions about the handler. The security proof also needs
+`SourceRun.Implements`. It is a uniform simulation contract for a
+fixed handler, platform and private calling convention across the
+experiment. Its two parts cover prepared verifier entries and nested
+calls. Both provide a frame invariant and an invariant between
+instructions, subject to the following obligations.
+
+| Local rule | Evidence needed from the implementation |
+| --- | --- |
+| Assignment | A live destination contains bits or a discriminant. The computed local update preserves the invariant. |
+| Unwrap | A completed Rust `unwrap` or `expect` has the successful tag in the projected register. |
+| Visit or call | Marshalling the evaluated operands produces the protocol call. The primitive or ordinary child execution, comparisons, callback order and updates agree. |
+| Block boundary | The register being read agrees with the heap. The library reproduces the actual external reply from visible results. The invariant is preserved across the exit and any trailer operation. |
+| Private entry and return | The private argument image agrees with the entered heap. Reading the result gives the callee's payload and final receiver. |
+
+`HayateRustUllbcEvent.observed` derives the operands from the
+executed operation. It covers the inspection just before a call,
+including the moves made when that call executes. The suffix in
+`CanReturn` is a run of the ordinary evaluator. This allows a
+local proof to exclude error cases that force rejection later
+in the current frame.
+
+`Implements.recover` constructs the replies and validation record
+for the **same final heap and block budget**. It uses induction over
+instructions, blocks and nesting depth. No validation record is
+an input to the contract. `Accepted.unique` and `Accepted.calls`
+identify the usage with the requests of the recovered execution.
+`SourceRun.any_return` and `.pq128` give the bounds below for this
+acceptance predicate. These are conditional on the local rules.
+There is no proof here yet that all library implementations and
+private frames of the release satisfy them. The request counts
+belong to the recovered protocol execution.
+
+### Recursive calls in the release
+
+Use `RustMachine.Native.StackRun.Accepted` to run the verifier with
+a recursive handler. It specializes `SourceRun.Accepted` to a fixed
+library, initial state and drop implementation. For an internal
+request the handler resolves the Charon declaration, enters the
+corresponding body with the evaluated Rust arguments and returns
+its reply to the caller. It cannot fall back to the library on
+exhaustion or failure. An ordinary Rust `Err` can reach the caller.
+
+The kernel checks 387 direct and 20 monomorphized trait calls against
+the projected sites. These include 127 visits, 266 `Result` calls and
+14 Boolean checks of the Merkle path routine. Rayon has four additional
+closure targets. The extraction resolves their `Fn::call` methods
+from the receiver type. `HayateRustUllbcWorkerLink.callback` ties them
+to the actual parallel requests.
+
+The entry convention distinguishes public calls from nested calls
+to the same body. For example, the wired verifier calls V17 with
+pointers into the caller's frame. Relocation preserves loads, writes
+and effects at those addresses. A return value or writeback that
+contains a reference into the disappearing frame fails to export.
+The signature scan selects 126 mutable paths across 102 bodies,
+including 22 paths within aggregates. `HayateRustUllbcReturnHeap.exact_writeback`
+identifies all their values immediately before assigning the return
+destination. It also covers overlapping ancestor and descendant
+locations. The model represents owned vectors as values. This theorem
+covers the selected borrow writes, with no general allocator model.
+
+`StackRun.inside` derives a child execution from the real block prefix,
+terminator and continuation, including the actual receipt and state.
+`Inside.start` reduces agreement of the frame images to matching
+the raw `usize` arguments. `Inside.apply` derives the private protocol
+step given the typed values, receiver relation and checked result.
+`Laws.recover` lifts these steps to arbitrary finite nesting depths.
+`StackRun.pq128` and `StackRun.any_return` use the same input identities
+and request limits as the ordinary evaluator above.
+
+### Vector operations on the stack
+
+`HayateRustUllbcVectorSites.verified` checks 1,114 calls on owned vectors,
+including 714 shared dereferences and 200 shared or mutable element
+index operations. `StackRun.vector_reply` uses the actual argument values
+after moves. A slice borrow carries the length of the current vector.
+An element reference designates a present element at the given index.
+`push` and `clear` update the owner through the first argument. The
+model records contents and 64-bit lengths. It abstracts over capacity
+and allocation failure on normal returns. Range indexing is separate.
+
+### How a successful return constrains a call
+
+`StackRun.System` handles 987 calls to the Rust `Result` operations.
+The declaration table distinguishes 402 branches, 402 residuals,
+162 calls to `map_err`, seven calls to `map` and 14 calls to
+`expect`. The payload function supplies the result of a mapper or
+a nonidentity conversion. In particular the wiring conversion
+changes the error type. The evaluator selects the variant, moves
+the arguments, writes the payload and records the reply.
+
+The candidate conditions in `HayateRustSource.UllbcNeeds` are
+untrusted. `HayateRustUllbcGuardCheck.verified` checks the decoded
+conditions against all the source blocks and all the monitored call
+continuations. `HayateRustUllbcGuardRun.continuation` proves them by
+induction on the remaining block budget. This includes switches on
+the discriminant of `ControlFlow`, transfers to a common error exit,
+the return slot during cleanup, and errors built directly in Rust.
+`SafeDrop` requires the effects of the destructor to preserve slot
+zero. The check treats moving the dropped place separately and
+proves it disjoint. `discard_safe` covers a model in which drop
+glue makes no further writes.
+
+`StackRun.raw_poll` proves the required value in the Rust heap for
+401 Result calls, 50 Boolean calls and seven local comparisons.
+`raw_unwrap` identifies the successful payload. `Inside.verified`
+derives the private poll and the child return condition.
+At the 14 private calls to `check_multi`, `Inside.merkle` derives
+the true Boolean reply from the returning continuation and slot zero.
+It also proves that the child leaves caller memory and receiver state
+unchanged. This determines the reply. The computation of the Merkle
+path still needs a proof of the local rules for its body.
+
+### How the block reply is recovered
+
+The recursive proof no longer asks the caller to supply a replay
+of every block. `StackRun.LocalRules.ordinary` derives it. For a block
+without a monitored call, the evaluator runs the same local helpers
+on the same request and heap. These helpers cannot inspect the
+protocol state or the world. For a monitored call, `StackRun.tracking`
+records whether the instruction is pending or its actual reply can
+already be recovered. `StackRun.completed` proves that only the latter
+is possible on exit.
+
+For a private call `StackRun.Exports` specifies the conversion from
+a typed result to the Rust value and writes at the mutable arguments.
+Lean derives the conversions for 25 methods. `StackRun.observeReply`
+reconstructs their replies without a platform conversion.
+
+| Rust result | Methods | Proof |
+| --- | ---: | --- |
+| Successful unit | 3 | `HayateRustUllbcUnitFrames.exported` |
+| Boolean from `check_multi` | 1 | `HayateRustUllbcPathResult.replay` |
+| SHAKE digest | 20 | `StackRun.replay_digest` |
+| Digest vector from `table_hashes` | 1 | `StackRun.replay_leaves` |
+
+For the twenty digest methods, `HayateRustUllbcDigestReturns.returned`
+traces the value in slot zero through the cleanup blocks to the
+SHAKE output. `Inside.digest` identifies the corresponding world
+query. This identifies the bytes used by the hasher up to an
+existential witness. Identifying those bytes with a particular
+protocol encoding requires additional reasoning about each caller.
+
+For other monitored calls `HayateRustUllbcReport.Reports` only requires
+agreement on the invocation and heap reached by the instruction.
+
+The remaining hypothesis is `StackRun.Laws`. It covers typed
+arguments and results, the projection of the receiver, local updates
+and agreement of projected tags with heap values. It also covers the remaining
+private conversions and external calls. These contracts still require
+implementation proofs before the bound can be applied to every
+release run.
+
+### What a successful parallel call establishes
+
+The extractor checks the iterator adapters and the instantiated
+item type of each `Fn::call`. Three lifted sites enumerate a shared
+vector and the table-path site consumes a range of group indices.
+`HayateRustUllbcClosure.restored` identifies the closure's actual
+moved-out slot. During a callback the borrowed closure occupies
+that slot and the caller's iterator has been consumed.
+
+The scheduler can propose any encounter order. The evaluator checks
+that it is a permutation of the indices and uses producer order
+otherwise. It runs the resolved Rust body on each item in a fresh
+frame. An error short-circuits the batch. An empty batch succeeds.
+`HayateRustUllbcParallel.accepted_iff` characterizes success in both
+directions, with the exact initial and final handler states.
+`HayateRustUllbcWorkerEvent.executed` derives the successful frames
+from the monitored instruction and the caller's continuation.
+
+`HayateRustUllbcTableJobs.trace` and `every_index` need only the
+input slice representation and a successful table-path execution.
+They give a successful Rust callback frame for every group, including
+the correct index and the borrowed closure. The proof follows the
+slice length through the Rust library operations and the move into
+the parallel call. `StackRun.exact_range` carries this fact into the
+protocol proof. `StackRun.Tables.Batch.length` derives the group count
+from the table fields and the slice metadata in the caller's heap.
+
+`StackRun.realized` constructs the protocol batch. For the table
+site `ReadJobs.run` recovers a call for each index. Each call has
+no projected writes, returns unit and preserves the projected
+receiver and memory. `Independent.enumerate` can therefore reuse
+the calls in the order selected by the protocol. Both orders are
+permutations, and there is no assumption that they coincide.
+
+The three lifted sites have empty callback lists in the protocol
+projection. The recursive Rust evaluator still executes those
+bodies. The result of a successful batch is the fixed Rust
+`Ok(())` and no callback can write through a mutable argument.
+The environment cannot return a result in place of the batch.
+
+The projected register bank supplies the range and four captured
+arguments. `HayateRustUllbcTableReady.prepared` proves that slots
+five and nine contain these data at operation ten in block four.
+`StackRun.callback_values` and `parallel_values` derive the operands
+and the empty write lists. `parallel_marshal` constructs the packet.
+The platform may propose an order. The evaluator ignores worker
+payloads and uses producer order if the order is missing or invalid.
+`ticket_arguments` identifies the four captures, index, unit output
+and the exact raw image used for each invocation.
+
+The raw execution theorem `HayateRustUllbcTableFrames.callbacks`
+identifies a single environment for every group. At each call the
+closure in slot nine reborrows the table reference and the slice
+with its original length. It also holds references to parameter
+slots three and four. The four parameters and the caller's outer
+heap are unchanged through the moves.
+
+`StackRun.WorkerInput` is the calling convention for this closure.
+`worker_data` proves `ReadJobs` from the original typed inputs,
+the Rust closure and the ticket. The Rust result must be `Ok(())`
+and the projected return is unit.
+
+`HayateRustUllbcTableGroups.groups` follows each callback into the
+actual Rust `verify_table_group` body. Every group receives the same
+four arguments after two address relocations, followed by its own
+index. `HayateRustUllbcGroupSlice.less` proves that the first Rust
+bounds check compares that index with the original slice length,
+both reduced modulo 2⁶⁴. If the original length were at least 2⁶⁴,
+the range would include its own reduced length. The check at that
+index would fail. `HayateRustUllbcGroupBound.accepted_length`
+therefore derives the 64-bit bound from a successful batch.
+
+`StackRun.dispatch_rules` proves the local rules for
+`verify_table_paths` and its `Fn::call` callback. Neither routine
+uses external argument packets. `StackRun.group_decoded` derives
+the typed arguments in `GroupInput`, the unit result and the receiver
+at the group call.
+
+This models a linearization. It does not prove that Rayon or an
+arbitrary native thread interleaving refines the model.
+
+### Execution of a table group
+
+`HayateRustUllbcTableVerified.batch` recovers both child frames for
+each group in a successful batch. The worker checks the group and
+path indices separately. Its successful path includes the call to
+`table_hashes`, the unwrap of the returned vector and the call to
+`check_multi` with that vector. The Merkle vote must be true.
+
+`StackRun.GroupRun.recover` fixes one execution witness from the
+worker's actual entry, execution and return. `Tables.Stored` tracks
+the table header, both digest references, the four borrowed table
+slices and the query slice across the two relocations. The two slice
+lookups select the group and proof at the same index. Their length
+bounds follow from the separate Rust checks.
+
+`GroupRun.positions_iff` identifies the two live word reads. Both
+64-bit comparisons use the fifth argument and the corresponding
+length. `SelectedGroup.edges` checks these comparisons, the two
+result tags, the Merkle vote and the return tag against the raw
+execution. The receiver stays unchanged across every block.
+
+`SelectedGroup.calls` derives the child inputs from the projected
+registers, the selected table entries and the recorded operands in
+memory. The digest vector in the second call is the exact output of
+the first. The proof reads each child result from its own return
+slot. The worker has no platform-supplied argument packet.
+
+`StackRun.worker_rules` and `StackRun.Laws.for_call` discharge the
+execution rules for `verify_table_group`. The proof requires a
+well-represented table from the caller. The common execution
+theorem handles the leaf and Merkle calls as separate child frames.
+
+### Table checks and the returned digest vector
+
+`StackRun.table_reply` runs the extracted `check_table_counts` and
+`join_table_blocks` on data read after the argument moves.
+`Tables.counted` and `Tables.assembled` give the typed count and
+block relations on success. The translation distinguishes the
+seven table errors by their static messages. `Tables.no_changes`
+proves that these two helpers have no mutable writeback.
+
+`HayateRustUllbcLeafQueries.from_run` starts with an arbitrary
+successful `table_hashes` frame. It recovers the pointer to the
+queries from the borrow in block zero. The vector starts empty.
+Each push uses the reference to the accumulator in slot 19 and
+appends the digest of a returning `hash_table_block` call.
+`HayateRustUllbcLeafCount.checked` checks the invariant on all
+control-flow edges. The counter in slot 23 trails the vector
+length by one just after the push. The next increment cannot wrap.
+
+`StackRun.Inside.leaves` gives a successful vector with length
+equal to the query metadata modulo 2⁶⁴. `Inside.sized_leaves`
+gives equality without reduction for representable input lengths.
+Both prove that every element is a SHAKE output and that the
+caller receives no mutable changes or receiver updates.
+
+The worker's later Merkle vote also constrains its earlier leaf
+calculation. `HayateRustUllbcMerkleQueries.accepted` reads the
+validation loop of `check_multi`. A true vote implies a nonempty,
+strictly increasing query slice, depth at most 32, in-range indices
+and equal query and leaf counts. `Tables.Stored.checked_queries`
+transfers the order and nonemptiness facts to the same borrowed
+slice in `table_hashes`. Distinct keys ensure that the replay
+lookup cannot select another position.
+
+`HayateRustUllbcLeafExecution.trace` follows an arbitrary successful
+execution on a represented slice. It derives the successful count
+check, the join at every query position and the actual private
+hash receipts. The vector in the return slot contains exactly
+those digests in order. `Tables.LeafStored.joined` identifies the
+borrowed columns, heights, membership list and block width at the
+helper call. Clearing the scratch vector makes the contents of
+the previous row irrelevant.
+
+`LeafRun.Aligned` splits the execution into completed and pending
+rows. The visit consumes a digest in block 40 and the counter
+catches up in block 42. `LeafRun.Aligned.required` checks both
+64-bit comparisons and the control tags. `LeafRun.Selected.decoded`
+recovers the mode, context, query index, member count and row
+slice passed to `hash_table_block` from the Rust operands and the
+projected registers. `Tables.leaves_code` replays the extracted
+loop using those results. The return marker follows all the
+digests and contributes no leaf.
+
+`StackRun.leaf_rules` discharges `table_hashes` in
+`StackRun.Laws.for_call`. Together with the two dispatchers and
+the group worker, it establishes the table execution up to the
+calls that hash the rows and verify the Merkle proof.
+
+### Digest calls from the table and root helpers
+
+`HayateRustUllbcForwardSites.verified` locates the eight private calls in
+`hash_table_block`, `hash_lift_column_leaf`, `hash_base_block`,
+`hash_ext_block` and the two root binding `Fn::call` adapters.
+`ForwardRun.agrees` checks the mode and width tests against the
+projected registers. The width comparison uses the Rust 64-bit
+operation. The other five routines have no conditional branch.
+
+`HayateRustUllbcForwardArguments.at_call` recovers the Rust statements
+and argument moves at each call. The two slice reborrows preserve
+the context and row. The column and round tuples borrow four-byte
+arrays with labels `WHG1`, `LWH1`, `WHB1` and `WHE1`. The block
+index is a 64-bit word. The round is truncated to 32 bits. The
+two adapters move the inner tuple from their singleton argument
+and retain its borrowed byte slice and digest references.
+
+`ForwardRun.every_call` proves that the typed child packet represents
+these values for any fallback packet. `Tables.FixedInput` records
+the corresponding relations for the five fixed serializer instances.
+`ForwardRun.calls` identifies the digest received from the actual
+child frame, and `ForwardRun.edges` keeps that digest in slot zero
+through cleanup. The six routines use no external argument packets.
+
+`StackRun.forward_rules` discharges these six methods in
+`StackRun.Laws.for_call`.
+
+### Bytes absorbed by the fixed serializers
+
+Seven monomorphizations of `hash_value_fixed` share the same control
+flow. They include the five callees above, a flat column and the lift
+parameters. `Tables.fixed_transfer` reads each tuple and its borrowed
+fields from the actual Rust heap. It gives a single encoding for every
+relocation that preserves the occupied caller cells.
+
+`Tables.buffers` uses the Aeneas bincode writers. A successful stack
+write contributes the prefix ending at the returned length, bounded
+by the 2,048-byte buffer. On an error the vector writer supplies the
+whole message. `HayateRustUllbcFixedExecution.returned` proves which
+message reached the SHAKE owner on a returning execution.
+`StackRun.fixed_output` equates that message with the typed packet
+and identifies the digest in Rust return slot zero.
+
+`FixedRun.write_tag` and `FixedRun.unwrap` recover the stack branch,
+the copy of its discriminant and the successful vector unwrap.
+`FixedRun.visit` derives creation, absorption, reset and the return
+marker from the observed calls. The update uses the actual Aeneas
+slice. Reset supplies the first return write. In the lift parameter
+instance the marker also reads the completed result from register
+zero. The ordinary caller reads the first write.
+
+`StackRun.fixed_rules` removes these seven methods from
+`StackRun.Laws.methods`.
+
+### Merkle node hashing
+
+`HayateRustUllbcNodeExecution.returned` identifies the message in
+every returning `hash_internal_node` frame. The frame receives a
+level, a 32-bit index and two borrowed digests. Rust forms the six
+header bytes from the domain byte 1, the level and the four
+little-endian bytes of the index. It absorbs the header and the two
+64-byte digests in order. The two references may alias.
+
+`NodeRun.recorded` executes the same four index accesses in the
+Aeneas reader. `StackRun.node_output` relates its digest to the Rust
+return slot. Both computations read the same indexed hash world.
+The comparison uses no assumption about distinct hashes.
+
+`NodeRun.put_guard` verifies the literal and comparison at each of
+the four array bounds checks. It also checks the origin of each
+register so an initial value cannot replace the computed one.
+`NodeRun.visit` matches the five SHAKE calls to the actual requests
+and replies. The owner in slot 5 holds the accumulated bytes and
+reset records the digest before the return marker.
+
+`StackRun.node_rules` gives the local execution proof. Together
+with the two dispatchers, group worker, leaf loop, six digest
+wrappers and seven fixed serializers, Lean now supplies local
+execution rules for 18 of 183 methods. The caller still has to
+establish the arguments of every node call in `check_multi`.
+The other method bodies, public entry rules and remaining conversions
+also require implementation proofs.
+
+### Receiver state during digest computation
+
+Across the entire verifier, `HayateRustUllbcHashSites.verified` checks
+62 calls on SHAKE256 and three on BLAKE3. The three BLAKE3 calls occur
+in the alternate profile branch. The extractor checks the instantiated
+receiver types, input slice and 64-byte result.
+
+`StackRun.hash_reply` fixes the stack implementation. The private
+hasher state models the bytes absorbed since creation or reset.
+`HayateRustUllbcHashCall.absorbed` identifies the loaded byte slice
+and the append through the mutable reference. `.output` identifies
+the digest written to the destination and the cleared owner.
+`StackRun.shake_reset` uses the same indexed oracle as the Aeneas
+SHAKE wrapper. BLAKE3 uses a separate function. The proof assumes
+these byte functions. It does not verify the primitive implementations
+or establish that every caller assembles the intended protocol input.
+
+`HayateRustUllbcDigestSites.verified` checks the 47 digest routines,
+including all four workers. It checks that private calls and worker
+dispatch stay within the family. The other monitored imports in
+this family are the three hash operations, with 54 call sites.
+`HayateRustUllbcDigestReceiver.receiver` proves that each returning
+frame preserves the receiver, including early exits. The proof
+uses the call graph, fuel and nesting depth and does not require a
+successful result tag.
+
+The receiver interpretation is a partial function from a runtime
+state to a transcript session. For the table batch, `StackRun.Carried`
+tracks that session to the invocation in block four. `dispatch_state`
+also covers the return hook and the callback blocks. Neither
+`ReadJobs` nor the dispatchers require a separate preservation law.
+
+### Local expressions and compiler assertions
+
+`Native.Checked.Code.run` further reduces the inputs at each position.
+The source checker finds 1,043 constant assignments and 719 binary
+operations on local words. `HayateRustWordSites.verified` checks the
+statement number, destination and register views. The evaluator in
+`HayateRustWordEval` uses 64-bit bit vectors for unsigned arithmetic,
+including wrapping add, subtract, multiply and shift. The comparison
+instructions produce a Boolean encoded as zero or one.
+
+`HayateRustWordFlow.verified` checks a second backwards analysis
+including the operands of these expressions and the moved Booleans.
+It covers the 21,173 `StorageLive` statements. No value allocated by
+one of these statements can reach a modeled read before a write.
+`HayateRustWordOrigins.AtStatement.inputs` follows every normal
+predecessor, including loop edges. An expression operand that still
+comes from method entry must come from a `usize` argument. Twenty
+such slots are live at entry across 17 methods. The evaluator
+restores those words from the call using the tracked copy origins.
+
+The 105 compiler assertions comprise 96 bounds checks, five checks
+before division and four before remainder. The extractor takes the
+operands of the assignment to the Boolean moved into the assertion.
+The panic payload can name a different copy. It checks the width,
+comparison and expected result. `HayateRustAssertSites.covered` and
+`.actual` link the tests and the projected blocks in both directions.
+
+The extraction also follows the length of each indexed slice back
+to its pointer metadata. For two table-worker loads it checks the
+temporary raw pointer and the reload of the same shared field.
+Array lengths come from the monomorphized types. There are 100
+index projections including repeated uses, a place mention and two
+constant indices into a pair. `HayateRustGuardedSites.verified`
+checks every incoming edge, the absence of intervening writes to the
+index and length, and the position of every division and remainder
+at the start of its block. The two constant indices are checked
+directly against the array size.
+
+`Native.Checked.Accepted` requires the normal Boolean result at
+each assertion. `Native.Checked.Annotated` carries the derived
+facts at every use in every frame. The equivalence of the two
+uses the actual local writes, receiver states and child replies.
+`Native.Release.Accepted` retains only the normal assertion edge.
+The projection from checked returns to these release returns is
+one way. The argument concerns the operand values in the model.
+For instance, the input supplying an erased metadata read must
+represent the actual slice length for the conclusion to apply to
+the Rust access.
+
+### Which local inputs are still needed
+
+The remaining calculations may use the method, the arguments, the
+current block and instruction, the count of earlier instructions and
+the ordinary replies already received in that frame.
+`Native.LocalReplay.Code.run` has no access to the receiver, the
+oracle, private logs, local memory or the register file. The proof
+reconstructs a reachable frame by classical choice. It allows
+unreachable queries to use a fallback and proves that this cannot
+create an additional execution. The construction is an existence
+proof and supplies no bound on the cost of replay.
+
+The number of replies from a callback batch is fixed by its input
+list and the presence of a worker. A hash reset clears the buffer
+even though the digest can vary with the oracle. These two facts let
+the proof reconstruct the next frame from a shared reply prefix.
+It also accounts for jumps between empty blocks that add neither
+instructions nor replies.
+
+`HayateRustWordInventory.verified` counts 14,111 scalar input
+positions before removing dead writes and 966 after removal.
+Both counts refer to static positions in the 9,930 projected blocks of the 183 methods.
+`HayateRustBlockNumbers.lookup` proves that execution can select
+each listed block by its unique number.
+They include writes after unmonitored calls and the second instruction
+of a visit followed by a write. The counts exclude argument frames
+and worker tables. They give no bound on dynamic execution counts.
+The backwards analysis retains compiler assertions, reads in computed
+expressions, control tests and live words of all normal successors.
+
+`Native.LiveCode.represents` constructs a reduced implementation for
+every checked implementation. It can ignore 13,145 dead scalar writes.
+The proof preserves memory, operands at every observed call, callback
+order, return writes, control transfers and the resulting request
+history. It permits raw registers to differ while their values are dead.
+The reduced code is fixed across all oracle worlds and submissions.
+
+### Resource limits and remaining assumptions
+
+`Native.LiveCode.any_return` gives one exceptional event covering all
+finite accepting executions represented by the same live code for a
+fixed submission selector. The same event covers both the checked
+and annotated returns, including all choices of dead scalar words.
+Outside that event the statement is in range, the key has the required
+dimensions and the proof header is bound. The typed correctness
 conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Erased.any_concrete` gives the bound as a function of both query
-budgets. `Native.Erased.any_pq128` bounds the event of an incorrect,
+`Native.LiveCode.concrete` gives the bound as a function of both query
+budgets. `Native.LiveCode.pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The normalized interface is `Native.Erased.Returns`. It requires
-a successful extracted constructor and a finite call tree using the
-installed procedures. For an unwritten result, the selected local
-computation must produce a value. The theorem derives all the local
-frame obligations from that execution. The projection still uses
-`Native.Erased.data` for the erased word, callback inputs and free
-operands. It uses `Native.Ordinary.Arithmetic` for the contracts of
-silent external calls and models a linearization of Rayon callbacks.
+The checked interface requires a successful extracted constructor and
+a finite call tree using the installed procedures. For an unwritten
+result, the selected local computation must produce a value.
+The live-code projection relies on frame-local code for live scalar
+inputs, free operands and table calculations. The heap-backed model
+computes the live scalar inputs and passes the corresponding source
+values to the marshaller and worker interface. A proof that a value
+is dead concerns the reads in this projection. An erased calculation
+in Rust can still use it internally. The projection uses
+`Native.Ordinary.Arithmetic` for the contracts of silent external calls
+and models a linearization of Rayon callbacks.
 Applying the result to an arbitrary return of a compiled verifier requires
 faithfulness of these choices, the projection and the compiler.
 The theorem gives no concrete SHAKE reduction, decryption error
@@ -585,11 +1622,22 @@ The checks also use the locked Cargo sources, the Rust nightly for
 expansion, the project's Lean container and Lake dependencies.
 
 ```bash
+python3 scripts/test-hayate-entry.py
+python3 scripts/test-hayate-foreign.py
+python3 scripts/test-hayate-dispatch.py
+python3 scripts/test-hayate-support.py
+python3 scripts/test-hayate-assertions.py
+python3 scripts/test-hayate-words.py
+python3 scripts/test-hayate-indexing.py
+python3 scripts/test-hayate-ullbc.py
 python3 scripts/check-hayate-source.py
 python3 scripts/check-hayate-kernels.py
 ```
 
-The default commands compare generated data with the checked-in
+The first eight commands test public layouts, signatures, dispatch,
+result tags, helper discovery, compiler checks, word operations,
+indexing and the ULLBC reader on small inputs.
+The two source checks compare generated data with the checked-in
 sources, build the required Lean targets and report the checked
 theorems and their axiom dependencies. The kernel script prepares
 a separate runtime and prints the path to its proof and logs.

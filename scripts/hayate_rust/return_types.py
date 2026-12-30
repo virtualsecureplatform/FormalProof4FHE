@@ -2,12 +2,8 @@
 from .project import path, require
 
 
-def shape(c, key, decl):
-    """Use the declaration and return place. Inspect the actual Ok variant."""
-    output = decl["signature"]["output"]
-    slot = decl["body"]["Unstructured"]["locals"]["locals"][0]
-    require(slot["index"] == 0 and c.resolve(slot["ty"]) == c.resolve(output),
-            key, "return place disagrees with signature")
+def payload(c, key, output):
+    """Inspect Result's discriminants and the type of its successful payload."""
     is_result = c.ty_name(output) == "core::result::Result"
     if is_result:
         item = c.types[c.resolve(output)["Adt"]["id"]["Adt"]]
@@ -24,6 +20,16 @@ def shape(c, key, decl):
         output = args[0]
     is_unit = c.resolve(output) == {"Adt": {"id": "Tuple", "generics": {
         "regions": [], "types": [], "const_generics": [], "trait_refs": []}}}
+    return is_result, is_unit, output
+
+
+def shape(c, key, decl):
+    """Use the declaration and return place. Inspect the actual Ok variant."""
+    output = decl["signature"]["output"]
+    slot = decl["body"]["Unstructured"]["locals"]["locals"][0]
+    require(slot["index"] == 0 and c.resolve(slot["ty"]) == c.resolve(output),
+            key, "return place disagrees with signature")
+    is_result, is_unit, output = payload(c, key, output)
     receiver = c.ty_name(output) == "helper::transcript::Transcript"
     rounds = path(decl) == "pcs::whir::visit_whir_rounds"
     if rounds:

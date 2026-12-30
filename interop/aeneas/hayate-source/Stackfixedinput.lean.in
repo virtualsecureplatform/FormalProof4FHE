@@ -1,0 +1,177 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcForwardFrames (Held)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardAdapters (fnArgs Borrowed)
+open HayateRustUllbcForwardColumns (Tagged column)
+open HayateRustUllbcForwardSites (Selected)
+open Runtime.Packets (baseValue columnValue singleValue residues
+  columnInput baseInput leafInput)
+open ProofMemory (sextic)
+variable {fields : List Datum} {piece₀ : Slice Sextic} {round : Usize}
+    {p₀ p₁ p₂ : Address} {self : Datum} {u₀ u₁ : U32} {label : Slice U8}
+def ColumnTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (lifted : Bool) (ctx : Digest) (ix : Usize) (blk : Slice Raw) (p q : Address),
+    c.arg 0 = columnValue (columnInput lifted ctx ix blk) ∧
+    HayateRustUllbcForwardColumns.Tagged vals mem (if lifted then [76,87,72,49] else [87,72,71,49])
+      (column p ix.val q blk.val.length) ∧
+    BlockRefs field mem ctx blk p q
+
+def RoundTuple (f : A → Datum) (pack : Digest → Usize → Usize → Slice A → V α)
+    (tag : List Nat) (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (ctx : Digest) (round ix : Usize) (blk : Slice A) (p q : Address),
+    c.arg 0 = pack ctx round ix blk ∧
+    HayateRustUllbcForwardColumns.Tagged vals mem tag (blockArgs p (round.val % 2^32) ix.val q blk.val.length) ∧
+    BlockRefs f mem ctx blk p q
+
+def SingleTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (fields : List Datum) (z : binding.Single), c.arg 0 = singleValue z ∧
+    Borrowed vals mem fields ∧ BindingRefs mem fields z.1 z.2.1 z.2.2 []
+
+def GroupTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (fields : List Datum) (z : binding.Group), c.arg 0 = Runtime.Packets.groupValue z ∧
+    Borrowed vals mem fields ∧
+    BindingRefs mem fields z.1 z.2.1 z.2.2.1 [.bits z.2.2.2.1.val,.bits z.2.2.2.2.val]
+
+/-- The large-column path owns the unpadded flat vector instead
+    of borrowing a slice of it. The tag and digest are shared. -/
+def FlatTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (ctx : Digest) (ix : Usize) (xs : Vec Raw) (p : Address),
+    c.arg 0 = columnValue (columnInput false ctx ix (Vec.deref xs)) ∧
+    HayateRustUllbcForwardColumns.Tagged vals mem [87,72,71,49] [.pointer p none,.bits ix.val,vec field xs] ∧
+    p.load mem = some (digest ctx)
+
+abbrev LiftParams := inventory.whir.LiftParameters inventory.Goldilocks Unit
+def liftTag := (utf8 "HasteBoots LiftWHIR params v1").map Fin.val
+def modulusText := "18446744069414584321"
+
+def ParametersTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (z : LiftParams) (p : Address),
+    c.arg 0 = HayateRustParameters.liftedTuple (Rates.raised z) ∧
+    HayateRustUllbcForwardColumns.Tagged vals mem liftTag [KeyMemory.owned modulusText,.bits 6,.pointer p none] ∧
+    p.load mem = some (KeyMemory.liftSchedule z)
+
+def serializers := [helper97.id,helper116.id,extensionFixed.id,helper117.id,helper106.id,
+  helper112.id,liftDigest.id]
+
+def FixedInput (i : Nat) (c : C α) (mem : Heap) (vals : List Datum) :=
+  if i = helper97.id then ColumnTuple c mem vals
+  else if i = helper116.id then
+    RoundTuple field (fun d r n s => baseValue (baseInput d r n s)) [87,72,66,49] c mem vals
+  else if i = extensionFixed.id then
+    RoundTuple sextic (fun d r n s => piece (leafInput d r n s)) [87,72,69,49] c mem vals
+  else if i = helper117.id then SingleTuple c mem vals
+  else if i = helper106.id then GroupTuple c mem vals
+  else if i = helper112.id then FlatTuple c mem vals
+  else if i = liftDigest.id then ParametersTuple c mem vals
+  else False
+theorem LiftInput.words (ok : LiftInput c mem vals) : Words helper83.id c vals := by
+  obtain ⟨_,ix,_,_,_,rfl,_,_,arg,_⟩ := ok
+  intro k lt scalar
+  change k < 3 at lt
+  have : k = 0 ∨ k = 1 ∨ k = 2 := by omega
+  rcases this with rfl|rfl|rfl <;> try contradiction
+  exact ⟨_,size_bound ix,rfl,arg⟩
+
+theorem base_words (ok : RoundInput field residues c mem vals) : Words helper111.id c vals := by
+  obtain ⟨_,r,ix,_,_,_,rfl,_,_,arg,idx,_⟩ := ok
+  intro k lt scalar
+  change k < 4 at lt
+  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 := by omega
+  rcases this with rfl|rfl|rfl|rfl <;> try contradiction
+  · exact ⟨_,size_bound r,rfl,arg⟩
+  exact ⟨_,size_bound ix,rfl,idx⟩
+theorem serializer_words (sel : i ∈ serializers) : Words i c vals := by
+  intro k lt scalar
+  simp only [serializers,List.mem_cons,List.not_mem_nil,or_false] at sel
+  rcases sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> change k < 1 at lt <;>
+    have eq : k = 0 := by omega
+  all_goals subst k; contradiction
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.LiftInput.words
+#print axioms Native.StackRun.Tables.base_words
+#print axioms Native.StackRun.Tables.serializer_words
+end
+end RustMachine

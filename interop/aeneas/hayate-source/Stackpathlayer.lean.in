@@ -1,0 +1,136 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace PathCheck
+open HayateRustUllbcHeap (Heap Datum Address)
+open HayateRustUllbcPathData (Tree Valid)
+open HayateRustUllbcPathPlan (Event TreePlan Pairs Layers Separate parents pair single)
+open HayateRustUllbcPathOrder (Small)
+open HayateRustUllbcPathKeys (small_zip)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Copied)
+open HayateRustUllbcMerkleEntry (Layout method)
+open HayateRustUllbcMerkleQueries (Validated)
+open Tables (PathInput ProofFields merkleLayout merkle_valid merkle_args size_bound)
+open branches (Rows MerkleMultiProof keys entries entry)
+open Aeneas.Std (ControlFlow)
+open Aeneas.Std.ControlFlow
+variable {A G : Type} {system : System G} {host heap post : Heap}
+    {vals : List Datum} {q : Tree} {l : Layout}
+    {commit dg left right : Digest} {height limit layer level pos u₀ i₀ j₀ k₀ : Usize}
+    {ids : Slice Usize} {leaves : Slice Digest} {proof : MerkleMultiProof Digest}
+    {cur acc : Rows} {lev : U8} {ev : Event} {es more past : List Event}
+    {reader : Probe.Reader ParentInput Digest} {cache : Probe.Table ParentInput Digest}
+    {idx k j x y : Nat}
+variable {state u : G} {fuel depth gas : Nat} {p₀ p₁ p₂ p₃ : Address}
+    {vs : List (V α)} {raw : HayateRustUllbc.BasicBlock}
+variable {view : View} {fault : Option Error} {err : Error} {tail : List Event}
+    {proc : Probe.Query ParentInput Digest A} {result : A}
+variable {query : Probe.Query ParentInput Digest Bool}
+open HayateRustUllbcPathData (Row)
+variable {xs ys rest : List Row} {aux unused : List Digest} {e₀ : Row}
+    {parent nextRow idx₀ : Usize} {next : Rows} {g : Digest} {cost : Nat}
+abbrev LayerState := MerkleMultiProof Digest × Rows × Usize × Usize
+
+def layer_step (height : Usize) (proof : MerkleMultiProof Digest) (cur : Rows)
+    (pos layer : Usize) (reader : Probe.Reader ParentInput Digest) :=
+  branches.check_multi_loop2.body (branchHash reader) height proof cur pos layer
+
+theorem layer_result (lt : layer.val < height.val) (shallow : height.val ≤ 32)
+    (plan : Pairs (layer.val+1) (entries cur) (proof.aux_hashes.val.drop pos.val) es unused)
+    (small : Small (entries cur)) (fit : pos.val ≤ proof.aux_hashes.val.length) :
+    ∃ p out j, proof.aux_hashes.val.drop p.val = unused ∧
+      p.val ≤ proof.aux_hashes.val.length ∧ j.val = layer.val+1 ∧ entries out = parents es ∧
+      Computes (layer_step height proof cur pos layer) es (.cont (proof,out,p,j)) := by
+  have space : (empty cur.len).val.length ≤ (0#usize).val := by rw [empty_rows]; simp
+  obtain ⟨p,out,rest,bound,rows,run⟩ :=
+    run_rows plan small (by simp) rfl fit (by simp) space
+  obtain ⟨j,plus,eq⟩ := inc (i₀ := layer) (by have := at_least; rw [max_len]; omega)
+  refine ⟨p,out,j,rest,bound,eq,?_,?_⟩
+  · simpa only [entries,empty_rows,List.map_nil,List.nil_append] using rows
+  intro r f ans
+  have result := run ans
+  have narrow : UScalar.cast .U8 j = byte (layer.val+1) := by rw [level_eq,eq]
+  have active : layer < height := lt
+  simp only [layer_step,branches.check_multi_loop2.body,active,↓reduceIte,plus,bind_tc_ok,
+    lift,narrow]
+  dsimp only [empty,branches.Row] at result
+  rw [result]
+  cases f <;> simp [outcome]
+def layers (height : Usize) (proof : MerkleMultiProof Digest) (cur : Rows)
+    (pos layer : Usize) (reader : Probe.Reader ParentInput Digest) :=
+  branches.check_multi_loop2 (branchHash reader) height proof cur pos layer
+
+theorem extend_layers {result₀ : LayerState}
+    (step : Computes (layer_step height proof cur pos layer) es (.cont (proof,next,u₀,j₀)))
+    (later : Computes (layers height proof next u₀ j₀) more result₀) :
+    Computes (layers height proof cur pos layer) (es ++ more) result₀ := by
+  intro r f ans
+  rw [layers,branches.check_multi_loop2,loop.eq_1]
+  dsimp only
+  rcases split_answers ans with ⟨head,tail⟩|⟨e,rfl,early⟩
+  · have first := step head
+    unfold layer_step outcome at first
+    rw [first]
+    exact later tail
+  have abrupt := step early
+  unfold layer_step outcome at abrupt
+  rw [abrupt]
+  rfl
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.layer_result
+#print axioms Native.StackRun.PathCheck.extend_layers
+end
+end RustMachine

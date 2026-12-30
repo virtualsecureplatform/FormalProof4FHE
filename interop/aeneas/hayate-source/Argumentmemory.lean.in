@@ -1,0 +1,215 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace KeyMemory
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+open HayateRustUllbcWriter (Fields Writer vector fixed)
+open HayateRustRepresentation (Encoder)
+open HayateRustSource.Proofs
+open HayateRustUllbcPublic (proofType)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+open Typed (Object encoder types)
+variable {y₁ y₂ : Object surface}
+open wiring (WireRef WiredProgram Goldilocks)
+open ProofMemory (gold gold_inj coefficients coefficients_inj ciphertext ciphertext_inj)
+open HayateRustUllbcPublic (pointer deref)
+open HayateRustUllbcHeap (Address)
+variable {q₁ q₂ : WiredProgram Goldilocks} {row₁ row₂ : wiring.Concrete.S}
+    {n₀ : Nat} {xs ys : Slice wiring.Concrete.S} {stmt₁ stmt₂ : Public surface}
+open Rates (Matrix Spec asBundle asMatrix)
+open ProofMemory (digest digest_inj)
+open HayateRustUllbcPacking (sequence)
+variable {u₁ u₂ : preparation.VerifierSetup} {b₁ b₂ : InputBundle} {d₁ d₂ : Block}
+variable {g : Nat → Datum} {ds es : Array Block 8#usize}
+def publicMemory (α : Type) (g : Nat → Datum) (r : Ready) (p : Submission) :=
+  HayateRustUllbcFrame.layout (sourceBody (HayateRustPrepared.entry p.surface p.wrapper))
+    (entry (α := α) r p) ((packed α g r p).image p.surface)
+
+theorem public_start :
+    enter (HayateRustPrepared.entry object.surface object.wrapper)
+      (entry (α := α) ready object) ((packed α g ready object).image object.surface) =
+        some (publicMemory α g ready object) :=
+  HayateRustUllbcPublic.initialized _ _ _ _
+
+structure Arguments (α : Type) (s : Surface) (b : InputBundle) (u : preparation.VerifierSetup)
+    (params : Array Block 8#usize) (x : Public s) (y : Object s) (caller verifier : Heap) :
+    Prop where
+  prepared : CallerAt b u params caller
+  verifierKey : KeysAt b u verifier
+  user : StatementMemory.InputsAt α s x y verifier
+
+theorem Arguments.unique
+    (h : Arguments α surface b₁ u₁ ds stmt₁ y₁ heap post)
+    (h' : Arguments α surface b₂ u₂ es stmt₂ y₂ heap post) :
+    b₁ = b₂ ∧ u₁ = u₂ ∧ ds = es ∧ stmt₁ = stmt₂ ∧ y₁ = y₂ :=
+  ⟨(h.verifierKey.unique h'.verifierKey).1,(h.verifierKey.unique h'.verifierKey).2,
+    (h.prepared.unique h'.prepared).2.2,h.user.unique h'.user⟩
+theorem arguments :
+    Arguments α object.surface ready.bundle ready.setup.verifier ready.setup.«parameters»
+      object.statement object.proof (publicMemory α g ready object) (memory α g ready object) :=
+  ⟨caller (α := α) (g := g) public_start,verifier_keys,StatementMemory.inputs⟩
+
+theorem initialized (start : (computer (LinkedRun.install api (format g))).initial
+    object.surface.id (HayateRustUllbcPacking.child (entry ready object)) = some heap) :
+    Arguments α object.surface ready.bundle ready.setup.verifier ready.setup.«parameters»
+      object.statement object.proof (publicMemory α g ready object) heap := by
+  rw [LinkedRun.initial] at start
+  cases start
+  exact arguments
+/-- From a successful public return, recover both input heaps, the
+    configuration passed to the constructor and the verifier execution.
+    Both frames agree on the same key. -/
+theorem execution (ok : LinkedRun.Accepted api (format g) v₀ keys select w key ready right) :
+    let p := select (fields ready.setup) key
+    let outer := publicMemory α g ready p
+    let mem := memory α g ready p
+    Arguments α p.surface v₀ ready.setup.verifier ready.setup.«parameters»
+      p.statement p.proof outer mem ∧
+    (∀ b u ds x y, Arguments α p.surface b u ds x y outer mem →
+      b = v₀ ∧ u = ready.setup.verifier ∧ ds = ready.setup.«parameters» ∧
+        x = p.statement ∧ y = p.proof) ∧
+    ∃ xs out seen, HeapRun.execute (LinkedRun.install api (format g)) p.surface.id
+      xs (some 0) mem [] = some (out,seen) ∧ out (.localSlot 0) = unitResult := by
+  obtain rfl := (Assembly.prepared ok.prepared).1
+  exact ⟨arguments,fun _ _ _ _ _ h => h.unique arguments,ok.replay.2.2⟩
+end KeyMemory
+end Native
+
+#print axioms Native.KeyMemory.public_start
+#print axioms Native.KeyMemory.Arguments.unique
+#print axioms Native.KeyMemory.arguments
+#print axioms Native.KeyMemory.initialized
+#print axioms Native.KeyMemory.execution
+end
+end RustMachine

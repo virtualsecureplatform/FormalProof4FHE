@@ -1,0 +1,90 @@
+# Projected openings in HayateBoots
+
+The Rust example `pcs/examples/hayate_codes` has two schedules for
+a single weighted opening, switching and rotation. They share one
+public setup and one ideal byte oracle. The bounds here do not cover
+a whole bootstrapping circuit. For the BatchFold protocols in the
+main paper see [the main proof guide](HayateBoots.md).
+
+## Security statements
+
+In the namespace
+`FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay`,
+start with **`Rust.binding`** and **`Rust.extraction`**.
+The setup is sampled independently of the oracle and disclosed to
+the prover. For each setup choose any finite circuit in
+`Single.Xof.Prover` and any map from its measured output to a submission.
+The circuit has at most 2⁶⁴ reversible oracle calls. Its finite input
+and response limits are parameters. The same input always gives the
+same byte stream, including for requests made by the verifier.
+
+* **Binding.** The prover can supply the original row-major table,
+  public statement and proof together. With probability at most
+  2⁻¹²⁹ the table has the right length, the full commitment to this
+  table matches the submitted root, and the verifier accepts incorrect
+  weighted targets or incorrect first sample replies. Equality of
+  field values uses the field interpretation of the raw limbs.
+* **Extraction.** Choose any predicate on setup and measured output.
+  Let P be the probability of selected acceptance in the original
+  experiment. Let E be the mass of selected acceptances with successful
+  recovery in the measured experiment. Lean proves
+  **0 ≤ P − E ≤ 2⁻¹²⁹**. The instrument is independent of the
+  predicate. Recovery includes a verified receipt whose digest entries
+  occur in the collision-free database. There is a unique base message
+  agreeing with the first reconstructed word on at least the required
+  number of columns and matching the first sample replies. The
+  extractor returns this message and its weighted targets match.
+  The theorem compares two experiments. It does not bound the
+  extractor's running time or give a conditional error probability.
+
+Both statements allow a choice of role and of direct or chunked
+weight binding. A submission may carry arbitrary vectors or encoded
+proof bytes. The experiment does not assume a proof was made by
+the honest prover. The binding statement charges the additional
+reads for reconstructing the full original commitment.
+
+## Where to look in Lean
+
+All files in this table are in `FormalProof4FHE/HasteBoots` with the
+prefix `HayateSwitch`.
+
+| Files | What they establish |
+| --- | --- |
+| `Certified`, `Roots` | The randomized design gives the interactive guarantee for both schedules at the actual roots. Setup failure has mass at most 6 · 2⁻²⁶⁸. |
+| `Parameters`, `Independent`, `Material` | The ordered setup inputs, uniform joint law, and exact file acceptance condition. The loader checks every limb in both roles. |
+| `RejectLaw`, `RejectTotal`, `RejectMean` | Rejection sampling of 64-bit little-endian words terminates almost surely and yields uniform field elements. |
+| `Bincode`, `Slices`, `Preflight`, `Projection` | Proof parsing, full consumption, shape checks and conversion of lists to indexed tables. |
+| `VecSteps`, `VecLoop`, `VecRefine`, `VecEntry`, `VecVerifier` | The vector traversal and the dependent packet verifier have the same outcome, including the cursor. |
+| `ReadPacket`, `ReadHonest` | Accepted verification and digest recording use at most 23,611 reads. With the complete original tree the bound is 4,217,913. |
+| `ByteOpened`, `Found` | The measured recovery predicate and the unique message selected from the database. |
+| `XofQuery`, `XofAll`, `XofSecurity`, `Fresh` | The reduction to a finite prefix keeps the later bytes shared. The final experiments use independent fresh setup and an unrestricted verifier stream. |
+| `VecExtraction`, `VecClaims`, `VecOriginal`, `VecBinding` | `Rust.execute_iff` relates acceptance to a parsed setup and packet. `Rust.accurate_iff` relates the indexed equations to submitted lists. These yield the two bounds above. |
+
+## Reproduce the checks
+
+From the root of FormalProof4FHE, with HasteBoots and the paper as
+sibling repositories, run
+
+```sh
+lake build FormalProof4FHE.HasteBoots.HayateSwitchVecBinding
+python3 scripts/check-hayate-alternatives.py --paper ../HayateBoots-paper
+```
+
+Omit `--paper` to skip comparing the two deterministic appendix CSVs.
+The script runs Rust, independently replays six verifier receipts
+in Python, checks all 8,495,104 fresh weights and exercises malformed
+inputs. It checks the Lean schedules and the axiom dependencies of the
+listed theorems, allowing only `propext`, `Classical.choice` and
+`Quot.sound`.
+
+The example's `setup` command produces a 67,960,832-byte file. The
+proof assumes independent uniform bytes for generation and an
+authentic setup. Parsing cannot certify randomness. The fixed seed
+used to reproduce benchmark timings lies outside this experiment.
+
+`Rust.execute` is a Lean model of the example. Agreement on recorded
+executions tests the correspondence. A universal claim for a compiled
+executable additionally requires a refinement proof for its code and
+runtime. The ideal oracle and independent bytes also leave the concrete
+SHAKE implementation and operating system random source outside the
+theorems.

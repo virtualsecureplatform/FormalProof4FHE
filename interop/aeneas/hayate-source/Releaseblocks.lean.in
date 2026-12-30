@@ -1,0 +1,153 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Release
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+variable {pc₀ : Option Nat} {args : Locals α → C α}
+/-- A finite path starting at an actual Rust basic block. The local
+    ordinal counts unflattened statements before the terminator. -/
+inductive Blocks (w : World) (id : Block) (machine : Machine α) (children : BodyCall α)
+    (i : Nat) (a : C α) :
+    Nat → Option Nat → Locals α → Session → Locals α → List (V α) → Session → Prop
+  | stop (steps : Nat) (s : Locals α) (p : Session) :
+    Blocks w id machine children i a steps none s p s [] p
+  | next {bb : BB} {pc : Option Nat} {steps : Nat} {s m n t : Locals α} {p q y z : Session}
+      {vs ws us : List (V α)}
+      (found : (methods i).blocks.find? (fun b => b.number == bb.number) = some bb)
+      (run : statements w id machine children i bb.number a bb.endOp 0 bb.statements
+        s.fresh p m vs q)
+      (exit : leave w id machine children i a bb pc m q n ws y)
+      (tail : Blocks w id machine children i a steps pc n y t us z) :
+    Blocks w id machine children i a (steps+1) (some bb.number) s p t (vs ++ (ws ++ us)) z
+
+theorem same_block (bb : BB) :
+    (fun b : BB => b.number+1 == bb.number+1) = (fun b : BB => b.number == bb.number) := by
+  funext b
+  simp
+theorem Blocks.ordinary (h : Blocks w id machine children i a fuel pc₀ s left t vs right) :
+    Ordinary.Blocks w id machine children i a fuel (encode pc₀) s left t vs right := by
+  induction h with
+  | stop => exact .stop _ _ _
+  | next found run exit _ ih =>
+    rw [← statements_eq] at run
+    rw [leave_eq] at exit
+    rw [← same_block] at found
+    exact .next found (ordinary_sequence run) (ordinary_branch exit) ih
+theorem normal_blocks (links : Corresponds children nested)
+    (h : Path w id machine nested i a fuel pc s p₀ t vs xs p₁)
+    (passed : Passed xs) :
+    Blocks w id machine children i a fuel (decodePC pc) s p₀.receiver t vs p₁.receiver := by
+  induction h with
+  | stop => exact .stop _ _ _
+  | next found body exit _ ih =>
+    rw [same_block] at found
+    have inside := normal_sequence links body passed.split.1
+    rw [statements_eq] at inside
+    refine .next found inside ?_ (ih passed.split.2.split.2)
+    rw [leave_eq]
+    exact normal_branch (Ordinary.leave links exit.taken exit.test)
+end Release
+end Native
+
+#print axioms Native.Release.same_block
+#print axioms Native.Release.Blocks.ordinary
+#print axioms Native.Release.normal_blocks
+end
+end RustMachine

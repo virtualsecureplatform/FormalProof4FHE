@@ -1,0 +1,174 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcForwardFrames (Held)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardAdapters (fnArgs Borrowed)
+open HayateRustUllbcForwardColumns (Tagged column)
+open HayateRustUllbcForwardSites (Selected)
+open Runtime.Packets (baseValue columnValue singleValue residues
+  columnInput baseInput leafInput)
+open ProofMemory (sextic)
+variable {fields : List Datum} {piece₀ : Slice Sextic} {round : Usize}
+    {p₀ p₁ p₂ : Address} {self : Datum} {u₀ u₁ : U32} {label : Slice U8}
+/-- Context and slice references in the original heap. -/
+structure BlockRefs (f : A → Datum) (mem : Heap) (ctx : Digest) (vs : Slice A)
+    (p q : Address) : Prop where
+  context : p.load mem = some (digest ctx)
+  items : (Address.slice q vs.val.length).load mem = some (array f vs)
+
+theorem BlockRefs.shift (ok : BlockRefs f base ctx xs p₀ p₁) (fixed : Fixed f)
+    (im : Mirror base after) :
+    BlockRefs f after ctx xs (address push p₀) (address push p₁) :=
+  ⟨shifted fixed_digest im ok.context,shifted_slice fixed im ok.items⟩
+
+theorem fixed_sextic : Fixed sextic := by
+  intro x
+  simp only [sextic,value,map_eq,List.map_cons,List.map_nil,List.map_ofFn]
+  rfl
+
+def LiftInput (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (ctx : Digest) (ix : Usize) (blk : Slice Raw) (p q : Address),
+    vals = liftArgs p ix.val q blk.val.length ∧ BlockRefs field mem ctx blk p q ∧
+    c.arg 0 = dig ctx ∧ c.arg 1 = sizes ix ∧ c.arg 2 = residues blk.val
+
+def RoundInput (f : A → Datum) (pack : List A → V α) (c : C α) (mem : Heap)
+    (vals : List Datum) :=
+  ∃ (ctx : Digest) (round ix : Usize) (blk : Slice A) (p q : Address),
+    vals = blockArgs p round.val ix.val q blk.val.length ∧ BlockRefs f mem ctx blk p q ∧
+    c.arg 0 = dig ctx ∧ c.arg 1 = sizes round ∧ c.arg 2 = sizes ix ∧ c.arg 3 = pack blk.val
+def byte (x : U8) := Datum.bits x.val
+
+def bindingFields (p q r : Address) (n : Nat) (extra : List Datum) :=
+  [Datum.pointer p (some n),.pointer q none,.pointer r none] ++ extra
+
+/-- The domain separator in the root bindings is a slice. It carries
+    metadata, whereas the column and round labels are fixed arrays. -/
+def BindingRefs (mem : Heap) (fields : List Datum) (label : Slice U8)
+    (ctx root : Digest) (extra : List Datum) :=
+  ∃ p q r : Address,
+    fields = bindingFields p q r label.val.length extra ∧
+    (Address.slice p label.val.length).load mem = some (array byte label) ∧
+    q.load mem = some (digest ctx) ∧ r.load mem = some (digest root)
+
+theorem BindingRefs.shift (ok : BindingRefs base fields label ctx root vals)
+    (im : Mirror base after) (fixed : vals.map (value push) = vals) :
+    BindingRefs after (fields.map (value push)) label ctx root vals := by
+  obtain ⟨p,q,r,rfl,a,b,c⟩ := ok
+  refine ⟨_,_,_,?_,shifted_slice (f := byte) (fun _ => rfl) im a,
+    shifted fixed_digest im b,shifted fixed_digest im c⟩
+  simp only [bindingFields,List.map_append,List.map_cons,List.map_nil,value,fixed]
+
+def SingleInput (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (self : Datum) (fields : List Datum) (z : binding.Single),
+    vals = fnArgs self fields ∧ BindingRefs mem fields z.1 z.2.1 z.2.2 [] ∧
+    c.arg 1 = .fields [singleValue z]
+
+def GroupFnInput (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (self : Datum) (fields : List Datum) (z : binding.Group),
+    vals = fnArgs self fields ∧
+    BindingRefs mem fields z.1 z.2.1 z.2.2.1 [.bits z.2.2.2.1.val,.bits z.2.2.2.2.val] ∧
+    c.arg 1 = .fields [Runtime.Packets.groupValue z]
+def ForwardInput (i : Nat) (c : C α) (mem : Heap) (vals : List Datum) :=
+  if i = tableBlock.id then BlockInput c mem vals
+  else if i = helper83.id then LiftInput c mem vals
+  else if i = helper111.id then RoundInput field residues c mem vals
+  else if i = extensionHash.id then RoundInput sextic scalars c mem vals
+  else if i = helper113.id then SingleInput c mem vals
+  else if i = helper114.id then GroupFnInput c mem vals
+  else False
+
+theorem ForwardInput.layout (ok : ForwardInput i c mem vals) :
+    HayateRustUllbcForwardFrames.Layout i vals := by
+  rintro rfl
+  change BlockInput c mem vals at ok
+  obtain ⟨b,_,ix,w,v,p,q,_,rfl,_⟩ := ok
+  exact ⟨b.toNat,p,ix.val,w.val,q,v.val.length,rfl⟩
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.BlockRefs.shift
+#print axioms Native.StackRun.Tables.fixed_sextic
+#print axioms Native.StackRun.Tables.BindingRefs.shift
+#print axioms Native.StackRun.Tables.ForwardInput.layout
+end
+end RustMachine

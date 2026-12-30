@@ -1,0 +1,332 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace StackRun
+open SourceRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+open HayateRustUllbcWriter (Fields Writer vector fixed)
+open HayateRustRepresentation (Encoder)
+open HayateRustSource.Proofs
+open HayateRustUllbcPublic (proofType)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+open Typed (Object encoder types)
+variable {y₁ y₂ : Object surface}
+open wiring (WireRef WiredProgram Goldilocks)
+open ProofMemory (gold gold_inj coefficients coefficients_inj ciphertext ciphertext_inj)
+open HayateRustUllbcPublic (pointer deref)
+open HayateRustUllbcHeap (Address)
+variable {q₁ q₂ : WiredProgram Goldilocks} {row₁ row₂ : wiring.Concrete.S}
+    {n₀ : Nat} {xs ys : Slice wiring.Concrete.S} {stmt₁ stmt₂ : Public surface}
+open HayateRustUllbcGlobalTrace (Contains Holds preserved)
+open KeyMemory (format publicMemory memory Arguments)
+variable {cb : Nat} {g : Nat → Datum} {seen₀ : List (V α)} {pcNext : Option Nat}
+open HayateRustUllbcDriver (Handler Receipt Matches Next)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcReplay (Good)
+open StaticRun (globalImage linked)
+variable {G : Type} {state state' state₀ : G} {handler : Handler G} {dis : Dispose}
+    {step₀ : Next G} {inner : Nat}
+open HayateRustUllbcCapture (capture)
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcPhases (instructions phases)
+open HayateRustUllbcConditions (source_number)
+open Fallible (site)
+variable {seg : HayateRustUllbcCapture.Segment} {acc : List (V α)}
+variable {R : SourceRun.Rel α G}
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcExit (checked)
+open HayateRustUllbcCapture (Write collect)
+open HayateRustUllbcPhases (Phase)
+open HayateRustUllbcBlock (tick)
+variable {ph : Phase} {patch : Write} {log : List Write} {out : Heap}
+open Direct (Need access instructionNeed assignmentNeed branchNeed)
+open HayateRustUllbcProjection (Hook terminator)
+open HayateRustUllbc (BasicBlock End)
+open HayateRustUllbcEval (tagOrBits)
+variable {ans : Fallible.Packet α} {label : Hook} {phs : List Phase} {dstHeap : Heap}
+open HayateRustUllbcOperands (Operands arguments)
+open HayateRustUllbcCall (Service)
+variable {oper : Operands} {after : Heap} {lib : Service}
+open HayateRustUllbcCapture (Segment)
+open HayateRustUllbcPhases (instructions)
+open HayateRustUllbcInteractions (Fits)
+open HayateRustUllbcEvent (observed)
+variable {rc : Option Nat}
+variable {x₀ : StepData G} {mark : Mark α G}
+open RustMachine.Native.Release (receive writeCall)
+variable {extra : Locals α → C α} {e : End}
+variable {abi : ABI α G}
+open HayateRustUllbcStack (Imports Frame)
+open HayateRustUllbcCall (Reply prepare)
+open HayateRustUllbcCallPrefix (name)
+open HayateRustUllbcStackReturn (Returned)
+open HayateRustUllbcRelocate (push)
+open HayateRustUllbcSchedule (clear)
+open HayateRustUllbcEvent (Event)
+variable {inv : HayateRustUllbc.Invocation} {req : HayateRustUllbcCall.Request}
+    {answer : Reply} {lastHeap changed initHeap : Heap}
+
+variable {system : System G}
+open HayateRustUllbcPrivateImage (Words)
+open HayateRustUllbcTargets (implementation)
+variable {enc : Encoding α} {ctx : Context α}
+variable {meaning : Interpretation α G}
+open HayateRustUllbcCall (Request)
+open HayateRustUllbc (Invocation)
+open HayateRustUllbcExit (success)
+open HayateRustUllbcWorkerInputs (Plan)
+open HayateRustUllbcParallel (accepted Each)
+open HayateRustUllbcWorkerTargets (resolve)
+open HayateRustUllbcWorkerLibrary (libraryFor report)
+open HayateRustUllbcCallSites (primary)
+variable {plan : Plan} {job : SiteRef} {ns : List Nat} {gs : Workers (Item α)}
+open HayateRustLibraryCalls (symbol)
+open HayateRustSource (siteHooks sourceBody)
+variable {bs : List Nat} {suffix : List (V α)}
+open HayateRustSchedules (number)
+open HayateRustMarshal (store)
+open Ordinary (Callbacks)
+variable {schedule : List Nat} {q : G}
+namespace LeafRun
+open HayateRustUllbcLeafSlots (method)
+open HayateRustUllbcLeafRoute (Follows Row)
+open HayateRustUllbcLeafWords (wordAt)
+open HayateRustUllbcLeafSites (hashSite returnSite)
+local notation "route₀" => HayateRustUllbcLeafRoute.route
+local notation "step₁" => HayateRustUllbcLeafRoute.next
+local notation "rest₁" => HayateRustUllbcLeafRoute.remaining
+local notation "seen₁" => HayateRustUllbcLeafRoute.observed
+local notation "cmds" => HayateRustUllbcPhases.instructions
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustUllbcLeafTests (Required)
+open HayateRustUllbcGroupSlice (flag)
+variable {past rows : List Row} {r₀ : Row} {b : Tables.LeafData}
+variable {u : Witness}
+def resultMarker (a : C α) (j k : Nat) (s : Locals α) : C α :=
+  let ans := Ullbc.decode a .args (blank α)
+  ((Ullbc.constant ans).source.lower.operands method a j k s).free []
+
+def eventValue (a : C α) (rows : List Row) (j k : Nat) (s : Locals α) : V α :=
+  match j, rows with
+  | 40, x::_ => dig x.output
+  | _, _ => (resultMarker a j k s).out
+
+/-- Only the private hash and the normal return marker can be observed.
+    Assignments use the scalar read at that position in the Rust body. -/
+def advance (a : C α) (u : Witness) (rows : List Row) (j k : Nat) (s : Locals α) :
+    Instruction → Locals α
+  | .put d rhs =>
+    let ans := Ullbc.decode a .word (wordAt u.data.layout j k)
+    let upd := Release.put (Ullbc.constant ans).source.lower method j k a s d rhs
+    {upd with returns := s.returns}
+  | .visit ref => receive method j k a s ref (eventValue a rows j k s) s.memory []
+  | _ => s
+
+def codeAt (j : Nat) := cmds method (HayateRustUllbcLeafLayout.raw j)
+
+def prefixState (a : C α) (u : Witness) (rows : List Row) (j : Nat) (s : Locals α) :
+    Nat → Locals α
+  | 0 => s.fresh
+  | k+1 =>
+    let prev := prefixState a u rows j s k
+    match (codeAt j)[k]? with
+    | some op => advance a u rows j k prev op
+    | none => prev
+
+def whole (a : C α) (u : Witness) (rows : List Row) (s : Locals α) (j : Nat) :=
+  prefixState a u rows j s (codeAt j).length
+def initBlocks : List Nat := [0,2,4,6,7,11,15,17]
+def loopBody : List Nat := [20,23,25,28,30,31,33,36,38,40,41,42]
+def lastBlocks : List Nat := [20,23,26,29]
+
+def setup (a : C α) (u : Witness) :=
+  initBlocks.foldl (whole a u []) (PublicRun.initial method a)
+
+def loopStep (a : C α) (u : Witness) (s : Locals α) (x : Row) :=
+  loopBody.foldl (whole a u [x]) s
+
+def cursor (a : C α) (u : Witness) (past : List Row) :=
+  past.foldl (loopStep a u) (setup a u)
+
+/-- The past is advanced on the back edge. The hash call itself is
+    already consumed on the two intervening blocks. -/
+def suffixAt (rows : List Row) (pc : Option Nat) :=
+  if pc = some 41 ∨ pc = some 42 then rows.tail else rows
+
+def entryAt (a : C α) (u : Witness) (past rows : List Row) (pc : Option Nat) :=
+  let prior := fun j => some j != pc
+  if pc ∈ initBlocks.map some then
+    (initBlocks.takeWhile prior).foldl (whole a u []) (PublicRun.initial method a)
+  else if pc = some 26 ∨ pc = some 29 ∨ pc = none then
+    (lastBlocks.takeWhile prior).foldl (whole a u []) (cursor a u past)
+  else (loopBody.takeWhile prior).foldl (whole a u rows) (cursor a u past)
+
+def localAt (a : C α) (u : Witness) (past rows : List Row) (j k : Nat) :=
+  prefixState a u rows j (entryAt a u past rows (some j)) k
+theorem located_ops (hit : lookup method raw.number = some raw) :
+    codeAt raw.number = cmds method raw := by
+  unfold codeAt HayateRustUllbcLeafLayout.raw
+  rw [show HayateRustUllbcConditions.source method raw.number = some raw from hit]
+  rfl
+
+theorem increment (hit : lookup method raw.number = some raw)
+    (pos : (commands method raw)[k]? = some op)
+    (atStep : s = localAt a u past rows raw.number k) :
+    advance a u rows raw.number k s op = localAt a u past rows raw.number (k+1) := by
+  rw [HeapRun.commands_eq] at pos
+  conv => rhs; rw [localAt,prefixState,located_ops hit,pos]
+  rw [atStep]
+  rfl
+
+theorem cursor_append (a : C α) (u : Witness) (past : List Row) (x : Row) :
+    cursor a u (past ++ [x]) = loopStep a u (cursor a u past) x := by
+  rw [cursor,List.foldl_append]
+  rfl
+
+theorem written_step (a : C α) (u : Witness) (rows : List Row) (j k : Nat) (s : Locals α)
+    (d : Nat) (rhs : Rhs) :
+    Release.put (Ullbc.constant (Ullbc.decode a .word (wordAt u.data.layout j k))).source.lower
+      method j k a s d rhs = advance a u rows j k s (.put d rhs) := by
+  simp only [advance,Release.put,Locals.update,List.append_nil]
+end LeafRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.LeafRun.located_ops
+#print axioms Native.StackRun.LeafRun.increment
+#print axioms Native.StackRun.LeafRun.cursor_append
+#print axioms Native.StackRun.LeafRun.written_step
+end
+end RustMachine

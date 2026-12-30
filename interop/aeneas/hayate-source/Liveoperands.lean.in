@@ -1,0 +1,187 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace LiveCode
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+open HayateRustLiveWords (discard live)
+open HayateRustWordAgreement (Agree)
+open HayateRustWordFlow (extra entry)
+open HayateRustWordSites (expression)
+open HayateRustTagReads (before successors)
+open Direct (Need Inputs demand)
+open LocalReplay (found)
+open TagState (snapshot)
+variable {impl alt : LocalReplay.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+    {s' t' : Locals α} {ds : List Nat} {e : Words.Expr}
+    {need : Need} {drop₀ : Bool} {replies : List (V α)}
+def changeReg (s : Locals α) (r : Register) := {s with reg := r}
+
+theorem formula (match₀ : Agree (extra i j k) s.reg r)
+    (someExpr : Checked.formula i j k = some e) :
+    HayateRustWordEval.eval (Checked.values a (snapshot s).val) e =
+      HayateRustWordEval.eval (Checked.values a (snapshot (changeReg s r)).val) e := by
+  rw [Checked.from_snapshot,Checked.from_snapshot]
+  unfold Checked.formula at someExpr
+  split at someExpr
+  · rename_i f h
+    cases someExpr
+    exact match₀.eval h
+  · split at someExpr
+    · split at someExpr
+      · cases someExpr; rfl
+      · contradiction
+    · contradiction
+
+theorem compute {f : Option Words.Expr}
+    (same : ∀ e, f = some e →
+      HayateRustWordEval.eval (Checked.values a (snapshot s).val) e =
+        HayateRustWordEval.eval (Checked.values a (snapshot (changeReg s r)).val) e)
+    (arg : Inputs α (Checked.reduce need f)) :
+    Checked.compute a (snapshot s) need f arg =
+      Checked.compute a (snapshot (changeReg s r)) need f arg := by
+  cases need with
+  | word =>
+    cases f with
+    | none => rfl
+    | some e => exact same e rfl
+  | _ => rfl
+theorem installed (same : machine.operands i a j k s = other.operands i a j k (changeReg s r)) :
+    (verifierSource machine svc).lower.operands i a j k s =
+      (verifierSource other svc).lower.operands i a j k (changeReg s r) := by
+  have eq : (changeReg s r).returns = s.returns := rfl
+  simp only [verifierSource,Source.lower,Procedures.build,Procedures.operand,Machine.parallel,
+    Machine.whir,Machine.visitors,Machine.supply,Machine.fixedResults,same,eq]
+
+theorem Equivalent.operands (same : Equivalent impl alt) (keep : discard i j k = false)
+    (live₀ : Agree (extra i j k) s.reg r) :
+    impl.checked.source.lower.operands i a j k s =
+      alt.checked.source.lower.operands i a j k (changeReg s r) := by
+  apply installed (machine := impl.checked.direct.erased.control.adapter fixed)
+    (other := alt.checked.direct.erased.control.adapter fixed) (svc := fixed)
+  change Direct.emit a (demand i j k)
+      (Checked.compute a (snapshot s) _ (Checked.formula i j k)
+        (impl.run i a j k s.position s.returns)) =
+    Direct.emit a (demand i j k)
+      (Checked.compute a (snapshot (changeReg s r)) _ (Checked.formula i j k)
+        (alt.run i a j k s.position s.returns))
+  rw [same _ _ _ _ _ _ keep]
+  exact congrArg _ (compute (fun _ h => formula live₀ h) _)
+theorem Equivalent.exit (same : Equivalent impl alt)
+    (top : i < count) (hit : found i bb.number bb) :
+    operand impl.checked.source.lower i a bb s =
+      operand alt.checked.source.lower i a bb (changeReg s r) := by
+  have after : bb.statements.length ≤ bb.instructions.length := by
+    rw [HayateRustLiveWords.instructions_eq,List.length_append,List.length_map]
+    exact Nat.le_add_right _ _
+  have h := HayateRustLiveWords.after_last top (List.mem_of_find?_eq_some hit) after
+  have agree : Agree (extra i bb.number bb.instructions.length) s.reg r := by
+    simp [extra,h,Agree]
+  rw [operand,operand,same.operands (HayateRustLiveWords.at_exit hit) agree]
+end LiveCode
+end Native
+
+#print axioms Native.LiveCode.formula
+#print axioms Native.LiveCode.compute
+#print axioms Native.LiveCode.installed
+#print axioms Native.LiveCode.Equivalent.operands
+#print axioms Native.LiveCode.Equivalent.exit
+end
+end RustMachine

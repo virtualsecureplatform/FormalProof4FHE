@@ -1,0 +1,395 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace StackRun
+open SourceRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+open HayateRustUllbcWriter (Fields Writer vector fixed)
+open HayateRustRepresentation (Encoder)
+open HayateRustSource.Proofs
+open HayateRustUllbcPublic (proofType)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+open Typed (Object encoder types)
+variable {y₁ y₂ : Object surface}
+open wiring (WireRef WiredProgram Goldilocks)
+open ProofMemory (gold gold_inj coefficients coefficients_inj ciphertext ciphertext_inj)
+open HayateRustUllbcPublic (pointer deref)
+open HayateRustUllbcHeap (Address)
+variable {q₁ q₂ : WiredProgram Goldilocks} {row₁ row₂ : wiring.Concrete.S}
+    {n₀ : Nat} {xs ys : Slice wiring.Concrete.S} {stmt₁ stmt₂ : Public surface}
+open HayateRustUllbcGlobalTrace (Contains Holds preserved)
+open KeyMemory (format publicMemory memory Arguments)
+variable {cb : Nat} {g : Nat → Datum} {seen₀ : List (V α)} {pcNext : Option Nat}
+open HayateRustUllbcDriver (Handler Receipt Matches Next)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcReplay (Good)
+open StaticRun (globalImage linked)
+variable {G : Type} {state state' state₀ : G} {handler : Handler G} {dis : Dispose}
+    {step₀ : Next G} {inner : Nat}
+open HayateRustUllbcCapture (capture)
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcPhases (instructions phases)
+open HayateRustUllbcConditions (source_number)
+open Fallible (site)
+variable {seg : HayateRustUllbcCapture.Segment} {acc : List (V α)}
+variable {R : SourceRun.Rel α G}
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcExit (checked)
+open HayateRustUllbcCapture (Write collect)
+open HayateRustUllbcPhases (Phase)
+open HayateRustUllbcBlock (tick)
+variable {ph : Phase} {patch : Write} {log : List Write} {out : Heap}
+open Direct (Need access instructionNeed assignmentNeed branchNeed)
+open HayateRustUllbcProjection (Hook terminator)
+open HayateRustUllbc (BasicBlock End)
+open HayateRustUllbcEval (tagOrBits)
+variable {ans : Fallible.Packet α} {label : Hook} {phs : List Phase} {dstHeap : Heap}
+open HayateRustUllbcOperands (Operands arguments)
+open HayateRustUllbcCall (Service)
+variable {oper : Operands} {after : Heap} {lib : Service}
+open HayateRustUllbcCapture (Segment)
+open HayateRustUllbcPhases (instructions)
+open HayateRustUllbcInteractions (Fits)
+open HayateRustUllbcEvent (observed)
+variable {rc : Option Nat}
+variable {x₀ : StepData G} {mark : Mark α G}
+open RustMachine.Native.Release (receive writeCall)
+variable {extra : Locals α → C α} {e : End}
+variable {abi : ABI α G}
+open HayateRustUllbcStack (Imports Frame)
+open HayateRustUllbcCall (Reply prepare)
+open HayateRustUllbcCallPrefix (name)
+open HayateRustUllbcStackReturn (Returned)
+open HayateRustUllbcRelocate (push)
+open HayateRustUllbcSchedule (clear)
+open HayateRustUllbcEvent (Event)
+variable {inv : HayateRustUllbc.Invocation} {req : HayateRustUllbcCall.Request}
+    {answer : Reply} {lastHeap changed initHeap : Heap}
+
+variable {system : System G}
+open HayateRustUllbcPrivateImage (Words)
+open HayateRustUllbcTargets (implementation)
+variable {enc : Encoding α} {ctx : Context α}
+variable {meaning : Interpretation α G}
+open HayateRustUllbcCall (Request)
+open HayateRustUllbc (Invocation)
+open HayateRustUllbcExit (success)
+structure LocalRules (system : System G) (enc : Encoding α) (api : Platform α)
+    (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i : Nat)
+    (a : C α) (R : SourceRun.Rel α G) (mark : Mark α G) : Prop where
+  methods : PrivateRules system enc api meaning w id fuel depth i a mark
+  parallel : ParallelRules system enc api w id fuel depth i a mark
+  other : ExternalRules (platform system enc api) w id
+    (stackCalls system enc meaning w id fuel depth) i a
+    (system.engine.handler w id fuel depth) mark
+  edges : Edges (platform system enc api) w id
+    (stackCalls system enc meaning w id fuel depth) i a
+    (system.engine.handler w id fuel depth) R mark
+
+theorem LocalRules.ordinary (top : i < count) (exports : Exports api meaning)
+    (rules : LocalRules system enc api meaning w id fuel depth i a R mark) :
+    SourceRun.Rules (platform system enc api) w id (stackCalls system enc meaning w id fuel depth)
+      i a (system.engine.handler w id fuel depth) (sized meaning i a R)
+      (tracking (platform system enc api) i (counted meaning i a mark)) := by
+  refine ⟨rules.methods.combine top exports rules.parallel rules.other,?_⟩
+  constructor
+  · intro x s left acc valid reached
+    exact ⟨⟨rules.edges.start valid reached.1,reached.2.1,begin_bank reached.2.2⟩,begin_record valid⟩
+  · intro x s left acc point
+    exact completed (system := system) (enc := enc) (api := api) top point
+  · intro x s left acc point
+    exact rules.edges.registers ⟨point.valid,point.reached.1.1⟩
+  · intro x s left acc point no
+    exact ⟨rules.edges.quiet ⟨point.valid,point.reached.1.1⟩ no,next_size point,next_bank point⟩
+  · intro x s left acc ref n point tr
+    obtain ⟨ans,got,go⟩ := rules.edges.trailer ⟨point.valid,point.reached.1.1⟩ tr
+    refine ⟨ans,got,fun h => ?_⟩
+    obtain ⟨v,q,m,c,vs,call,cmp,last⟩ := go h
+    exact ⟨v,q,m,c,vs,call,cmp,last,outside_trailer point tr,next_bank (s := s) point⟩
+/-- Neither dispatcher needs an implementation-specific method
+    invariant. Its only dependency on the entry is in dispatch_initial. -/
+theorem dispatch_rules (sel : HayateRustUllbcUnitSites.Selected i) :
+    let h := system.engine.handler w id fuel depth
+    LocalRules system enc api meaning w id fuel depth i a
+      (DispatchStart meaning h system.cleanup i a)
+      (DispatchMark meaning h system.cleanup i a) :=
+  ⟨dispatch_private sel,dispatch_parallel sel,dispatch_external sel,dispatch_edges sel⟩
+/-- The selected group is recovered by running the raw worker. All four
+    components of its projected execution follow from that same selection. -/
+theorem worker_rules {u : HayateRustUllbcGroupRoute.Witness} {inputs : Tables.Data}
+    {ix : Usize} {root : Digest} {members : Vec Usize} {proof : Tables.Path}
+    (sel : GroupRun.SelectedGroup a u inputs ix root members proof) :
+    let h := system.engine.handler w id fuel depth
+    LocalRules system enc api meaning w id fuel depth tableWorker.id a
+      (GroupRun.Boundary meaning h system.cleanup a u)
+      (GroupRun.During meaning h system.cleanup a u) :=
+  ⟨sel.calls,GroupRun.parallel,GroupRun.external,sel.edges⟩
+/-- Derive the leaf routine's private visits and control flow from
+    one successful execution on the worker's checked query slice. -/
+theorem leaf_rules {u : LeafRun.Witness} (sel : LeafRun.Selected a u) :
+    let h := system.engine.handler w id fuel depth
+    LocalRules system enc api meaning w id fuel depth tableLeaves.id a
+      (LeafRun.Boundary meaning h system.cleanup a u)
+      (LeafRun.During meaning h system.cleanup a u) :=
+  ⟨sel.calls,LeafRun.parallel,LeafRun.external,sel.edges⟩
+/-- Uniform rules for the six digest wrappers. The Rust statement
+    prefix supplies the typed packet for each of their eight sites. -/
+theorem forward_rules {vs₀ : List Datum} {host : Heap}
+    (sel : HayateRustUllbcForwardSites.Selected i)
+    (input : Tables.ForwardInput i a host vs₀) :
+    LocalRules system enc api meaning w id fuel depth i a
+      (ForwardRun.Boundary meaning i a host vs₀) (ForwardRun.During meaning i a host vs₀) :=
+  ⟨ForwardRun.calls sel input,ForwardRun.parallel sel,ForwardRun.external sel,
+    ForwardRun.edges sel input⟩
+/-- The seven fixed serializers use the actual tuple fields, bincode
+    writer, owner bytes and reset digest of the executed frame. -/
+theorem fixed_rules {host : Heap} {ptr : Address} {buf : HayateRustUllbcFixedServices.Buffers}
+    (sel : HayateRustUllbcFixedServices.Selected i)
+    (input : Tables.FixedTransfer i a host ptr buf) :
+    LocalRules system enc api meaning w id fuel depth i a
+      (FixedRun.Boundary meaning host ptr buf (system.readHash w))
+      (FixedRun.During meaning i host ptr buf (system.readHash w)) :=
+  ⟨FixedRun.calls sel,FixedRun.parallel sel,FixedRun.external sel input,
+    FixedRun.edges sel input⟩
+/-- The internal node routine checks four byte accesses and updates
+    one SHAKE owner with the header, left digest and right digest. -/
+theorem node_rules {host : Heap} {info : NodeRun.Parameters}
+    (input : NodeRun.NodeInput info a host) :
+    LocalRules system enc api meaning w id fuel depth internalNode.id a
+      (NodeRun.Boundary meaning host info (system.readHash w))
+      (NodeRun.During meaning host info (system.readHash w)) :=
+  ⟨NodeRun.calls,NodeRun.parallel,NodeRun.external input,NodeRun.edges input⟩
+/-- Local invariants for the remaining private methods and the public
+    submissions. The dispatchers, group worker, leaf loop, six
+    digest wrappers, seven fixed serializers and internal node hash
+    already have local rules. -/
+structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
+    (meaning : Interpretation α G) : Prop where
+  exports : Exports api meaning
+  methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
+    i ≠ tableWorker.id → i ≠ tableLeaves.id →
+    ¬ HayateRustUllbcForwardSites.Selected i →
+    ¬ HayateRustUllbcFixedServices.Selected i → i ≠ internalNode.id →
+    (convention enc meaning).entering i a left heap state →
+    ∀ w id fuel depth, ∃ R mark,
+      LocalRules system enc api meaning w id fuel depth i a R mark ∧
+      R (some 0) heap state (PublicRun.initial i a) left [] ∧
+      ∀ {post t v right last q ws},
+        meaning.output i a post v → meaning.state t right → R none post t last q ws →
+          q = right ∧ Ordinary.readResult (Fallible.plain a).source i a last ws = some v
+  root : ∀ {w r keys bundle},
+    preparation.Prepared.new (Assembly.configure keys w (PublicCodecs.bincode (α := α))) bundle =
+      ok (.Ok r) →
+    ∀ (p : Submission), InRange p.surface p.statement → ∀ fuel depth,
+      let i := p.surface.id
+      let a := HayateRustUllbcPacking.child (entry (α := α) r p)
+      let id := identifier r
+      ∃ R mark, LocalRules system enc api meaning w id fuel depth i a R mark ∧
+        R (some 0) (memory α (globalImage system.callback) r p)
+          system.start (PublicRun.initial i a) .empty []
+/-- Choose the local invariant for an actual call. In the closure,
+    the Rust continuation gives the exact unit result of the group. -/
+theorem Laws.for_call (law : Laws system enc api meaning)
+    (entering : (convention enc meaning).entering i a left heap state)
+    (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      i fuel (some 0) heap state = some (post,state'))
+    (output : meaning.output i a post val) :
+    ∃ R mark,
+      LocalRules system enc api meaning w id fuel depth i a R mark ∧
+      R (some 0) heap state (PublicRun.initial i a) left [] ∧
+      ∀ {post t v right last q ws},
+        meaning.output i a post v → meaning.state t right → R none post t last q ws →
+          q = right ∧ Ordinary.readResult (Fallible.plain a).source i a last ws = some v := by
+  by_cases sel : HayateRustUllbcUnitSites.Selected i
+  · exact ⟨_,_,dispatch_rules sel,dispatch_initial sel entering exec output,
+      fun out stop done => dispatch_end sel out stop done⟩
+  by_cases group₀ : i = tableWorker.id
+  · subst i
+    obtain ⟨session,u,inputs,ix,root,members,proof,chosen,live⟩ :=
+      GroupRun.recover (system := system) entering exec output
+    exact ⟨_,_,worker_rules chosen,⟨session,rfl,rfl,live⟩,
+      fun out stop done => chosen.done out stop done⟩
+  by_cases leaf₀ : i = tableLeaves.id
+  · subst i
+    obtain ⟨session,u,chosen,fin,live⟩ :=
+      LeafRun.recover (system := system) entering exec output
+    exact ⟨_,_,leaf_rules chosen,LeafRun.start session fin live,
+      fun out stop done => chosen.done out stop done⟩
+  by_cases fw : HayateRustUllbcForwardSites.Selected i
+  · obtain ⟨host,vals,input,start⟩ := ForwardRun.recover fw entering
+    exact ⟨_,_,forward_rules fw input,start,fun out stop done => ForwardRun.done fw out stop done⟩
+  by_cases fx : HayateRustUllbcFixedServices.Selected i
+  · obtain ⟨host,ptr,buf,input,start⟩ :=
+      FixedRun.recover (read := system.readHash w) fx entering
+    exact ⟨_,_,fixed_rules fx input,start,fun out stop done => FixedRun.done fx out stop done⟩
+  by_cases node : i = internalNode.id
+  · subst i
+    obtain ⟨host,info,input,start⟩ := NodeRun.recover (read := system.readHash w) entering
+    exact ⟨_,_,node_rules input,start,fun out stop done => NodeRun.done out stop done⟩
+  exact law.methods (i := i) sel group₀ leaf₀ fw fx node entering w id fuel depth
+theorem Laws.descend (law : Laws system enc api meaning) :
+    SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
+      (stackCalls system enc meaning w id fuel depth) := by
+  induction depth with
+  | zero => intro i a left v right ran; contradiction
+  | succ depth ih =>
+    intro i a left v right ran
+    obtain ⟨heap,state,post,t,entering,exec,good,output,receiver⟩ := ran
+    obtain ⟨top,init⟩ := initial entering system api
+    obtain ⟨R,mark,rules,start,endRule⟩ := law.for_call entering exec output
+    obtain ⟨last,q,ws,tree,final⟩ := ((rules.ordinary top law.exports).lift ih).child top init
+      ⟨start,origin entering,origin_bank _ _⟩ exec good
+      (fun _ _ _ done => (endRule output receiver done.1).2)
+    exact (endRule output receiver final.1).1 ▸ tree
+end StackRun
+end Native
+
+#print axioms Native.StackRun.LocalRules.ordinary
+#print axioms Native.StackRun.Laws.descend
+
+#print axioms Native.StackRun.dispatch_rules
+#print axioms Native.StackRun.Laws.for_call
+
+#print axioms Native.StackRun.worker_rules
+
+#print axioms Native.StackRun.leaf_rules
+
+#print axioms Native.StackRun.forward_rules
+
+#print axioms Native.StackRun.fixed_rules
+
+#print axioms Native.StackRun.node_rules
+end
+end RustMachine

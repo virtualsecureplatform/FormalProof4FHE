@@ -113,7 +113,7 @@ theorem initial_samples (sel : Selected prof bundle) : Roles (bundleValue bundle
   change Role true (bundle.roles.val[0]?.getD (.fields [])) ∧
     Role false (bundle.roles.val[2]?.getD (.fields []))
   rw [sel.roles]
-  exact ⟨⟨⟨rfl,rfl,rfl⟩,rfl⟩,⟨⟨rfl,rfl,rfl⟩,rfl⟩⟩
+  cases prof <;> exact ⟨⟨⟨rfl,rfl,rfl⟩,rfl,rfl⟩,⟨⟨rfl,rfl,rfl⟩,rfl,rfl⟩⟩
 
 theorem prepared_samples (s : Submission)
     (prep : preparation.Prepared.new

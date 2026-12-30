@@ -5,7 +5,7 @@ public import FormalProof4FHE.HasteBoots.HayateRustRounds
 
 @[expose] public section
 /-!
-# Propagate the public WHIR sample count through the release call graph
+# Propagate WHIR sample and round counts through the release call graph
 -/
 namespace FormalProof4FHE.HasteBoots.HayateRustWhirProfile
 
@@ -20,11 +20,14 @@ set_option maxRecDepth 24500
 set_option exponentiation.threshold 1024
 
 variable {α : Type} {i : Nat} {a : Call α}
-/-- Only the three public dispatch flags and the WHIR sample count
-    are needed. Neither the opening tag nor its contents are trusted. -/
+/-- The selected public roles fix both the BEEP setting and the
+    schedule length. The submitted opening remains arbitrary. -/
+def Counts (lifted : Bool) (inner : Value α) : Prop :=
+  inner.get 8 = .word 0 ∧ (inner.get 2).len = if lifted then 4 else 3
+
 structure Role (lifted : Bool) (v : Value α) : Prop where
   configured : Configured lifted v
-  disabled : (publicParams lifted v).get 8 = .word 0
+  counts : Counts lifted (publicParams lifted v)
 
 def Roles (v : Value α) :=
   Role true ((v.get 1).get 0) ∧ Role false ((v.get 1).get 2)
@@ -55,13 +58,13 @@ def test (i : Nat) : Option (∀ α : Type, (Nat → Value α) → Prop) :=
   else if i ∈ [plainEntryTrait.id,liftEntryTrait.id,plainEntry.id,liftEntry.id,dispatch.id] then
     some fun _ a => ∃ b, Role b (a 0)
   else if i = batchFold.id then
-    some fun _ a => ((a 1).get 3).get 8 = .word 0
+    some fun _ a => Counts true ((a 1).get 3)
   else if i = batchFoldPlain.id then
-    some fun _ a => (a 1).get 8 = .word 0
+    some fun _ a => Counts false (a 1)
   else if i ∈ [lift.id,liftChecks.id] then
-    some fun _ a => ((a 0).get 3).get 8 = .word 0
+    some fun _ a => Counts true ((a 0).get 3)
   else if i ∈ [plain.id,plainChecks.id] then
-    some fun _ a => (a 0).get 8 = .word 0
+    some fun _ a => Counts false (a 0)
   else if i ∈ [helper85.id,helper86.id] then
     some fun _ a => a 2 = .word 0
   else if i ∈ [plainStep.id,liftStep.id] then

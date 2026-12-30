@@ -1,0 +1,193 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace HeapRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbc (BasicBlock)
+open HayateRustUllbcHeap (Heap Datum Root)
+open HayateRustUllbcFrame (Image)
+open HayateRustUllbcPhases (Phase phases callsLast instructions)
+open HayateRustUllbcOperands (Operands scalar arguments)
+open HayateRustUllbcCall (Service)
+open HayateRustUllbcExit (Dispose checked)
+open HayateRustUllbcBlock (tick beforeExit)
+open Fallible (site)
+open Direct (Need)
+variable {heap post finalHeap : Heap} {ph : Phase} {phs : List Phase} {ans : Fallible.Packet α}
+    {ctx : Context α} {args : Operands} {req₁ : HayateRustUllbcCall.Request}
+variable {api : Platform α}
+/-- The two lists contain only newly received values, split at
+    the normal exit. No branch, register, assignment or heap value
+    is part of this replay input. -/
+structure Replies (α : Type) where
+  body : List (V α)
+  edge : List (V α)
+
+def execute (api : Platform α) (i : Nat) :
+    List (Replies α) → Option Nat → Heap → List (V α) → Option (Heap × List (V α))
+  | [], none, heap, seen => some (heap,seen)
+  | x :: xs, some j, heap, seen => do
+    let raw ← lookup i j
+    let visible := seen ++ x.body
+    let (pc,out) ← HayateRustUllbcBlock.run (api.library i j visible) api.cleanup i raw heap
+    execute api i xs pc out (visible ++ x.edge)
+  | _, _, _, _ => none
+
+theorem body_prefix (run : Fallible.runOps (computer api) w id children i j a k ops
+    s heap left t post vs right) : s.returns <+: t.returns := by
+  induction ops generalizing s k heap left vs with
+  | nil =>
+    rw [Fallible.runOps] at run
+    rw [run.1]
+  | cons op ops ih =>
+    rw [Fallible.runOps] at run
+    obtain ⟨_,_,_,_,_,_,_,first,_,tail,_⟩ := run
+    exact (LocalReplay.advance first).2.trans (ih tail)
+theorem exit_prefix (top : i < count) (hit : lookup i raw.number = some raw)
+    (leave : Ullbc.leave w id machine children i a raw pc₀ s left t vs right) :
+    s.returns <+: t.returns := by
+  obtain ⟨b,_,align⟩ := find_control hit
+  have run := (Ullbc.leave_iff top (source_mem hit) align).mp leave
+  exact (LocalReplay.exit_progress run.2).2.1
+
+theorem block (hit : lookup i raw.number = some raw)
+    (run : Fallible.runOps (computer api) w id children i raw.number a 0 (commands i raw)
+      s heap left m post vs mid)
+    (effect : (computer api).exit post i a ⟨raw.number,(commands i raw).length,m⟩
+      pc₀ t = some finalHeap) :
+    HayateRustUllbcBlock.run (api.library i raw.number m.returns) api.cleanup i raw heap =
+      some (pc₀,finalHeap) :=
+  (HayateRustUllbcBlock.executed api.cleanup (body hit run)).trans ((exited hit).mp effect)
+theorem replay (top : i < count)
+    (run : Fallible.Blocks (computer api) w id children i a fuel pc₀ s heap left t post vs right) :
+    ∃ xs : List (Replies α), xs.length ≤ fuel ∧ execute api i xs pc₀ heap s.returns = some (post,t.returns) := by
+  induction run with
+  | stop => exact ⟨[],Nat.zero_le _,rfl⟩
+  | @next raw pc fuel s m n t h u b last p q y z vs ws us answer hit run ok leave effect tail ih =>
+    obtain ⟨xs,len,done⟩ := ih
+    have before : s.returns <+: m.returns := body_prefix (s := s.fresh) run
+    obtain ⟨pre,seen⟩ := before
+    obtain ⟨suffix,later⟩ := exit_prefix top hit leave
+    refine ⟨⟨pre,suffix⟩ :: xs,Nat.succ_le_succ len,?_⟩
+    have full := block hit run effect
+    simp only [execute,hit,Option.bind_eq_bind,Option.bind_some,seen,full,later]
+    exact done
+end HeapRun
+end Native
+
+#print axioms Native.HeapRun.body_prefix
+#print axioms Native.HeapRun.exit_prefix
+#print axioms Native.HeapRun.block
+#print axioms Native.HeapRun.replay
+end
+end RustMachine

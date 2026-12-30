@@ -1,0 +1,295 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+def word (n : Usize) : Datum := .bits n.val
+def flag (v : Bool) : Datum := .bits v.toNat
+def field (x : Raw) := gold x.val
+def vec (f : A → Datum) (xs : Vec A) : Datum := .vector (xs.val.map f)
+def array (f : A → Datum) (xs : Slice A) : Datum := .array (xs.val.map f)
+
+theorem word_inj : Function.Injective word :=
+  fun _ _ eq => UScalar.eq_of_val_eq (Datum.bits.inj eq)
+
+theorem flag_inj : Function.Injective flag := by
+  intro a b h
+  cases a <;> cases b <;> simp [flag] at *
+
+theorem field_inj : Function.Injective field :=
+  fun _ _ eq => Fin.ext (gold_inj eq)
+
+theorem vec_inj (inj : Function.Injective f) : Function.Injective (vec f) :=
+  fun _ _ eq => Subtype.ext (List.map_injective_iff.mpr inj (Datum.vector.inj eq))
+
+theorem array_inj (inj : Function.Injective f) : Function.Injective (array f) :=
+  fun _ _ eq => Subtype.ext (List.map_injective_iff.mpr inj (Datum.array.inj eq))
+
+/-- Invert only well-typed images. The extractor checks the concrete
+    Rust types, including reference mutability, at the two sites. -/
+def decode (f : A → Datum) (x : Datum) : Option A :=
+  if h : ∃ z, f z = x then some (Classical.choose h) else none
+
+theorem decode_iff (inj : Function.Injective f) :
+    decode f x = some z ↔ x = f z := by
+  unfold decode
+  split
+  · rename_i h
+    rw [Option.some.injEq,← inj.eq_iff,Classical.choose_spec h]
+  · rename_i h
+    exact iff_of_false (by simp) (fun e => h ⟨_,e.symm⟩)
+
+def sliced (mem : Heap) (f : A → Datum) : Datum → Option (Slice A)
+  | .pointer a (some n) => ((Address.slice a n).load mem).bind (decode (array f))
+  | _ => none
+
+theorem slice_iff (inj : Function.Injective f) :
+    sliced mem f (.pointer addr (some len)) = some xs ↔
+      (Address.slice addr len).load mem = some (array f xs) := by
+  rw [sliced,Option.bind_eq_some_iff]
+  simp only [decode_iff (array_inj inj),exists_eq_right]
+
+theorem sliced_iff (inj : Function.Injective f) :
+    sliced mem f q = some xs ↔ ∃ a n, q = .pointer a (some n) ∧
+      (Address.slice a n).load mem = some (array f xs) := by
+  cases q with
+  | pointer a len =>
+    cases len
+    · simp [sliced]
+    simp [slice_iff inj]
+  | _ => simp [sliced]
+
+theorem length (seen : (Address.slice addr len).load mem = some (array f xs)) :
+    xs.val.length = len := by
+  rw [Address.load] at seen
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp seen
+  obtain ⟨ys,_,h⟩ := Option.bind_eq_some_iff.mp h
+  split at h <;> try contradiction
+  rename_i fits
+  have eq := congrArg List.length (Datum.array.inj (Option.some.inj h))
+  rw [List.length_take,Nat.min_eq_left fits,List.length_map] at eq
+  exact eq.symm
+def success (decl : Nat) (x : Datum) : Reply := ⟨.data decl (some 0) [x],[]⟩
+
+def error (decl : Nat) (msg : tablescan.Error) : Reply :=
+  ⟨.data decl (some 1) [.data 146 none [HayateRustUllbcHeap.literal (.text msg.message)]],[]⟩
+
+def result (decl : Nat) (f : A → Datum) : Result (core.result.Result A tablescan.Error) → Option Reply
+  | ok (.Ok x) => some (success decl (f x))
+  | ok (.Err e) => some (error decl e)
+  | _ => none
+
+theorem success_iff {decl : Nat} {r : Result (core.result.Result A tablescan.Error)}
+    (inj : Function.Injective f) :
+    result decl f r = some (success decl (f z)) ↔ r = ok (.Ok z) := by
+  cases r with
+  | fail | div => simp [result]
+  | ok v => cases v <;> simp [result,success,error,inj.eq_iff]
+
+theorem error_iff {decl : Nat} {r : Result (core.result.Result A tablescan.Error)}
+    {msg : tablescan.Error} :
+    result decl f r = some (error decl msg) ↔ r = ok (.Err msg) := by
+  have inj : Function.Injective tablescan.Error.message := by
+    intro a b
+    cases a <;> cases b <;> first | exact fun _ => rfl | exact fun h => absurd h (by decide +kernel)
+  cases r with
+  | fail | div => simp [result]
+  | ok v =>
+    cases v <;> simp [result,success,error,HayateRustUllbcHeap.literal,inj.eq_iff]
+    rintro rfl
+    rfl
+def eval : Eval
+  | mem, .countCheck, [cols,mode,members,n] => do
+    let c ← sliced mem (vec (vec field)) cols
+    let b ← decode flag mode
+    let m ← sliced mem word members
+    let k ← decode word n
+    result 145 (fun _ => .tuple []) (tablescan.check_table_counts c b m k)
+  | mem, .joinBlocks, [cols,heights,mode,members,p,w,acc] => do
+    let c ← sliced mem (vec (vec field)) cols
+    let h ← sliced mem word heights
+    let b ← decode flag mode
+    let m ← sliced mem word members
+    let j ← decode word p
+    let k ← decode word w
+    let v ← decode (vec field) acc
+    result 1159 (vec field) (tablescan.join_table_blocks copier c h b m j k v)
+  | _,_,_ => none
+/-- Identify the table operands in the actual, post-move heap. -/
+def SliceAt (mem : Heap) (f : A → Datum) (q : Datum) (xs : Slice A) :=
+  ∃ a n, q = .pointer a (some n) ∧ (Address.slice a n).load mem = some (array f xs)
+
+theorem at_length (seen : SliceAt mem f q xs) : q.metadata = some xs.val.length := by
+  obtain ⟨a,n,rfl,h⟩ := seen
+  rw [length h]
+  rfl
+
+theorem checked {cols members mode n : Datum} :
+    eval mem .countCheck [cols,mode,members,n] = some reply ↔
+      ∃ c b m k, SliceAt mem (vec (vec field)) cols c ∧ mode = flag b ∧
+        SliceAt mem word members m ∧ n = word k ∧
+        result 145 (fun _ => .tuple []) (tablescan.check_table_counts c b m k) = some reply := by
+  simp only [eval,Option.bind_eq_bind,Option.bind_eq_some_iff,decode_iff flag_inj,decode_iff word_inj,
+    sliced_iff (vec_inj (vec_inj field_inj)),sliced_iff word_inj,SliceAt]
+  constructor
+  · rintro ⟨c,hc,b,hb,m,hm,k,hk,res⟩
+    exact ⟨c,b,m,k,hc,hb,hm,hk,res⟩
+  rintro ⟨c,b,m,k,hc,hb,hm,hk,res⟩
+  exact ⟨c,hc,b,hb,m,hm,k,hk,res⟩
+
+theorem joined {cols heights mode members p w acc : Datum} :
+    eval mem .joinBlocks [cols,heights,mode,members,p,w,acc] = some reply ↔
+      ∃ c h b m j k v, SliceAt mem (vec (vec field)) cols c ∧ SliceAt mem word heights h ∧
+        mode = flag b ∧ SliceAt mem word members m ∧ p = word j ∧ w = word k ∧
+        acc = vec field v ∧ result 1159 (vec field)
+          (tablescan.join_table_blocks copier c h b m j k v) = some reply := by
+  simp only [eval,Option.bind_eq_bind,Option.bind_eq_some_iff,decode_iff flag_inj,decode_iff word_inj,
+    sliced_iff (vec_inj (vec_inj field_inj)),sliced_iff word_inj,SliceAt,
+    decode_iff (vec_inj field_inj)]
+  constructor
+  · rintro ⟨c,hc,h,hh,b,hb,m,hm,j,hj,k,hk,v,hv,res⟩
+    exact ⟨c,h,b,m,j,k,v,hc,hh,hb,hm,hj,hk,hv,res⟩
+  rintro ⟨c,h,b,m,j,k,v,hc,hh,hb,hm,hj,hk,hv,res⟩
+  exact ⟨c,hc,h,hh,b,hb,m,hm,j,hj,k,hk,v,hv,res⟩
+theorem result_cases {decl : Nat} {r : Result (core.result.Result A tablescan.Error)}
+    (h : result decl f r = some reply) :
+    (∃ a, r = ok (.Ok a) ∧ reply = success decl (f a)) ∨
+    (∃ e, r = ok (.Err e) ∧ reply = error decl e) := by
+  cases r with
+  | fail | div => contradiction
+  | ok v =>
+    cases v with
+    | Ok a => exact .inl ⟨_,rfl,(Option.some.inj h).symm⟩
+    | Err e => exact .inr ⟨_,rfl,(Option.some.inj h).symm⟩
+
+theorem good {decl : Nat} {r : Result (core.result.Result A tablescan.Error)}
+    (h : result decl f r = some reply)
+    (ok₀ : HayateRustUllbcExit.success reply.value = true) :
+    ∃ a, r = ok (.Ok a) ∧ reply = success decl (f a) := by
+  rcases result_cases h with pass | ⟨_,_,rfl⟩
+  · exact pass
+  contradiction
+
+theorem counted {cols members mode n : Datum}
+    (run : eval mem .countCheck [cols,mode,members,n] = some reply)
+    (ok₀ : HayateRustUllbcExit.success reply.value = true) :
+    ∃ c b m k, SliceAt mem (vec (vec field)) cols c ∧ mode = flag b ∧
+      SliceAt mem word members m ∧ n = word k ∧
+      tablescan.check_table_counts c b m k = ok (.Ok ()) ∧
+      tablescan.Counted c k.val m.val ∧ reply = success 145 (.tuple []) := by
+  obtain ⟨c,b,m,k,hc,hb,hm,hk,res⟩ := checked.mp run
+  obtain ⟨⟨⟩,pass,eq⟩ := good res ok₀
+  exact ⟨_,_,_,_,hc,hb,hm,hk,pass,tablescan.counts (j := 0#usize) pass,eq⟩
+
+theorem assembled {cols heights mode members p w acc : Datum}
+    (run : eval mem .joinBlocks [cols,heights,mode,members,p,w,acc] = some reply)
+    (ok₀ : HayateRustUllbcExit.success reply.value = true) :
+    ∃ c h b m j k v r, SliceAt mem (vec (vec field)) cols c ∧ SliceAt mem word heights h ∧
+      mode = flag b ∧ SliceAt mem word members m ∧ p = word j ∧ w = word k ∧
+      acc = vec field v ∧ tablescan.join_table_blocks copier c h b m j k v = ok (.Ok r) ∧
+      tablescan.Joined c h b j.val k.val m.val [] r.val ∧ reply = success 1159 (vec field r) := by
+  obtain ⟨c,h,b,m,j,k,v,hc,hh,hb,hm,hj,hk,hv,res⟩ := joined.mp run
+  obtain ⟨r,pass,eq⟩ := good res ok₀
+  exact ⟨_,_,_,_,_,_,_,_,hc,hh,hb,hm,hj,hk,hv,pass,tablescan.joined pass,eq⟩
+theorem no_changes {op : Op} (run : eval mem op vals = some reply) : reply.changes = [] := by
+  cases op with
+  | countCheck =>
+    obtain ⟨cols,mode,members,n,rfl⟩ : ∃ cols mode members n, vals = [cols,mode,members,n] := by
+      unfold eval at run
+      split at run <;> first | contradiction | exact ⟨_,_,_,_,rfl⟩
+    obtain ⟨_,_,_,_,_,_,_,_,res⟩ := checked.mp run
+    rcases result_cases res with ⟨_,_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
+  | joinBlocks =>
+    obtain ⟨cols,heights,mode,members,p,w,acc,rfl⟩ :
+        ∃ cols heights mode members p w acc, vals = [cols,heights,mode,members,p,w,acc] := by
+      unfold eval at run
+      split at run <;> first | contradiction | exact ⟨_,_,_,_,_,_,_,rfl⟩
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,res⟩ := joined.mp run
+    rcases result_cases res with ⟨_,_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.word_inj
+#print axioms Native.StackRun.Tables.flag_inj
+#print axioms Native.StackRun.Tables.field_inj
+#print axioms Native.StackRun.Tables.vec_inj
+#print axioms Native.StackRun.Tables.array_inj
+#print axioms Native.StackRun.Tables.decode_iff
+#print axioms Native.StackRun.Tables.slice_iff
+#print axioms Native.StackRun.Tables.sliced_iff
+#print axioms Native.StackRun.Tables.length
+#print axioms Native.StackRun.Tables.success_iff
+#print axioms Native.StackRun.Tables.error_iff
+
+#print axioms Native.StackRun.Tables.at_length
+#print axioms Native.StackRun.Tables.checked
+#print axioms Native.StackRun.Tables.joined
+
+#print axioms Native.StackRun.Tables.result_cases
+#print axioms Native.StackRun.Tables.good
+#print axioms Native.StackRun.Tables.counted
+#print axioms Native.StackRun.Tables.assembled
+#print axioms Native.StackRun.Tables.no_changes
+end
+end RustMachine

@@ -1,0 +1,139 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcLeafRoute (Row Ready)
+variable {b : LeafData} {item : Row} {rows : List Row} {vs₀ : List Datum}
+open HayateRustUllbcLeafHashArgs (ReceiptOf)
+variable {ev : Option HayateRustUllbcDriver.Receipt}
+/-- The only caller of hash_table_block supplies a reference to the
+    context and a slice of its own row buffer. -/
+def BlockInput (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ lifted ctx ix size blk p q, BlockFields c lifted ctx ix size blk ∧
+    vals = [flag lifted,.pointer p none,word ix,word size,.pointer q (some blk.val.length)] ∧
+    p.load mem = some (digest ctx) ∧
+    (Address.slice q blk.val.length).load mem = some (array field blk)
+
+theorem BlockInput.words (ok : BlockInput c mem vals) : Words tableBlock.id c vals := by
+  obtain ⟨_,_,ix,size,_,_,_,fields,rfl,_⟩ := ok
+  intro i lt scalar
+  change i < 5 at lt
+  have atWord : i = 2 ∨ i = 3 := by
+    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
+    rcases this with rfl|rfl|rfl|rfl|rfl <;> first | decide | contradiction
+  rcases atWord with rfl|rfl
+  · exact ⟨_,size_bound ix,rfl,fields.position⟩
+  exact ⟨_,size_bound size,rfl,fields.width⟩
+structure AtRow (a : C α) (k : Nat) (item : Row) (ix : Usize) (block : Slice Raw) : Prop where
+  selected : leafAt a k = some (ix,block)
+  index : item.index = ix.val
+  data : item.values = block.val.map field
+
+theorem LeafStored.at_row (h : LeafStored a mem b) (ok : Ready eval mem b.layout 0 rows)
+    (get : rows[k]? = some item) : ∃ ix block, AtRow a k item ix block := by
+  obtain ⟨index,done⟩ := ok.2 k item get
+  rw [Nat.zero_add] at index done
+  change (b.ids.val.map UScalar.val)[k]? = _ at index
+  rw [List.getElem?_map,Option.map_eq_some_iff] at index
+  obtain ⟨ix,atIx,num⟩ := index
+  obtain ⟨pos,row,off,join,data⟩ := h.joined done
+  rw [← off] at atIx ⊢
+  exact ⟨ix,_,leaf_at h.fields atIx join,num.symm,data⟩
+theorem LeafStored.block_input (h : LeafStored a mem b) (slot : AtRow a k item ix blk)
+    (seen : ReceiptOf mem b.layout item.values item.index item.output ev)
+    (fields : BlockFields c b.lifted b.ctx ix b.ms.len blk) :
+    ∃ (after : Heap) (req : HayateRustUllbcCall.Request),
+      ev = some ⟨after,req,⟨digest item.output,[]⟩⟩ ∧ BlockInput c after req.values := by
+  obtain ⟨after,im,read,rfl⟩ := seen
+  refine ⟨_,_,rfl,b.lifted,b.ctx,ix,b.ms.len,blk,address push b.context,
+    HayateRustUllbcLeafLayout.Layout.buffer,fields,?_,shifted fixed_digest im h.context,?_⟩
+  · rw [slot.index,slot.data,List.length_map]
+    rfl
+  rw [slot.data,List.length_map] at read
+  exact read
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.BlockInput.words
+#print axioms Native.StackRun.Tables.LeafStored.at_row
+#print axioms Native.StackRun.Tables.LeafStored.block_input
+end
+end RustMachine

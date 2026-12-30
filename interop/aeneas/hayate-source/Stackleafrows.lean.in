@@ -1,0 +1,144 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcLeafRoute (Row Ready)
+variable {b : LeafData} {item : Row} {rows : List Row} {vs₀ : List Datum}
+theorem SliceAt.identify {ys : Slice A} (seen : SliceAt mem f (.pointer addr (some len)) xs)
+    (inj : Function.Injective f) (read : (Address.slice addr len).load mem = some (array f ys)) :
+    xs = ys := by
+  have load := (slice_iff inj).mp ((sliced_iff inj).mpr seen)
+  exact array_inj inj (Option.some.inj (load.symm.trans read))
+
+theorem LeafStored.counted (h : LeafStored a mem b) (passed : b.layout.Counted eval mem) :
+    tablescan.check_table_counts b.cs b.lifted b.ms b.ids.len = ok (Ok ()) := by
+  obtain ⟨after,im,run⟩ := passed
+  obtain ⟨cs,mode,ms,n,hc,hb,hm,hn,pass,_,_⟩ := Tables.counted run rfl
+  have cols := hc.identify (vec_inj (vec_inj field_inj)) (shifted_slice fixed_field.vec.vec im h.columns)
+  have members := hm.identify word_inj (shifted_slice fixed_word im h.members)
+  have lifted : b.lifted = mode := flag_inj hb
+  have num : b.ids.len = n := by
+    apply word_inj
+    change Datum.bits (b.ids.val.map UScalar.val).length = _ at hn
+    rw [List.length_map] at hn
+    exact hn
+  rw [← cols,lifted,← members,num]
+  exact pass
+/-- The incoming scratch contents play no role in the output of join.
+    The returned vector itself is read from the concrete Rust result. -/
+theorem LeafStored.joined (h : LeafStored a mem b)
+    (done : b.layout.Joined eval mem k vs₀) :
+    ∃ (pos : Usize) (row : Vec Raw), pos.val = k ∧ tablescan.join_table_blocks copier b.cs b.hs b.lifted b.ms
+      pos b.width (Vec.new Raw) = ok (Ok row) ∧ vs₀ = row.val.map field := by
+  obtain ⟨after,scratch,im,run⟩ := done
+  obtain ⟨cs,hs,mode,ms,pos,width,flat,row,hc,hh,hb,hm,hp,hw,_,pass,_,eq⟩ := assembled run rfl
+  have cols := hc.identify (vec_inj (vec_inj field_inj)) (shifted_slice fixed_field.vec.vec im h.columns)
+  have heights := hh.identify word_inj (shifted_slice fixed_word im h.heights)
+  have members := hm.identify word_inj (shifted_slice fixed_word im h.members)
+  have lifted : b.lifted = mode := flag_inj hb
+  have size : b.width = width := word_inj hw
+  refine ⟨pos,row,(Datum.bits.inj hp).symm,?_,?_⟩
+  · rw [← cols,← heights,lifted,← members,size,← joined_clear (flat := flat)]
+    exact pass
+  have value := congrArg Reply.value eq
+  exact Datum.vector.inj (List.cons.inj (Datum.data.inj value).2.2).1
+theorem LeafStored.ready (h : LeafStored a mem b)
+    (ok : Ready eval mem b.layout 0 rows) :
+    rows.length = b.ids.val.length ∧ RowsReady b.cs b.hs b.lifted b.ids b.width b.ms := by
+  have size : rows.length = b.ids.val.length := by
+    simpa only [LeafData.layout,branches.keys,List.length_map,Nat.zero_add] using ok.1
+  refine ⟨size,?_⟩
+  intro pos lt
+  have inside : pos.val < rows.length := by rwa [size]
+  have get := List.getElem?_eq_getElem inside
+  let x := rows[pos.val]'inside
+  obtain ⟨p,r,atPos,pass,_⟩ := h.joined (ok.2 pos.val x get).2
+  have equal : p = pos := UScalar.eq_of_val_eq (by rw [atPos,Nat.zero_add])
+  exact ⟨r,by rw [← equal]; exact pass⟩
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.SliceAt.identify
+#print axioms Native.StackRun.Tables.LeafStored.counted
+#print axioms Native.StackRun.Tables.LeafStored.joined
+#print axioms Native.StackRun.Tables.LeafStored.ready
+end
+end RustMachine

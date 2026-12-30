@@ -1,0 +1,154 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace PathCheck
+open HayateRustUllbcHeap (Heap Datum Address)
+open HayateRustUllbcPathData (Tree Valid)
+open HayateRustUllbcPathPlan (Event TreePlan Pairs Layers Separate parents pair single)
+open HayateRustUllbcPathOrder (Small)
+open HayateRustUllbcPathKeys (small_zip)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Copied)
+open HayateRustUllbcMerkleEntry (Layout method)
+open HayateRustUllbcMerkleQueries (Validated)
+open Tables (PathInput ProofFields merkleLayout merkle_valid merkle_args size_bound)
+open branches (Rows MerkleMultiProof keys entries entry)
+open Aeneas.Std (ControlFlow)
+open Aeneas.Std.ControlFlow
+variable {A G : Type} {system : System G} {host heap post : Heap}
+    {vals : List Datum} {q : Tree} {l : Layout}
+    {commit dg left right : Digest} {height limit layer level pos u₀ i₀ j₀ k₀ : Usize}
+    {ids : Slice Usize} {leaves : Slice Digest} {proof : MerkleMultiProof Digest}
+    {cur acc : Rows} {lev : U8} {ev : Event} {es more past : List Event}
+    {reader : Probe.Reader ParentInput Digest} {cache : Probe.Table ParentInput Digest}
+    {idx k j x y : Nat}
+variable {state u : G} {fuel depth gas : Nat} {p₀ p₁ p₂ p₃ : Address}
+    {vs : List (V α)} {raw : HayateRustUllbc.BasicBlock}
+variable {view : View} {fault : Option Error} {err : Error} {tail : List Event}
+    {proc : Probe.Query ParentInput Digest A} {result : A}
+def byte (n : Nat) : U8 := ⟨BitVec.ofNat 8 n⟩
+def word32 (n : Nat) : U32 := ⟨BitVec.ofNat 32 n⟩
+def key (e : Event) : ParentInput := (byte e.level,word32 e.index,e.left,e.right)
+def output (e : Event) : V α := dig e.result
+
+theorem byte_val (n : Nat) : (byte n).val = n % 256 := rfl
+theorem word_val (n : Nat) : (word32 n).val = n % 2^32 := rfl
+
+theorem level_eq (i : Usize) : UScalar.cast .U8 i = byte i.val := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_val_eq,byte_val]
+  rfl
+
+theorem parent_eq (i : Usize) : UScalar.cast .U32 i = word32 i.val := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_val_eq,word_val]
+  rfl
+
+theorem distinct (plan : TreePlan q es) : (es.map key).Nodup := by
+  have pairs := HayateRustUllbcPathKeys.unique plan
+  apply List.pairwise_map.mpr
+  refine (List.pairwise_map.mp pairs).imp ?_
+  intro x y different eq
+  exact different (congrArg (fun k : ParentInput => (k.1.val,k.2.1.val)) eq)
+/-- A reader may supply every recorded result or suspend at the
+    first missing one. It is unrestricted beyond that suspension. -/
+inductive Answers (reader : Probe.Reader ParentInput Digest) : List Event → Option Error → Prop
+  | nil : Answers reader [] none
+  | miss {ev : Event} {es : List Event} {err : Error} (missing : reader (key ev) = fail err) :
+      Answers reader (ev::es) (some err)
+  | answering {ev : Event} {es : List Event} {fault : Option Error} (supplied : reader (key ev) = ok ev.result)
+      (rest : Answers reader es fault) : Answers reader (ev::es) fault
+
+def outcome (x : A) : Option Error → Result A
+  | none => ok x
+  | some e => fail e
+
+def Computes (proc : Probe.Query ParentInput Digest A) (es : List Event) (x : A) :=
+  ∀ {reader fault}, Answers reader es fault → proc reader = outcome x fault
+
+theorem split_answers (given : Answers reader (es ++ more) fault) :
+    (Answers reader es none ∧ Answers reader more fault) ∨
+    ∃ e, fault = some e ∧ Answers reader es (some e) := by
+  induction es with
+  | nil => exact .inl ⟨.nil,given⟩
+  | cons ev es ih =>
+    rw [List.cons_append] at given
+    cases given with
+    | miss absent => exact .inr ⟨_,rfl,.miss absent⟩
+    | answering answer rest =>
+      rcases ih rest with ⟨first,later⟩|⟨e,rfl,early⟩
+      · exact .inl ⟨.answering answer first,later⟩
+      exact .inr ⟨e,rfl,.answering answer early⟩
+
+theorem singleton {ev : Event} {x : A}
+    (yes : ∀ r : Probe.Reader ParentInput Digest, r (key ev) = ok ev.result → proc r = ok x)
+    (no : ∀ (r : Probe.Reader ParentInput Digest) e, r (key ev) = fail e → proc r = fail e) :
+    Computes proc [ev] x := by
+  intro r f ans
+  cases ans with
+  | miss failed => exact no r _ failed
+  | answering got rest =>
+    cases rest
+    exact yes r got
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.byte_val
+#print axioms Native.StackRun.PathCheck.word_val
+#print axioms Native.StackRun.PathCheck.level_eq
+#print axioms Native.StackRun.PathCheck.parent_eq
+#print axioms Native.StackRun.PathCheck.distinct
+#print axioms Native.StackRun.PathCheck.split_answers
+#print axioms Native.StackRun.PathCheck.singleton
+end
+end RustMachine

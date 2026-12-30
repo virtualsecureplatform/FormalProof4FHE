@@ -1,0 +1,187 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcForwardFrames (Held)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardAdapters (fnArgs Borrowed)
+open HayateRustUllbcForwardColumns (Tagged column)
+open HayateRustUllbcForwardSites (Selected)
+open Runtime.Packets (baseValue columnValue singleValue residues
+  columnInput baseInput leafInput)
+open ProofMemory (sextic)
+variable {fields : List Datum} {piece₀ : Slice Sextic} {round : Usize}
+    {p₀ p₁ p₂ : Address} {self : Datum} {u₀ u₁ : U32} {label : Slice U8}
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open Runtime.Packets (complete packet)
+variable {emit : A → Binary.Parts} {msg : Input} {buf : Buffers}
+    {ser : fixed.Serialize A} {parts : Binary.Parts}
+variable {t₀ tag₀ p₃ : Address} {tag : List Nat} {pms : LiftParams} {x₀ : Datum}
+/-- The argument, its encoding on every reachable caller image,
+    and the packet passed to the typed hash update. -/
+structure FixedTransfer (i : Nat) (a : C α) (base : Heap) (t : Address) (buf : Buffers) : Prop where
+  image : HayateRustUllbcFixedVisible.Encoded fixedCodec i base t buf
+  bytes : ∀ {msg}, Captured buf msg → ∀ k, packet i a k = some msg
+
+def Delivers (i : Nat) (c : C α) (base : Heap) (vals : List Datum) : Prop :=
+  ∃ t buf, vals = [.pointer t none] ∧ FixedTransfer i c base t buf
+
+theorem tuple_image (seen : t₀.load base = some (.tuple fields))
+    (ok : ∀ {mem}, Visible base mem →
+      partsFor i mem (fields.map (value push)) = some parts) :
+    HayateRustUllbcFixedVisible.Encoded fixedCodec i base t₀ (serialize parts) := by
+  intro mem vis
+  have h := vis.load seen
+  rw [value,map_eq] at h
+  simp only [fixedCodec,h,Option.bind_eq_bind,Option.bind_some,ok vis]
+  rfl
+
+theorem visible_value (vis : Visible base mem) (fixed : Fixed f)
+    (get : addr.load base = some (f z)) :
+    (address push addr).load mem = some (f z) := by
+  rw [vis.load get,fixed z]
+
+theorem visible_tag (vis : Visible base mem)
+    (get : tag₀.load base = some (.array (tag.map Datum.bits))) :
+    hasTag mem (address push tag₀) tag := by
+  rw [hasTag,vis.load get,value,map_eq,List.map_map]
+  rfl
+theorem visible_context (vis : Visible base mem)
+    (get : addr.load base = some (digest ctx)) :
+    context mem (address push addr) = some ctx :=
+  decoded_context (visible_value vis fixed_digest get)
+
+theorem visible_slice (inj : Function.Injective f) (fixed : Fixed f)
+    (vis : Visible base mem)
+    (get : (Address.slice addr len).load base = some (array f xs)) :
+    sliced mem f (.pointer (address push addr) (some len)) = some xs :=
+  (slice_iff inj).mpr (visible_value vis fixed.array get)
+
+theorem word_read : decode word (.bits ix.val) = some ix :=
+  (decode_iff word_inj).mpr rfl
+
+theorem round_read : decode roundWord (.bits u₀.val) = some u₀ :=
+  (decode_iff round_inj).mpr rfl
+
+theorem fixed_owned : Fixed KeyMemory.owned := by
+  intro s
+  simp only [KeyMemory.owned,value,map_eq,List.map_cons,List.map_nil,List.map_map]
+  rfl
+
+theorem fixed_schedule : Fixed KeyMemory.liftSchedule := by
+  intro p
+  simp only [KeyMemory.liftSchedule,KeyMemory.schedule,KeyMemory.sizes,
+    KeyMemory.number,KeyMemory.scalar,gold,value,map_eq,List.map_cons,List.map_nil,List.map_map]
+  rfl
+theorem lift_tuple (h : ParametersTuple a base vals) : Delivers liftDigest.id a base vals := by
+  obtain ⟨pms,p,packed,⟨t,tag,rfl,body,label⟩,loaded⟩ := h
+  refine ⟨t,serialize (liftFields pms),rfl,tuple_image body ?_,?_⟩
+  · intro mem vis
+    have lab := visible_tag vis label
+    have read := visible_value vis fixed_schedule loaded
+    have decode₀ := (decode_iff KeyMemory.lift_inj).mpr (rfl : KeyMemory.liftSchedule pms = _)
+    change parameterParts mem [Datum.pointer (address push tag) none,
+      value push (KeyMemory.owned modulusText),.bits 6,.pointer (address push p) none] = _
+    rw [parameterParts,ite_eq_left ⟨lab,fixed_owned _⟩,read,Option.bind_some,decode₀]
+    rfl
+  · intro msg got k
+    rw [lifted_fields (α := α),parts_eq] at got
+    change complete (fixed.hash_value_fixed Borrowed.buffer (Binary.serde Binary.lifted)
+      (a.arg 0)) = _
+    rw [packed]
+    exact used got
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.tuple_image
+#print axioms Native.StackRun.Tables.visible_value
+#print axioms Native.StackRun.Tables.visible_tag
+#print axioms Native.StackRun.Tables.visible_context
+#print axioms Native.StackRun.Tables.visible_slice
+#print axioms Native.StackRun.Tables.word_read
+#print axioms Native.StackRun.Tables.round_read
+#print axioms Native.StackRun.Tables.fixed_owned
+#print axioms Native.StackRun.Tables.fixed_schedule
+#print axioms Native.StackRun.Tables.lift_tuple
+end
+end RustMachine

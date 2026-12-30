@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assignments, initialized, literals, loans, messages, mir, proofs, return_types, switches, tag_reads, values as registers
+from . import assertions, assignments, borrow_paths, dispatch, entry_abi, foreign, indexing, initialized, literals, loans, messages, mir, proof_memory, proofs, return_needs, return_types, static_data, support, switches, tag_reads, ullbc, values as registers, words
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -177,8 +177,18 @@ def concrete(c, rust):
     extra, trace = extend(c, rust, bodies, keys, start, source, visitor)
     instances = {key: c.functions[i] for i, key in keys.items()}
     modules, targets = mir.Modules(), defaultdict(set)
+    modules.ullbc_layout = ullbc.layout(c)
+    modules.ullbc = {}
     modules.tag_reads = {}
+    modules.assertions = {}
+    modules.indexing = {}
+    modules.words = {}
+    modules.live_words = {}
+    modules.word_inputs = {}
+    entry_abi.check(c, instances)
+    entry_abi.sources(rust)
     modules.proofs = proofs.generate(c, instances)
+    modules.proof_memory = proof_memory.generate(c, instances)
     modules.returns = {k: return_types.shape(c, k, f) for k, f in instances.items()}
     regular_names = {path(item) for item in instances.values()}
     groups = dict(PLANS)
@@ -248,6 +258,9 @@ def concrete(c, rust):
                     selected[i] = action, letter, name + "<GoldilocksExtension6>", line
                 else:
                     require(name not in regular_names, key, i, name, "unresolved concrete callee")
+            modules.assertions[key] = assertions.inventory(c, f)
+            modules.indexing[key] = indexing.inventory(c, f, modules.assertions[key])
+            modules.ullbc[key] = ullbc.body(c, f, instances[key])
             modules.blocks[key] = mir.rows(c, f, selected, args, sinks, hints, returns_result)
             item = (f, edges, plan, selected, names, args, guards)
             eqs = registers.Equations(c, item)
@@ -255,7 +268,13 @@ def concrete(c, rust):
             modules.writes[key] = assignments.data(eqs, modules.equations[key][1])
             modules.entries[key] = initialized.entries(eqs, modules.writes[key], returns_result)
             modules.switches[key] = switches.program(eqs, sinks, returns_result)
+            modules.words[key] = words.inventory(
+                c, f, selected, modules.switches[key], modules.returns[key][3])
             modules.tag_reads[key] = tag_reads.hints(eqs, modules.switches[key][3], returns_result)
+            modules.live_words[key] = tag_reads.hints(
+                eqs, modules.switches[key][3], returns_result,
+                writes=modules.words[key], tests=modules.assertions[key])
+            modules.word_inputs[key] = words.inputs(c, f, instances[key])
             modules[group].append(item)
             print(f"  {key:23} {len(edges):4} edges, {len(selected):3} sites", flush=True)
     roots = {"call" + name.capitalize(): key for name, (key, _) in ROOTS.items()}
@@ -271,6 +290,22 @@ def concrete(c, rust):
             seen.add(key)
             todo.extend(targets[key])
     require(seen == set(bodies), "disconnected functions", sorted(set(bodies) - seen))
+    modules.ullbc_coercions = ullbc.layouts(c, modules)
+    modules.ullbc_globals = static_data.generate(c, rust, modules)
+    modules.external = foreign.inventory(c, rust, modules, source)
+    calls = dispatch.projected(c, modules, instances)
+    modules.ullbc_borrow = borrow_paths.generate(c, modules, instances)
+    modules.ullbc_workers = ullbc.workers(c, modules, instances, calls)
+    modules.ullbc_results = ullbc.results(c, modules, instances, calls)
+    modules.ullbc_vectors = ullbc.vectors(c, modules, instances, calls)
+    modules.ullbc_hashes = ullbc.hashes(c, modules, instances, calls)
+    ullbc.table_helpers(c, modules, instances, calls)
+    ullbc.slice_tests(c, modules, instances, calls)
+    ullbc.fixed_serializers(c, modules, instances, calls)
+    modules.ullbc_digest_adapters = ullbc.digest_helpers(c, modules, instances, calls)
+    modules.ullbc_needs = return_needs.generate(c, modules)
+    modules.ullbc_traits = ullbc.implementations(c, modules, instances, calls)
+    modules.support = support.inventory(c, modules, instances, calls)
     modules.loans = loans.solve(c, modules)
     modules.messages = messages.generate(c, modules)
     modules.literals = literals.generate(c, rust, modules, instance(instances["v16"])["types"])

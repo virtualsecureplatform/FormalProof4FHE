@@ -1,0 +1,368 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace StackRun
+open SourceRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+open HayateRustUllbcWriter (Fields Writer vector fixed)
+open HayateRustRepresentation (Encoder)
+open HayateRustSource.Proofs
+open HayateRustUllbcPublic (proofType)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+open Typed (Object encoder types)
+variable {y₁ y₂ : Object surface}
+open wiring (WireRef WiredProgram Goldilocks)
+open ProofMemory (gold gold_inj coefficients coefficients_inj ciphertext ciphertext_inj)
+open HayateRustUllbcPublic (pointer deref)
+open HayateRustUllbcHeap (Address)
+variable {q₁ q₂ : WiredProgram Goldilocks} {row₁ row₂ : wiring.Concrete.S}
+    {n₀ : Nat} {xs ys : Slice wiring.Concrete.S} {stmt₁ stmt₂ : Public surface}
+open HayateRustUllbcGlobalTrace (Contains Holds preserved)
+open KeyMemory (format publicMemory memory Arguments)
+variable {cb : Nat} {g : Nat → Datum} {seen₀ : List (V α)} {pcNext : Option Nat}
+open HayateRustUllbcDriver (Handler Receipt Matches Next)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcReplay (Good)
+open StaticRun (globalImage linked)
+variable {G : Type} {state state' state₀ : G} {handler : Handler G} {dis : Dispose}
+    {step₀ : Next G} {inner : Nat}
+open HayateRustUllbcCapture (capture)
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcPhases (instructions phases)
+open HayateRustUllbcConditions (source_number)
+open Fallible (site)
+variable {seg : HayateRustUllbcCapture.Segment} {acc : List (V α)}
+variable {R : SourceRun.Rel α G}
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcExit (checked)
+open HayateRustUllbcCapture (Write collect)
+open HayateRustUllbcPhases (Phase)
+open HayateRustUllbcBlock (tick)
+variable {ph : Phase} {patch : Write} {log : List Write} {out : Heap}
+open Direct (Need access instructionNeed assignmentNeed branchNeed)
+open HayateRustUllbcProjection (Hook terminator)
+open HayateRustUllbc (BasicBlock End)
+open HayateRustUllbcEval (tagOrBits)
+variable {ans : Fallible.Packet α} {label : Hook} {phs : List Phase} {dstHeap : Heap}
+open HayateRustUllbcOperands (Operands arguments)
+open HayateRustUllbcCall (Service)
+variable {oper : Operands} {after : Heap} {lib : Service}
+open HayateRustUllbcCapture (Segment)
+open HayateRustUllbcPhases (instructions)
+open HayateRustUllbcInteractions (Fits)
+open HayateRustUllbcEvent (observed)
+variable {rc : Option Nat}
+variable {x₀ : StepData G} {mark : Mark α G}
+open RustMachine.Native.Release (receive writeCall)
+variable {extra : Locals α → C α} {e : End}
+variable {abi : ABI α G}
+open HayateRustUllbcStack (Imports Frame)
+open HayateRustUllbcCall (Reply prepare)
+open HayateRustUllbcCallPrefix (name)
+open HayateRustUllbcStackReturn (Returned)
+open HayateRustUllbcRelocate (push)
+open HayateRustUllbcSchedule (clear)
+open HayateRustUllbcEvent (Event)
+variable {inv : HayateRustUllbc.Invocation} {req : HayateRustUllbcCall.Request}
+    {answer : Reply} {lastHeap changed initHeap : Heap}
+
+variable {system : System G}
+open HayateRustUllbcPrivateImage (Words)
+open HayateRustUllbcTargets (implementation)
+variable {enc : Encoding α} {ctx : Context α}
+variable {meaning : Interpretation α G}
+open HayateRustUllbcCall (Request)
+open HayateRustUllbc (Invocation)
+open HayateRustUllbcExit (success)
+open HayateRustUllbcWorkerInputs (Plan)
+open HayateRustUllbcParallel (accepted Each)
+open HayateRustUllbcWorkerTargets (resolve)
+open HayateRustUllbcWorkerLibrary (libraryFor report)
+open HayateRustUllbcCallSites (primary)
+variable {plan : Plan} {job : SiteRef} {ns : List Nat} {gs : Workers (Item α)}
+open HayateRustLibraryCalls (symbol)
+open HayateRustSource (siteHooks sourceBody)
+variable {bs : List Nat} {suffix : List (V α)}
+open HayateRustSchedules (number)
+open HayateRustMarshal (store)
+open Ordinary (Callbacks)
+variable {schedule : List Nat} {q : G}
+namespace FixedRun
+local notation "Chosen" => HayateRustUllbcFixedServices.Selected
+local notation "cmds" => HayateRustUllbcPhases.instructions
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "fixedFamily" => HayateRustUllbcFixedServices.methods
+open HayateRustUllbcFixedServices (Buffers cases_of)
+open HayateRustUllbcFixedFrame (Captured)
+open HayateRustUllbcFixedResponses (marked Recorded Advanced)
+open HayateRustUllbcHeap (Address)
+variable {vs₀ : List Datum} {host : Heap} {dg : Digest} {ptr : Address} {buf : Buffers}
+    {msg : Input} {ref₀ : SiteRef}
+open HayateRustUllbcFixedSites (Stage Watch entering during watch needed Tracked Guard Observed)
+open HayateRustUllbcFixedControl (instruction checks observed_at)
+open HayateRustUllbcFixedTags (written_at post_call unwrap_tag)
+open HayateRustUllbcFixedBranches (landing)
+open HayateRustUllbcHashState (Read)
+open Tables (FixedTransfer)
+open Shake (Engine)
+open HayateOracleSetup (hash)
+local notation "RustFrame" => HayateRustUllbcFixedFrame.Frame
+variable {stage : Stage} {mem₀ : Borrowed.Memory} {read : Read}
+open HayateRustUllbcFixedCalls (decl)
+open HayateRustUllbcFixedReplay (outside from_receipt update_reply)
+open HayateRustUllbcReport (Reports)
+local notation "requestAt" => HayateRustUllbcFixedCalls.request
+local notation "shakePtr" => HayateRustUllbcFixedFrame.ptr
+local notation "shakeView" => HayateRustUllbcFixedFrame.view
+local notation "ownerAt" => HayateRustUllbcHashState.owner
+local notation "changedAt" => HayateRustUllbcHashState.update
+local notation "answerAt" => HayateRustUllbcHashState.digest
+variable {idx : Nat} {read₀ : Read}
+def argument (i : Nat) (a : C α) (j k : Nat) (s : Locals α) :=
+  let ans := Ullbc.decode a .args (blank α)
+  ((Ullbc.constant ans).source.lower.operands i a j k s).free []
+
+def VisitStep (system : System G) (enc : Encoding α) (api : Platform α)
+    (children : BodyCall α) (w : World) (id : Block) (fuel depth i : Nat) (a : C α)
+    (x : StepData G) (k : Nat) (s : Locals α) (ref : SiteRef)
+    (oper : Operands) (after : Heap) (left : Session) (acc : List (V α)) (buf : Buffers) :=
+  ∃ v mem c vs, Matched system enc api w id fuel depth i a x k s oper after v ∧
+    Apply w id children i a s.bank ref (argument i a x.raw.number k s)
+      left s.memory v left mem c vs ∧
+    Owner buf (system.readHash w) mem (acc ++ vs) (during x.raw.number (k+1))
+
+theorem guard_off (here : HayateRustUllbcFixedSites.Observed j k ref) :
+    watch j (k+1) = .off := by
+  rcases here with ⟨rfl,rfl,_⟩|⟨rfl,rfl,_⟩|⟨rfl,rfl,_⟩|⟨rfl,rfl,_⟩|⟨rfl,rfl,_⟩ <;> rfl
+
+theorem sent (sel : Chosen i) (input : FixedTransfer i a host ptr buf)
+    (action : Monitor system w id fuel depth i
+      (During meaning i host ptr buf (system.readHash w)) x₀ k heap ph (.visit ref)
+      post s left acc)
+    (ev : Event (x₀.service (system.engine.handler w id fuel depth) i)
+      heap post ph (.visit ref) oper after)
+    (loc : x₀.raw.number = 12 ∧ k = 2 ∧ ref = ⟨2,0,24⟩ ∨
+      x₀.raw.number = 21 ∧ k = 1 ∧ ref = ⟨4,0,42⟩) :
+    VisitStep system enc api children w id fuel depth i a x₀ k s ref oper after left acc buf := by
+  obtain ⟨_,_,⟨_,receipt⟩,owner,_⟩ := action.reached
+  have here : x₀.raw.number = 12 ∨ x₀.raw.number = 21 := loc.imp And.left And.left
+  have info : (∃ msg d, Captured buf msg ∧
+      Recorded x₀.step i x₀.raw.number [shakePtr 3,shakeView d msg.length]
+        (changedAt .shake msg (.tuple []))) ∧
+      during x₀.raw.number k = .fresh ∧ during x₀.raw.number (k+1) = .written ∧
+      ∃ ix, Sink ref ix := by
+    rcases loc with ⟨h,rfl,rfl⟩|⟨h,rfl,rfl⟩ <;> rw [h] at receipt ⊢
+    · exact ⟨receipt,rfl,rfl,15,.inl ⟨rfl,rfl⟩⟩
+    exact ⟨receipt,rfl,rfl,29,.inr ⟨rfl,rfl⟩⟩
+  obtain ⟨⟨msg,d,got,reply⟩,old,next,ix,addr⟩ := info
+  rw [old] at owner
+  obtain ⟨rfl,slot⟩ := owner
+  let c := argument i a x₀.raw.number k s
+  refine ⟨c.out,_,_,[],?_,absorb sel addr input got slot,?_⟩
+  · apply matched sel (show ShakeSite x₀.raw.number from
+      here.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr (.inr h))))
+      rfl action ev reply
+    exact update_view sel here
+  rw [next]
+  exact ⟨rfl,msg,got,rfl⟩
+theorem at_return (sel : Chosen i)
+    (action : Monitor system w id fuel depth i
+      (During meaning i host ptr buf (system.readHash w)) x₀ k heap ph (.visit ref)
+      post s left acc)
+    (ev : Event (x₀.service (system.engine.handler w id fuel depth) i)
+      heap post ph (.visit ref) oper after)
+    (here : x₀.raw.number = 26) (immediate : k = 0) (which : ref = ⟨5,0,52⟩)
+    (emit : ph.action = .emit) :
+    VisitStep system enc api children w id fuel depth i a x₀ k s ref oper after left acc buf := by
+  subst k ref
+  cases ev with
+  | visit shape => rw [emit] at shape; contradiction
+  | result =>
+    let c := argument i a x₀.raw.number 0 s
+    refine ⟨c.out,s.memory,c,_,⟨?_,?_⟩,returned sel,?_⟩
+    · simp only [marshal,site,platform,argumentsFor,
+        show i ∈ Tables.serializers from Tables.serializer_iff.mpr sel,true_or,or_true,ite_true]
+      rfl
+    · intro _ impossible
+      contradiction
+    have h := action.reached.2.2.2.1
+    rw [here] at h ⊢
+    obtain ⟨msg,rest,got,rfl⟩ := h
+    exact ⟨msg,rest ++ _,got,rfl⟩
+theorem visit (sel : Chosen i) (input : FixedTransfer i a host ptr buf)
+    (action : Monitor system w id fuel depth i
+      (During meaning i host ptr buf (system.readHash w)) x₀ k heap ph (.visit ref)
+      post s left acc)
+    (ev : Event (x₀.service (system.engine.handler w id fuel depth) i)
+      heap post ph (.visit ref) oper after) :
+    VisitStep system enc api children w id fuel depth i a x₀ k s ref oper after left acc buf := by
+  have pos := action.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨atSite,_,emit⟩ := observed_at (ph := ph) sel action.valid.ran.source pos
+  obtain ⟨_,_,⟨_,receipt⟩,owner,_⟩ := action.reached
+  rcases atSite with ⟨loc,rfl,rfl⟩|h|⟨loc,rfl,rfl⟩|h|⟨loc,t,which⟩
+  · rw [loc] at owner receipt
+    have h : acc = [] := owner
+    subst acc
+    refine ⟨octets [],_,_,[],?_,create sel,?_⟩
+    · apply matched (j := 0) sel (.inl rfl) loc action ev
+        (show Recorded x₀.step i 0 [] ⟨ownerAt .shake [],[]⟩ from receipt)
+      intro _
+      rfl
+    rw [loc]
+    exact ⟨rfl,rfl⟩
+  · exact sent sel input action ev (.inl h)
+  · rw [loc] at owner receipt
+    obtain ⟨rfl,msg,got,slot⟩ := owner
+    obtain ⟨actual,taken,rc⟩ := receipt
+    cases got.unique taken
+    refine ⟨dig (hash w msg),_,_,_,?_,reset sel slot,?_⟩
+    · apply matched (j := 19) sel (.inr (.inr (.inl rfl))) loc action ev rc
+      intro _
+      exact reset_view _ _ _ _
+    rw [loc]
+    exact ⟨msg,[],got,rfl⟩
+  · exact sent sel input action ev (.inr h)
+  exact at_return sel action ev loc t which (emit loc action.phase)
+end FixedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.FixedRun.guard_off
+#print axioms Native.StackRun.FixedRun.sent
+#print axioms Native.StackRun.FixedRun.at_return
+#print axioms Native.StackRun.FixedRun.visit
+end
+end RustMachine

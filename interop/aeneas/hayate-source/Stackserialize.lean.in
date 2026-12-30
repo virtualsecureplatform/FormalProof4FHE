@@ -1,0 +1,171 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcForwardFrames (Held)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardAdapters (fnArgs Borrowed)
+open HayateRustUllbcForwardColumns (Tagged column)
+open HayateRustUllbcForwardSites (Selected)
+open Runtime.Packets (baseValue columnValue singleValue residues
+  columnInput baseInput leafInput)
+open ProofMemory (sextic)
+variable {fields : List Datum} {piece₀ : Slice Sextic} {round : Usize}
+    {p₀ p₁ p₂ : Address} {self : Datum} {u₀ u₁ : U32} {label : Slice U8}
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open Runtime.Packets (complete packet)
+variable {emit : A → Binary.Parts} {msg : Input} {buf : Buffers}
+    {ser : fixed.Serialize A} {parts : Binary.Parts}
+def initialBytes := Array.repeat 2048#usize 0#u8
+
+def stackReply : core.result.Result Usize Unit × Slice U8 → Option Nat × Input
+  | (.Ok n,bs) => (some n.val,stream.data bs)
+  | (.Err _,bs) => (none,stream.data bs)
+
+/-- Execute the two actual bincode writers. The vector reply is
+    consulted only on the error continuation of encode_into_slice. -/
+def buffers (ser : fixed.Serialize A) (x : A) : Buffers where
+  stack := (complete (ser.encode_into_slice x (Array.to_slice initialBytes))).map stackReply
+  vector := (complete (ser.encode_to_vec x)).map (fun v => stream.data (Vec.deref v))
+
+def serialize (parts : Binary.Parts) := buffers (Binary.serde (fun x => x)) parts
+
+theorem parts_eq (emit : A → Binary.Parts) (x : A) :
+    serialize (emit x) = buffers (Binary.serde emit) x := rfl
+theorem prefix_used {v : Slice U8} {n : Usize}
+    (got : ser.encode_into_slice z (Array.to_slice initialBytes) = ok (Ok n,v))
+    (len : (stream.data v).length = 2048) (fits : n.val ≤ 2048) :
+    fixed.hash_value_fixed Borrowed.buffer ser z = ok ((stream.data v).take n.val) := by
+  have same : v.val.length = (2048#usize).val := by
+    rw [stream.data,List.length_map] at len
+    exact len
+  have restore : Array.to_slice (Array.from_slice initialBytes v) = v :=
+    Subtype.ext (Array.from_slice_val initialBytes v same)
+  have bound : n.val ≤ v.val.length := by rw [same]; exact fits
+  change ser.encode_into_slice z (Array.to_slice_mut initialBytes).1 = _ at got
+  simp only [fixed.hash_value_fixed,Borrowed.buffer,fixed.channel,lift,bind_tc_ok,
+    show Array.repeat 2048#usize 0#u8 = initialBytes from rfl,got]
+  obtain ⟨y,sub⟩ : ∃ y, core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice U8)) ((Array.to_slice_mut initialBytes).2 v)
+        ⟨n⟩ = ok y := by
+    change ∃ y, core.slice.index.SliceIndexRangeToUsizeSlice.index ⟨n⟩
+      (Array.to_slice (Array.from_slice initialBytes v)) = ok y
+    rw [restore,core.slice.index.SliceIndexRangeToUsizeSlice.index]
+    split
+    · exact ⟨_,rfl⟩
+    · contradiction
+  rw [sub,bind_tc_ok]
+  have sz : v.val.length = (Array.to_slice initialBytes).val.length :=
+    same.trans initialBytes.property.symm
+  exact congrArg Result.ok (fixed.prefix_bytes (a := initialBytes) (k := n) sz sub)
+theorem used (got : Captured (buffers ser z) msg) :
+    complete (fixed.hash_value_fixed Borrowed.buffer ser z) = some msg := by
+  cases got with
+  | stack got len fits =>
+    obtain ⟨⟨r,bs⟩,call,eq⟩ := Option.map_eq_some_iff.mp got
+    cases r with
+    | Err => cases eq
+    | Ok n =>
+      cases eq
+      rw [prefix_used (Runtime.Packets.success call) len fits]
+      rfl
+  | vector failed ok₀ =>
+    obtain ⟨⟨r,bs⟩,call,eq⟩ := Option.map_eq_some_iff.mp failed
+    obtain ⟨v,allocated,rfl⟩ := Option.map_eq_some_iff.mp ok₀
+    cases r with
+    | Ok => cases eq
+    | Err err =>
+      have h := Runtime.Packets.success call
+      change ser.encode_into_slice z (Array.to_slice_mut initialBytes).1 = _ at h
+      have g := Runtime.Packets.success allocated
+      simp only [fixed.hash_value_fixed,Borrowed.buffer,fixed.channel,lift,bind_tc_ok,
+        show Array.repeat 2048#usize 0#u8 = initialBytes from rfl,h,g,List.nil_append]
+      rfl
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.parts_eq
+#print axioms Native.StackRun.Tables.prefix_used
+#print axioms Native.StackRun.Tables.used
+end
+end RustMachine

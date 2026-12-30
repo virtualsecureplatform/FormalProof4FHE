@@ -1,0 +1,209 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Direct
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open HayateRustWhirProfile (Roles Role Main safe)
+open HayateRustAtFrame (Facts)
+open Weights (fixed)
+open Indexed (enabled permitted split_calls)
+/-- Agreement is restricted to the operation selected by the
+    extracted instruction position. No arbitrary reply list occurs. -/
+structure Same (a : C α) (need : Need) (x y : LocalData α) : Prop where
+  word : need = .word → x.word = y.word
+  args : need = .args → x.free [] = y.free []
+  table : need = .table → Schedule (parallelSize a) x.callbacks ∧
+    x.callbacks = y.callbacks ∧ x.free (replies a) = y.free (replies a)
+
+def Matches (machine other : Machine α) (i : Nat) (a : C α) :=
+  ∀ j k s, Same a (access i j k) (machine.operands i a j k s) (other.operands i a j k s)
+
+theorem jobs (top : i < 183) (hit : bb ∈ (methods i).blocks)
+    (present : .invoke ref d how worker ∈ bb.instructions)
+    (site : enabled i ref.letter) (one : UnitCallbacks nested)
+    (eq : Same a (instructionNeed i j k (.invoke ref d how worker)) advice data)
+    (h : Jobs w id nested i a bank worker advice.callbacks p₀ mem results p₁ mem' xs vs) :
+    Jobs w id nested i a bank worker data.callbacks p₀ mem results p₁ mem' xs vs ∧
+      advice.free results = data.free results := by
+  cases worker with
+  | none =>
+    have empty : results = [] := h.1
+    exact ⟨h,empty.symm ▸ eq.args rfl⟩
+  | some cb =>
+    have table := fun h : i = tablePaths.id =>
+      eq.table (by simp only [instructionNeed,ite_eq_left h])
+    obtain ⟨where₀,rfl⟩ := actual_replies top hit present site one
+      (fun h => (table h).1) h
+    exact ⟨by rw [← (table where₀).2.1];exact h,(table where₀).2.2⟩
+theorem action (top : i < 183) (hit : bb ∈ (methods i).blocks)
+    (present : op ∈ bb.instructions) (use : permitted i xs) (one : UnitCallbacks nested)
+    (eq : Same a (instructionNeed i j k op) advice data)
+    (h : Action w id nested i j k a r bank mem advice p₀ op change xs p₁) :
+    Action w id nested i j k a r bank mem data p₀ op change xs p₁ := by
+  cases h with
+  | assign d rhs =>
+    rw [assign_tag (i := i) (j := j) (k := k) (rhs := rhs) eq.word]
+    exact .assign d rhs
+  | unwrap d ok => exact .unwrap d ok
+  | see call =>
+    rw [eq.args rfl] at call
+    exact .see call
+  | invoke batch call =>
+    obtain ⟨next,free⟩ := jobs top hit present
+      (use _ (List.mem_append_right _ List.mem_cons_self)) one eq batch
+    rw [free] at call
+    exact .invoke next call
+  | error batch _ _ =>
+    obtain ⟨next,free⟩ := jobs top hit present
+      (use _ (List.mem_append_right _ List.mem_cons_self)) one eq batch
+    rw [free]
+    exact .error next _ _
+theorem instructions (top : i < 183) (hit : Located i bb)
+    (atOp : bb.instructions.drop k = ops) (use : permitted i xs) (one : UnitCallbacks nested)
+    (eq : Matches machine other i a)
+    (h : Instructions w id machine nested i a bb k ops s p₀ t vs xs p₁) :
+    Instructions w id other nested i a bb k ops s p₀ t vs xs p₁ := by
+  induction h with
+  | nil => exact .nil _ _ _
+  | @cons k op ops s _ _ _ _ _ _ _ _ _ first _ ih =>
+    obtain ⟨left,right⟩ := split_calls use
+    have pos : bb.instructions[k]? = some op := by rw [← List.head?_drop,atOp];rfl
+    have data := eq bb.number k s
+    rw [instruction_need top hit pos] at data
+    have later : bb.instructions.drop (k+1) = ops := by rw [← List.tail_drop,atOp];rfl
+    cases first with
+    | done step checked =>
+      exact .cons (.done (action top (List.mem_of_find?_eq_some hit)
+        (List.mem_of_getElem? pos) left one data step) checked) (ih later right)
+theorem branch {replacement : C α}
+    (eq : branchNeed term = .args → free = replacement)
+    (run : Branch w id nested i a free s p₀ term pc t vs xs p₁ d) :
+    Branch w id nested i a replacement s p₀ term pc t vs xs p₁ d := by
+  cases run with
+  | ret _ ok => exact .ret _ ok
+  | jump => exact .jump _
+  | drop => exact .drop _
+  | assertOk => exact .assertOk _
+  | invoke => exact .invoke _ _ _
+  | yes _ _ _ _ ne => exact .yes _ _ _ _ ne
+  | no _ _ _ h => exact .no _ _ _ h
+  | mark _ _ _ _ h call =>
+    rw [eq rfl] at call
+    exact .mark _ _ _ _ h call
+  | switchInt => exact .switchInt _ _ _
+
+theorem path (top : i < 183) (eq : Matches machine other i a) (one : UnitCallbacks nested)
+    (use : permitted i xs) (h : Path w id machine nested i a fuel pc s p₀ t vs xs p₁) :
+    Path w id other nested i a fuel pc s p₀ t vs xs p₁ := by
+  induction h with
+  | stop => exact .stop _ _ _
+  | @next bb _ _ _ _ mid _ _ _ _ _ _ _ _ _ _ _ _ found body exit _ ih =>
+    obtain ⟨first,tail⟩ := split_calls use
+    have data := eq bb.number bb.instructions.length mid
+    rw [exit_need (bb := bb) top found] at data
+    exact .next found (instructions top found rfl first one eq body)
+      ⟨branch data.args exit.taken,exit.test⟩ (ih (split_calls tail).2)
+end Direct
+end Native
+
+#print axioms Native.Direct.jobs
+#print axioms Native.Direct.action
+#print axioms Native.Direct.instructions
+#print axioms Native.Direct.branch
+#print axioms Native.Direct.path
+end
+end RustMachine

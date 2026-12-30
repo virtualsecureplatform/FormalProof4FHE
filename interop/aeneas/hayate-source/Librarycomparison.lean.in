@@ -1,0 +1,204 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Direct
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open HayateRustWhirProfile (Roles Role Main safe)
+open HayateRustAtFrame (Facts)
+open Weights (fixed)
+open Indexed (enabled permitted split_calls)
+open HayateRustExternalSites (localMarker Resolved resolved)
+open HayateRustSource.External (Declaration atBlock)
+variable {e : Visit α} {item : Return α} {code : Code α} {decl : Declaration}
+open HayateRustLibraryCalls (Operation symbol)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (basis)
+open WhirMultiProof (baseValue)
+theorem normalize_word (x : U64) :
+    ∃ y, wide.Goldilocks.as_canonical_u64 x = ok y := by
+  unfold wide.Goldilocks.as_canonical_u64
+  split <;> exact ⟨_,rfl⟩
+
+/-- Rust equality on any pair of raw Goldilocks words. -/
+theorem base_test (x y : U64) :
+    wide.test x y = ok (decide (wide.val x = wide.val y)) := by
+  obtain ⟨a,ha⟩ := normalize_word x
+  obtain ⟨b,hb⟩ := normalize_word y
+  unfold wide.test wide.Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq
+  simp only [ha,hb,bind_tc_ok,curves.canonical_eq ha hb]
+
+theorem pair_test (x y : U64) :
+    wide.agree (x,y) = ok (decide (wide.val x = wide.val y)) := by
+  change (do
+    let b ← (do let b ← wide.test x y; ok (!b))
+    ok (decide (¬ b = true))) = _
+  rw [base_test,bind_tc_ok,bind_tc_ok]
+  cases decide (wide.val x = wide.val y) <;> rfl
+theorem list_test (x y : List U64) (len : x.length = y.length) :
+    (x.zip y).allM wide.agree = ok (decide (x.map wide.val = y.map wide.val)) := by
+  induction x generalizing y with
+  | nil => cases y <;> first | rfl | cases len
+  | cons a x ih =>
+    cases y with
+    | nil => cases len
+    | cons b y =>
+      rw [List.zip_cons_cons,List.allM_cons,pair_test,bind_tc_ok]
+      by_cases eq : wide.val a = wide.val b
+      · simpa [eq] using ih y (Nat.succ.inj len)
+      simp [eq]
+      rfl
+
+theorem same_components (x y : Sextic) :
+    (wide.array x).val.map wide.val = (wide.array y).val.map wide.val ↔ decode x = decode y := by
+  constructor
+  · intro eq
+    apply basis.equivFun.injective
+    funext i
+    rw [HayateLeaves.coordinates,HayateLeaves.coordinates]
+    have step := congrArg (fun vs => vs[i.val]?) eq
+    have hx : i.val < (wide.array x).val.length := by rw [Array.length_eq]; exact i.isLt
+    have hy : i.val < (wide.array y).val.length := by rw [Array.length_eq]; exact i.isLt
+    simp only [List.getElem?_map,List.getElem?_eq_getElem hx,List.getElem?_eq_getElem hy,
+      Option.map_some,Option.some.injEq] at step
+    simp only [wide.array,List.getElem_ofFn] at step
+    exact step
+  intro eq
+  simp only [wide.array,List.map_ofFn]
+  congr 1
+  funext i
+  have step := congrArg (fun z => basis.equivFun z i) eq
+  rw [HayateLeaves.coordinates,HayateLeaves.coordinates] at step
+  exact step
+/-- The release extension comparison always terminates. The Boolean
+    is determined by the decoded elements, including noncanonical inputs. -/
+theorem extension_test (x y : Sextic) :
+    wide.different x y = ok (decide (decode x ≠ decode y)) := by
+  have len := (Array.length_eq (wide.array x)).trans (Array.length_eq (wide.array y)).symm
+  have equal : wide.equ.eq (wide.into x) (wide.into y) =
+      ok (decide (decode x = decode y)) := by
+    change core.array.equality.PartialEqArray.eq wide.equality (wide.array x) (wide.array y) = _
+    rw [core.array.equality.PartialEqArray.eq,ite_eq_left len]
+    have lists := list_test _ _ len
+    simp only [same_components] at lists
+    exact lists
+  change (do let b ← wide.equ.eq (wide.into x) (wide.into y); ok (!b)) = _
+  rw [equal,bind_tc_ok]
+  simp [ne_eq]
+
+theorem extension_iff :
+    Frames.compareSix c ↔
+    ∃ x y, c.arg 0 = RustRounds.scalar x ∧ c.arg 1 = RustRounds.scalar y ∧
+      c.out = .flag (decide (decode x ≠ decode y)) := by
+  constructor
+  · rintro ⟨x,y,b,left,right,checked,out⟩
+    rw [extension_test] at checked
+    cases checked
+    exact ⟨_,_,left,right,out⟩
+  rintro ⟨x,y,left,right,out⟩
+  exact ⟨x,y,_,left,right,extension_test x y,out⟩
+end Direct
+end Native
+
+#print axioms Native.Direct.normalize_word
+#print axioms Native.Direct.base_test
+#print axioms Native.Direct.pair_test
+#print axioms Native.Direct.list_test
+#print axioms Native.Direct.same_components
+#print axioms Native.Direct.extension_test
+#print axioms Native.Direct.extension_iff
+end
+end RustMachine

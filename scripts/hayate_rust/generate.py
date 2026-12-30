@@ -3,7 +3,7 @@ import hashlib
 import json
 from collections import defaultdict
 
-from . import assignments, dataflow, forks, initialized, loans, mir, receivers, return_types, snapshots, switches, tag_reads, values, views
+from . import assertions, assignments, block_depth, dataflow, forks, foreign, indexing, initialized, loans, mir, receivers, return_types, snapshots, support, switches, tag_reads, ullbc, values, views, words
 from .routes import dispatch_masks, fast_masks, reachable
 from .certify import NEVER, back, backward, certificate, forced
 from .project import require
@@ -663,14 +663,32 @@ def assemble(modules):
     files["Library"] = "\n".join(registry)
     files["Hashing"] = hashing(parts, index)
     files["Proofs"] = modules.proofs
+    files["ProofMemory"] = modules.proof_memory
     files["Messages"] = modules.messages
     files["Literals"] = modules.literals
     files["Receivers"] = receivers.generate(parts)
     files["Returns"] = return_types.generate(modules.returns, parts)
+    files["External"] = foreign.generate(modules.external, parts)
+    files["Assertions"] = assertions.generate(modules.assertions, parts)
+    files["Indexing"] = indexing.generate(modules.indexing, parts)
+    files["Words"] = words.generate(modules.words, parts)
+    files["WordReads"] = tag_reads.generate(
+        modules.live_words, parts, word_inputs=modules.word_inputs)
+    files["Support"] = support.generate(modules.support, parts)
     files["LiveTags"] = tag_reads.generate(modules.tag_reads, parts)
     files["Capacities"] = forks.generate(parts, index)
     files["Transcripts"] = loans.generate(modules.loans, parts, packed)
     files.update(mir.generate(modules, parts))
+    files.update(ullbc.generate(modules, parts))
+    files["UllbcGlobals"] = modules.ullbc_globals
+    files["UllbcBorrow"] = modules.ullbc_borrow
+    files["UllbcWorkers"] = modules.ullbc_workers
+    files["UllbcResults"] = modules.ullbc_results
+    files["UllbcVectors"] = modules.ullbc_vectors
+    files["UllbcHashes"] = modules.ullbc_hashes
+    files["UllbcNeeds"] = modules.ullbc_needs
+    files["UllbcTraits"] = modules.ullbc_traits
+    files["BlockDepth"] = block_depth.generate(parts)
     files.update(dataflow.generate(modules, parts, packed))
     files.update(values.generate(modules, parts))
     files.update(assignments.generate(modules, parts))

@@ -1,0 +1,190 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace LocalReplay
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+open Native.Release (statement statements leave sequence operation Atomic)
+open Ordinary (Invoke Callbacks)
+open TagState (OperandFrame snapshot)
+variable {w' : World} {id' : Block} {otherCalls : BodyCall α}
+    {left' right' : Session} {out' : V α} {s' t' : Locals α}
+    {finalMem : Memory} {ds : List (V α)} {dst' : C α} {pc₀ : Option Nat}
+variable {replies : List (V α)} {pc' : Nat} {pc₁ : Option Nat}
+/-- A position within a single Rust stack frame, before the next
+    instruction or at a block exit. The receiver is deliberately absent. -/
+structure Node (α : Type) where
+  block : Nat
+  offset : Nat
+  locals : Locals α
+
+def Node.stable (x : Node α) := x.offset = 0 → x.locals.fresh = x.locals
+
+def found (i j : Nat) (bb : BB) :=
+  (methods i).blocks.find? (fun b => b.number == j) = some bb
+
+/-- This relation allows a different world, receiver and child relation
+    at every step. It need only contain each projected Rust execution. -/
+inductive Hop (machine : Machine α) (i : Nat) (a : C α) : Node α → Node α → Prop
+  | perform {w : World} {id : Block} {children : BodyCall α} {j k : Nat}
+      {bb : BB} {op : Instruction} {s t : Locals α} {p q : Session} {vs : List (V α)}
+      (hit : found i j bb) (instr : bb.instructions[k]? = some op)
+      (run : Atomic w id machine children i j k a s p op t vs q) :
+    Hop machine i a ⟨j,k,s⟩ ⟨j,k+1,t⟩
+  | go {w : World} {id : Block} {children : BodyCall α} {j k dest : Nat}
+      {bb : BB} {s t : Locals α} {p q : Session} {vs : List (V α)}
+      (hit : found i j bb) (done : k = bb.instructions.length)
+      (run : leave w id machine children i a bb (some dest) s p t vs q) :
+    Hop machine i a ⟨j,k,s⟩ ⟨dest,0,t.fresh⟩
+
+variable {x₁ x₂ x₃ x₄ : Node α} {bb' : BB} {op' : Instruction}
+
+theorem found.unique (h : found i j bb) (g : found i j bb') : bb = bb' :=
+  Option.some.inj (h.symm.trans g)
+theorem Hop.stable (h : Hop machine i a x₁ x₂) : x₂.stable := by
+  cases h with
+  | perform => intro hn; cases hn
+  | go => exact fun _ => rfl
+
+theorem Hop.progress (h : Hop machine i a x₁ x₂) :
+    x₁.locals.position ≤ x₂.locals.position ∧ x₁.locals.returns <+: x₂.locals.returns ∧
+    (x₁.locals.position = x₂.locals.position →
+      x₁.locals.returns.length = x₂.locals.returns.length →
+      x₂.offset = 0 ∧ x₂.locals = x₁.locals.fresh) := by
+  cases h with
+  | perform _ _ run =>
+    obtain ⟨eq,p⟩ := advance run
+    exact ⟨eq.symm ▸ Nat.le_succ _,p,fun bad => (Nat.ne_of_lt (Nat.lt_succ_self _) (bad.trans eq)).elim⟩
+  | go _ _ run =>
+    obtain ⟨eq,p,no⟩ := exit_progress run
+    exact ⟨le_of_eq eq.symm,p,fun _ len => ⟨rfl,congrArg Locals.fresh (no len.symm)⟩⟩
+theorem Hop.same (first : Hop machine i a x₁ x₂) (second : Hop machine i a x₁ x₃)
+    (p : x₂.locals.returns <+: replies) (q : x₃.locals.returns <+: replies) :
+    x₂ = x₃ := by
+  cases first with
+  | perform hit instr run =>
+    cases second with
+    | perform other op₀ run' =>
+      cases hit.unique other
+      cases Option.some.inj (instr.symm.trans op₀)
+      cases action run run' p q
+      rfl
+    | go other done _ =>
+      cases hit.unique other
+      simp [done] at instr
+  | go hit done run =>
+    cases second with
+    | perform other instr _ =>
+      cases hit.unique other
+      simp [done] at instr
+    | go other _ run' =>
+      cases hit.unique other
+      obtain ⟨same,rfl⟩ := exit run run' p q
+      cases same
+      rfl
+end LocalReplay
+end Native
+
+#print axioms Native.LocalReplay.found.unique
+#print axioms Native.LocalReplay.Hop.stable
+#print axioms Native.LocalReplay.Hop.progress
+#print axioms Native.LocalReplay.Hop.same
+end
+end RustMachine

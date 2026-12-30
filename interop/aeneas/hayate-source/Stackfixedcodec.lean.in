@@ -1,0 +1,206 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcForwardFrames (Held)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardAdapters (fnArgs Borrowed)
+open HayateRustUllbcForwardColumns (Tagged column)
+open HayateRustUllbcForwardSites (Selected)
+open Runtime.Packets (baseValue columnValue singleValue residues
+  columnInput baseInput leafInput)
+open ProofMemory (sextic)
+variable {fields : List Datum} {piece₀ : Slice Sextic} {round : Usize}
+    {p₀ p₁ p₂ : Address} {self : Datum} {u₀ u₁ : U32} {label : Slice U8}
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open Runtime.Packets (complete packet)
+variable {emit : A → Binary.Parts} {msg : Input} {buf : Buffers}
+    {ser : fixed.Serialize A} {parts : Binary.Parts}
+def roundWord (x : U32) := Datum.bits x.val
+
+def hasTag (mem : Heap) (p : Address) (tag : List Nat) :=
+  p.load mem = some (.array (tag.map Datum.bits))
+
+def context (mem : Heap) (p : Address) :=
+  (p.load mem).bind (decode digest)
+
+def columnParts (mem : Heap) (flat : Bool) : List Datum → Option Binary.Parts
+  | [.pointer tag none,.pointer p none,index,items] => do
+    let lifted ←
+      if hasTag mem tag [87,72,71,49] then some false
+      else if flat = false ∧ hasTag mem tag [76,87,72,49] then some true
+      else none
+    let ctx ← context mem p
+    let ix ← decode word index
+    let vs ← if flat then (decode (vec field) items).map Vec.deref else sliced mem field items
+    return Binary.column (columnInput lifted ctx ix vs)
+  | _ => none
+
+def baseFields (ctx : Digest) (r : U32) (n : Usize) (xs : Slice Raw) :=
+  Binary.base ((baseInput ctx 0#usize n xs).1,ctx,r,UScalar.cast .U64 n,xs)
+
+def extensionFields (ctx : Digest) (r : U32) (n : Usize) (xs : Slice Sextic) :=
+  Binary.extension ((leafInput ctx 0#usize n xs).1,ctx,r,UScalar.cast .U64 n,xs)
+
+def blockParts (mem : Heap) (tag : List Nat) (f : A → Datum)
+    (emit : Digest → U32 → Usize → Slice A → Binary.Parts) : List Datum → Option Binary.Parts
+  | [.pointer t none,.pointer p none,r,index,items] => do
+    if hasTag mem t tag then
+      return emit (← context mem p) (← decode roundWord r) (← decode word index)
+        (← sliced mem f items)
+    else none
+  | _ => none
+def rootParts (mem : Heap) (grouped : Bool) : List Datum → Option Binary.Parts
+  | label :: .pointer p none :: .pointer q none :: tail => do
+    let bytes ← sliced mem byte label
+    let ctx ← context mem p
+    let root ← context mem q
+    match grouped,tail with
+    | false,[] => return Binary.single (bytes,ctx,root)
+    | true,[x,y] =>
+      let r ← decode roundWord x
+      let n ← decode roundWord y
+      return Binary.group (bytes,ctx,root,r,n)
+    | _,_ => none
+  | _ => none
+
+def liftFields (z : LiftParams) :=
+  Binary.lifted (HayateRustParameters.liftedTuple (Rates.raised (α := Unit) z))
+
+def parameterParts (mem : Heap) : List Datum → Option Binary.Parts
+  | [.pointer t none,s,.bits 6,.pointer p none] =>
+    if hasTag mem t liftTag ∧ s = KeyMemory.owned modulusText then
+      ((p.load mem).bind (decode KeyMemory.liftSchedule)).map liftFields
+    else none
+  | _ => none
+
+/-- Read the original Rust tuple, down to the label, each borrowed
+    digest, length and vector element. No projected packet or observer
+    is available to this function. -/
+def partsFor (i : Nat) (mem : Heap) : List Datum → Option Binary.Parts :=
+  if i = helper97.id then columnParts mem false
+  else if i = helper116.id then blockParts mem [87,72,66,49] field baseFields
+  else if i = extensionFixed.id then blockParts mem [87,72,69,49] sextic extensionFields
+  else if i = helper117.id then rootParts mem false
+  else if i = helper106.id then rootParts mem true
+  else if i = helper112.id then columnParts mem true
+  else if i = liftDigest.id then parameterParts mem
+  else fun _ => none
+
+def fixedCodec : HayateRustUllbcFixedServices.Codec := fun i mem addr => do
+  let .tuple vals ← addr.load mem | none
+  return serialize (← partsFor i mem vals)
+theorem round_inj : Function.Injective roundWord :=
+  fun _ _ eq => UScalar.eq_of_val_eq (Datum.bits.inj eq)
+
+theorem byte_inj : Function.Injective byte :=
+  fun _ _ eq => UScalar.eq_of_val_eq (Datum.bits.inj eq)
+
+theorem decoded_context (h : addr.load mem = some (digest ctx)) :
+    context mem addr = some ctx := by
+  rw [context,h,Option.bind_some]
+  exact (decode_iff (f := digest) (fun _ _ => digest_inj)).mpr rfl
+
+theorem decoded_round : decode roundWord (.bits (round.val % 2^32)) =
+    some (UScalar.cast .U32 round) := by
+  apply (decode_iff round_inj).mpr
+  rw [roundWord,UScalar.cast_val_eq]
+  rfl
+
+theorem lifted_fields (p : LiftParams) :
+    liftFields p = Binary.lifted (HayateRustParameters.liftedTuple (Rates.raised (α := α) p)) := by
+  simp only [liftFields,Binary.lifted,HayateRustParameters.liftedTuple,
+    Binary.emitLift,Binary.emitWhir,Rates.raised,Rates.plain,HayateRustLayout.words,
+    Value.get,List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD_some,
+    Binary.cells,Binary.sequence,List.length_map,List.map_map,Function.comp_def]
+  rfl
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.round_inj
+#print axioms Native.StackRun.Tables.byte_inj
+#print axioms Native.StackRun.Tables.decoded_context
+#print axioms Native.StackRun.Tables.decoded_round
+#print axioms Native.StackRun.Tables.lifted_fields
+end
+end RustMachine
