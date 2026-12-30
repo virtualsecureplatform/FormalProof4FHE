@@ -33,7 +33,7 @@ namespace Parallel
 
 abbrev Power := F → ℕ → Option V
 
-def calls (first : ℕ) (power : Power) : Calls Data Unit := fun id xs m =>
+def dispatch (op : Words.FieldOps) (first : ℕ) (power : Power) : Calls Data Unit := fun id xs m =>
   match id,xs with
   | 467,[.custom (.slice 0 n),.word h] =>
     if h ≤ n then some (.pair (.ptr first) (.ptr (first+1)),m) else none
@@ -44,15 +44,25 @@ def calls (first : ℕ) (power : Power) : Calls Data Unit := fun id xs m =>
     some (.iter n Cell.word 0,m)
   | 79,[.ptr p] => moveNext m p
   | 509,[.custom (.base w),.word k] => (power w k).map (·,m)
-  | _,_ => Exponent.call id xs m
+  | _,_ => Exponent.callWith op id xs m
+
+def calls := dispatch Words.fieldModel
+
+def sourceMachine (body : Body) (power : Power) : Machine Data Unit :=
+  ⟨globals,dispatch Words.fieldSource body.locals.length power⟩
 
 def machine (body : Body) (power : Power) : Machine Data Unit :=
   ⟨globals,calls body.locals.length power⟩
 
+theorem sourceMachine_eq (body : Body) (power : Power) :
+    sourceMachine body power = machine body power := by
+  rw [sourceMachine,Words.fieldSource_eq]
+  rfl
+
 theorem split_reply (first h : ℕ) (m : Locals Data Unit) :
     calls first Exponent.power 467 [slice 0 (h+h),.word h] m =
       some (.pair (.ptr first) (.ptr (first+1)),m) := by
-  simp [calls,slice]
+  simp [calls,dispatch,slice]
 
 namespace Sparse
 

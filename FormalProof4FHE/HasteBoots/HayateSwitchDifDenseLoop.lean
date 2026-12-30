@@ -84,7 +84,7 @@ theorem loop (le : i ≤ q.h) : Path (head q 0) (i*11) (head q i) := by
 def finalL := patch q.h q.l (left q)
 def finalR := patch q.h q.r (right q)
 
-def invoke := Buffers.invoke vm body (4+(q.h*11+2))
+def invoke := Buffers.invoke (sourceMachine body Exponent.power) body (4+(q.h*11+2))
   (args q) (vec q.h q.l) (vec q.h q.r) ()
 
 def run : Option (Row × Row) := do
@@ -95,7 +95,8 @@ theorem invoke_eq :
     invoke q = some (.absent,vec q.h (finalL q),vec q.h (finalR q),()) := by
   obtain ⟨b,h⟩ := Code.Entry.restart (enter q)
   obtain ⟨c,u⟩ := Code.Entry.restart (loop q _ le_rfl b)
-  change Buffers.both _ _ (vm.run body (initial q) (4+(q.h*11+2))) = _
+  rw [invoke,sourceMachine_eq]
+  change Buffers.both vm _ (vm.run body (initial q) (4+(q.h*11+2))) = _
   rw [Machine.run_add,h,Machine.run_add,u]
   let m := (head q q.h).before vm body c 0
   have e : vm.run body ((head q q.h).start c) 1 =

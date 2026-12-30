@@ -33,7 +33,7 @@ abbrev LookupFn := ℕ → F → Option V
 abbrev BaseFn := ℕ → F → Row → Option (V × Row)
 
 
-def call (cache : LookupFn) (small : BaseFn) : Calls Data Row := fun id xs m =>
+def dispatch (op : Words.FieldOps) (cache : LookupFn) (small : BaseFn) : Calls Data Row := fun id xs m =>
   match id,xs with
   | 498,[.word n,.custom (.base w)] => (cache n w).map (·,m)
   | 467,[.custom (.slice p n),.word h] => (Sweep.split p n h).map (·,m)
@@ -44,15 +44,23 @@ def call (cache : LookupFn) (small : BaseFn) : Calls Data Row := fun id xs m =>
     if h = 2^d then some (.absent,{m with state := transform d w p h m.state}) else none
   | 161,[.ptr p,.custom (.base x)] => do
     let .custom (.base y) := m.slots p | none
-    some (.absent,m.write p (base (y*x)))
+    some (.absent,m.write p (base (op.write .times y x)))
   | 455,[.custom (.slice p k),.word n,.custom (.base w)] =>
     if k = n then do
       let (.custom (.slice start count),v) ← small n w (dropAt m.state p) | none
       some (vec count (dropAt v start),m)
     else none
-  | _,_ => Base.vector id xs m
+  | _,_ => Base.vectorWith op id xs m
 
+def call := dispatch Words.fieldModel
 def vm : Machine Data Row := ⟨globals,call cached Base.fallback⟩
+
+def sourceVM : Machine Data Row := ⟨globals,dispatch Words.fieldSource cached Base.fallback⟩
+
+theorem sourceVM_eq : sourceVM = vm := by
+  rw [sourceVM,Words.fieldSource_eq]
+  rfl
+
 abbrev Path := Code.Path vm Code.fftSerial
 abbrev Total := Code.Total vm Code.fftSerial
 

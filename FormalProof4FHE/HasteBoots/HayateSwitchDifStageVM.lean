@@ -81,7 +81,7 @@ def desc (c n : ℕ) := Cell.pair (X := Data) (.word c) (.word n)
 def group (n k : ℕ) : Option V :=
   if k = 0 then none else some (desc (n/k) k)
 
-def vm (f : Ops) : Machine Data Row :=
+def engine (op : Words.FieldOps) (f : Ops) : Machine Data Row :=
   ⟨globals,fun id xs m =>
     match id,xs with
     | 461,[v,cap] | 463,[v,cap] | 465,[v,cap] | 477,[v,cap] =>
@@ -93,7 +93,7 @@ def vm (f : Ops) : Machine Data Row :=
     | 79,[.ptr p] | 466,[.ptr p] => moveNext m p
     | 161,[.ptr p,.custom (.base x)] => do
       let .custom (.base y) := m.slots p | none
-      some (.absent,m.write p (base (y*x)))
+      some (.absent,m.write p (base (op.write .times y x)))
     | 459,[.custom (.slice 0 n),.word k] => (group n k).map (·,m)
     | 462,[.custom (.slice p n),.word k] => (Sweep.chunks p n k).map (·,m)
     | 464,[v] => some (v,m)
@@ -105,7 +105,9 @@ def vm (f : Ops) : Machine Data Row :=
       if n = 0 then none else some (.pair v (.word n),m)
     | 474,[x,y] => some (.pair x y,m)
     | 476,[v] => some (.present v,m)
-    | _,_ => Base.vector id xs m⟩
+    | _,_ => Base.vectorWith op id xs m⟩
+
+abbrev vm := engine Words.fieldModel
 
 abbrev body := Code.fftStaged
 abbrev Path := Code.Path (vm ops) body

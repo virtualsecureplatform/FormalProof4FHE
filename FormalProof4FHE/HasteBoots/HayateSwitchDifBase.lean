@@ -36,9 +36,9 @@ def bound (v : V) (k : ℕ) : Option V := do
   let .custom (.slice i n) := v | none
   if k ≤ n then some (slice i k) else none
 
-def vector : Calls Data Row := fun id xs m =>
+def vectorWith (op : Words.FieldOps) : Calls Data Row := fun id xs m =>
   match id,xs with
-  | 274,[] => some (base 0,m)
+  | 274,[] => some (base op.zero,m)
   | 276,[.custom (.base x),.word n] =>
     some (slice 0 n,{m with state := fun _ => x})
   | 270,[.vector n _] | 270,[.custom (.slice _ n)] => some (.word n,m)
@@ -51,6 +51,8 @@ def vector : Calls Data Row := fun id xs m =>
   | 497,[.custom (.slice _ _)] => some (.absent,m)
   | _,_ => none
 
+def vector := vectorWith Words.fieldModel
+
 theorem write_zero (v u : Row) (n : ℕ) : writeAt v 0 n u = patch n v u := by
   funext i
   simp [writeAt,patch]
@@ -58,7 +60,7 @@ theorem write_zero (v u : Row) (n : ℕ) : writeAt v 0 n u = patch n v u := by
 abbrev Make := F → ℕ → Option V
 abbrev Visit := ℕ → V → Row → Option (V × Row)
 
-def vm (make : Make) (visit : Visit) : Machine Data Row :=
+def engine (op : Words.FieldOps) (make : Make) (visit : Visit) : Machine Data Row :=
   ⟨globals,fun id xs m =>
     match id,xs with
     | 495,[.word n,.custom (.base w)] => (make w n).map (·,m)
@@ -70,7 +72,9 @@ def vm (make : Make) (visit : Visit) : Machine Data Row :=
       let cap := capture k (m.slots u) (v.field 2) .absent
       let (x,a) ← visit n cap m.state
       some (x,{m with state := a})
-    | _,_ => vector id xs m⟩
+    | _,_ => vectorWith op id xs m⟩
+
+abbrev vm := engine Words.fieldModel
 
 def powers : Make := fun w => Powers.pre w Powers.compute
 
@@ -127,11 +131,12 @@ theorem run {z : Row} (hm : make w 32 = some (Powers.partialVec w 16))
   rw [Code.invoke_add _ _ 7 6,e,hx,ht]
 
 def fallback (n : ℕ) (w : F) (v : Row) :=
-  Code.eval (vm powers Sweep.Visitor.run) Code.fftBase 13 [vec n v,.word n,base w] zeros
+  Code.eval (engine Words.fieldSource powers Sweep.Visitor.run) Code.fftBase 13 [vec n v,.word n,base w] zeros
 
 theorem fallback_eq :
     ∃ z, fallback 32 w v = some (slice 0 32,z) ∧ Same 32 z (dif 5 w v) := by
   obtain ⟨z,h,done⟩ := Sweep.Visitor.run_eq (padded v) w
+  rw [fallback,Words.fieldSource_eq]
   refine ⟨z,run powers _ v w (Powers.twiddles w 32) h,done.trans ?_⟩
   have eq : Same (2^5) (padded v) v := by
     intro i hi

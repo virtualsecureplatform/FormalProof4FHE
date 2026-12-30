@@ -31,7 +31,7 @@ namespace Top
 
 
 def staged (n k t : ℕ) (w : F) (v : Row) :=
-  Code.eval (vm ops) body (10+fuel t) (args n k t w v) Base.zeros
+  Code.eval (engine Words.fieldSource ops) body (10+fuel t) (args n k t w v) Base.zeros
 
 theorem staged_eq {t k : ℕ} (h : Limits t d 1 k) (v : Row) :
     ∃ z, staged (2^d) k t (generator d) v = some (slice 0 (2^d),z) ∧
@@ -44,7 +44,7 @@ theorem staged_eq {t k : ℕ} (h : Limits t d 1 k) (v : Row) :
   rw [one_mul] at done
   obtain ⟨x,z,run,hx,post⟩ := done.use (setup (2^d) k t (generator d) v large le)
   refine ⟨z,?_,post.one⟩
-  unfold staged
+  rw [staged,Words.fieldSource_eq]
   apply Code.eval_iff.mpr
   rw [Code.invoke_add _ _ 10,run,hx]
 

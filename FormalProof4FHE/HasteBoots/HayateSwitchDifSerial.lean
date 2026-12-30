@@ -51,7 +51,7 @@ theorem loop (d : ℕ) (lo : 5 ≤ d) (hi : d ≤ 20) (v : Row) :
       exact small _ _
 
 def run (n : ℕ) (w : F) (v : Row) :=
-  Code.eval vm Code.fftSerial (1+steps n.log2) [slice 0 n,base w] v
+  Code.eval sourceVM Code.fftSerial (1+steps n.log2) [slice 0 n,base w] v
 
 theorem run_eq (lo : 5 ≤ d) (hi : d ≤ 20) (v : Row) :
     ∃ z, run (2^d) (generator d) v = some (.absent,z) ∧ Result d (generator d) v z := by
@@ -59,7 +59,7 @@ theorem run_eq (lo : 5 ≤ d) (hi : d ≤ 20) (v : Row) :
       [slice 0 (2^d),base (generator d)] v) := ⟨rfl,rfl,rfl,rfl,trivial⟩
   obtain ⟨x,z,step,rfl,done⟩ := (loop d lo hi v).use start
   refine ⟨z,?_,done⟩
-  unfold run
+  rw [run,sourceVM_eq]
   apply Code.eval_iff.mpr
   rw [Nat.log2_two_pow,Code.invoke_add _ _ 1]
   exact step

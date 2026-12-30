@@ -29,20 +29,22 @@ def localLookup (cap : V) (d : ℕ) := query loadTable cap (ok (.word d))
 
 def matchingBody := resolve Code.matchingPlan
 
-def planVM (get : Lookup) : Machine Data Unit :=
+def usingPlan (op : Ops) (get : Lookup) : Machine Data Unit :=
   ⟨globals,fun id args m =>
     match id,args with
     | 548,[.word n] => some (.word (if n = 0 then 64 else 63 - n.log2),m)
     | 542,[cap,x] => do
       let .word l := x.field 0 | none
       (get cap l).map (·,m)
-    | 545,[cap,xs] => (Code.evaluate (Code.plain fields) Code.planEqual 2 [cap,xs]).map (·,m)
+    | 545,[cap,xs] => (Code.evaluate (Code.plain op) Code.planEqual 2 [cap,xs]).map (·,m)
     | _,_ => none⟩
+
+abbrev planVM := usingPlan fields
 
 def planArgs (n : ℕ) (w : F) : List V := [.word n,base w,.absent,.absent]
 
 def matching (get : Lookup) (n : ℕ) (w : F) : Option V := do
-  let v ← Code.evaluate (planVM get) matchingBody 11 (planArgs n w)
+  let v ← Code.evaluate (usingPlan sourceFields get) matchingBody 11 (planArgs n w)
   match v with
   | .data 1 f => some (.present (f 0))
   | .data 0 _ => some .absent
@@ -64,7 +66,7 @@ theorem cached_eq (n : ℕ) (w : F) :
   cases matching localLookup n w <;> rfl
 
 theorem stop (w : F) : cached 32 w = some .absent := by
-  rw [cached_eq]
+  rw [cached_eq,matching,sourceFields_eq]
   rfl
 
 def wanted (d : ℕ) (w : F) :=
@@ -91,7 +93,7 @@ theorem matched (get : Lookup) (lo : 5 ≤ d) (hi : d ≤ 19) (w : F)
     (h : get .absent d = some (wanted d w)) :
     matching get (2^(d+1)) w = some (.present (table d w)) := by
   obtain ⟨b,r⟩ := Code.Entry.restart (reached get lo hi w h)
-  rw [matching,Code.evaluate,Code.eval,Code.invoke_add _ _ 4 7,r]
+  rw [matching,sourceFields_eq,Code.evaluate,Code.eval,Code.invoke_add _ _ 4 7,r]
   let m := (resumed d w).before (planVM get) matchingBody b 2
   have found : (planVM get).run matchingBody ((resumed d w).start b) 3 =
       Code.resume 21 18 (some (.flag (decide (w = w)),m)) := rfl

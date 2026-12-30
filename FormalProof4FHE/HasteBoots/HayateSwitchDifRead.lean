@@ -34,14 +34,18 @@ namespace Lanes
 
 def body := resolve Code.difLanes
 
-def butterfly (cap x y w : V) : Option V := do
-  let result ← Code.evaluate (Code.plain fields) Code.difButterfly 4 [cap,triple x y w]
+def applyWith (op : Ops) (cap x y w : V) : Option V := do
+  let result ← Code.evaluate (Code.plain op) Code.difButterfly 4 [cap,triple x y w]
   pure (.pair (result.field 0) (result.field 1))
 
-def vm := Code.plain (X := Data) fun
+def butterfly := applyWith fields
+
+def engine (op : Ops) := Code.plain (X := Data) fun
   | 270,[.vector n _] => some (.word n)
-  | 517,[cap,args] => butterfly cap (args.field 0) (args.field 1) (args.field 2)
+  | 517,[cap,args] => applyWith op cap (args.field 0) (args.field 1) (args.field 2)
   | _,_ => none
+
+abbrev vm := engine fields
 
 structure Task where
   half : ℕ

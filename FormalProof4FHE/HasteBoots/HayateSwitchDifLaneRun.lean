@@ -30,7 +30,7 @@ def args (stride : ℕ) (tw : V) : List V :=
   [.ptr 46,.ptr 47,tw,.word 0,.word stride,.absent]
 
 def run (h s : ℕ) (tw : V) (l r : Row) :=
-  Buffers.invoke vm body (1+(h*9+2)) (args s tw) (vec h l) (vec h r) ()
+  Buffers.invoke (engine sourceFields) body (1+(h*9+2)) (args s tw) (vec h l) (vec h r) ()
 
 def lanes (h s : ℕ) (tw : V) (l r : Row) : Option (Row × Row) := do
   let (_, .vector _ a, .vector _ b, _) ← run h s tw l r | none
@@ -48,6 +48,7 @@ theorem run_eq (eq : q.half*q.stride = 16) :
       some (.absent,vec q.half q.finalL,vec q.half q.finalR,()) := by
   obtain ⟨b,h⟩ := Code.Entry.restart q.enter
   obtain ⟨c,u⟩ := Code.Entry.restart (q.loop q.half eq le_rfl b)
+  rw [run,sourceFields_eq]
   change Buffers.both vm body (vm.run body q.initial (1+(q.half*9+2))) = _
   rw [Machine.run_add,h,Machine.run_add,u]
   let e := q.frame q.half 1
@@ -64,7 +65,7 @@ theorem lanes_eq (eq : q.half*q.stride = 16) :
   rfl
 
 theorem executed (eq : q.half*q.stride = 16) :
-    vm.run body q.initial (1+(q.half*9+2)+1) = .returned .absent () :=
+    (engine sourceFields).run body q.initial (1+(q.half*9+2)+1) = .returned .absent () :=
   Buffers.executed (p := body) (args := q.params) (l := vec q.half q.l)
     (r := vec q.half q.r) (q.run_eq eq)
 

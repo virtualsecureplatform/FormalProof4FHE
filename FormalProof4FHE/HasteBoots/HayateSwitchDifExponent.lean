@@ -26,14 +26,21 @@ namespace Exponent
 
 abbrev Entry := Frame Unit
 
-def call : Calls Data Unit := fun id xs m =>
+def callWith (op : Words.FieldOps) : Calls Data Unit := fun id xs m =>
   match id,xs with
   | 161,[.ptr p,.custom (.base x)] => do
     let .custom (.base y) := m.slots p | none
-    some (.empty,m.write p (base (y*x)))
-  | _,_ => (fields id xs).map (·,m)
+    some (.empty,m.write p (base (op.write .times y x)))
+  | _,_ => (fieldCalls op id xs).map (·,m)
 
+def call := callWith Words.fieldModel
 def vm : Machine Data Unit := ⟨globals,call⟩
+def sourceVM : Machine Data Unit := ⟨globals,callWith Words.fieldSource⟩
+
+theorem sourceVM_eq : sourceVM = vm := by
+  rw [sourceVM,Words.fieldSource_eq]
+  rfl
+
 abbrev Path := Code.Path vm Code.difPow
 
 def state (x : F) (n : ℕ) (acc : F) (pc : ℕ := 2) : Entry :=
@@ -98,7 +105,7 @@ theorem loop (k : ℕ) (h : n < 2^k) :
       exact (ih x acc 0 (by positivity)).weaken (m := 6*(k+1)+2) (by omega)
 
 def power (x : F) (n : ℕ) :=
-  Code.evaluate vm Code.difPow (1+(6*(n.log2+1)+2)) [base x,.word n]
+  Code.evaluate sourceVM Code.difPow (1+(6*(n.log2+1)+2)) [base x,.word n]
 
 theorem power_eq : power x n = some (base (x^n)) := by
   let e : Entry := ⟨0,[(1,base x),(2,.word n)],()⟩
@@ -107,7 +114,7 @@ theorem power_eq : power x n = some (base (x^n)) := by
   obtain ⟨v,u,run,hv⟩ := done.use (o := .atBlock 0 (Code.args [base x,.word n] ()))
     ⟨rfl,rfl,rfl,rfl,trivial⟩
   unfold power Code.evaluate Code.eval Code.invoke
-  rw [run,hv,one_mul]
+  rw [sourceVM_eq,run,hv,one_mul]
   rfl
 
 end Exponent

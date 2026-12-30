@@ -33,7 +33,7 @@ variable (k : Kind) (q : Job)
 
 def final := current k q (count k q)
 
-def invoke := Buffers.invoke (vm k) (body k) (4+(count k q*7+2))
+def invoke := Buffers.invoke (sourceMachine (body k) Exponent.power) (body k) (4+(count k q*7+2))
   (args k q) (vec q.h q.l) (vec q.h q.r) ()
 
 def run : Option (Row × Row) := do
@@ -66,7 +66,8 @@ theorem invoke_eq (fit : Fits k q) :
     invoke k q = some (.absent,vec q.h q.l,vec q.h (final k q),()) := by
   obtain ⟨b,h⟩ := Code.Entry.restart (enter k q fit)
   obtain ⟨c,step⟩ := Code.Entry.restart (loop k q _ fit le_rfl b)
-  change Buffers.both _ _ ((vm k).run (body k) (initial k q) (4+(count k q*7+2))) = _
+  rw [invoke,sourceMachine_eq]
+  change Buffers.both (vm k) _ ((vm k).run (body k) (initial k q) (4+(count k q*7+2))) = _
   rw [Machine.run_add,h,Machine.run_add,step,finish]
 
 theorem run_eq (fit : Fits k q) :

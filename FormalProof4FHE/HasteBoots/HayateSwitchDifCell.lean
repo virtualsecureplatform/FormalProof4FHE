@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
 public import FormalProof4FHE.HasteBoots.HayateSwitchDifNative
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeDifCache
 
@@ -76,14 +77,21 @@ def resolve (p : Body) : Body :=
       | none => b
     | _ => b}
 
-def fields : Ops
-  | 155,[] => some (base 1)
-  | 274,[] => some (base 0)
-  | 511,[.custom (.base x),.custom (.base y)] => some (base (x+y))
-  | 157,[.custom (.base x),.custom (.base y)] => some (base (x-y))
-  | 448,[.custom (.base x),.custom (.base y)] => some (base (x*y))
-  | 369,[.custom (.base x),.custom (.base y)] => some (.flag (decide (x = y)))
+def fieldCalls (op : Words.FieldOps) : Ops
+  | 155,[] => some (base op.one)
+  | 274,[] => some (base op.zero)
+  | 511,[.custom (.base x),.custom (.base y)] => some (base (op.binary .plus x y))
+  | 157,[.custom (.base x),.custom (.base y)] => some (base (op.binary .minus x y))
+  | 448,[.custom (.base x),.custom (.base y)] => some (base (op.binary .times x y))
+  | 369,[.custom (.base x),.custom (.base y)] => some (.flag (op.equal x y))
   | _,_ => none
+
+def fields := fieldCalls Words.fieldModel
+
+def sourceFields := fieldCalls Words.fieldSource
+
+theorem sourceFields_eq : sourceFields = fields :=
+  congrArg fieldCalls Words.fieldSource_eq
 
 def loadTable (d : ℕ) : Option V :=
   (fetch {} d).map fun t => ok (table d t.root.val)

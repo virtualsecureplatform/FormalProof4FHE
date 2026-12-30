@@ -33,14 +33,16 @@ variable (w : F)
 
 def body := resolve Code.difPowers
 
-def vm : Machine Data Unit :=
+def engine (op : Ops) : Machine Data Unit :=
   ⟨globals,fun id args m =>
     match id,args with
     | 538,[.word _] => some (.vector 0 (fun _ => .empty),m)
     | 99,[.vector n _] => some (.word n,m)
     | 539,[.ptr p,x] => push m p x
-    | 536,[cap,v] => (Code.evaluate (Code.plain fields) Code.twiddleMul 2 [cap,v]).map (·,m)
+    | 536,[cap,v] => (Code.evaluate (Code.plain op) Code.twiddleMul 2 [cap,v]).map (·,m)
     | _,_ => none⟩
+
+abbrev vm := engine fields
 
 def contents (n : ℕ) (i : ℕ) : V := if i < n then base (w^i) else .empty
 
@@ -99,12 +101,12 @@ theorem path (i : ℕ) (hi : i ≤ count) :
     rw [Nat.succ_mul]
     exact (ih (by omega)).trans (step w count i hi)
 
-def compute := Code.evaluate vm body (2+(count*5+3)) (args w count)
+def compute := Code.evaluate (engine sourceFields) body (2+(count*5+3)) (args w count)
 
 theorem compute_eq : compute w count = some (partialVec w count) := by
   obtain ⟨b,h⟩ := Code.Entry.restart (start w count)
   obtain ⟨c,u⟩ := Code.Entry.restart (path w count count le_rfl b)
-  rw [compute,Code.evaluate,Code.eval,Code.invoke_add _ _ 2 _ _ _,h,Machine.run_add,u]
+  rw [compute,sourceFields_eq,Code.evaluate,Code.eval,Code.invoke_add _ _ 2 _ _ _,h,Machine.run_add,u]
   let e := state w count count
   let m := e.before vm body c 1
   have done : vm.run body (e.start c) 2 =
@@ -114,22 +116,22 @@ theorem compute_eq : compute w count = some (partialVec w count) := by
 
 abbrev Make := F → ℕ → Option V
 
-def preVM (make : Make) := Code.plain (X := Data) fun
+def preVM (op : Ops) (make : Make) := Code.plain (X := Data) fun
   | 520,[.word n,.custom (.base u),.custom (.base x),.data 0 _] =>
       if x = 1 then make u n else none
-  | id,xs => fields id xs
+  | id,xs => op id xs
 
 def pre (make : Make) (n : ℕ) :=
-  Code.evaluate (preVM make) Code.difTwiddles 3 [.word n,base w]
+  Code.evaluate (preVM sourceFields make) Code.difTwiddles 3 [.word n,base w]
 
 theorem pre_eq (make : Make) (n : ℕ) :
     pre w make n = make w (n/2) := by
-  let vm' := preVM make
+  let vm' := preVM fields make
   let xs := [.word n,base w]
   let m := Code.before vm' Code.difTwiddles 1 xs ()
   have start : Code.invoke vm' Code.difTwiddles 2 xs () =
       Code.resume 0 4 ((if (1 : F) = 1 then make w (n >>> 1) else none).map (·,m)) := rfl
-  rw [pre,Code.evaluate,Code.eval,Code.invoke_add _ _ 2 1,start,ite_eq_left rfl,
+  rw [pre,sourceFields_eq,Code.evaluate,Code.eval,Code.invoke_add _ _ 2 1,start,ite_eq_left rfl,
     Nat.shiftRight_eq_div_pow,pow_one]
   cases make w (n/2) <;> rfl
 
