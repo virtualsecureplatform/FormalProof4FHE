@@ -222,9 +222,12 @@ def System.hashes (system : System G) (w : World) : HayateRustUllbcDigestSites.D
 def System.support (system : System G) (w : World) (id : Block) : Handler G :=
   HayateRustUllbcDigestSites.separate (system.hashes w) (system.other w id)
 
+def System.nodeHelpers (system : System G) :=
+  HayateRustUllbcNodeServices.install system.auxiliary
+
 def System.std (system : System G) :=
   HayateRustUllbcSliceServices.install
-    (HayateRustUllbcFixedServices.install Tables.fixedCodec system.auxiliary)
+    (HayateRustUllbcFixedServices.install Tables.fixedCodec system.nodeHelpers)
 
 def System.helpers (system : System G) :=
   HayateRustUllbcTableServices.helpers Tables.eval system.std
@@ -340,7 +343,7 @@ theorem fixed_output {gas : Nat}
     ∃ msg, (∀ k, Runtime.Packets.packet i a k = some msg) ∧
       post (.localSlot 0) = ProofMemory.digest (HayateOracleSetup.hash w msg) :=
   Tables.fixed_returned (orders := system.orders) (env := system.other w id)
-    (read := system.readHash w) (p := system.auxiliary)
+    (read := system.readHash w) (p := system.nodeHelpers)
     (fuel := fuel) (depth := depth) system.safe sel input run
 end StackRun
 end Native

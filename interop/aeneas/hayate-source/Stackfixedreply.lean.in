@@ -307,7 +307,7 @@ theorem update_view (sel : Chosen i) (loc : j = 12 ∨ j = 21)
         (requestAt i j [shakePtr 3,shakeView d n]) = some answer) :
     observeShake seen₀ after (requestAt i j [shakePtr 3,shakeView d n]) = some answer := by
   have same := update_reply (codec := Tables.fixedCodec) (eval := Tables.eval)
-    (p := system.auxiliary) (orders := system.orders) (read := system.readHash w)
+    (p := system.nodeHelpers) (orders := system.orders) (read := system.readHash w)
     (env := system.other w id) (cleanup := system.cleanup) (fuel := fuel) (depth := depth)
     (s := state) (mem := after) (n := n) (d := d) sel loc (fun _ _ _ => 0)
   have actual := same.symm.trans got
