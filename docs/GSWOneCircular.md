@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Negligible polynomial-test bounds at the existing parameters](#negligible-polynomial-test-bounds-at-the-existing-parameters)
+specializes the finite estimate to both noise
+families without changing the modulus or dimension.
+
 [A finite bound for polynomial tests with fresh noise](#a-finite-bound-for-polynomial-tests-with-fresh-noise)
 compares any two secret-dependent translations
 and also gives comparison with uniform.
@@ -22066,6 +22070,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Negligible polynomial-test bounds at the existing parameters
+
+[PolynomialGap.small](../FormalProof4FHE/LWE/GSWOneCircularPolynomialGapParameters.lean)
+puts K = k+1. Use the original q = 2^(K²)
+and n = 2K⁵. Choose the auxiliary proof
+parameters
+
+    m = floor(K/128), t = K³,
+    L = floor(K/2), b = K.
+
+The selector requires at most K⁵ coordinates.
+The correlation factor falls by at least half
+per 4(8m+5) blocks. For k ≥ 80 there are at
+least K²+k such groups, giving a factor of
+at most 2^(−k) after charging q. The low-bit
+displacement is at most 2^L, and the noise
+radius is eventually at least 2^K for both
+families. The error from the secret selection
+is at most K⁴ · 2^(−K).
+
+The resulting estimate is negligible for the
+original radius and for IntervalCover.radiusAt.
+It allows every degree satisfying
+
+    (1024 d²)² ≤ floor(K/128) + 1.
+
+All auxiliary choices concern the proof. The
+samplers, storage and parameter families stay
+unchanged.
 
 ### A finite bound for polynomial tests with fresh noise
 

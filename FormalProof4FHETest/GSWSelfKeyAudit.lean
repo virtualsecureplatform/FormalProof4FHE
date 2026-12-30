@@ -3559,6 +3559,7 @@ import FormalProof4FHE.LWE.GSWOneCircularCharacterShiftComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskCharacterColumns
 import FormalProof4FHE.LWE.GSWOneCircularMaskCharacterResponses
 import FormalProof4FHE.LWE.GSWOneCircularPolynomialBatchComparison
+import FormalProof4FHE.LWE.GSWOneCircularPolynomialGapParameters
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26536,6 +26537,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.translate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.between
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.width_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.scaled_factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.charge_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.residue
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.tail_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialGap.interval
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

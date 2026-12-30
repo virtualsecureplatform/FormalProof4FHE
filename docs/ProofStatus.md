@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Negligible polynomial-test bounds at the existing parameters](GSWOneCircular.md#negligible-polynomial-test-bounds-at-the-existing-parameters)
+gives negligible loss for the two existing noise
+families with a growing binary degree budget.
+
 [A finite bound for polynomial tests with fresh noise](GSWOneCircular.md#a-finite-bound-for-polynomial-tests-with-fresh-noise)
 combines the column argument, interval noise
 and the probability of missing an active row.
