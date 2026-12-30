@@ -249,7 +249,7 @@ theorem fixed (sel : j ∈ Tables.serializers) (ok : Tables.FixedInput j c after
     Inputs meaning j c after vs₀ := by
   refine ⟨Tables.serializer_words sel,?_⟩
   simp only [Tables.serializers,List.mem_cons,List.not_mem_nil,or_false] at sel
-  rcases sel with rfl|rfl|rfl|rfl|rfl <;> exact ok
+  rcases sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ok
 
 theorem forwarded (sel : Chosen i) (ok : Tables.ForwardInput i c host vs₀)
     (words : Words i c vs₀) : Inputs meaning i c host vs₀ := by

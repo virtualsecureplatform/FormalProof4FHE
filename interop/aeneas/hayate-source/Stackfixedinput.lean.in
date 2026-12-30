@@ -112,7 +112,26 @@ def GroupTuple (c : C α) (mem : Heap) (vals : List Datum) :=
     Borrowed vals mem fields ∧
     BindingRefs mem fields z.1 z.2.1 z.2.2.1 [.bits z.2.2.2.1.val,.bits z.2.2.2.2.val]
 
-def serializers := [helper97.id,helper116.id,extensionFixed.id,helper117.id,helper106.id]
+/-- The large-column path owns the unpadded flat vector instead
+    of borrowing a slice of it. The tag and digest are shared. -/
+def FlatTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (ctx : Digest) (ix : Usize) (xs : Vec Raw) (p : Address),
+    c.arg 0 = columnValue (columnInput false ctx ix (Vec.deref xs)) ∧
+    HayateRustUllbcForwardColumns.Tagged vals mem [87,72,71,49] [.pointer p none,.bits ix.val,vec field xs] ∧
+    p.load mem = some (digest ctx)
+
+abbrev LiftParams := inventory.whir.LiftParameters inventory.Goldilocks Unit
+def liftTag := (utf8 "HasteBoots LiftWHIR params v1").map Fin.val
+def modulusText := "18446744069414584321"
+
+def ParametersTuple (c : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (z : LiftParams) (p : Address),
+    c.arg 0 = HayateRustParameters.liftedTuple (Rates.raised z) ∧
+    HayateRustUllbcForwardColumns.Tagged vals mem liftTag [KeyMemory.owned modulusText,.bits 6,.pointer p none] ∧
+    p.load mem = some (KeyMemory.liftSchedule z)
+
+def serializers := [helper97.id,helper116.id,extensionFixed.id,helper117.id,helper106.id,
+  helper112.id,liftDigest.id]
 
 def FixedInput (i : Nat) (c : C α) (mem : Heap) (vals : List Datum) :=
   if i = helper97.id then ColumnTuple c mem vals
@@ -122,6 +141,8 @@ def FixedInput (i : Nat) (c : C α) (mem : Heap) (vals : List Datum) :=
     RoundTuple sextic (fun d r n s => piece (leafInput d r n s)) [87,72,69,49] c mem vals
   else if i = helper117.id then SingleTuple c mem vals
   else if i = helper106.id then GroupTuple c mem vals
+  else if i = helper112.id then FlatTuple c mem vals
+  else if i = liftDigest.id then ParametersTuple c mem vals
   else False
 theorem LiftInput.words (ok : LiftInput c mem vals) : Words helper83.id c vals := by
   obtain ⟨_,ix,_,_,_,rfl,_,_,arg,_⟩ := ok
@@ -142,7 +163,7 @@ theorem base_words (ok : RoundInput field residues c mem vals) : Words helper111
 theorem serializer_words (sel : i ∈ serializers) : Words i c vals := by
   intro k lt scalar
   simp only [serializers,List.mem_cons,List.not_mem_nil,or_false] at sel
-  rcases sel with rfl|rfl|rfl|rfl|rfl <;> change k < 1 at lt <;>
+  rcases sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> change k < 1 at lt <;>
     have eq : k = 0 := by omega
   all_goals subst k; contradiction
 end Tables
