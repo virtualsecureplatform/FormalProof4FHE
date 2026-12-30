@@ -5,9 +5,9 @@ public import FormalProof4FHE.HasteBoots.ConcreteNTTPlanConstants
 /-! All original stored fields of the Goldilocks non-Shoup Plan constructor,
 assembled from the literal proved stages. The input specializes polynomial size
 to 2^logSize. No successful builder, arithmetic/root or array certificate is a
-constructor input. This is word-formula semantics: allocation failure/effects,
-Rust/Charon/Aeneas instruction/compiler and SIMD/cache/physical refinement are
-still mandatory, separate obligations. -/
+constructor input. The projected verifier connects this word-level constructor
+to the extracted prime64 bodies. Allocation effects and compiler refinement
+are separate from this model. -/
 namespace FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan
 open ConcreteNTTLimbArithmetic (Limb radix)
 open ConcreteNTTDiv64Initialization (State Correct)
@@ -53,16 +53,26 @@ inductive Outcome where
   | indexFailure
   deriving DecidableEq, Repr
 
+/-- The root search receives the doubled size as a u64. For a representable
+power of two, the only overflowing case is 2^63. Doubling that size produces
+zero, which fails the degree assertion before any allocation. -/
 def goldilocks (logSize : ℕ) : Outcome :=
-  match ConcreteNTTConstructedTwiddles.goldilocks logSize with
-  | .rejected => .rejected
-  | .assertionFailure => .assertionFailure
-  | .indexFailure => .indexFailure
-  | .prepared stage => .constructed (assemble logSize stage)
+  if logSize+1 < 64 then
+    match ConcreteNTTConstructedTwiddles.goldilocks logSize with
+    | .rejected => .rejected
+    | .assertionFailure => .assertionFailure
+    | .indexFailure => .indexFailure
+    | .prepared stage => .constructed (assemble logSize stage)
+  else .assertionFailure
+
+theorem doubled_size_overflow : goldilocks 63 = .assertionFailure := by
+  rw [goldilocks,ite_eq_right (by decide)]
 
 theorem origin (logSize : ℕ) (plan : Plan) (returned : goldilocks logSize = .constructed plan) :
     ∃ stage, ConcreteNTTConstructedTwiddles.goldilocks logSize = .prepared stage ∧ plan = assemble logSize stage := by
   unfold goldilocks at returned
+  split at returned
+  case isFalse => cases returned
   split at returned
   · cases returned
   · cases returned
@@ -191,6 +201,8 @@ theorem original_initialization (logSize : ℕ) (plan : Plan) (returned : goldil
 
 theorem no_indexFailure (logSize : ℕ) : goldilocks logSize ≠ .indexFailure := by
   unfold goldilocks
+  split
+  case isFalse => exact Outcome.noConfusion
   cases executed : ConcreteNTTConstructedTwiddles.goldilocks logSize with
   | rejected => exact Outcome.noConfusion
   | assertionFailure => exact Outcome.noConfusion

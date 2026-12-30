@@ -50,9 +50,10 @@ theorem newTable_created (logSize answer : ℕ) (large : ¬2^logSize < 16)
   obtain ⟨tables,twiddles,_⟩ := ConcreteNTTConstructedTwiddles.goldilocks_after_prefix logSize _ rootPowers
   let plan := ConcreteNTTGoldPlan.assemble logSize
     ⟨⟨state,ConcreteNTTInitializedSearch.word answer,powers⟩,tables.forward,tables.inverse⟩
+  have degree := (ConcreteNTTConstructedTwiddles.goldilocks_prefix_domain logSize _ rootPowers).2.1
   have created : newTable logSize = .created ⟨plan.root,plan⟩ := by
-    simp only [newTable,ConcreteNTTGoldPlan.goldilocks,ConcreteNTTConstructedTwiddles.goldilocks,
-      rootPowers,twiddles,plan]
+    simp only [newTable,ConcreteNTTGoldPlan.goldilocks,ite_eq_left degree,
+      ConcreteNTTConstructedTwiddles.goldilocks,rootPowers,twiddles,plan]
   exact ⟨_,created⟩
 
 /-- A cold-cache constructor run completes in exactly six ticks. -/
