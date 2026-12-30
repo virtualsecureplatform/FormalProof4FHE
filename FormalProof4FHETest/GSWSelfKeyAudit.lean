@@ -3488,6 +3488,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRadixDriftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOneProductLayout
 import FormalProof4FHE.LWE.GSWOneCircularOneProductPrecision
 import FormalProof4FHE.LWE.GSWOneCircularOneProductSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProductBaselinePlain
+import FormalProof4FHE.LWE.GSWOneCircularProductBaselineSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25809,6 +25811,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.leading
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.reader_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductBaseline.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The same packed sample without the product](GSWOneCircular.md#the-same-packed-sample-without-the-product)
+removes the packed baseline without assuming
+security at the wide modulus.
+
 [One product of two linear encodings of the short secret](GSWOneCircular.md#one-product-of-two-linear-encodings-of-the-short-secret)
 puts the strict-pair table inside a single scalar
 product correction with independent added noise.

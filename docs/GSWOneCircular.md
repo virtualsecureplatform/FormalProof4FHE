@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The same packed sample without the product](#the-same-packed-sample-without-the-product)
+proves the ordinary packed comparison for all
+polynomial readers at the original assumption.
+
 [One product of two linear encodings of the short secret](#one-product-of-two-linear-encodings-of-the-short-secret)
 reduces the fresh comparison to one wide row
 with the product of two linear encodings.
@@ -21938,6 +21942,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The same packed sample without the product
+
+[ProductBaseline.security](../FormalProof4FHE/LWE/GSWOneCircularProductBaselinePlain.lean)
+proves the ordinary one-row comparison for all
+polynomial readers under OuterLWE.Secure
+FreeSet.index FreeSet.aux. The mask is uniform
+modulo Q and the response is sᵀa + E with the
+independent error law from OneProduct. The same
+d² positions fit in the existing ordinary binary
+LWE batch at modulus p. RadixDrift simulates
+the packed row. Its error at this size is
+
+    d² ((d+B+1)/(2S+1) + 2/S),
+
+which is negligible by the explicit polynomial
+bound times 2^(−floor(w/9)). The comparison uses
+no additional LWE premise at Q.
+
+[ProductBaseline.full_iff](../FormalProof4FHE/LWE/GSWOneCircularProductBaselineSecurity.lean)
+therefore reduces Full to one change in the
+response of this sample, from sᵀa + E to
+
+    sᵀa + E + (p−H) U(s) V(s)  modulo Q,
+
+for the compiled readers. Theorem private_iff
+gives the corresponding equivalence of the two
+wide-row comparisons for arbitrary polynomial
+readers. These readers see just the mask and
+response in either experiment. The product
+comparison remains open.
 
 ### One product of two linear encodings of the short secret
 
