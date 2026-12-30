@@ -1586,7 +1586,7 @@ def check_lean(folder):
         "CommitWriter",
         "CommitBase",
         "CommitLeafBatch",
-        "SpongeTagBody")]
+        "SpongeTagAdapter")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2104,7 +2104,20 @@ def check_lean(folder):
         "Sponge.Tag.copyRight", "Sponge.Tag.writeRight", "Sponge.Tag.endRange",
         "Sponge.Tag.separator", "Sponge.Tag.highBit", "Sponge.Tag.row",
         "Sponge.Tag.length", "Sponge.Tag.filled", "Sponge.Tag.fill_other",
-        "Sponge.Tag.good", "Sponge.Tag.constructed")]
+        "Sponge.Tag.good", "Sponge.Tag.constructed", "Sponge.region_word",
+        "Sponge.working_start", "Sponge.working_step", "Sponge.load_end",
+        "Sponge.replace_vec", "Sponge.replace_packed", "Sponge.pad_length",
+        "Sponge.output_lane", "Sponge.step_lane", "Sponge.concrete_zero",
+        "Sponge.Tag.startWords", "Sponge.Tag.startLanes", "Sponge.Tag.nextLane",
+        "Sponge.Tag.checkLane", "Sponge.Tag.sliceLane", "Sponge.Tag.readLane",
+        "Sponge.Tag.storeLane", "Sponge.Tag.lane", "Sponge.Tag.lanes",
+        "Sponge.Tag.gather", "Sponge.Tag.store", "Sponge.Tag.absorbed_start",
+        "Sponge.Tag.absorbed_step", "Sponge.Tag.word", "Sponge.Tag.words",
+        "Sponge.Tag.permutation", "Sponge.Tag.output", "Sponge.Tag.last",
+        "Sponge.Tag.combined", "Sponge.Tag.run_eq", "Sponge.Tag.execute_eq",
+        "Sponge.Tag.pad_eq", "Sponge.Tag.readWord", "Sponge.Tag.absorbed_lane",
+        "Sponge.Tag.result_eq", "Sponge.Tag.hash_eq", "Sponge.Tag.concrete_eq",
+        "Sponge.Tag.pairAt_eq", "Sponge.Tag.adapter_correct", "Sponge.Tag.concrete_correct")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
