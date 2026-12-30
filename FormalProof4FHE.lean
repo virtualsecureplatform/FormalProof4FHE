@@ -3695,6 +3695,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryOrbitBalanced
 import FormalProof4FHE.LWE.GSWOneCircularQueryMatchGates
 import FormalProof4FHE.LWE.GSWOneCircularQueryRouteCircuit
 import FormalProof4FHE.LWE.GSWOneCircularQueryFixedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSecretGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

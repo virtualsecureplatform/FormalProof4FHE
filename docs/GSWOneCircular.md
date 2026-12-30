@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One averaged pair coefficient on ordinary zero rows](#one-averaged-pair-coefficient-on-ordinary-zero-rows)
+uses a second-order coefficient of the output phase
+on an ordinary table without a marked row.
+
 [One fixed aggregate of the binary secret](#one-fixed-aggregate-of-the-binary-secret)
 uses only ordinary helpers and one fixed
 weighted sum of the secret bits.
@@ -22354,6 +22358,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One averaged pair coefficient on ordinary zero rows
+
+[SecretGain.family](../FormalProof4FHE/LWE/GSWOneCircularSecretGainSecurity.lean)
+uses the binary LWE hypothesis of IntervalFifteen.
+Draw a uniform d-bit secret s. All n columns are
+ordinary zero samples with independent uniform
+errors of radius WideCenter.radius k. A public
+circuit on the table returns one row. Let g be
+its centered phase and let σ be +1 on unequal
+bits and −1 on equal bits at two fixed distinct
+positions. With z = Query.depth c k and h = 2^(w−6z)
+the sufficient condition is
+
+    p² ≤ Q(k) (2 h |E[σ g]| − E[g²]).
+
+This average includes the secret and all sample
+coins. Equivalently the output improves on zero for
+one of the targets ±hσ in mean square by at least
+p²/Q(k). There is no marked column, encrypted input
+bit or additional query. Both the circuit polynomial
+and Q can depend on c.
+
+Theorem law complements independently chosen
+coordinates. Theorem mean uses the parity of the
+two chosen complements to isolate the pair term
+for every original secret. Theorem second gives
+the common second moment, so LevelGain.row applies.
+Theorem enough also allows an integer phase lift
+of magnitude at most p. The existence of a circuit
+achieving the gain is still an extra hypothesis.
 
 ### One fixed aggregate of the binary secret
 

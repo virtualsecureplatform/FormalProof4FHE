@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One averaged pair coefficient on ordinary zero rows](GSWOneCircular.md#one-averaged-pair-coefficient-on-ordinary-zero-rows)
+allows either sign of the pair coefficient on
+ordinary zero samples with no additional query.
+
 [One fixed aggregate of the binary secret](GSWOneCircular.md#one-fixed-aggregate-of-the-binary-secret)
 uses one predetermined harmonic target
 without any extra query input.

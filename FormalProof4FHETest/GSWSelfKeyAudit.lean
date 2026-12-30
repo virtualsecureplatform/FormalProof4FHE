@@ -3639,6 +3639,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryOrbitBalanced
 import FormalProof4FHE.LWE.GSWOneCircularQueryMatchGates
 import FormalProof4FHE.LWE.GSWOneCircularQueryRouteCircuit
 import FormalProof4FHE.LWE.GSWOneCircularQueryFixedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSecretGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27578,6 +27579,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.empty_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.orient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.signal_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.represents
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
