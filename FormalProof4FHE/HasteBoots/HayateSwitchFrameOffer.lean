@@ -85,8 +85,11 @@ def batchDraw (h : Cursor) (b : Slot a) : Write a :=
   | .custom (.index j ids) =>
     let v := elem (b.field 0)
     let xs := elements (b.field 3)
-    offer c h (request 5 (1 + xs.length)) ((channel liveRoots a j).coeff ids).read
-      (fun β => .pair (scalar (weighted (p := P a j) ids β v xs)) (.custom (.coeff j ids β)))
+    -- A typed coefficient channel is available exactly at this arity.
+    if xs.length = (P a j).t + (picks ids).card then
+      offer c h (request 5 (1 + xs.length)) ((channel liveRoots a j).coeff ids).read
+        (fun β => .pair (scalar (weighted (p := P a j) ids β v xs)) (.custom (.coeff j ids β)))
+    else none
   | _ => none
 
 end Model

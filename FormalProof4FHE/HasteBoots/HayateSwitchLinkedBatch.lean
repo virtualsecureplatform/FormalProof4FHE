@@ -107,7 +107,10 @@ def coeffDraw (c : Config a) (j : Fin 6) (ids : (P a j).Draws) : DrawCoeffs a j 
 def batchDraw (c : Config a) (s : Cursor) (b : Slot a) : Write a :=
   match b.field 2 with
   | .custom (.index j ids) =>
-    batch j ids (coeffDraw c j ids) (elem (b.field 0)) (b.field 1) (elements (b.field 3)) s
+    let xs := elements (b.field 3)
+    if xs.length = (P a j).t + (picks ids).card then
+      batch j ids (coeffDraw c j ids) (elem (b.field 0)) (b.field 1) xs s
+    else none
   | _ => none
 
 theorem batchDraw_eq (c : Config a) (s : Cursor) (b : Slot a) :
@@ -115,8 +118,12 @@ theorem batchDraw_eq (c : Config a) (s : Cursor) (b : Slot a) :
   unfold batchDraw Model.batchDraw
   split
   · rename_i _ j ids eq
-    rw [eq,batch_eq,coeffDraw,Transcript.query_eq,request_mod,Option.map_map]
-    rfl
+    rw [eq]
+    dsimp only
+    split
+    · rw [batch_eq,coeffDraw,Transcript.query_eq,request_mod,Option.map_map]
+      rfl
+    · rfl
   · split
     · rename_i _ bad _ j ids eq
       exact (bad j ids eq).elim

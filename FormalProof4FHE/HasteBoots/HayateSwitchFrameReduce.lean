@@ -41,6 +41,7 @@ theorem draw_batch {out tp : Slot a} {s : Cursor}
       ∀ w, sample c.api.hash c.feed h (batchFrames (v.sparse y) ids)
         ((channel liveRoots a j).coeff ids).read w = w β s := by
   simp only [batchDraw,bundle,Bundle.cell,Cell.field,elements_vector,scalar,elem] at call
+  rw [ite_eq_left (claimValues_length _ _)] at call
   obtain ⟨β,eq,rfl,draw⟩ := offer_eq c call
   rw [weighted_eq] at eq
   exact ⟨β,eq,rfl,draw⟩

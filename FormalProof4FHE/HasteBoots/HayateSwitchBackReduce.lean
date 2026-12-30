@@ -51,6 +51,7 @@ theorem through_batch (stage : b.stage i = stageAt a j)
     (y := tape) (u := s) ?_ ?_
   · change batchDraw c start (bundle v y ids).cell = _
     simp only [batchDraw,bundle,Bundle.cell,Cell.field,elements_vector,scalar,elem]
+    rw [ite_eq_left (claimValues_length _ _)]
     rw [draw,weighted_eq]
   refine Back.claim_add (x := .empty) (y := .custom (.residual j (updated v y ids β)))
     (u := s) ?_ (cont β s run)
