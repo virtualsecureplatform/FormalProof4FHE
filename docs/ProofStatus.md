@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Recovering the original challenge from the pair of tables](GSWOneCircular.md#recovering-the-original-challenge-from-the-pair-of-tables)
+relates the two-table experiment to the existing game
+on real and ideal data.
+
 [The cost of reading lifted columns](GSWOneCircular.md#the-cost-of-reading-lifted-columns)
 charges at most one short constant addition per bit
 of the lifted LWE output.

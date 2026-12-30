@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Recovering the original challenge from the pair of tables](#recovering-the-original-challenge-from-the-pair-of-tables)
+identifies both the original public encryption with
+the same coins and a uniform core with exact win probability one half.
+
 [The cost of reading lifted columns](#the-cost-of-reading-lifted-columns)
 bounds the circuit size for any requested bit of an
 installed and lifted LWE table.
@@ -22442,6 +22446,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Recovering the original challenge from the pair of tables
+
+[LiftView.original and fair](../FormalProof4FHE/LWE/GSWOneCircularLiftViewSecurity.lean)
+verify the interface with the original encryption scheme. The
+translation on control rows does not change the public samples.
+Selecting only those public samples in the joint experiment gives
+the original two candidate ciphertexts for the same selector tape.
+An independent uniform core gives win probability exactly one half,
+including the first-stage choice of the message pair.
 
 ### The cost of reading lifted columns
 
