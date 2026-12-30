@@ -1605,7 +1605,7 @@ def check_lean(folder):
         "CommitOriginal",
         "CommitSecurity",
         "WeightSponge",
-        "SpongeKeccakKernel")]
+        "SpongeKeccakLink")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2174,7 +2174,22 @@ def check_lean(folder):
         "Sponge.Keccak.xor_bits", "Sponge.Keccak.chi_bits", "Sponge.Keccak.offsets_eq",
         "Sponge.Keccak.constants_eq", "Sponge.Keccak.length_constants", "Sponge.Keccak.rc_fits",
         "Sponge.Keccak.decode_encode", "Sponge.Keccak.encode_decode", "Sponge.Keccak.rotated_eq",
-        "Sponge.Keccak.shuffle_eq", "Sponge.Keccak.inverse_eq", "Sponge.Keccak.zero_mix")]
+        "Sponge.Keccak.shuffle_eq", "Sponge.Keccak.inverse_eq", "Sponge.Keccak.zero_mix",
+        "Sponge.Keccak.initialization_eq", "Sponge.Keccak.cells_eq", "Sponge.Keccak.advance_eq",
+        "Sponge.Keccak.truth_eq", "Sponge.Keccak.xor3_eq", "Sponge.Keccak.choose_eq",
+        "Sponge.Keccak.enter", "Sponge.Keccak.take", "Sponge.Keccak.exhausted",
+        "Sponge.Keccak.observe", "Sponge.Keccak.parities", "Sponge.Keccak.differences",
+        "Sponge.Keccak.move0", "Sponge.Keccak.move1", "Sponge.Keccak.move2",
+        "Sponge.Keccak.move3", "Sponge.Keccak.move4", "Sponge.Keccak.rotated_state",
+        "Sponge.Keccak.installed_eq", "Sponge.Keccak.lane_next", "Sponge.Keccak.broadcast_eq",
+        "Sponge.Keccak.iota", "Sponge.Keccak.write0", "Sponge.Keccak.write1",
+        "Sponge.Keccak.write2", "Sponge.Keccak.write3", "Sponge.Keccak.write4",
+        "Sponge.Keccak.finish", "Sponge.Keccak.store_all", "Sponge.Keccak.iteration",
+        "Sponge.Keccak.rounds_succ", "Sponge.Keccak.lane_fold", "Sponge.Keccak.lane_final",
+        "Sponge.Keccak.tail_fold", "Sponge.Keccak.init", "Sponge.Keccak.path",
+        "Sponge.Keccak.all_rounds", "Sponge.Keccak.run_eq", "Sponge.Keccak.eval_eq",
+        "Sponge.Keccak.word_eq", "Sponge.Keccak.repack_eq", "Sponge.Keccak.service_eq",
+        "Sponge.Keccak.install_eq")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
