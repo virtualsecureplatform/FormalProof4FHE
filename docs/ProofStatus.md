@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One coordinate for each distinct parity](GSWOneCircular.md#one-coordinate-for-each-distinct-parity)
+gives exact affine formulas for twice the products
+whose combined parity has a stored coordinate.
+
 [Means conditional on phase prefixes](GSWOneCircular.md#means-conditional-on-phase-prefixes)
 removes the choice of a bounded test weight
 from the uniform-response experiment.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One coordinate for each distinct parity](#one-coordinate-for-each-distinct-parity)
+counts parity coordinates by the sets of indices
+with odd multiplicity.
+
 [Means conditional on phase prefixes](#means-conditional-on-phase-prefixes)
 uses the mean difference between two bins of
 the first input phase and one second moment.
@@ -22154,6 +22158,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One coordinate for each distinct parity
+
+[CompactParity.code](../FormalProof4FHE/LWE/GSWOneCircularCompactParityCode.lean)
+uses the subsets of d seed positions of size at
+most r. In a list of positions, delete the empty
+entries and cancel repeated indices in pairs. The
+parity of the remaining set is the original one.
+Theorem short locates a coordinate for each word
+of length at most r. Singletons give injectivity.
+A uniform complement of all coordinates gives
+the uniform binary key.
+
+Theorem count bounds the number of coordinates
+by (3m)^r whenever m ≥ 1 and d ≤ rm. Weight a
+subset of size t by (1/m)^t. The sum of all
+weights is (1+1/m)^d ≤ exp(r), and every retained
+subset contributes at least (1/m)^r.
+
+[CompactParity.sparse](../FormalProof4FHE/LWE/GSWOneCircularCompactParityProducts.lean)
+takes r = a+2. A common symmetric integer lift
+of the correction for twice each product has a
+factor 2^(a+2). If the combined parity of the
+two coordinate words is stored then no correction
+is needed at that pair. This includes every pair
+whose two word lengths sum to at most r. This
+stage concerns representation of the secret
+and the product signals.
 
 ### Means conditional on phase prefixes
 
