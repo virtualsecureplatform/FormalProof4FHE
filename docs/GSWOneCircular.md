@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Arbitrary integer phase lifts on an ordinary table](#arbitrary-integer-phase-lifts-on-an-ordinary-table)
+allows arbitrary integer representatives and public
+affine adjustments in the pair coefficient test.
+
 [Mean phase on three central Hamming layers](#mean-phase-on-three-central-hamming-layers)
 uses a second difference of conditional phase means
 for ordinary binary keys of length 2d.
@@ -22366,6 +22370,22 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Arbitrary integer phase lifts on an ordinary table
+
+[SecretRegression.family](../FormalProof4FHE/LWE/GSWOneCircularSecretRegressionSecurity.lean)
+allows any integer representative f of the output
+phase in the SecretGain inequality. Theorem improves
+chooses the sign of the target from the mean pair
+coefficient. Replacing f by the nearest representative
+to that target cannot increase the squared error. At
+positive depth this representative is bounded by p,
+so SecretGain.enough applies without an extra loss.
+All choices of representatives are internal to the
+proof. Theorem build also allows subtracting any
+fixed integer affine function of the secret by one
+word addition per output word. The circuit itself
+still needs to achieve an inverse polynomial gain.
 
 ### Mean phase on three central Hamming layers
 

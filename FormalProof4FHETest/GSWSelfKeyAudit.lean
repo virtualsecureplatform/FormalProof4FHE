@@ -3642,6 +3642,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryFixedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSecretGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularComplementTableCircuit
 import FormalProof4FHE.LWE.GSWOneCircularWeightSliceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSecretRegressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27629,6 +27630,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.embedding
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.corrected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.pair_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.exact_payoff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.optimal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.improves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

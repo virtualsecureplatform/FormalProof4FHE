@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Arbitrary integer phase lifts on an ordinary table](GSWOneCircular.md#arbitrary-integer-phase-lifts-on-an-ordinary-table)
+removes the pointwise bound on the chosen
+integer lifts in the pair calculation.
+
 [Mean phase on three central Hamming layers](GSWOneCircular.md#mean-phase-on-three-central-hamming-layers)
 compares the same circuit on three central
 Hamming layers of an ordinary table.
