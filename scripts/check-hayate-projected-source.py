@@ -837,7 +837,7 @@ def check_file(path, fresh, write):
 
 def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
-    modules = [base + "CreateSecurity", base + "DifNative"]
+    modules = [base + "CreateSecurity", base + "DifSerial", base + "DifExponent"]
     modules.extend(base + "Code" + name for name in FFT_GROUPS)
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
@@ -916,7 +916,17 @@ def check_lean(folder):
         "Domains.first_eq", "Domains.build_eq", "Dif.searched",
         "Dif.primitive", "Dif.square", "Dif.stage_root",
         "Dif.fetched", "Dif.independent", "Dif.reverse_eq",
-        "Dif.words_eq", "Dif.native_eq", "Dif.difference")]
+        "Dif.words_eq", "Dif.native_eq", "Dif.difference",
+        "Dif.query_eq", "Dif.query_live", "Dif.matched",
+        "Dif.cache_hit", "Dif.stop", "Dif.Powers.compute_eq",
+        "Dif.Powers.twiddles", "Dif.Exponent.power_eq", "Dif.Buffers.executed",
+        "Dif.Buffers.overwrite", "Dif.Lanes.Task.step", "Dif.Lanes.Task.run_eq",
+        "Dif.Lanes.Task.lanes_eq", "Dif.Lanes.Task.executed", "Dif.step_layer",
+        "Dif.Complete.peel", "Dif.Sweep.Stage.action_eq", "Dif.Sweep.Stage.visit_eq",
+        "Dif.Sweep.Visitor.all", "Dif.Sweep.Visitor.run_eq", "Dif.Base.run",
+        "Dif.Base.fallback_eq", "Dif.Serial.extend", "Dif.Serial.full",
+        "Dif.Serial.large", "Dif.Serial.small", "Dif.Serial.loop",
+        "Dif.Serial.run_eq", "Dif.Serial.chunk_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
