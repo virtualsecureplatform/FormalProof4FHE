@@ -82,6 +82,9 @@ HELPERS = {
         "projectRow": 372,
         "encode": 168,
     },
+    "Expand": {
+        "equality": 24,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -143,6 +146,15 @@ def check_signature(c, decl, accessor):
     require(path(c.types[89]) == "core::ops::range::RangeFrom" and
             [f["name"] for f in c.types[89]["kind"]["Struct"]] == ["start"],
             "check the range used to index the coefficient tail")
+    # These library types are opaque. Check the identities used by the
+    # compiler projections. The box operations have explicit frame semantics.
+    for ident, name in [
+        (56, "alloc::boxed::Box"), (60, "core::ptr::unique::Unique"),
+        (57, "core::mem::maybe_uninit::MaybeUninit"),
+        (62, "core::mem::manually_drop::ManuallyDrop"),
+        (63, "core::mem::maybe_dangling::MaybeDangling"),
+    ]:
+        require(path(c.types[ident]) == name, "review boxed initializer", ident)
     variant = c.types[43]
     require(path(variant) == PREFIX + "Variant" and
             [(v["name"], [f["name"] for f in v["fields"]], v["discriminant"]["Scalar"]["Signed"])
@@ -435,7 +447,10 @@ def check_lean(folder):
         "Linked.laneWrite_eq", "Orbit.stage_fits", "Orbit.masked_eq",
         "Orbit.window_eq", "Orbit.atValue_eq", "Orbit.reorder_eq",
         "Orbit.transform_eq", "Orbit.apply_eq", "Orbit.sum_eq",
-        "Orbit.project_eq", "Orbit.encode_eq", "Orbit.encode_law")]
+        "Orbit.project_eq", "Orbit.encode_eq", "Orbit.encode_law",
+        "Model.expand_coords", "Expansion.final_coeff", "Expansion.init",
+        "Expansion.Round.step", "Expansion.execute_eq", "Linked.table_return",
+        "Linked.expandRead_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))

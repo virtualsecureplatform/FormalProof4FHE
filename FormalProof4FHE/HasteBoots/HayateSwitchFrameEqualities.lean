@@ -60,9 +60,9 @@ theorem end_point (table : b.last = fields last) (len : last.length = (P a j).k)
     Active (engine c) b 198 ((bundle v y ids).each b i (l.val+1)) h t := by
   have step := take_point ok (by rw [bundle_count]; exact l.isLt)
   obtain ⟨r,s,op,more⟩ := point_eq step (coord_at v.pts l) (bundle_values v y ids l)
-  change some (Cell.custom (rowFrom (a := a) (elements (coords (a := a) (v.pts l)).cell)),h) =
+  change expand (coords (a := a) (v.pts l)).cell h =
     some (r,s) at op
-  rw [elements_coords,rowFrom_eq] at op
+  rw [expand_coords _ _ (stage_dimension a j)] at op
   cases op
   obtain ⟨z,s,op,more⟩ := point_dot more
   rw [table] at op

@@ -67,9 +67,9 @@ theorem shrink (valid : Valid b) (step : i < b.links) (layer : b.stage (i+1) = s
   rw [fold_eq child size len,changeSlot,Option.map_some] at call
   cases call
   obtain ⟨rows,s,call,more⟩ := child_rows more
-  change some (Cell.custom (rowFrom (a := a) (elements (coords (a := a) γ).cell)),h) =
+  change expand (coords (a := a) γ).cell h =
     some (rows,s) at call
-  rw [elements_coords,rowFrom_eq] at call
+  rw [expand_coords _ _ (stage_depth a k)] at call
   cases call
   exact advance_child more (by rw [valid.roots]; exact step) key
 

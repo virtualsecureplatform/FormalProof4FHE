@@ -44,8 +44,8 @@ theorem through_shrink (valid : Valid b) (step : i < b.links) (layer : b.stage (
     rw [fold_eq child size len]
     rfl
   refine Back.child_rows (x := .custom (.rows (P a k).d γ)) (u := h) ?_ ?_
-  · change some (Cell.custom (rowFrom (a := a) (elements (coords (a := a) γ).cell)),h) = _
-    rw [elements_coords,rowFrom_eq]
+  · change expand (coords (a := a) γ).cell h = _
+    rw [expand_coords _ _ (stage_depth a k)]
   exact Back.advance_child (by rw [valid.roots]; exact step) key tail
 
 theorem through_polys (valid : Valid b) (step : i < b.links) (layer : b.stage (i+1) = stageAt a k)

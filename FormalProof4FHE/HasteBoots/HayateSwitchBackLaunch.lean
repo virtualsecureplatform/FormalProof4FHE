@@ -69,8 +69,8 @@ theorem through_rows {z : Slot a} (stage : b.stage 0 = stageAt a c.top)
       else none) = _
     rw [ite_eq_left rfl,op]
   refine Back.first_eq ?_ (cont γ s done)
-  change some (Cell.custom (rowFrom (a := a) (elements (coords (a := a) γ).cell)),s) = _
-  rw [elements_coords,rowFrom_eq]
+  change expand (coords (a := a) γ).cell s = _
+  rw [expand_coords _ _ (stage_depth a c.top)]
 
 theorem through_head (valid : Valid b) (stage : b.stage 0 = stageAt a c.top)
     (here : b.round 0 = round x)

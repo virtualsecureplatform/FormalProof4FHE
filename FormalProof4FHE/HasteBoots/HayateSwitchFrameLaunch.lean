@@ -72,9 +72,9 @@ theorem sample_rows {z : Slot a} (stage : b.stage 0 = stageAt a c.top)
   rw [ite_eq_left rfl] at op
   obtain ⟨γ,rfl,rfl,draw⟩ := drawHead_eq c op
   obtain ⟨r,u,op,more⟩ := first_eq more
-  change some (Cell.custom (rowFrom (a := a) (elements (coords (a := a) γ).cell)),s) =
+  change expand (coords (a := a) γ).cell s =
     some (r,u) at op
-  rw [elements_coords,rowFrom_eq] at op
+  rw [expand_coords _ _ (stage_depth a c.top)] at op
   cases op
   exact ⟨γ,s,draw,more⟩
 

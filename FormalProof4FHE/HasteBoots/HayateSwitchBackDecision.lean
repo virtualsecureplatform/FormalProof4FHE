@@ -44,8 +44,8 @@ theorem through_point (table : b.last = fields last) (len : last.length = (P a j
   apply Back.take_point (by rw [bundle_count]; exact l.isLt)
   refine Back.point_eq (x := .custom (.rows (P a j).m (v.pts l))) (u := h)
     (coord_at v.pts l) (bundle_values v y ids l) ?_ ?_
-  · change some (Cell.custom (rowFrom (a := a) (elements (coords (a := a) (v.pts l)).cell)),h) = _
-    rw [elements_coords,rowFrom_eq]
+  · change expand (coords (a := a) (v.pts l)).cell h = _
+    rw [expand_coords _ _ (stage_dimension a j)]
   refine Back.point_dot (x := scalar (collapse v.rows v.answers l)) (u := h) ?_ ?_
   · rw [table]
     change some (scalar (a := a) (dotRows (v.pts l) (elements (fields (a := a) last).cell)),h) = _

@@ -29,10 +29,27 @@ variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 abbrev Read (a : Setup) := Option (Slot a × Cursor)
 abbrev Write (a : Setup) := Option (Slot a × Slot a × Cursor)
 
+/-- Each coordinate doubles the length of a usize-indexed vector. -/
+def expand (x : Slot a) (h : Cursor) : Read a :=
+  if (elements x).length < 64 then some (.custom (rowFrom (elements x)),h)
+  else none
+
+theorem expand_coords (γ : Fin d → K) (h : Cursor) (lt : d < 64) :
+    expand (coords (a := a) γ).cell h = some (.custom (.rows d γ),h) := by
+  rw [expand,elements_coords,List.length_ofFn,ite_eq_left lt,rowFrom_eq]
+
+theorem stage_depth (a : Setup) (j : Fin 6) : (P a j).d < 64 := by
+  change depth j < 64
+  fin_cases j <;> decide +kernel
+
+theorem stage_dimension (a : Setup) (j : Fin 6) : (P a j).m < 64 := by
+  change (stage j).K.log2 < 64
+  fin_cases j <;> decide +kernel
+
 def read (api : Backend) (top : Fin 6) (id : ℕ) (xs : List (Slot a)) (h : Cursor) : Read a :=
   match id,xs with
   | 16,[params,root,w,v] => start api params root w v h
-  | 24,[x] => some (.custom (rowFrom (elements x)),h)
+  | 24,[x] => expand x h
   | 25,[u,v] => (dotExt u v).map (·,h)
   | 26,[w] => some (initResidual top w,h)
   | 29,[.custom (.digest r)] => some (digest r,h)
