@@ -563,7 +563,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathAvailable",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathConsume",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathOrderChildren",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathLone"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathLone",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathPrefix",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathAdjacent",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathAssemble"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
