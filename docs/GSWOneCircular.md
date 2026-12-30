@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A binary message at each vertex of the short table](#a-binary-message-at-each-vertex-of-the-short-table)
+gives the exact response law and a comparison
+with messages using other key bits.
+
 [Two regimes for the same relative hint record](#two-regimes-for-the-same-relative-hint-record)
 states the sufficient and proved bounds in a
 common missing-bit game.
@@ -21838,6 +21842,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A binary message at each vertex of the short table
+
+[VertexMessage.independent_iff](../FormalProof4FHE/LWE/GSWOneCircularVertexMessageSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Assign each pair to one endpoint i and call the other
+endpoint j. Use the same short masks and signed errors.
+For a vertex message r the additional signal is
+
+    g (rᵢ − sᵢ) − 2g rᵢ sⱼ.
+
+With r = s this is exactly the original triangular
+signal. Full is equivalent to negligible advantage
+for the compiled readers between this law and any
+fixed choice of an independent message distribution.
+Theorem fixed proves the ordinary comparison with
+uniform at every fixed r, taking the absolute
+difference at fixed s before averaging.
+
+[VertexMessage.exact](../FormalProof4FHE/LWE/GSWOneCircularVertexMessageTable.lean)
+identifies the signal with the change in the hint
+at each pair by sᵢ XOR rᵢ. Theorem reroute also
+allows messages depending on the secret. Choose a
+block of u vertices and assign each pair to
+its first endpoint if it is inside and to its
+second endpoint otherwise. Let rᵢ be
+any unary function of s at position π(i), where π
+sends every vertex inside the block to the exterior.
+The comparison with uniform then uses ordinary
+binary LWE at u. More generally each chosen pair
+needs just rᵢ XOR sⱼ to depend on at most one
+free bit after fixing the exterior.
+
+Theorem full_iff allows distributions on message
+functions with a different block for each function.
+The ordinary comparison leaves open the case of
+the identity message function on all vertices.
 
 ### Two regimes for the same relative hint record
 

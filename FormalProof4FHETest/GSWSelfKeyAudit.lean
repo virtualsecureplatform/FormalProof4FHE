@@ -3435,6 +3435,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHintCompletionsCompare
 import FormalProof4FHE.LWE.GSWOneCircularHintCompletionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRelativeHintRecord
 import FormalProof4FHE.LWE.GSWOneCircularRelativeHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularVertexMessageSecurity
+import FormalProof4FHE.LWE.GSWOneCircularVertexMessageTable
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25354,6 +25356,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.reroute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.self
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.independent_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.changed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.identical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.offset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.marks_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.separated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexMessage.routing
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

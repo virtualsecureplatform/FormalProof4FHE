@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A binary message at each vertex of the short table](GSWOneCircular.md#a-binary-message-at-each-vertex-of-the-short-table)
+checks the response law for vertex messages
+and a case with dependence on other key bits.
+
 [Two regimes for the same relative hint record](GSWOneCircular.md#two-regimes-for-the-same-relative-hint-record)
 identifies the remaining block size gap for
 the relative hint game.
