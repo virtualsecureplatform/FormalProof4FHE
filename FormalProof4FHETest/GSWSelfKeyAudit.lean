@@ -3569,6 +3569,7 @@ import FormalProof4FHE.LWE.GSWOneCircularVariableLevelReader
 import FormalProof4FHE.LWE.GSWOneCircularLevelMomentBound
 import FormalProof4FHE.LWE.GSWOneCircularLevelAccuracySecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelRoundSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelPairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26667,6 +26668,11 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRound.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPair.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPair.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPair.union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPair.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPair.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

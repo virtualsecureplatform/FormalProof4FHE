@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single approximate product at each requested precision](#a-single-approximate-product-at-each-requested-precision)
+reduces the full comparison to one designated
+pair with high average accuracy.
+
 [Removing the low phase condition by public rounding](#removing-the-low-phase-condition-by-public-rounding)
 reduces the phase requirement to a centered error
 bound without any congruence constraint.
@@ -22102,6 +22106,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single approximate product at each requested precision
+
+[LevelPair.family](../FormalProof4FHE/LWE/GSWOneCircularLevelPairSecurity.lean)
+specializes the public program to a single output
+row. At z = Query.depth c k the desired phase for
+one designated pair i < j is −2^(w−z) s_i s_j.
+Its allowed centered error is floor(2^(w−2z)/2).
+The failure probability averaged over the binary
+secret and ordinary short batch must be at most
+1/(2n), for n = choose(d,2) product columns.
+
+The same program is applied to permuted versions
+of the same batch. The union bound gives joint
+success at least 1/2 even with this reuse. The
+existing OnePairPhase.build supplies the circuit
+for assembling the table. Public rounding and
+the variable level estimates then give the full
+conditional comparison. Constructing the
+single-output program remains a separate task.
 
 ### Removing the low phase condition by public rounding
 
