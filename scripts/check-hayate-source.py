@@ -511,7 +511,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedResponses",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedSetup",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedStack",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedPrefix"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedPrefix",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedBorrows",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedAbsorb",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedVector",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedDestructors"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
