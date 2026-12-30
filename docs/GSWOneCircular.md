@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A reusable example with a smaller ordinary LWE work bound](#a-reusable-example-with-a-smaller-ordinary-lwe-work-bound)
+checks the least index under the block condition at
+d = 8192 for a budget of 2^128 adversary gates.
+
 [A finite work check with the exact block condition](#a-finite-work-check-with-the-exact-block-condition)
 keeps the block witness explicit and combines the two
 games with correctness and statistical bounds.
@@ -22414,6 +22418,23 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A reusable example with a smaller ordinary LWE work bound
+
+[Reusable128.family](../FormalProof4FHE/LWE/GSWOneCircularReusable128Security.lean)
+uses the original `fresh 645` law and a binary LWE hypothesis of
+dimension 8192. Both tables have 21127602009544222050446420185004335
+samples. At 2^128 GSW gates the single-challenge winning bias is
+at most ε + 2^(-549) given ordinary LWE advantage at most ε through
+2^167 gates. The same hypothesis suffices for the stored-key bound
+2ε + 2^(-549). Theorem `stored` needs only 2^147 ordinary gates.
+
+The theorem `normalized` expresses the required LWE bound for a chosen
+threshold on twice the winning bias. Theorem `correct` holds without
+a computational premise. The example is a mathematical check of the
+reduction. At this d and gate budget, the block criterion requires
+k ≥ 645 and over 2^180 bits of storage, as proved by `least` and
+`storage`. These results do not establish a practical security level.
 
 ### A finite work check with the exact block condition
 

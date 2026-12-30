@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A reusable example with a smaller ordinary LWE work bound](GSWOneCircular.md#a-reusable-example-with-a-smaller-ordinary-lwe-work-bound)
+specializes the finite work theorem to k = 645 and
+states the winning probability in the operational experiment.
+
 [A finite work check with the exact block condition](GSWOneCircular.md#a-finite-work-check-with-the-exact-block-condition)
 makes the smaller gate budgets available to both
 games and bounds the size required by the block criterion.

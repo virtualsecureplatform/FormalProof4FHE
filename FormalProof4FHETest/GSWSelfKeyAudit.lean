@@ -3657,6 +3657,7 @@ import FormalProof4FHE.LWE.GSWOneCircularThinBatchCircuit
 import FormalProof4FHE.LWE.GSWOneCircularThinBatchSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedReadsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiniteWorkSecurity
+import FormalProof4FHE.LWE.GSWOneCircularReusable128Security
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27777,6 +27778,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.upgrade
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.initial_cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.check
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.sampler
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.costs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.least
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.storage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.success
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.normalized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

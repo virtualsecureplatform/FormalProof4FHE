@@ -3713,6 +3713,7 @@ import FormalProof4FHE.LWE.GSWOneCircularThinBatchCircuit
 import FormalProof4FHE.LWE.GSWOneCircularThinBatchSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedReadsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiniteWorkSecurity
+import FormalProof4FHE.LWE.GSWOneCircularReusable128Security
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
