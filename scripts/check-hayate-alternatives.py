@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["FormalProof4FHE.HasteBoots." + name
-           for name in ("HayateLateMinimum", "HayateProjectionLists")]
+           for name in ("HayateLateMinimum", "HayateProjectionLists", "HayateDesignOrbit")]
 
 
 def run(cwd, *args):
@@ -27,7 +27,7 @@ def require(test, message):
         raise ValueError(message)
 
 
-def statements(query_csv, projection_csv, openings):
+def statements(query_csv, projection_csv, openings, recursive):
     # Only parsed integers and fixed identifiers enter generated Lean terms.
     terms = ["import " + module for module in MODULES]
     terms += ["open FormalProof4FHE.HasteBoots HayateQueryOptimum HayateOrbit.Profile",
@@ -69,6 +69,20 @@ def statements(query_csv, projection_csv, openings):
         terms.append(f"example : spots {large} {params['draws']} ∧ "
                      f"¬ spots {large} {params['draws']-1} ∧ ood {large} {params['ood']} ∧ "
                      f"¬ ood {large} {params['ood']-1} := cutoffs {large}")
+    for offset, count, report in [(0, 2, recursive["switching"]), (2, 4, recursive["rotation"])]:
+        summary, *stages = report.strip().splitlines()
+        require(summary.startswith("recursive ") and len(stages) == count, report)
+        for j, line in enumerate(stages, offset):
+            label, *fields = line.split()
+            require(label == "stage", line)
+            values = {name: int(value) for name, value in (f.split("=") for f in fields)}
+            width, rows_in = values["width"], values["rows"]
+            require(rows_in > 0 and rows_in.bit_count() == 1, line)
+            folds = max(1, rows_in.bit_length() - 1)
+            terms.append(f"example : let s := HayateDesign.stage {j}; "
+                         f"s.K = {values['k']} ∧ s.N = {values['n']} ∧ s.w = {width} ∧ "
+                         f"s.folds = {folds} ∧ s.draws = {values['draws']} ∧ "
+                         f"s.samples = {values['samples']} := by decide +kernel")
     return "\n".join(terms) + "\n"
 
 
@@ -87,14 +101,16 @@ def main():
     queries = example("hayate_queries")
     search = run(rust, sys.executable, "tools/hayate_projection.py")
     openings = {b: example("hayate_codes", "open", str(b)) for b in (11, 18)}
+    recursive = {role: example("hayate_codes", "recursive", role)
+                 for role in ("switching", "rotation")}
     if args.paper:
         for file, actual in (("alternative-queries.csv", queries), ("projection-search.csv", search)):
             require((args.paper / file).read_text() == actual, f"Output changed for {file}")
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "CheckAlternatives.lean"
-        path.write_text(statements(queries, search, openings))
+        path.write_text(statements(queries, search, openings, recursive))
         subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT, check=True)
-    print("Checked 24 WHIR schedule vectors and both interactive projection profiles.")
+    print("Checked 24 WHIR schedule vectors, two interactive profiles and six recursive stages.")
 
 
 if __name__ == "__main__":
