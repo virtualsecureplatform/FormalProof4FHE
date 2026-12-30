@@ -8022,6 +8022,11 @@ import FormalProof4FHE.HasteBoots.HayateSwitchFrameScan
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameChecked
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameLoad
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameShape
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameService
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameLive
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameSite
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameStart
+import FormalProof4FHE.HasteBoots.HayateSwitchFrameWeights
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
