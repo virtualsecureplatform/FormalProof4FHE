@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Moving a response to the first public row at linear cost](#moving-a-response-to-the-first-public-row-at-linear-cost)
+reduces one chosen response change to a
+public LWE comparison while preserving linear size.
+
 [Linear work in the full bootstrapping key](#linear-work-in-the-full-bootstrapping-key)
 identifies the full-access linear size target
 with degree nineteen for the existing fresh sampler.
@@ -22546,6 +22550,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Moving a response to the first public row at linear cost
+
+[LinearSwap.comparison](../FormalProof4FHE/LWE/GSWOneCircularLinearSwapReduction.lean)
+moves a fixed addition on any single body to a test of the first
+public body against uniform. The advantage loss is at most four.
+The new circuit swaps two columns by wiring and translates the
+result by a fixed table, using at most two additional gates per
+stored bit.
+
+Only one secret bit specifies the mark on the swapped control
+column. The simulation considers both bit values. Averages of
+public translations cancel the contribution from the wrong value.
+One fixed choice attains the required gap. The observer receives
+the complete view and does not receive the secret bit.
 
 ### Linear work in the full bootstrapping key
 

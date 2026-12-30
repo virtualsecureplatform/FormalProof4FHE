@@ -3692,6 +3692,7 @@ import FormalProof4FHE.LWE.GSWOneCircularEqual128Security
 import FormalProof4FHE.LWE.GSWOneCircularExteriorTailBound
 import FormalProof4FHE.LWE.GSWOneCircularSubsetBankCircuit
 import FormalProof4FHE.LWE.GSWOneCircularKeyLinearSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLinearSwapReduction
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28052,6 +28053,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.of_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.truncate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.through
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.shifted_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.exchange_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.permute_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.permute_delta
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.owner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.correction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.permute_encode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.apply_route
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.shift_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.zero_delta
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.diff_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.corrected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.route_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.route_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.blind
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.uniform_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

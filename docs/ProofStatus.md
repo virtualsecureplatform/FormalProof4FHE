@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Moving a response to the first public row at linear cost](GSWOneCircular.md#moving-a-response-to-the-first-public-row-at-linear-cost)
+uses one fixed permutation and translation
+for the entire circuit.
+
 [Linear work in the full bootstrapping key](GSWOneCircular.md#linear-work-in-the-full-bootstrapping-key)
 proves the exact circuit target for arbitrary
 constant multiples of the stored control length.

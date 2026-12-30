@@ -3748,6 +3748,7 @@ import FormalProof4FHE.LWE.GSWOneCircularEqual128Security
 import FormalProof4FHE.LWE.GSWOneCircularExteriorTailBound
 import FormalProof4FHE.LWE.GSWOneCircularSubsetBankCircuit
 import FormalProof4FHE.LWE.GSWOneCircularKeyLinearSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLinearSwapReduction
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
