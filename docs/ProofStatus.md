@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Repeated NAND evaluation for one product row](GSWOneCircular.md#repeated-nand-evaluation-for-one-product-row)
+implements one product phase assuming a fresh
+NAND of sufficient average accuracy.
+
 [Recovering an encrypted carry by Boolean evaluation](GSWOneCircular.md#recovering-an-encrypted-carry-by-boolean-evaluation)
 evaluates the carry bit on a common event
 using a fixed fresh NAND operation.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Repeated NAND evaluation for one product row](#repeated-nand-evaluation-for-one-product-row)
+builds the chosen product row with a common success
+event and polynomial cost for repeated halving.
+
 [Recovering an encrypted carry by Boolean evaluation](#recovering-an-encrypted-carry-by-boolean-evaluation)
 checks the high-bit arithmetic and implements the
 encrypted decision with a bounded number of NANDs.
@@ -22210,6 +22214,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Repeated NAND evaluation for one product row
+
+[NandHalve.result](../FormalProof4FHE/LWE/GSWOneCircularNandHalveProduct.lean)
+starts with one fixed row for the XOR of any two
+designated secret positions at weight p/2. Each
+division rounds all entries down by two and uses
+NandDecrypt.evaluate to return the encrypted carry.
+Subtracting it preserves the error bound of 4R.
+Theorem repeated establishes this invariant for
+all the divisions on a single ordinary table.
+
+After t = ⌊w/3⌋ divisions, the phase is within 4R
+of (p/2^(t+1)) times the XOR. The affine correction
+of BinaryGate removes both linear terms. It leaves
+the product with weight −p/2^t. The resulting
+OnePairPhase.error is at most
+
+    t · 12 · NandDecrypt.countGates k
+      · (16 risk(V) + 2 LevelResample.price k).
+
+Theorem budget verifies polynomial size, retaining
+the ordinary table at every step. The same public
+operation V appears throughout. Its accuracy on
+the separate fresh NAND test is still required.
 
 ### Recovering an encrypted carry by Boolean evaluation
 

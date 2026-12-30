@@ -3607,6 +3607,7 @@ import FormalProof4FHE.LWE.GSWOneCircularParityDepthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshNandReuse
 import FormalProof4FHE.LWE.GSWOneCircularNandWiresSimulation
 import FormalProof4FHE.LWE.GSWOneCircularNandDecryptEvaluation
+import FormalProof4FHE.LWE.GSWOneCircularNandHalveProduct
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27160,6 +27161,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.phase_word
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.even
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.half_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.feed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.finish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.repeated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.start_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.launch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.result
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
