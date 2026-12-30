@@ -3614,6 +3614,7 @@ import FormalProof4FHE.LWE.GSWOneCircularCarrySaveReduction
 import FormalProof4FHE.LWE.GSWOneCircularShallowPhaseDecision
 import FormalProof4FHE.LWE.GSWOneCircularGateResampleEstimate
 import FormalProof4FHE.LWE.GSWOneCircularLayerNandSimulation
+import FormalProof4FHE.LWE.GSWOneCircularLayerHalveProduct
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27245,6 +27246,11 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerNand.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerNand.inputs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerNand.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.repeated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerHalve.result
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

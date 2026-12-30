@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Restarting the gate schedule at each halving](#restarting-the-gate-schedule-at-each-halving)
+constructs one product row using the same
+growing tolerance schedule at each division.
+
 [Noise growth by depth and failure by size](#noise-growth-by-depth-and-failure-by-size)
 allows different fresh NAND operations and output
 tolerances at each layer of a shared computation.
@@ -22238,6 +22242,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Restarting the gate schedule at each halving
+
+[LayerHalve.result](../FormalProof4FHE/LWE/GSWOneCircularLayerHalveProduct.lean)
+uses one ordinary table and a fixed schedule for
+LayerNand.evaluate. A public operation prepares
+the next row for the decision, whose inputs are
+then exact representations of public and secret
+bits. Correcting the rounded half by the output
+of that decision restores the 4R invariant by
+NandHalve.correct. Only the last layer of a single
+decision needs to fit within R.
+
+Across ⌊w/3⌋ such steps there are at most
+480 d² ⌊w/3⌋ calls. Theorem result supplies a
+OnePairPhase row with error bounded by this count
+times the failure charge per call. The theorem
+accounts separately for the public arithmetic and
+the cost of all fixed gates.
 
 ### Noise growth by depth and failure by size
 
