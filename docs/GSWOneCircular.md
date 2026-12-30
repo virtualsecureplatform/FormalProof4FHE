@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Absorbing the gate surplus in the probe bound](#absorbing-the-gate-surplus-in-the-probe-bound)
+accounts for an exponential number of
+terms in the read-once expansion.
+
 [Reading the stored GSW wires in each formula branch](#reading-the-stored-gsw-wires-in-each-formula-branch)
 charges mask occurrences to distinct
 input signals of the actual stored-key representation.
@@ -22606,6 +22610,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Absorbing the gate surplus in the probe bound
+
+[ExpansionLoss.scaled](../FormalProof4FHE/LWE/GSWOneCircularExpansionLossBound.lean)
+bounds the multiplier 2ᵇ through each square root and polynomial
+factor. For u rounds and d probes it suffices that
+`2^(u+1) b + k ≤ d` eventually. The read-once case uses
+`d = (k+1)^4`, with a fixed round count. In particular any fixed
+multiple of `(k+1)^3` fits eventually. This is an asymptotic
+bound with large constants.
 
 ### Reading the stored GSW wires in each formula branch
 
