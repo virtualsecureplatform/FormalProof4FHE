@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Binary LWE with repeated or complemented bits](#binary-lwe-with-repeated-or-complemented-bits)
+embeds a free block with arbitrary copies and
+complements in the full short key.
+
 [One hint per vertex for all pairwise offsets](#one-hint-per-vertex-for-all-pairwise-offsets)
 uses independent secret and vertex strings and
 their bitwise XOR as the shorter public hint.
@@ -21854,6 +21858,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Binary LWE with repeated or complemented bits
+
+[GroupedLWE.family](../FormalProof4FHE/LWE/GSWOneCircularGroupedLWESecurity.lean)
+uses OuterLWE.Secure FreeSet.index D. In the short
+signed LWE table take u = D(k) independent bits z,
+and let each of the remaining d−u key bits be a
+constant, a copy of any zᵢ or its complement. Choose
+any assignment of these bits to the d positions.
+One negligible bound controls the mean absolute gap
+from uniform for all these choices, all fixed table
+translations and all readers in the polynomial budget.
+
+[GroupedLWE.real and reference](../FormalProof4FHE/LWE/GSWOneCircularGroupedLWEPad.lean)
+work whenever the extra bits can be written as
+zK + b over the input ring. Given input masks X,
+sample the remaining masks B uniformly. Use X−KB
+in the free rows and B in the dependent rows.
+Add bB to the input responses. The contributions
+of zKB cancel exactly. At fixed B the adjustment of
+the original rows is a constant translation. This
+also gives the circuit bound.
 
 ### One hint per vertex for all pairwise offsets
 

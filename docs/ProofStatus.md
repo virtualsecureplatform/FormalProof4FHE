@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Binary LWE with repeated or complemented bits](GSWOneCircular.md#binary-lwe-with-repeated-or-complemented-bits)
+checks how extra coordinates may copy or
+complement the free bits in ordinary LWE.
+
 [One hint per vertex for all pairwise offsets](GSWOneCircular.md#one-hint-per-vertex-for-all-pairwise-offsets)
 reduces the public hint from one bit per pair
 to one bit per vertex.

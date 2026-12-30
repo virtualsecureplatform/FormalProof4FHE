@@ -3443,6 +3443,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFreePatternAgreement
 import FormalProof4FHE.LWE.GSWOneCircularFreePatternCondition
 import FormalProof4FHE.LWE.GSWOneCircularVertexPadLaw
 import FormalProof4FHE.LWE.GSWOneCircularVertexPadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGroupedLWEPad
+import FormalProof4FHE.LWE.GSWOneCircularGroupedLWESecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25437,6 +25439,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
