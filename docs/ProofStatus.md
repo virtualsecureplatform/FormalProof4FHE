@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Different tests in one block of high products](GSWOneCircular.md#different-tests-in-one-block-of-high-products)
+combines a mask pattern estimate and a binary
+degree estimate within a single block.
+
 [Statistical security against adaptive real thresholds](GSWOneCircular.md#statistical-security-against-adaptive-real-thresholds)
 allows an initial half-key-length response label
 and nearly linear total comparison dimension.

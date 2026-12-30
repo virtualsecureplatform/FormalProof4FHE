@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Different tests in one block of high products](#different-tests-in-one-block-of-high-products)
+allows a separate choice of mask pattern or binary
+degree estimates at the high internal products.
+
 [Statistical security against adaptive real thresholds](#statistical-security-against-adaptive-real-thresholds)
 gives explicit bounds on the label length and total
 dimension when comparing masks with responses.
@@ -22298,6 +22302,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Different tests in one block of high products
+
+[PlanePatch.selected](../FormalProof4FHE/LWE/GSWOneCircularPlanePatchBound.lean)
+compares the real key with a key retaining only the
+outside terms. For each secret, choose a block and
+then a set of columns for the binary degree bound of
+WindowStored. The remaining high internal products
+can use the mask pattern bound of PlaneSample. The
+sum of the two prices bounds the expected absolute
+conditional difference. The choice may vary with the
+secret in this statistical step.
+
+Theorem by_tests needs the pattern bound only at
+active high internal positions. In particular it
+leaves the public columns and the body terms free.
+Theorem by_degree recovers the degree condition of
+WindowBlock. A further reduction is needed for the
+outside terms.
 
 ### Statistical security against adaptive real thresholds
 

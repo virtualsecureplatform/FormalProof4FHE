@@ -3629,6 +3629,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
 import FormalProof4FHE.LWE.GSWOneCircularPlaneSampleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPlaneThresholdSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPlanePatchBound
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27436,6 +27437,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.allowed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.explicit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.changed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.remaining
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.by_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.by_tests
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlanePatch.empty_block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
