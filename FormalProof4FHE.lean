@@ -8369,6 +8369,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchPackedLoop
 import FormalProof4FHE.HasteBoots.HayateSwitchPackedJoins
 import FormalProof4FHE.HasteBoots.HayateSwitchPackedTail
 import FormalProof4FHE.HasteBoots.HayateSwitchPackedDot
+import FormalProof4FHE.HasteBoots.HayateSwitchPackedSelect
+import FormalProof4FHE.HasteBoots.HayateSwitchPackedWrapper
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainRoots
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainSquare
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainCheck
