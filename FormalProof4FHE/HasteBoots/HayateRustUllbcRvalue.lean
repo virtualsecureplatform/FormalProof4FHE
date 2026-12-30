@@ -24,14 +24,15 @@ def zeroInvalid : BinOp → Bool
   | .div | .rem => true
   | _ => false
 
-/-- All 64-bit operators use the same bit-vector calculation as
-    the checked expression evaluator. In particular a zero divisor
-    has no normal result. -/
+/-- Apply 64-bit operators on bit vectors, including wrapping logical
+    right shift. Division by zero has no normal result. -/
 def word (f : BinOp) (x y : Nat) : Option Nat :=
   let a := BitVec.ofNat 64 x
   let b := BitVec.ofNat 64 y
   if zeroInvalid f && b.toNat == 0 then none
-  else some (HayateRustWordEval.apply a b (op f)).toNat
+  else match f with
+    | .wrapShr => some (a >>> (b.toNat % 64)).toNat
+    | _ => (op f).map fun f' => (HayateRustWordEval.apply a b f').toNat
 
 def calculate (ty : Nat) (f : BinOp) (x y : Nat) : Option Nat :=
   if ty = releaseLayout.unsigned .usize ∨ ty = releaseLayout.unsigned .u64 then word f x y

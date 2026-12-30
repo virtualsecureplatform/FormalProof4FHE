@@ -144,7 +144,7 @@ def binary(op):
     if key in ("Div", "Rem"):
         require(how == "UB", "division mode", op)
         return "." + key.lower()
-    require(how == "Wrap" and key in ("Add", "Sub", "Mul", "Shl"), "overflow mode", op)
+    require(how == "Wrap" and key in ("Add", "Sub", "Mul", "Shl", "Shr"), "overflow mode", op)
     return ".wrap" + key
 
 

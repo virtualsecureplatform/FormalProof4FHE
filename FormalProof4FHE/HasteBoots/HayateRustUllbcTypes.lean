@@ -29,6 +29,7 @@ def binTypes (t : Nat) (f : BinOp) (x y : Operand) : Bool :=
   | .ge => cmp && same && (left == usize || left == w128)
   | .lt | .le | .gt => cmp && same && left == usize
   | .wrapMul => same && t == left && (left == usize || left == w128)
+  | .wrapShr => t == usize && left == usize && right == w32
   | .wrapShl => t == left && right == usize && (left == usize || left == w64)
   | _ => same && left == usize && t == usize
 

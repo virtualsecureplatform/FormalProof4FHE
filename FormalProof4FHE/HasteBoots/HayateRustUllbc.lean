@@ -52,6 +52,7 @@ inductive Operand
 inductive BinOp
   | wrapAdd | wrapSub | wrapMul | wrapShl | div | rem
   | bitOr | bitAnd | eq | ne | lt | le | gt | ge
+  | wrapShr
 
 inductive Cast
   | scalar (src dst : Size)

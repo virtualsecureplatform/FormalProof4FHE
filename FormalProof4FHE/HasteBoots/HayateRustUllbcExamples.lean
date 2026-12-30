@@ -70,6 +70,8 @@ example : (run sample (schedule [copyThird,.dead 3])).bind
 example : word .wrapAdd (2^64 - 1) 1 = some 0 := by decide +kernel
 example : word .wrapSub 0 1 = some (2^64 - 1) := by decide +kernel
 example : word .wrapShl 1 65 = some 2 := by decide +kernel
+example : word .wrapShr (2^63) 65 = some (2^62) := by decide +kernel
+example : word .wrapShr 9 64 = some 9 := by decide +kernel
 example : word .div 1 0 = none := by decide +kernel
 example : word .rem 1 0 = none := by decide +kernel
 example : calculate (releaseLayout.unsigned .u128) .wrapMul (2^127) 2 =

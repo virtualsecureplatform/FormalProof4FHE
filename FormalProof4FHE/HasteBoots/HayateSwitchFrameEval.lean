@@ -89,6 +89,7 @@ def binary : BinOp → Cell X → Cell X → Cell X
   | .bitOr,.word x,.word y => .word (x ||| y)
   | .div,.word x,.word y => if y = 0 then .empty else .word (x / y)
   | .rem,.word x,.word y => if y = 0 then .empty else .word (x % y)
+  | .wrapShr,.word x,.word y => .word (x >>> (y % 64))
   | .wrapShl,.word x,.word y => .word ((x <<< (y % 64)) % 2^64)
   | .wrapAdd,.word x,.word y => .word ((x+y) % 2^64)
   | .wrapSub,.word x,.word y => .word ((x+2^64-y) % 2^64)

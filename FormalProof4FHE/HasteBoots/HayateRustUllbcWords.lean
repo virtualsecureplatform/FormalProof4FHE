@@ -35,21 +35,22 @@ def arg : Operand → Option Assertions.Operand
     if t = releaseLayout.unsigned .usize then some (.reg s) else none
   | _ => none
 
-def op : BinOp → Op
-  | .wrapAdd => .add
-  | .wrapSub => .sub
-  | .wrapMul => .mul
-  | .wrapShl => .shl
-  | .div => .div
-  | .rem => .rem
-  | .bitAnd => .band
-  | .bitOr => .bor
-  | .eq => .eq
-  | .ne => .ne
-  | .lt => .lt
-  | .le => .le
-  | .gt => .gt
-  | .ge => .ge
+def op : BinOp → Option Op
+  | .wrapAdd => some .add
+  | .wrapSub => some .sub
+  | .wrapMul => some .mul
+  | .wrapShl => some .shl
+  | .div => some .div
+  | .rem => some .rem
+  | .bitAnd => some .band
+  | .bitOr => some .bor
+  | .eq => some .eq
+  | .ne => some .ne
+  | .lt => some .lt
+  | .le => some .le
+  | .gt => some .gt
+  | .ge => some .ge
+  | .wrapShr => none
 
 def result : BinOp → Nat
   | .eq | .ne | .lt | .le | .gt | .ge => releaseLayout.boolean
@@ -64,7 +65,7 @@ def scalar (ty : Nat) : Value → Option Expr
     if ty = result f then do
       let a ← arg x
       let b ← arg y
-      return .binary (op f) a b
+      return .binary (← op f) a b
     else none
   | _ => none
 

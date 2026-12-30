@@ -39,10 +39,11 @@ def branch (arms : List (Nat × Nat)) (fallback tag : Nat) : Nat :=
   | [] => fallback
   | (n,i)::xs => if tag = n then i else branch xs fallback tag
 
-/-- One service number outside the range of declaration IDs on the
-checked 64-bit target. The callee table supplies the concrete FnMut
-implementation of the closure used in the current body. -/
+/-- Service numbers outside the range of declaration IDs on the
+checked 64-bit target. The callee table supplies the concrete Fn and FnMut
+implementations of the closure used in the current body. -/
 def fnMut : Nat := 2^64
+def fnShared : Nat := 2^64 + 1
 
 variable (vm : Machine X H)
 
@@ -59,6 +60,10 @@ def finish (m : Locals X H) : End → Progress X H
     | none => .stopped
   | .call ⟨.slot n _,.trait 5 0 _,args⟩ next _ =>
     match vm.call fnMut (args.map (Bank.operand vm.globals m.slots)) m with
+    | some (v,m') => .atBlock next {m' with slots := m'.slots.put n v}
+    | none => .stopped
+  | .call ⟨.slot n _,.trait 43 0 _,args⟩ next _ =>
+    match vm.call fnShared (args.map (Bank.operand vm.globals m.slots)) m with
     | some (v,m') => .atBlock next {m' with slots := m'.slots.put n v}
     | none => .stopped
   | .bool cond yes no =>
