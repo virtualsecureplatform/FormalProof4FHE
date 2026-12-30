@@ -22,6 +22,7 @@ inductive Cell (X : Type) where
   | empty
   | flag (value : Bool)
   | word (value : Nat)
+  | wide (value : Nat)
   | ptr (slot : Nat)
   | subptr (slot : Nat) (path : List Nat)
   | fn (decl : Nat)
@@ -73,12 +74,18 @@ def deref (bank : Bank X) : Cell X → Cell X
   | x => x
 
 def constant : Literal → Cell X
+  | .uint .u128 n => .wide n
   | .uint _ n => .word n
   | .bool b => .flag b
   | .function id => .fn id
   | _ => .empty
 
 def binary : BinOp → Cell X → Cell X → Cell X
+  | .bitOr,.wide x,.wide y => .wide (x ||| y)
+  | .wrapShr,.wide x,.word y => .wide (x >>> (y % 128))
+  | .wrapShl,.wide x,.word y => .wide ((x <<< (y % 128)) % 2^128)
+  | .wrapAdd,.wide x,.wide y => .wide ((x+y) % 2^128)
+  | .wrapMul,.wide x,.wide y => .wide ((x*y) % 2^128)
   | .ne,.word x,.word y => .flag (decide (x ≠ y))
   | .eq,.word x,.word y => .flag (decide (x = y))
   | .lt,.word x,.word y => .flag (decide (x < y))
@@ -146,6 +153,15 @@ def expression (globals bank : Bank X) : Value → Cell X
   | .ref .shared x _ | .rawShared x _ => view globals bank x
   | .ref _ x _ => address globals bank x
   | .binary op x y => .binary op (operand globals bank x) (operand globals bank y)
+  | .cast (.scalar .u64 .u128) x =>
+    match operand globals bank x with
+    | .word n => .wide n
+    | _ => .empty
+  | .cast (.scalar .u128 .u64) x =>
+    match operand globals bank x with
+    | .wide n => .word (n % 2^64)
+    | _ => .empty
+  | .cast (.scalar .u128 .u128) x => operand globals bank x
   | .cast (.scalar .u32 .usize) x => operand globals bank x
   | .cast (.scalar .usize .u64) x | .cast (.scalar .u64 .usize) x => operand globals bank x
   | .cast (.scalar .usize .u8) x =>

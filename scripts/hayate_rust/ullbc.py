@@ -187,11 +187,11 @@ def value(obj):
     if tag == "Discriminant":
         return ".discriminant " + place(x)
     if tag == "BinaryOp":
-        # The powering and FFT loops use nonnegative i32 shift counts.
+        # Powering, FFTs and the wide accumulators use nonnegative i32 shift counts.
         # Encode their identical u32 bits and retain the original type id.
         if x[0] in ({"Shl": "Wrap"}, {"Shr": "Wrap"}):
             count = x[2].get("Const", {})
-            for n in ("1", "8", "12", "16"):
+            for n in ("1", "8", "12", "16", "32", "64"):
                 if count.get("kind") == {"Literal": {"Scalar": {"Signed": ["I32", n]}}}:
                     return (f".binary {binary(x[0])} {operand(x[1])} "
                             f"(.lit (.uint .u32 {n}) {ty(count['ty'])})")
@@ -250,12 +250,14 @@ def end(c, term):
         if kind == "If":
             require(len(arms) == 2, "Boolean branches", arms)
             return f".bool {cond} {nat(arms[0])} {nat(arms[1])}"
-        require(kind == "SwitchInt" and len(arms) == 3 and arms[0] == {"Int": "Isize"}, "switch type", arms[0])
+        require(kind == "SwitchInt" and len(arms) == 3 and
+                arms[0] in ({"Int": "Isize"}, {"UInt": "Usize"}), "switch type", arms[0])
+        unsigned = arms[0] == {"UInt": "Usize"}
         branches = []
         for value0, dest in arms[1]:
-            size, n = value0["Scalar"]["Signed"]
-            require(size == "Isize", "switch discriminant", value0)
-            branches.append(f"({decimal(n, 63)},{nat(dest)})")
+            size, n = value0["Scalar"]["Unsigned" if unsigned else "Signed"]
+            require(size == ("Usize" if unsigned else "Isize"), "switch discriminant", value0)
+            branches.append(f"({decimal(n, 64 if unsigned else 63)},{nat(dest)})")
         return f".switchInt {cond} [{','.join(branches)}] {nat(arms[2])}"
     if tag == "Goto":
         return ".jump " + nat(x["target"])
