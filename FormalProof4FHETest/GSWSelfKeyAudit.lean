@@ -3644,6 +3644,8 @@ import FormalProof4FHE.LWE.GSWOneCircularComplementTableCircuit
 import FormalProof4FHE.LWE.GSWOneCircularWeightSliceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSecretRegressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWeightVarianceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenStepBound
+import FormalProof4FHE.LWE.GSWOneCircularHiddenStepSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27653,6 +27655,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.le_peak
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.peak_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.peak_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.couple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.curvature
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.slope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.accumulated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.increment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.inhabited
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.tests
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.of_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.tests_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One hidden increment on a genuine stored key](#one-hidden-increment-on-a-genuine-stored-key)
+reduces all polynomial observers to one comparison
+with a uniform change whose position stays hidden.
+
 [Removing the affine part of the layer means](#removing-the-affine-part-of-the-layer-means)
 uses only the variation inside each Hamming layer
 and the second difference of their means.
@@ -22374,6 +22378,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One hidden increment on a genuine stored key
+
+[HiddenStep.tests_iff](../FormalProof4FHE/LWE/GSWOneCircularHiddenStepSecurity.lean)
+uses the same ordinary binary LWE assumption as
+`IntervalFifteen.family`. Compare a genuine interval
+key with a genuine interval key changed as follows.
+Choose two secret indices i and j independently and
+uniformly. Choose a uniform gadget level ℓ. Add 2^ℓ
+modulo q to the response at (i,j,ℓ). Return the entire
+stored view with no indication of the three indices.
+All masks and same-key public rows stay unchanged.
+The indices may coincide. All levels participate.
+
+Indistinguishability of this pair of distributions for
+deterministic polynomial-size circuits is equivalent
+to `ActiveSet.Full`. Theorem `full_iff` allows randomized
+circuits as well. In particular the absolute value in
+the new game is taken **after** averaging over positions.
+
+[HiddenStep.increment](../FormalProof4FHE/LWE/GSWOneCircularHiddenStepBound.lean)
+bounds cancellation in this average. Let f(x) be the
+acceptance probability after a fixed public translation x.
+If the change in the average is at most δ at every x,
+then the gap for each prescribed increment u is at most
+2√(mδ), where m is the number of possible positions.
+Indeed, put M(n) = maxₓ |f(x+nu)−f(x)|. Coupling two
+endpoints by the same random translation gives
+
+    2 M(n+1) ≤ M(n) + M(n+2) + 2 m δ.
+
+Summing the successive differences gives
+n M(1) ≤ 1 + n(n−1)mδ. When M(1) is positive take
+n = ⌈2/M(1)⌉. In this game 4m = 16(k+1)¹².
+Fixed translations have polynomial gate cost, so
+`SecretFilter.one_iff` applies. Establishing negligible
+advantage in the hidden-position game remains open.
 
 ### Removing the affine part of the layer means
 

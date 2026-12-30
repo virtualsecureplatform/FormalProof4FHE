@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One hidden increment on a genuine stored key](GSWOneCircular.md#one-hidden-increment-on-a-genuine-stored-key)
+equates full interval security under auxiliary binary LWE
+with hiding a single randomly located response change.
+
 [Removing the affine part of the layer means](GSWOneCircular.md#removing-the-affine-part-of-the-layer-means)
 uses within-layer variances after subtracting
 a public affine function.
