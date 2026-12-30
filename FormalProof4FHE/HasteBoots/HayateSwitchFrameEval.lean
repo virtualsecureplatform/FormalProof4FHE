@@ -102,7 +102,11 @@ def expression (globals bank : Bank X) : Value → Cell X
     match view globals bank x with
     | .data tag _ => .word tag
     | _ => .empty
-  | .aggregate _ xs => .data 0 (fun j => (xs[j]?.map (operand globals bank)).getD .empty)
+  | .aggregate (.data _ tag) xs =>
+    .data (tag.getD 0) (fun j => (xs[j]?.map (operand globals bank)).getD .empty)
+  | .aggregate .tuple xs => .data 0 (fun j => (xs[j]?.map (operand globals bank)).getD .empty)
+  | .aggregate (.array _ n) xs =>
+    .vector n (fun j => (xs[j]?.map (operand globals bank)).getD .empty)
   | _ => .empty
 
 def change (globals bank : Bank X) : Step → Bank X
