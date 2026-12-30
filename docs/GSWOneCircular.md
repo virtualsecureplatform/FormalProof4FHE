@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Checking a finite GSW parameter set](#checking-a-finite-gsw-parameter-set)
+combines a numeric gate budget, operational correctness,
+and explicit statistical losses for the original fresh noise.
+
 [Two stages with a single supplied ciphertext](#two-stages-with-a-single-supplied-ciphertext)
 counts the circuit for a fixed choice of the adversary’s
 two random tapes on the key and one ciphertext.
@@ -22390,6 +22394,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Checking a finite GSW parameter set
+
+[ConcreteBudget.family](../FormalProof4FHE/LWE/GSWOneCircularConcreteBudgetSecurity.lean)
+uses the original `fresh k` sampler. Its structure `Check k d b t z`
+contains only integer inequalities. Here d is the secret dimension
+in the ordinary binary LWE assumption, b is the adversary gate budget,
+t is the LWE gate budget, and the additive error is at most 2⁻ᶻ.
+
+Theorem `correct` verifies the actual generator, public encryption and
+NAND evaluator at k without any computational hypothesis. Theorem
+`losses` uses p = (N+1)W + 2k + 1 public rows to bound the sum of
+masking and block-selection losses by (N² + (N+1)W) 2⁻ᵏ.
+
+If `FiniteBlock.Ordinary k (fresh k) d t ε` also holds, the same k
+has IND-CPA bias at most ε + 2⁻ᶻ against two-stage adversaries and
+stored-key distinguishing advantage at most 2ε + 2⁻ᶻ. The integer
+checks give no bound on ε by themselves. Both bounds use fan-in-two
+Boolean circuits and independent random tapes.
 
 ### Two stages with a single supplied ciphertext
 

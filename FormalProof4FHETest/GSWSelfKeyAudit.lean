@@ -3650,6 +3650,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFiniteBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeCircuit
 import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTwoStageSecurity
+import FormalProof4FHE.LWE.GSWOneCircularConcreteBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27711,6 +27712,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.fits
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.work_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.losses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
