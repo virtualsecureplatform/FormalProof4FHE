@@ -1586,7 +1586,7 @@ def check_lean(folder):
         "CommitWriter",
         "CommitBase",
         "CommitLeafBatch",
-        "CommitRoot")]
+        "SpongeOutResult")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2077,7 +2077,22 @@ def check_lean(folder):
         "Commit.Oracle.prepared", "Commit.Oracle.filled", "Commit.Oracle.allocate",
         "Commit.Oracle.generate", "Commit.Oracle.assembled", "Commit.Oracle.execute_eq",
         "Commit.Rows.canonical", "Commit.Rows.valid", "Commit.Rows.perform_eq",
-        "Commit.Rows.root_eq", "Commit.Rows.root_iff")]
+        "Commit.Rows.root_eq", "Commit.Rows.root_iff", "Sponge.byte_octet",
+        "Sponge.replace_grid", "Sponge.region_eq", "Sponge.copy_eq",
+        "Sponge.patch_same", "Sponge.patch_other", "Sponge.through",
+        "Sponge.more", "Sponge.exhausted", "Sponge.Squeeze.enter",
+        "Sponge.Squeeze.pick", "Sponge.Squeeze.pointer", "Sponge.Squeeze.cast",
+        "Sponge.Squeeze.stored", "Sponge.Squeeze.openWord", "Sponge.Squeeze.lane",
+        "Sponge.Squeeze.write", "Sponge.Squeeze.pane_start", "Sponge.Squeeze.pane_step",
+        "Sponge.Squeeze.lanes", "Sponge.Squeeze.exitWord", "Sponge.Squeeze.pane_end",
+        "Sponge.Squeeze.wordLoop", "Sponge.Squeeze.lookup", "Sponge.Squeeze.prepare",
+        "Sponge.Squeeze.openRow", "Sponge.Squeeze.choose", "Sponge.Squeeze.closeRow",
+        "Sponge.Squeeze.checked", "Sponge.Squeeze.slice_eq", "Sponge.Squeeze.ranged",
+        "Sponge.Squeeze.bounds", "Sponge.Squeeze.converted", "Sponge.Squeeze.copied",
+        "Sponge.Squeeze.result_start", "Sponge.Squeeze.result_step", "Sponge.Squeeze.result_end",
+        "Sponge.Squeeze.emit", "Sponge.Squeeze.row", "Sponge.Squeeze.lanes_out",
+        "Sponge.Squeeze.finish", "Sponge.Squeeze.returned", "Sponge.Squeeze.last",
+        "Sponge.Squeeze.both", "Sponge.Squeeze.run_eq", "Sponge.Squeeze.extract_eq")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
