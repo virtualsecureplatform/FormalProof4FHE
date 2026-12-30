@@ -742,6 +742,13 @@ class Reader(unittest.TestCase):
         self.assertEqual(ir.binary({"Shl": "Wrap"}), ".wrapShl")
         self.assertEqual(ir.binary({"Shr": "Wrap"}), ".wrapShr")
 
+    def test_round_constant_cast(self):
+        src, dst = {"UInt": "U64"}, {"Int": "I64"}
+        self.assertEqual(ir.cast({"Cast": {"Scalar": [src, dst]}}), ".u64ToI64")
+        for bad in [[dst, src], [src, {"Int": "I32"}], [{"UInt": "U32"}, dst],
+                    [{"UInt": "U64", "Int": "I64"}, src], [src, dst, src]]:
+            self.assertRaises(ValueError, ir.cast, {"Cast": {"Scalar": bad}})
+
     def test_comparison_operations(self):
         src, dst = {"Deduplicated": 65}, {"Deduplicated": 66}
         self.assertEqual(ir.value({"UnaryOp": ["Not", {"Move": slot(3)}]}),

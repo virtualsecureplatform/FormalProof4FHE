@@ -158,6 +158,11 @@ def cast(op):
     if kind == "Scalar":
         if xs == ["Bool", {"UInt": "U64"}]:
             return ".boolToU64"
+        if xs == [{"UInt": "U64"}, {"Int": "I64"}]:
+            return ".u64ToI64"
+        require(isinstance(xs, list) and len(xs) == 2 and
+                all(isinstance(t, dict) and set(t) == {"UInt"} for t in xs),
+                "unsupported scalar cast", xs)
         return f".scalar {uint(xs[0]['UInt'])} {uint(xs[1]['UInt'])}"
     if kind == "RawPtr":
         return f".rawPtr {ty(xs[0])} {ty(xs[1])}"

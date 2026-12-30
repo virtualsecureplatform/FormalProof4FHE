@@ -16,7 +16,6 @@ set_option maxHeartbeats 2000000
 set_option maxRecDepth 24500
 set_option exponentiation.threshold 1024
 
-
 inductive Size
   | u8 | u32 | u64 | u128 | usize
 
@@ -65,6 +64,7 @@ inductive Cast
   | boolToU64
   | boolNot
   | rawPtr (src dst : Nat)
+  | u64ToI64
 
 inductive Borrow
   | shared | exclusive | twoPhase | uniqueImmutable

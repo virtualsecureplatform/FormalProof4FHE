@@ -17,7 +17,6 @@ set_option exponentiation.threshold 1024
 
 variable {X : Type}
 
-
 inductive Cell (X : Type) where
   | empty
   | flag (value : Bool)
@@ -170,6 +169,11 @@ def expression (globals bank : Bank X) : Value → Cell X
     | .vector n get => .vector n get
     | .ptr k => .ptr k
     | .subptr k path => .subptr k path
+    | _ => .empty
+  -- Broadcast takes i64, retaining the bit pattern of the u64 round constant.
+  | .cast .u64ToI64 x =>
+    match operand globals bank x with
+    | .word n => .word (n % 2^64)
     | _ => .empty
   | .cast .boolToU64 x =>
     match operand globals bank x with

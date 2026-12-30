@@ -45,6 +45,7 @@ def supported (ty : Nat) : Value → Bool
     x.ty == releaseLayout.unsigned src && ty == releaseLayout.unsigned dst
   | .cast .boolNot x => x.ty == releaseLayout.boolean && ty == releaseLayout.boolean
   | .cast (.rawPtr _ _) _ => false
+  | .cast .u64ToI64 _ => false
   | .cast .boolToU64 x =>
     x.ty == releaseLayout.boolean && ty == releaseLayout.unsigned .u64
   | .cast (.transmute src dst) x => x.ty == src && ty == dst && boxPointer src dst
