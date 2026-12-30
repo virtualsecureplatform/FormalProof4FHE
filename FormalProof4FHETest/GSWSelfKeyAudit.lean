@@ -3629,6 +3629,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundingTailComparison
 import FormalProof4FHE.LWE.GSWOneCircularRoundingTailProbability
 import FormalProof4FHE.LWE.GSWOneCircularRoundingTailSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalComparison
+import FormalProof4FHE.LWE.GSWOneCircularUniformMomentBound
+import FormalProof4FHE.LWE.GSWOneCircularUniformMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27426,6 +27428,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.tail
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.marginal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.mismatch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.gain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.times
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

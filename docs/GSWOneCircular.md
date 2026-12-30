@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mean square approximation on a short uniform query](#mean-square-approximation-on-a-short-uniform-query)
+uses a constant relative mean square error for a
+single encrypted signed high bit at modulus of order √d.
+
 [Coupling a fresh bit to a uniform query](#coupling-a-fresh-bit-to-a-uniform-query)
 obtains a uniform independent row at modulus
 of order √d with label disagreement at most 1/8.
@@ -22318,6 +22322,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mean square approximation on a short uniform query
+
+[UniformMoment.family](../FormalProof4FHE/LWE/GSWOneCircularUniformMomentSecurity.lean)
+requires binary LWE and a public circuit family.
+At each z = Query.depth c k set h = 2^(w−6z).
+Give the circuit n−1 ordinary zero samples with
+independent uniform errors of radius WideCenter.radius k
+under a uniform d-bit secret s. The last input is an
+independent uniform query (a,y) modulo v from
+UniformSignal, embedded in the high digits of the
+designated row. Let b be the high bit of
+(y − ⟨s,a⟩) mod v and f the centered phase of the
+single output row at the original modulus p.
+The required average error is
+
+    E[(f − h(2b−1))²] ≤ h²/4.
+
+The circuit may depend on c and must have polynomial
+size in k for each c. There are no reserved helper
+rows or excluded query positions. The goal here is
+the stated mean square bound. It requires control
+over large errors even if they occur rarely.
+
+[The two moment bounds](../FormalProof4FHE/LWE/GSWOneCircularUniformMomentBound.lean)
+use the 1/8 disagreement estimate of UniformSignal.
+They give signed mean at least h/4 and second moment
+at most 4h² on an independent encrypted bit. The
+circuit transformation and LevelBit then yield
+reusable correctness and the unrestricted stored
+comparison with all same-key public rows. Constructing
+the approximation circuit from ordinary helpers is
+still open.
 
 ### Coupling a fresh bit to a uniform query
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Mean square approximation on a short uniform query](GSWOneCircular.md#mean-square-approximation-on-a-short-uniform-query)
+accepts a constant mean square error relative
+to the square of the requested weight.
+
 [Coupling a fresh bit to a uniform query](GSWOneCircular.md#coupling-a-fresh-bit-to-a-uniform-query)
 couples a single encrypted bit to a uniform
 public row whose query modulus has order √d.
