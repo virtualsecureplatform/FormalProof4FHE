@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One high digit of a uniform row](GSWOneCircular.md#one-high-digit-of-a-uniform-row)
+uses a single encrypted high-bit test, with a
+factor 24 on failure and a factor 3 on error.
+
 [Full security with short gate input errors](GSWOneCircular.md#full-security-with-short-gate-input-errors)
 allows polynomial NAND output error at moduli
 retaining at least eight ninths of the bits.

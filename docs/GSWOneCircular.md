@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One high digit of a uniform row](#one-high-digit-of-a-uniform-row)
+builds an encrypted NAND from three invocations
+of a high-digit operation on a uniform row.
+
 [Full security with short gate input errors](#full-security-with-short-gate-input-errors)
 reduces the unrestricted comparison to ordinary
 NAND with independent errors bounded by ⌊d/2⌋ + 2.
@@ -22266,6 +22270,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One high digit of a uniform row
+
+[RandomPhase.gate](../FormalProof4FHE/LWE/GSWOneCircularRandomPhaseGate.lean)
+uses modulus q = 8h and a uniform binary secret s.
+Take two distinct positions a and b. At a supply a
+uniform mask and an independent uniform response.
+Position b is blank. All other columns are ordinary
+zero encryptions with errors of centered magnitude
+at most h/2, independent of the masks. The operation
+should return a row with phase within e of q/4 times
+the high bit of the input phase at a. It returns an
+encryption of this bit under the same secret.
+
+The theorem uses this public circuit on the first
+row, the second row, and their sum in a two-bit
+fresh NAND experiment. A response offset in [h,2h)
+puts the high bit at the desired value, including XOR
+on the sum. Each transformed mask is uniform. The
+offset restricts the response to one eighth of its
+range, so each invocation costs at most eight times
+the failure on a uniform row. The failures can be
+dependent. Theorem truth uses x + y − (x XOR y) =
+2xy to combine three quarter-weight answers into
+NAND at half weight. One fixed offset suffices with
+output error at most 3e and failure at most 24 times
+the original failure probability.
 
 ### Full security with short gate input errors
 

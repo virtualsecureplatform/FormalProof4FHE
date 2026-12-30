@@ -3621,6 +3621,7 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitRoundRemainder
 import FormalProof4FHE.LWE.GSWOneCircularRoundLawComparison
 import FormalProof4FHE.LWE.GSWOneCircularRoundGateTransfer
 import FormalProof4FHE.LWE.GSWOneCircularRoundSecurityFamily
+import FormalProof4FHE.LWE.GSWOneCircularRandomPhaseGate
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27314,6 +27315,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.fresh
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.select_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.joined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.decoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.density
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.truth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.probability
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
