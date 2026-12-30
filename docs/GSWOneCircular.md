@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Resampling a fresh interval batch from one ordinary table](#resampling-a-fresh-interval-batch-from-one-ordinary-table)
+bounds the conditional statistical error of
+public resampling on an ordinary table.
+
 [A weak signed parity signal on the ordinary table](#a-weak-signed-parity-signal-on-the-ordinary-table)
 uses integer calibration and averaging to convert
 a weak parity signal to an accurate product.
@@ -22114,6 +22118,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Resampling a fresh interval batch from one ordinary table
+
+[LevelResample.average](../FormalProof4FHE/LWE/GSWOneCircularLevelResampleDistance.lean)
+uses the original n ordinary samples to form n
+independent random binary subset sums and adds
+independent uniform errors on [−R,R], with
+R = WideCenter.radius k. Conditioned on the
+input table and secret, the resulting distribution
+is compared to genuine fresh samples under that
+secret with those interval errors.
+
+Averaging the statistical distance under the original
+ordinary distribution gives at most
+
+    n² B/(2R+1) + n 2^(-w),
+
+once the round count is at least three. The first
+term pays for the narrow errors and the second
+uses average subset-sum distance on the masks.
+
+[LevelResample.affordable](../FormalProof4FHE/LWE/GSWOneCircularLevelResampleCircuit.lean)
+shows that this bound times 4 L p² is eventually
+at most h² at every logarithmic schedule, where
+p is the short modulus and L,h are the parameters
+of LevelAmplitude. Theorem circuit compiles the
+public resampling step for fixed coins.
 
 ### A weak signed parity signal on the ordinary table
 

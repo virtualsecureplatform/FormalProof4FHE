@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Resampling a fresh interval batch from one ordinary table](GSWOneCircular.md#resampling-a-fresh-interval-batch-from-one-ordinary-table)
+accounts for the error after scaling by the
+squared ratio of the modulus and signal weight.
+
 [A weak signed parity signal on the ordinary table](GSWOneCircular.md#a-weak-signed-parity-signal-on-the-ordinary-table)
 bounds both the residual conditional bias and
 the total second moment for the same input table.
