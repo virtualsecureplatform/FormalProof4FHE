@@ -7929,6 +7929,10 @@ import FormalProof4FHE.HasteBoots.HayateWideQuery
 import FormalProof4FHE.HasteBoots.HayateWideProgram
 import FormalProof4FHE.HasteBoots.HayateWideClean
 import FormalProof4FHE.HasteBoots.HayateWideReversible
+import FormalProof4FHE.HasteBoots.HayateWideCarry
+import FormalProof4FHE.HasteBoots.HayateWideAppend
+import FormalProof4FHE.HasteBoots.HayateWideReads
+import FormalProof4FHE.HasteBoots.HayateWideAfter
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
