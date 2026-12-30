@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Security with shared parity gates at growing depth](#security-with-shared-parity-gates-at-growing-depth)
+covers superpolynomially many shared gates and growing
+depth for both reusable samplers.
+
 [A shared parity circuit with a single exceptional set](#a-shared-parity-circuit-with-a-single-exceptional-set)
 bounds the weighted error for a shared circuit with
 free parity and the output degree of its approximation.
@@ -22194,6 +22198,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Security with shared parity gates at growing depth
+
+[ParityDepth.family and original](../FormalProof4FHE/LWE/GSWOneCircularParityDepthSecurity.lean)
+give unconditional circular security for randomized
+mixtures of the indicated circuits with reusable
+correctness. Both samplers keep the same-key public
+rows and every fresh control.
+
+Write L = ⌊log₂(k+1)⌋, R = ⌊log₂ L⌋,
+w = (⌊sqrt(L R)⌋+1)² and
+
+    D = ⌊(⌊5L / (R + ⌊log₂ R⌋ + 9)⌋ − 3) / 2⌋.
+
+Theorem layered allows at most 2^w shared NOR gates
+in total, D layers with arbitrary parity, negation
+and constants between them, and a final binary
+polynomial of degree at most 2w in any inputs or
+gates. Theorem super checks that 2^w eventually
+exceeds every fixed power of k. Theorems growing,
+depth_le and approaches verify that D grows and
+2 D R / L tends to 5.
+
+More generally take any shared ParityCircuit program
+with at most 2^w NOR gates and output degree budget
+(2w)^(D+1) at 2w checks per NOR. Theorem slow puts
+this budget in WindowGap.Slow. The extra comparison
+error is 2 · 2^(−w). Theorem informed covers an
+arbitrary translation and a separate choice of
+test for each secret in the comparison to uniform.
+
+The degree or depth condition is still needed.
+These theorems leave unrestricted polynomial-size
+observers open.
 
 ### A shared parity circuit with a single exceptional set
 

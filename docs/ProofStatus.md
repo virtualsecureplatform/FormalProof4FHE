@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Security with shared parity gates at growing depth](GSWOneCircular.md#security-with-shared-parity-gates-at-growing-depth)
+extends full stored security to shared parity circuits
+of growing depth and superpolynomial gate count.
+
 [A shared parity circuit with a single exceptional set](GSWOneCircular.md#a-shared-parity-circuit-with-a-single-exceptional-set)
 counts the error once for each shared NOR gate
 in a circuit with free binary arithmetic.

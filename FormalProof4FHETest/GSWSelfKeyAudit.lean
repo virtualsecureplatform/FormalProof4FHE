@@ -3603,6 +3603,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWindowGapParameters
 import FormalProof4FHE.LWE.GSWOneCircularWindowStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWindowBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularParityCircuitApproximation
+import FormalProof4FHE.LWE.GSWOneCircularParityDepthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27083,6 +27084,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.linear
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.compile
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.reader
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.depth_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.checks_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.gate_charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.half_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.approaches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.slow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.super
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.layered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.informed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
