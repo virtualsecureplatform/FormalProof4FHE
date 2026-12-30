@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The single-evaluation challenge test](#the-single-evaluation-challenge-test)
+implements the original two-stage challenge in
+three gates beyond one circuit evaluation.
+
 [A shared circuit on each ordinary LWE block](#a-shared-circuit-on-each-ordinary-lwe-block)
 carries the shared gate cost through the joint
 statistical and computational comparison.
@@ -22482,6 +22486,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The single-evaluation challenge test
+
+[OneMessage.fits](../FormalProof4FHE/LWE/GSWOneCircularOneMessageCircuit.lean)
+fixes both independent adversary tapes. For each fixed view and pair
+of candidate ciphertexts it samples a fair message bit. If the two
+proposed bits differ, the message identifies the hidden choice. If
+they agree, the win flag is itself fair. This gives exactly the same
+win distribution using one evaluation and three extra Boolean gates.
+Theorem `reads` provides a common control set for all selectors.
 
 ### A shared circuit on each ordinary LWE block
 
