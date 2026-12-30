@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Response comparisons on a single block](#response-comparisons-on-a-single-block)
+uses binary LWE to limit the response comparisons
+to high internal mask positions on one block.
+
 [Weighted covers with rare failures](#weighted-covers-with-rare-failures)
 uses binary LWE when the selected blocks have a
 weighted cover with negligible average deficit.
@@ -22306,6 +22310,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Response comparisons on a single block
+
+[PlaneBlock.family](../FormalProof4FHE/LWE/GSWOneCircularPlaneBlockSecurity.lean)
+assumes binary LWE as in IntervalFifteen. In a
+polynomial observer choose a stable block with at
+least FreeSet.aux entries. At each active ordered
+pair in that block, fix all mask digits except one
+plane at or above the gadget level in a high column.
+Require the response pattern count of PlaneThreshold
+only for those planes, with the same asymptotic
+budgets. For a fixed block it suffices to check
+all ordered pairs of different entries in it.
+
+Theorem explicit takes n = 2(k+1)⁵ and t = FreeSet.aux k.
+A set of m exceptional unordered pairs is allowed
+when 8t(2m+n) ≤ n². For each other pair in both
+directions use the bounds of PlaneThreshold.explicit
+on the indicated high planes. Theorem sparse chooses
+a block avoiding every exception. The same-key
+public columns are included in the observer's input.
+A polynomial size bound alone does not supply the
+needed local counts.
 
 ### Weighted covers with rare failures
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Response comparisons on a single block](GSWOneCircular.md#response-comparisons-on-a-single-block)
+only checks high internal products on one
+block of FreeSet.aux secret coordinates.
+
 [Weighted covers with rare failures](GSWOneCircular.md#weighted-covers-with-rare-failures)
 allows a negligible average cover deficit and
 charges binary LWE in proportion to total weight.
