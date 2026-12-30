@@ -7889,6 +7889,7 @@ import FormalProof4FHE.HasteBoots.HayateSwitchJoint
 import FormalProof4FHE.HasteBoots.HayateSwitchFollows
 import FormalProof4FHE.HasteBoots.HayateSwitchCursor
 import FormalProof4FHE.HasteBoots.HayateSwitchScalars
+import FormalProof4FHE.HasteBoots.HayateSwitchStream
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
