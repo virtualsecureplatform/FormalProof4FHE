@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sharing a fixed addition across a whole word](#sharing-a-fixed-addition-across-a-whole-word)
+bounds the cost of a fixed offset by two gates
+per bit for the entire word.
+
 [A short LWE premise at the 128-bit work target](#a-short-lwe-premise-at-the-128-bit-work-target)
 checks the 2,000-bit variant, including the
 normalized advantage and a separate threshold statement.
@@ -22470,6 +22474,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sharing a fixed addition across a whole word
+
+[ShiftWords.table](../FormalProof4FHE/LWE/GSWOneCircularShiftWordsCircuit.lean)
+uses a constant adder with shared carries. With one operand fixed,
+the next carry and the sum bit each take one two-input gate. In a
+column with at most one shifted mask entry, all bits therefore cost
+at most `4*w` gates, including the response.
 
 ### A short LWE premise at the 128-bit work target
 

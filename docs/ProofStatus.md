@@ -27,6 +27,9 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sharing a fixed addition across a whole word](GSWOneCircular.md#sharing-a-fixed-addition-across-a-whole-word)
+counts additions once for every shifted word.
+
 [A short LWE premise at the 128-bit work target](GSWOneCircular.md#a-short-lwe-premise-at-the-128-bit-work-target)
 applies the short LWE bound to the existing
 fresh GSW parameter set.
