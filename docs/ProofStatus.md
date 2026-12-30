@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A shorter uniform query by centered rounding](GSWOneCircular.md#a-shorter-uniform-query-by-centered-rounding)
+reduces the uniform query modulus to order
+√(d log d) in the sufficient circuit condition.
+
 [Response comparisons on a single block](GSWOneCircular.md#response-comparisons-on-a-single-block)
 only checks high internal products on one
 block of FreeSet.aux secret coordinates.

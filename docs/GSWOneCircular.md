@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A shorter uniform query by centered rounding](#a-shorter-uniform-query-by-centered-rounding)
+bounds the square of the query modulus by a constant
+times d log d and verifies the rounding error budget.
+
 [Response comparisons on a single block](#response-comparisons-on-a-single-block)
 uses binary LWE to limit the response comparisons
 to high internal mask positions on one block.
@@ -22310,6 +22314,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A shorter uniform query by centered rounding
+
+[RoundingTail.family](../FormalProof4FHE/LWE/GSWOneCircularRoundingTailSecurity.lean)
+uses the same binary LWE and ordinary helpers as
+CoarseRefresh. Write d = FreeSet.aux k, L = ⌊log₂ d⌋+1
+and take the single public query modulus
+
+    v = 2^(9 + ⌊(log₂(dL))/2⌋).
+
+Eventually 256²dL ≤ v² ≤ 512²dL. The input is one
+independent uniform public row at v and the ordinary
+helpers at the original modulus p. As in CoarseRefresh
+the circuit is asked for an encryption under s of the
+high bit of the query phase, with error tolerance
+WideCenter.radius k and counted failure at most 1/d³.
+The same two interior intervals apply. Proving that
+such a polynomial circuit exists remains open.
+
+[The concentration bound](../FormalProof4FHE/LWE/GSWOneCircularRoundingTailProbability.lean)
+holds for every fixed binary secret. Reflecting a
+uniform mask digit about its midpoint negates the
+centered remainder. Exponential moments then give
+an inverse cubic tail at the chosen modulus.
+[The transfer](../FormalProof4FHE/LWE/GSWOneCircularRoundingTailComparison.lean)
+adds half a rounding unit before truncating each
+mask entry. It counts the rounding tail plus twice
+the short query risk. Theorem capacity absorbs both
+terms over the full sequence of calls.
 
 ### Response comparisons on a single block
 

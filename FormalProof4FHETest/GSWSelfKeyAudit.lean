@@ -3625,6 +3625,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRandomPhaseGate
 import FormalProof4FHE.LWE.GSWOneCircularRandomCircuitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCoarseQueryComparison
 import FormalProof4FHE.LWE.GSWOneCircularCoarseRefreshSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRoundingTailComparison
+import FormalProof4FHE.LWE.GSWOneCircularRoundingTailProbability
+import FormalProof4FHE.LWE.GSWOneCircularRoundingTailSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
 import FormalProof4FHE.LWE.GSWOneCircularPlaneSampleSecurity
@@ -27384,6 +27387,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.capacity
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.bias
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.residue
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.good
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.density
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.misses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.penalty_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.keeps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.reflect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.opposite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.moment_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.joins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.modulus_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.stay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.sample
