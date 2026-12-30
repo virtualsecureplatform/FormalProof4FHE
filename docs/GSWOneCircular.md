@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A finite bound for polynomial tests with fresh noise](#a-finite-bound-for-polynomial-tests-with-fresh-noise)
+compares any two secret-dependent translations
+and also gives comparison with uniform.
+
 [Polynomials on full rows of the LWE batch](#polynomials-on-full-rows-of-the-lwe-batch)
 extends the character comparison to all columns
 at fixed secret and additive error.
@@ -22062,6 +22066,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A finite bound for polynomial tests with fresh noise
+
+[PolynomialBatch.between](../FormalProof4FHE/LWE/GSWOneCircularPolynomialBatchComparison.lean)
+uses the original uniform binary secret, uniform
+mask and independent interval error in each column.
+The two raw batches may have arbitrary additive
+translations depending on the secret. The test may
+also depend on the secret and must be a polynomial
+of degree d in bits of one mask row and all the
+responses. Different input bits may use different
+rows. For q = 2^w, 2m+1 ≤ L, Fits d m and
+t(2m+1)b ≤ n, the mean absolute conditional
+acceptance gap is at most
+
+    Reduction.loss a r l (2^L)
+    + a q (1 − 1/(4(8m+5)))^t
+    + t(2m+1) 2^(−b).
+
+Translate the uniform mask to move all changes
+into the response vector. Decompose that vector
+into a multiple of 2^L and bounded residues.
+Use interval noise for the residues and the
+character comparison for the multiple. Pool
+the secret coordinates in groups of b to
+obtain distinct active rows. The last term
+bounds the chance that any group is all zero.
+Theorem uniform gives the same estimate against
+a completely uniform transcript, by averaging
+over all response translations.
+
+The degree restriction is essential to the
+scope of these theorems. No general polynomial
+circuit conclusion follows here.
 
 ### Polynomials on full rows of the LWE batch
 

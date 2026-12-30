@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A finite bound for polynomial tests with fresh noise](GSWOneCircular.md#a-finite-bound-for-polynomial-tests-with-fresh-noise)
+combines the column argument, interval noise
+and the probability of missing an active row.
+
 [Polynomials on full rows of the LWE batch](GSWOneCircular.md#polynomials-on-full-rows-of-the-lwe-batch)
 permits binary polynomial tests of arbitrary
 single-row functions that see the whole response.

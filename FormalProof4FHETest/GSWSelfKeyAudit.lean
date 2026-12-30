@@ -3558,6 +3558,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMajorityCharacterCorrelation
 import FormalProof4FHE.LWE.GSWOneCircularCharacterShiftComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskCharacterColumns
 import FormalProof4FHE.LWE.GSWOneCircularMaskCharacterResponses
+import FormalProof4FHE.LWE.GSWOneCircularPolynomialBatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26523,6 +26524,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCharacter.insert
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCharacter.change_one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCharacter.change_all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.prob
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.accept_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.run_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.cost_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.charge_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.batch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.between
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PolynomialBatch.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
