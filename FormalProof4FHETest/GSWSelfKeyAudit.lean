@@ -3610,6 +3610,7 @@ import FormalProof4FHE.LWE.GSWOneCircularNandDecryptEvaluation
 import FormalProof4FHE.LWE.GSWOneCircularNandHalveProduct
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryNandSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShallowDecision
+import FormalProof4FHE.LWE.GSWOneCircularCarrySaveReduction
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27195,6 +27196,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Shallow.segment_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Shallow.segment_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Shallow.bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.double
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.allBits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.save
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.four
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarrySave.bit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

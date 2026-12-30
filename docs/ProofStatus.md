@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Adding many binary words in parallel](GSWOneCircular.md#adding-many-binary-words-in-parallel)
+uses carry-save addition to keep the circuit for
+one bit of a large sum at logarithmic depth.
+
 [Two-word sum at logarithmic depth](GSWOneCircular.md#two-word-sum-at-logarithmic-depth)
 uses parallel carries with both possible inputs
 to bound the depth of the final addition.

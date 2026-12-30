@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adding many binary words in parallel](#adding-many-binary-words-in-parallel)
+gives a gate and depth bound for one bit of a
+modular sum of up to 2^h words.
+
 [Two-word sum at logarithmic depth](#two-word-sum-at-logarithmic-depth)
 certifies both size and depth of a shared
 circuit for one specified bit of a sum.
@@ -22222,6 +22226,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adding many binary words in parallel
+
+[CarrySave.bit](../FormalProof4FHE/LWE/GSWOneCircularCarrySaveReduction.lean)
+computes one bit of a modular sum of at most 2^h
+words of width w ≤ 2^h. Its size is bounded by
+12 w (2^h − 1) + 3·4^h + 2 and its depth by 9h + 3.
+
+Theorem compress proves the identity for the parity
+and shifted majority words including wrap at 2^w.
+Theorem four applies two such operations to replace
+four words by two in depth six. Theorem sum balances
+the inputs, including an empty or singleton set at
+the leaves. Only the last two words require the
+carry tree from Shallow.bit.
 
 ### Two-word sum at logarithmic depth
 
