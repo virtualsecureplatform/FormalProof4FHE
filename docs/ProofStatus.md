@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Routing the ordinary helpers to a fixed circuit](GSWOneCircular.md#routing-the-ordinary-helpers-to-a-fixed-circuit)
+implements the input and output permutations,
+including a zero output on rejected masks.
+
 [Computing the occurrence matching with Boolean gates](GSWOneCircular.md#computing-the-occurrence-matching-with-boolean-gates)
 bounds the circuits for matching equal symbols
 in coordinate order.

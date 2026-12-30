@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Routing the ordinary helpers to a fixed circuit](#routing-the-ordinary-helpers-to-a-fixed-circuit)
+uses the matching to reorder helpers and restore
+a circuit output with polynomial overhead.
+
 [Computing the occurrence matching with Boolean gates](#computing-the-occurrence-matching-with-boolean-gates)
 computes the matching and the histogram check
 with a common polynomial bound.
@@ -22346,6 +22350,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Routing the ordinary helpers to a fixed circuit
+
+[QueryRoute.build](../FormalProof4FHE/LWE/GSWOneCircularQueryRouteCircuit.lean)
+constructs a circuit for a fixed reference mask B.
+The input circuit reorders the mask coordinates of
+every ordinary helper and clears the query column.
+The original circuit runs once on that table. The
+output circuit restores the old coordinate order
+of its mask and retains its response. Theorem
+retained verifies both steps for every matching
+permutation. Theorem blank gives the zero row
+whenever the histogram check fails. The polynomial
+bound includes all input and output selection
+circuits.
 
 ### Computing the occurrence matching with Boolean gates
 

@@ -3637,6 +3637,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryTransferSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQuerySingleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQueryOrbitBalanced
 import FormalProof4FHE.LWE.GSWOneCircularQueryMatchGates
+import FormalProof4FHE.LWE.GSWOneCircularQueryRouteCircuit
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27555,6 +27556,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.polynomial
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.accept
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.success
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.feed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.back
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.retained
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.blank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.pre
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.post
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.build
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
