@@ -7849,6 +7849,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchRoots
 import FormalProof4FHE.HasteBoots.HayateSwitchGoldWire
 import FormalProof4FHE.HasteBoots.HayateGoldWide
 import FormalProof4FHE.HasteBoots.HayateGoldConvolution
+import FormalProof4FHE.HasteBoots.HayateGoldScalar
+import FormalProof4FHE.HasteBoots.HayateGoldMac
 import FormalProof4FHE.HasteBoots.HayateSwitchDialogue
 import FormalProof4FHE.HasteBoots.HayateSwitchAddresses
 import FormalProof4FHE.HasteBoots.HayateSwitchRouting
