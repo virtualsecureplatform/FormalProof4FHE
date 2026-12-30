@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Linear work in the full bootstrapping key](#linear-work-in-the-full-bootstrapping-key)
+identifies the full-access linear size target
+with degree nineteen for the existing fresh sampler.
+
 [Sharing subset sums across output columns](#sharing-subset-sums-across-output-columns)
 builds one shared circuit for the whole
 matrix and response.
@@ -22542,6 +22546,22 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Linear work in the full bootstrapping key
+
+[KeyLinear.through](../FormalProof4FHE/LWE/GSWOneCircularKeyLinearSecurity.lean)
+proves that `KeyLinear.Protected fresh` is equivalent to
+`Operational.Through fresh 19`. The definition quantifies over every
+constant c and every randomized circuit family with size eventually at
+most c times the number of bootstrapping control bits. All public rows
+stay in the input. The proof includes the exact number of input
+positions and the bounds
+
+    8 (k+1)^19 ≤ controls k ≤ keyBits k ≤ 33 (k+1)^19.
+
+Consequently the same class results if the budget counts the public
+rows as well. This identifies the security target. The lower-degree
+theorems alone do not establish it.
 
 ### Sharing subset sums across output columns
 

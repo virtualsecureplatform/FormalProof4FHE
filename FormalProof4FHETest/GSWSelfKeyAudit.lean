@@ -3691,6 +3691,7 @@ import FormalProof4FHE.LWE.GSWOneCircularEqualWorkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularEqual128Security
 import FormalProof4FHE.LWE.GSWOneCircularExteriorTailBound
 import FormalProof4FHE.LWE.GSWOneCircularSubsetBankCircuit
+import FormalProof4FHE.LWE.GSWOneCircularKeyLinearSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28040,6 +28041,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetBank.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetBank.amortize
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetBank.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.count_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.linear_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.of_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.truncate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.KeyLinear.through
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

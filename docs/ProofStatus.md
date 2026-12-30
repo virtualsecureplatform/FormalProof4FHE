@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Linear work in the full bootstrapping key](GSWOneCircular.md#linear-work-in-the-full-bootstrapping-key)
+proves the exact circuit target for arbitrary
+constant multiples of the stored control length.
+
 [Sharing subset sums across output columns](GSWOneCircular.md#sharing-subset-sums-across-output-columns)
 bounds the common cost of preparing many
 random sums of the ordinary LWE samples.
