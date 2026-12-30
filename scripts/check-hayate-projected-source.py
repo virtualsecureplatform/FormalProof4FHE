@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1871,7 +1871,18 @@ def check_lean(folder):
         "Prime.Tail.reassemble", "Prime.Tail.cast_out", "Prime.Tail.publish",
         "Prime.Tail.step", "Prime.Tail.visit", "Prime.Tail.exhausted",
         "Prime.Tail.complete", "Prime.Tail.index", "Prime.Tail.zipped_eq",
-        "Prime.Tail.prepare", "Prime.Tail.run")]
+        "Prime.Tail.prepare", "Prime.Tail.run", "Prime.Loop.size",
+        "Prime.Loop.chunk_zip", "Prime.Loop.take_group", "Prime.Loop.split_at",
+        "Prime.Loop.exhausted", "Prime.Loop.lane_count", "Prime.Loop.lane_zip",
+        "Prime.Loop.enter", "Prime.Loop.choose", "Prime.Loop.leave",
+        "Prime.Loop.bounds", "Prime.Loop.fetch", "Prime.Loop.store",
+        "Prime.Loop.read_eq", "Prime.Loop.read_low", "Prime.Loop.read_high",
+        "Prime.Loop.write_low", "Prime.Loop.write_high", "Prime.Loop.product",
+        "Prime.Loop.pair_eq", "Prime.Loop.old_left", "Prime.Loop.old_right",
+        "Prime.Loop.load", "Prime.Loop.multiply", "Prime.Loop.plus",
+        "Prime.Loop.minus", "Prime.Loop.publish", "Prime.Loop.step",
+        "Prime.Loop.walk", "Prime.Loop.group", "Prime.Loop.visit",
+        "Prime.Loop.whole")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
