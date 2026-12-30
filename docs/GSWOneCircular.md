@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fresh GSW encryption of almost all secret coordinates](#fresh-gsw-encryption-of-almost-all-secret-coordinates)
+covers arbitrary sets of retained coordinates and
+adaptive bit and pairwise XOR questions.
+
 [Stored GSW with a smaller block of hidden coordinates](#stored-gsw-with-a-smaller-block-of-hidden-coordinates)
 reduces the required block size by any fixed factor
 under the same binary-secret assumption.
@@ -21986,6 +21990,52 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fresh GSW encryption of almost all secret coordinates
+
+[GroupPad.coordinates](../FormalProof4FHE/LWE/GSWOneCircularGroupPadSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Let N = dimension k and d = FreeSet.aux k. Fix a
+natural p and any T of secret coordinates with
+
+    d ≤ (p+1)(N − |T|).
+
+Use the existing layout, sampling all public and
+control columns together under a uniform binary key
+with IntervalCover.noise. Encrypt the key bits in T
+and arbitrary fixed bits elsewhere. Every polynomial
+randomized stored reader has negligible advantage
+over the fresh zero experiment. Theorems self, zero
+and unchanged identify the identity and constant
+zero programs with the repository's score and
+advantage definitions.
+
+[GroupPad.messages and remainder](../FormalProof4FHE/LWE/GSWOneCircularGroupPadSecurity.lean)
+allow the whole vector of control messages to depend
+on t adaptive questions with d ≤ (p+1)(N−t). A
+question asks for a bit or the XOR of two bits.
+Each leaf can still select among polynomially many
+outputs by an arbitrary function of the key. For
+any such program, security for a reader on the
+original game is equivalent to negligible change
+between encrypting this program and the entire
+secret. Hiding that last change remains open.
+
+[GroupPad.decision](../FormalProof4FHE/LWE/GSWOneCircularGroupPadQueries.lean)
+compiles the questions into a partition. Each
+answer eliminates at most one free bit, with every
+original coordinate becoming a constant, a copy or
+a complement of a free bit. [GroupPad.adaptive](../FormalProof4FHE/LWE/GSWOneCircularGroupPadPrice.lean)
+translates the masks and responses along each
+branch. The bound averages over branches, with
+no factor for the number of leaves.
+
+[GroupPad.plaintext](../FormalProof4FHE/LWE/GSWOneCircularGroupPadDisclosure.lean)
+also permits these adaptive questions on the pad in
+the StoredPad game, even with the plaintext visible.
+Theorem family gives reusable correctness for the
+original sampler and a sufficient condition on the
+reader after the public complements.
 
 ### Stored GSW with a smaller block of hidden coordinates
 
