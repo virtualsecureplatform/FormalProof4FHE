@@ -7818,6 +7818,11 @@ import FormalProof4FHE.HasteBoots.HayateSwitchCollapse
 import FormalProof4FHE.HasteBoots.HayateSwitchHead
 import FormalProof4FHE.HasteBoots.HayateSwitchBatch
 import FormalProof4FHE.HasteBoots.HayateSwitchClaims
+import FormalProof4FHE.HasteBoots.HayateSwitchGame
+import FormalProof4FHE.HasteBoots.HayateSwitchPaths
+import FormalProof4FHE.HasteBoots.HayateSwitchPlan
+import FormalProof4FHE.HasteBoots.HayateSwitchTransfer
+import FormalProof4FHE.HasteBoots.HayateSwitchRoute
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
