@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchExecute
+public import FormalProof4FHE.HasteBoots.HayateSwitchAgain
 
 @[expose] public section
 /-! Reevaluate the root, prepared weight vector and targets from a recorded
@@ -41,35 +41,41 @@ variable {b : Registry} {H : Hash} {names : Names} {f : Feed} {style : Metadata}
 def AtInputs (b : Registry) (H : Hash) (keys : List Bytes) :=
   ∀ x ∈ keys, b.has x ∧ b.hash x = H x
 
-theorem weight_agrees {d : Digest} {mode : Mode} {w : List Sextic}
-    (h : AtInputs b H (trace H d mode w)) :
-    absorb b.hash d mode w = absorb H d mode w ∧
-    trace b.hash d mode w = trace H d mode w := by
+variable {G : Hash}
+
+theorem EqualOn.weight {state : Digest} {w : List Sextic} {mode : Mode}
+    (same : EqualOn H G (trace H state mode w)) :
+    absorb G state mode w = absorb H state mode w ∧
+    trace G state mode w = trace H state mode w := by
   cases mode with
   | direct => exact ⟨rfl,rfl⟩
   | chunked =>
-    have vec : vector b.hash w = vector H w := by
-      have eq : (blocks w).map b.hash = (blocks w).map H :=
-        List.map_congr_left fun x hx => (h x (by simp [trace,hx])).2
+    have vec : vector G w = vector H w := by
+      have eq : (blocks w).map G = (blocks w).map H :=
+        List.map_congr_left fun x hx => same x (by simp [trace,hx])
       rw [vector,vector,eq]
-    have digest := (h (vector H w) (by simp [trace])).2
+    have digest := same (vector H w) (by simp [trace])
     simp only [trace,absorb,prepare,Prepared.absorb,vec,digest,and_self]
+
+theorem EqualOn.header {st : Statement} (same : EqualOn H G (st.inputs H)) :
+    st.start G = st.start H ∧ st.inputs G = st.inputs H := by
+  have first : st.prior G = st.prior H := same st.first (by simp [Statement.inputs])
+  obtain ⟨mid,history⟩ := EqualOn.weight (G := G) (H := H) (state := st.prior H)
+    (mode := st.mode) (w := st.weights) (fun x hx => same x (by simp [Statement.inputs,hx]))
+  have state : st.state G = st.state H := by
+    rw [Statement.state,first,mid]
+    exact same _ (by simp [Statement.inputs,trace])
+  have last : st.last G = st.last H := by rw [Statement.last,state]; rfl
+  constructor
+  · rw [Statement.start,last]
+    exact same _ (by simp [Statement.inputs])
+  · rw [Statement.inputs,last,first,history]; rfl
 
 theorem statement_agrees {st : Statement} (h : AtInputs b H (st.inputs H)) :
     logged b st ∧ st.start b.hash = st.start H := by
-  have first : st.prior b.hash = st.prior H := (h st.first (by simp [Statement.inputs])).2
-  obtain ⟨mid,history⟩ := weight_agrees (b := b) (H := H) (d := st.prior H)
-    (mode := st.mode) (w := st.weights) (fun x hx => h x (by simp [Statement.inputs,hx]))
-  have state : st.state b.hash = st.state H := by
-    rw [Statement.state,first,mid]
-    exact (h _ (by simp [Statement.inputs,trace])).2
-  have last : st.last b.hash = st.last H := by rw [Statement.last,state]; rfl
-  constructor
-  · intro x hx
-    rw [Statement.inputs,last,first,history] at hx
-    exact (h x hx).1
-  · rw [Statement.start,last]
-    exact (h _ (by simp [Statement.inputs])).2
+  have same : EqualOn H b.hash (st.inputs H) := fun x hx => (h x hx).2
+  obtain ⟨eq,keys⟩ := same.header
+  exact ⟨fun x hx => (h x (keys ▸ hx)).1,eq⟩
 
 theorem statement_segment {st : Statement} (h : logged b st) :
     Segment b st.setup (st.frames b.hash) (st.start b.hash) := by

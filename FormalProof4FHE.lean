@@ -7904,6 +7904,9 @@ import FormalProof4FHE.HasteBoots.HayateSwitchAccepted
 import FormalProof4FHE.HasteBoots.HayateSwitchSupport
 import FormalProof4FHE.HasteBoots.HayateSwitchExtraction
 import FormalProof4FHE.HasteBoots.HayateSwitchApplications
+import FormalProof4FHE.HasteBoots.HayateSwitchAgain
+import FormalProof4FHE.HasteBoots.HayateSwitchStable
+import FormalProof4FHE.HasteBoots.HayateSwitchRerun
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
