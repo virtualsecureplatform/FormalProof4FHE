@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single square of a linear encoding](#a-single-square-of-a-linear-encoding)
+writes the packed product as the high word
+of a single square with a public coefficient.
+
 [Adding an independent uniform lower word](#adding-an-independent-uniform-lower-word)
 lifts the comparison to double width while
 retaining both words in the reader’s input.
@@ -21946,6 +21950,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single square of a linear encoding
+
+[OneSquare.upper](../FormalProof4FHE/LWE/GSWOneCircularOneSquareCoefficient.lean)
+sets p = 2^w, H = 2^(w−⌊w/3⌋), Q = p^(d²),
+U = ∑ᵢ p^(id)sᵢ and V = ∑ᵢ p^i sᵢ. Work modulo Q²
+with the single correction
+
+    ((p−H)/2) (V + Q U)².
+
+When d ≥ 3 the low term ((p−H)/2) V² is below Q.
+The high word is exactly (p−H) U V modulo Q.
+
+[OneSquare.private_iff](../FormalProof4FHE/LWE/GSWOneCircularOneSquareSecurity.lean)
+equates security against all polynomial readers
+in this double-width comparison with security in
+ProductBaseline. Both branches have a uniform
+mask and error u + Q E as in HighWord. Only the
+square is changed to zero. The equivalence uses
+no computational assumption.
+
+Under OuterLWE.Secure FreeSet.index FreeSet.aux,
+zero_private proves ordinary privacy of the
+zero branch. Theorem full_iff characterizes Full
+by the square comparison for the projected
+compiled readers. The square comparison remains
+a separate proof obligation.
 
 ### Adding an independent uniform lower word
 

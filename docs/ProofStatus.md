@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A single square of a linear encoding](GSWOneCircular.md#a-single-square-of-a-linear-encoding)
+turns the packed comparison into a square shift
+on one scalar sample with a uniform lower pad.
+
 [Adding an independent uniform lower word](GSWOneCircular.md#adding-an-independent-uniform-lower-word)
 removes an arbitrary lower correction with a
 fresh uniform pad and a bounded upper carry.

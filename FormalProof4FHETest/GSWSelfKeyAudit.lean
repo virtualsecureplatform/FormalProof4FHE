@@ -3492,6 +3492,8 @@ import FormalProof4FHE.LWE.GSWOneCircularProductBaselinePlain
 import FormalProof4FHE.LWE.GSWOneCircularProductBaselineSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHighWordCarry
 import FormalProof4FHE.LWE.GSWOneCircularHighWordSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOneSquareCoefficient
+import FormalProof4FHE.LWE.GSWOneCircularOneSquareSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25855,6 +25857,32 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.give
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.extra_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HighWord.project_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.dense
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.below
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.modulus_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.put
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.get
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.bridge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.zero_private
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.reader_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.project_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
