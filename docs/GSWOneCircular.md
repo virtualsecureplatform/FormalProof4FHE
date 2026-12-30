@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fresh masks in the public challenge with its original errors](#fresh-masks-in-the-public-challenge-with-its-original-errors)
+replaces the subset-sum masks by independent uniform
+masks while retaining all public error sums.
+
 [Moving a table and its subset sums together](#moving-a-table-and-its-subset-sums-together)
 bounds the joint statistical change of an interval table
 and multiple subset sums computed from that same table.
@@ -22426,6 +22430,19 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fresh masks in the public challenge with its original errors
+
+[PublicSubset.simulate](../FormalProof4FHE/LWE/GSWOneCircularPublicSubsetBound.lean)
+starts with the bounded-retry interval sampler. It keeps the whole
+mask table available to the observer while replacing the masks for
+the selected sums by independent uniform vectors. The error sums
+are retained using the original selectors. Both error tables may be
+translated by bounded offsets fixed by the two mask tables.
+
+The cost is the sum of the retry error, one conditional leftover-hash
+bound per output and the joint shift estimate. This is a statistical
+comparison. It does not require an LWE assumption with hints.
 
 ### Moving a table and its subset sums together
 

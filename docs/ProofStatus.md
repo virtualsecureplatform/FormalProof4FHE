@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Fresh masks in the public challenge with its original errors](GSWOneCircular.md#fresh-masks-in-the-public-challenge-with-its-original-errors)
+combines conditional mask extraction, the joint error
+estimate and the actual retry sampler in one experiment.
+
 [Moving a table and its subset sums together](GSWOneCircular.md#moving-a-table-and-its-subset-sums-together)
 turns the interval collision estimate into a joint
 probability bound that retains the source table.
