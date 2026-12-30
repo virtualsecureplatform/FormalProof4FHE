@@ -132,7 +132,8 @@ def operands(xs):
 
 BORROW = {"Shared": "shared", "Mut": "exclusive", "TwoPhaseMut": "twoPhase",
           "UniqueImmutable": "uniqueImmutable"}
-BINARY = {"Offset": "offset", "BitOr": "bitOr", "BitAnd": "bitAnd", "Eq": "eq", "Ne": "ne",
+BINARY = {"Offset": "offset", "BitOr": "bitOr", "BitAnd": "bitAnd", "BitXor": "bitXor",
+          "Eq": "eq", "Ne": "ne",
           "Lt": "lt", "Le": "le", "Gt": "gt", "Ge": "ge"}
 
 

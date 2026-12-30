@@ -54,6 +54,7 @@ inductive BinOp
   | bitOr | bitAnd | eq | ne | lt | le | gt | ge
   | wrapShr
   | offset
+  | bitXor
 
 /-- Unary operations in the extracted fragments. Charon represents
     both casts and Boolean negation with UnaryOp. -/

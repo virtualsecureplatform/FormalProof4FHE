@@ -50,7 +50,7 @@ def op : BinOp → Option Op
   | .le => some .le
   | .gt => some .gt
   | .ge => some .ge
-  | .wrapShr | .offset => none
+  | .wrapShr | .offset | .bitXor => none
 
 def result : BinOp → Nat
   | .eq | .ne | .lt | .le | .gt | .ge => releaseLayout.boolean

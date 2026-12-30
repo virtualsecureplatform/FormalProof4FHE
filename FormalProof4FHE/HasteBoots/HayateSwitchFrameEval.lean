@@ -101,6 +101,7 @@ def binary : BinOp → Cell X → Cell X → Cell X
   | .ge,.word x,.word y => .flag (decide (x ≥ y))
   | .bitAnd,.word x,.word y => .word (x &&& y)
   | .bitOr,.word x,.word y => .word (x ||| y)
+  | .bitXor,.word x,.word y => .word (x ^^^ y)
   | .div,.word x,.word y => if y = 0 then .empty else .word (x / y)
   | .rem,.word x,.word y => if y = 0 then .empty else .word (x % y)
   | .wrapShr,.word x,.word y => .word (x >>> (y % 64))
@@ -167,6 +168,8 @@ def expression (globals bank : Bank X) : Value → Cell X
   | .cast (.rawPtr _ _) x =>
     match operand globals bank x with
     | .vector n get => .vector n get
+    | .ptr k => .ptr k
+    | .subptr k path => .subptr k path
     | _ => .empty
   | .cast .boolToU64 x =>
     match operand globals bank x with

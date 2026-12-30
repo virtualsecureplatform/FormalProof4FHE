@@ -748,6 +748,7 @@ class Reader(unittest.TestCase):
                          ".cast (.boolNot) (.move (.slot 3 24))")
         self.assertEqual(ir.cast({"Cast": {"RawPtr": [src, dst]}}), ".rawPtr 65 66")
         self.assertEqual(ir.binary("Offset"), ".offset")
+        self.assertEqual(ir.binary("BitXor"), ".bitXor")
         self.assertRaises(ValueError, ir.cast, "Neg")
         self.assertRaises(ValueError, ir.binary, {"Offset": "Wrap"})
 
