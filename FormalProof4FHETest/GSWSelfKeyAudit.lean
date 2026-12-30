@@ -3481,6 +3481,10 @@ import FormalProof4FHE.LWE.GSWOneCircularAggregateRepairChoice
 import FormalProof4FHE.LWE.GSWOneCircularAggregateRepairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRelativeSeedDeviation
 import FormalProof4FHE.LWE.GSWOneCircularRelativeSeedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRadixDriftCarry
+import FormalProof4FHE.LWE.GSWOneCircularRadixDriftComparison
+import FormalProof4FHE.LWE.GSWOneCircularRadixDriftEquation
+import FormalProof4FHE.LWE.GSWOneCircularRadixDriftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25754,6 +25758,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeSeed.seed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeSeed.transformed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeSeed.ordinary_map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.assemble_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.digit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.onto
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.inverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.shift_succ
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.collect_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.collect_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.shift_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.nearby
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.ideal_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.read_vector
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.coordinate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.carry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.vector_read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.packing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.unpacking
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.simulate_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

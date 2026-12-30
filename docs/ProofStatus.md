@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Replacing a batch by one noisy radix equation](GSWOneCircular.md#replacing-a-batch-by-one-noisy-radix-equation)
+bounds the cost of replacing digitwise inner
+products with one packed inner product.
+
 [Measuring comparison errors relative to validity](GSWOneCircular.md#measuring-comparison-errors-relative-to-validity)
 removes the inverse success probability from
 the compiler term in the stored gap bound.

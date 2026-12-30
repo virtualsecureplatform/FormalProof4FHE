@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Replacing a batch by one noisy radix equation](#replacing-a-batch-by-one-noisy-radix-equation)
+packs all columns into one equation with a
+quantified error for every correction vector.
+
 [Measuring comparison errors relative to validity](#measuring-comparison-errors-relative-to-validity)
 charges compiler precision only on the
 valid part of a short-table distribution.
@@ -21930,6 +21934,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Replacing a batch by one noisy radix equation
+
+[RadixDrift.compare](../FormalProof4FHE/LWE/GSWOneCircularRadixDriftComparison.lean)
+uses radix p and L digits with Q = p^L. Write
+pack(x) = ∑ p^j val(x_j) in ZMod Q. Let s be a
+uniform binary secret of length d and z(s) any
+vector of L corrections. Consider one uniform
+mask a over ZMod Q and the response
+
+    sᵀa + pack(z(s)) + E,
+    E = ∑_j p^j (R + η_j).
+
+The η_j are independent UniformInterval samples
+at modulus Q with radius R and t retries. Compare
+with packing all masks and responses of an ordinary
+L-column batch at modulus p with corrections z(s)
+and independent errors of absolute value ≤ B,
+then adding the same error law E. For any test
+the absolute score difference is at most
+
+    L ((d+B+1)/(2R+1) + 2·2^(−t)).
+
+[RadixDrift.carry](../FormalProof4FHE/LWE/GSWOneCircularRadixDriftEquation.lean)
+exhibits a correction to the whole error tape
+bounded by d+B+1 at each digit. The
+[centered difference](../FormalProof4FHE/LWE/GSWOneCircularRadixDriftCarry.lean)
+needs at most one signed carry to the following
+place. The final carry vanishes at Q. The bound
+holds before averaging over masks and errors.
+
+[RadixDrift.simulate_size](../FormalProof4FHE/LWE/GSWOneCircularRadixDriftSecurity.lean)
+charges a polynomial number of gates for the
+addition when p = 2^w. The digit conversions
+only select wires. Theorem uniform gives exact
+uniform scores on the reference branch. The
+comparison places the same z(s) in both laws.
+It does not remove a secret-dependent correction.
 
 ### Measuring comparison errors relative to validity
 
