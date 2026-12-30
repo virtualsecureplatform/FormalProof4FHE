@@ -3447,6 +3447,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGroupedLWEPad
 import FormalProof4FHE.LWE.GSWOneCircularGroupedLWESecurity
 import FormalProof4FHE.LWE.GSWOneCircularVertexGroupsRank
 import FormalProof4FHE.LWE.GSWOneCircularVertexGroupsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAnchorHintCoordinates
+import FormalProof4FHE.LWE.GSWOneCircularAnchorHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25469,6 +25471,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.records
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.near
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.codes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.given_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.perfect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchorHint.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

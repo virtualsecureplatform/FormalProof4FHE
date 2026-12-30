@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Perfect privacy of the absolute reference bit](#perfect-privacy-of-the-absolute-reference-bit)
+separates one independent fair bit from the
+relative part of the vertex hint.
+
 [Relative vertex hints in the shorter game](#relative-vertex-hints-in-the-shorter-game)
 keeps all within-group XORs together with
 an arbitrary polynomial-valued label.
@@ -21862,6 +21866,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Perfect privacy of the absolute reference bit
+
+[AnchorHint.given_secret](../FormalProof4FHE/LWE/GSWOneCircularAnchorHintCoordinates.lean)
+fixes an arbitrary secret s and reference vertex i.
+Draw x uniformly and write h = s XOR x. Reveal
+every hⱼ XOR hᵢ and any table drawn from a law
+depending on x through its pairwise XORs. Every
+predictor of hᵢ succeeds with probability exactly
+one half. This holds at every s, without any
+circuit bound or LWE assumption. Theorem perfect
+gives the same conclusion with the actual equations
+in VertexPad.
+
+[AnchorHint.reads and private_iff](../FormalProof4FHE/LWE/GSWOneCircularAnchorHintSecurity.lean)
+show that the compiled readers use only the relative
+bits. Under OuterLWE.Secure FreeSet.index FreeSet.aux,
+security for all polynomial readers of the relative
+bits is equivalent to VertexPad.Private. The relative
+record has 2^(d−1) possible values for d positive.
+Perfect privacy of the one absolute bit leaves the
+dependence of the table on this record unresolved.
 
 ### Relative vertex hints in the shorter game
 
