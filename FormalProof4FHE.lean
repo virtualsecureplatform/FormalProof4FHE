@@ -7933,6 +7933,14 @@ import FormalProof4FHE.HasteBoots.HayateWideCarry
 import FormalProof4FHE.HasteBoots.HayateWideAppend
 import FormalProof4FHE.HasteBoots.HayateWideReads
 import FormalProof4FHE.HasteBoots.HayateWideAfter
+import FormalProof4FHE.HasteBoots.HayateSwitchAccess
+import FormalProof4FHE.HasteBoots.HayateSwitchReadTree
+import FormalProof4FHE.HasteBoots.HayateSwitchReadAuth
+import FormalProof4FHE.HasteBoots.HayateSwitchReadHeader
+import FormalProof4FHE.HasteBoots.HayateSwitchReadSteps
+import FormalProof4FHE.HasteBoots.HayateSwitchReadBody
+import FormalProof4FHE.HasteBoots.HayateSwitchReadPacket
+import FormalProof4FHE.HasteBoots.HayateSwitchReadReceipt
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
