@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Same gate cap after averaging all secret bits](GSWOneCircular.md#same-gate-cap-after-averaging-all-secret-bits)
+carries the same gate cap through all secret and
+simulator averages.
+
 [Paying for the simulator by restricting the circuit](GSWOneCircular.md#paying-for-the-simulator-by-restricting-the-circuit)
 proves the same gate cap after inserting columns.
 

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Same gate cap after averaging all secret bits](#same-gate-cap-after-averaging-all-secret-bits)
+proves the block reduction with fewer columns
+and covers the exceptional exterior secrets.
+
 [Paying for the simulator by restricting the circuit](#paying-for-the-simulator-by-restricting-the-circuit)
 eliminates the added gate count using the same
 fixed inputs that determine the active columns.
@@ -22522,6 +22526,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Same gate cap after averaging all secret bits
+
+[LiveBlock.installed and translate](../FormalProof4FHE/LWE/GSWOneCircularLiveBlockSecurity.lean)
+use at most t ordinary LWE samples when `b+4 < a*(t+1)`. For
+exteriors with at least a ones the restriction proof applies. With
+`a*j` available exterior positions the remaining probability costs
+at most `a/2^j`. The support is chosen before any dependent sampling.
 
 ### Paying for the simulator by restricting the circuit
 
