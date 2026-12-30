@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1823,7 +1823,27 @@ def check_lean(folder):
         "Reader.Proof.trailing", "Reader.Proof.returned", "Reader.Proof.all",
         "Reader.finished", "Reader.decode_eq", "Reader.decode_iff",
         "Reader.decode_encode", "Reader.decode_trailing", "Reader.submission_eq",
-        "Linked.engine_flat", "Linked.installedRuns_iff")]
+        "Linked.engine_flat", "Linked.installedRuns_iff", "Prime.xor_top",
+        "Prime.valid_bits", "Prime.biased", "Prime.plus_eq",
+        "Prime.minus_eq", "Prime.xor_eq", "Prime.masked_eq",
+        "Prime.andnot_eq", "Prime.signedGT_eq", "Prime.broadcast_eq",
+        "Prime.left_eq", "Prime.right_eq", "Prime.blend_eq",
+        "Prime.greater_bits", "Prime.greater_eq", "Prime.Wide.swap_mod",
+        "Prime.Wide.small_bound", "Prime.Wide.expansion", "Prime.Wide.mask",
+        "Prime.Wide.lo_eq", "Prime.Wide.hi_eq", "Prime.Wide.exact_low",
+        "Prime.Wide.exact_high", "Prime.read_token", "Prime.Wide.split",
+        "Prime.Wide.upper", "Prime.Wide.lower", "Prime.Wide.compose",
+        "Prime.Wide.return_eq", "Prime.Wide.run_eq", "Prime.comparison_eq",
+        "Prime.services_eq", "Prime.source_eq", "Prime.sum_eq",
+        "Prime.diff_eq", "Prime.valid_neg", "Prime.neg_eq",
+        "Prime.sum_exact", "Prime.diff_exact", "Prime.plus_return",
+        "Prime.minus_return", "Prime.Reduce.middle", "Prime.Reduce.upper",
+        "Prime.Reduce.valid_top", "Prime.Reduce.corrected", "Prime.Reduce.middle_term",
+        "Prime.Reduce.valid_second", "Prime.Reduce.valid_sum", "Prime.Reduce.last",
+        "Prime.Reduce.enter", "Prime.Reduce.split_mid", "Prime.Reduce.split_high",
+        "Prime.Reduce.correction", "Prime.evaluate", "Prime.Reduce.combine",
+        "Prime.Reduce.comparison_step", "Prime.Reduce.exit", "Prime.Reduce.complete",
+        "Prime.times_return")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
