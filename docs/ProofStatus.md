@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A short additional label on the undisclosed suffix](GSWOneCircular.md#a-short-additional-label-on-the-undisclosed-suffix)
+allows selection of a polynomial list entry
+after the entire auxiliary secret is fixed.
+
 [A prefix missing a vanishing fraction of the hint](GSWOneCircular.md#a-prefix-missing-a-vanishing-fraction-of-the-hint)
 proves an unconditional reduction to ordinary
 binary LWE at the remaining dimension.

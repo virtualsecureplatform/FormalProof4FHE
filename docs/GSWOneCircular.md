@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A short additional label on the undisclosed suffix](#a-short-additional-label-on-the-undisclosed-suffix)
+allows a polynomial-range function of the full
+hint together with the disclosed prefix.
+
 [A prefix missing a vanishing fraction of the hint](#a-prefix-missing-a-vanishing-fraction-of-the-hint)
 proves prefix privacy from binary LWE on the
 vertices omitted from that prefix.
@@ -21966,6 +21970,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A short additional label on the undisclosed suffix
+
+[PrefixLists.labeled](../FormalProof4FHE/LWE/GSWOneCircularPrefixListsSecurity.lean)
+keeps r + U = d and assumes ordinary binary
+LWE at dimension U as in PrefixPrivacy. In
+addition to h modulo Q p^(rd), supply g(h)
+for any function with polynomially many outputs.
+The joint reader at every fixed hint must have
+a common polynomial bound. The label need not
+be efficient.
+
+Theorem secure allows a different list for
+every fixed prefix of the binary secret and
+every hint before relabeling. As the remaining
+secret varies, the induced reader after
+[relabeling](../FormalProof4FHE/LWE/GSWOneCircularPrefixListsReindex.lean)
+must agree with one of the readers on this list.
+The finite bound for a list of length m is
+
+    2 ProductBaseline.err + m δ,
+
+where δ is the ordinary conditional score bound
+at the indicated polynomial cost.
+[PrefixLists.list](../FormalProof4FHE/LWE/GSWOneCircularPrefixListsDeviation.lean)
+applies both packing estimates pointwise before
+bounding the selected ordinary score by the sum
+of absolute deviations over the list. Thus only
+the ordinary term pays for the list. The theorem
+does not establish a polynomial list for arbitrary
+readers of the entire hint.
 
 ### A prefix missing a vanishing fraction of the hint
 
