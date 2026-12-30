@@ -1522,7 +1522,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps")]
+        "ShakeReturn", "WordsOps", "ReaderPair")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1766,7 +1766,23 @@ def check_lean(folder):
         "Compare.call", "Compare.increment", "Compare.match_step",
         "Compare.mismatch", "Compare.loop", "Compare.slice_eq",
         "Compare.spec_eq", "Compare.arrayEq_eq", "Compare.extensionEq_eq",
-        "Compare.extensionNe_eq", "Compare.different_eq", "Linked.compare_eq")]
+        "Compare.extensionNe_eq", "Compare.different_eq", "Linked.compare_eq",
+        "Reader.read_limb", "Reader.read_scalar", "Reader.packed_eq",
+        "Reader.empty", "Reader.count_branch", "Reader.short",
+        "Reader.width2", "Reader.width4", "Reader.width8",
+        "Reader.reject", "Reader.refCount", "Reader.fits",
+        "Reader.count_eq", "Reader.digest_eq", "Reader.word_eq",
+        "Reader.mapM_map", "Reader.collect_eq", "Reader.read_vec",
+        "Reader.roundtrip", "Reader.count_length", "Reader.blank",
+        "Reader.write", "Reader.collect_buf", "Reader.fromSlice_eq",
+        "Reader.finish_eq", "Reader.total", "Reader.Field.count_call",
+        "Reader.Field.enter", "Reader.Field.miss", "Reader.Field.rejected",
+        "Reader.Field.wrong", "Reader.Field.start", "Reader.Field.advance",
+        "Reader.Field.call", "Reader.Field.bounds", "Reader.Field.save",
+        "Reader.Field.failed", "Reader.Field.leave", "Reader.Field.result",
+        "Reader.Field.loop", "Reader.Field.decoded", "Reader.field_eq",
+        "Reader.read_pair", "Reader.Pair.enter", "Reader.Pair.right",
+        "Reader.Pair.result", "Reader.Pair.missing", "Reader.pair_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
