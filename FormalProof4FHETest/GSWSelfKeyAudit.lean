@@ -3660,6 +3660,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFiniteWorkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReusable128Security
 import FormalProof4FHE.LWE.GSWOneCircularTicketShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularTicketShiftCollision
+import FormalProof4FHE.LWE.GSWOneCircularSubsetShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27811,6 +27812,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.left
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.shifted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.collision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.adjustment_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.adjust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetShift.together
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

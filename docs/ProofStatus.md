@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Moving a table and its subset sums together](GSWOneCircular.md#moving-a-table-and-its-subset-sums-together)
+turns the interval collision estimate into a joint
+probability bound that retains the source table.
+
 [Shifting subset sums of interval errors](GSWOneCircular.md#shifting-subset-sums-of-interval-errors)
 bounds the effect of moving a collision target for two
 different subsets of interval tickets.

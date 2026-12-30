@@ -3716,6 +3716,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFiniteWorkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReusable128Security
 import FormalProof4FHE.LWE.GSWOneCircularTicketShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularTicketShiftCollision
+import FormalProof4FHE.LWE.GSWOneCircularSubsetShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

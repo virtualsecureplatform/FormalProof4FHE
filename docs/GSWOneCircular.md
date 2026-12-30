@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Moving a table and its subset sums together](#moving-a-table-and-its-subset-sums-together)
+bounds the joint statistical change of an interval table
+and multiple subset sums computed from that same table.
+
 [Shifting subset sums of interval errors](#shifting-subset-sums-of-interval-errors)
 bounds the change in collision probabilities after
 small selector-dependent translations of the errors.
@@ -22422,6 +22426,20 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Moving a table and its subset sums together
+
+[SubsetShift.together](../FormalProof4FHE/LWE/GSWOneCircularSubsetShiftBound.lean)
+retains the uniform interval errors and n independent subset sums.
+A fixed shift of at most B per coordinate changes each sum relative
+to its shifted source by at most (m+1)B, where m is the source length.
+The theorem charges the table translation once and the conditional
+subset-sum estimate once per output.
+
+The proof expands the squared distance between the two conditional
+probability vectors. Equal selectors cost twice their collision
+probability. For different selectors, `off` uses the interval
+collision estimate. The observer can use the full table.
 
 ### Shifting subset sums of interval errors
 
