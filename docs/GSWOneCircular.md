@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Comparing responses by Fourier inversion](#comparing-responses-by-fourier-inversion)
+bounds response shifts divisible by a power of two
+when mask restrictions have bounded binary degree.
+
 [A common shift for each additive character](#a-common-shift-for-each-additive-character)
 finds a shift with sufficient majority correlation
 even for power-of-two character orders.
@@ -22054,6 +22058,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Comparing responses by Fourier inversion
+
+[CharacterShift.shift](../FormalProof4FHE/LWE/GSWOneCircularCharacterShiftComparison.lean)
+compares the expected value of F(a,T(a)+z) for
+two offsets that differ by a multiple of 2^L, with
+q = 2^w and 2m+1 ≤ L. Expand the equality test
+for each possible response in additive characters.
+If u · 2^L vanishes modulo q, the frequency u
+contributes the same amount for both offsets.
+Otherwise the additive order of u is a power of
+two larger than 2m+1.
+
+Theorem thin supplies the required bound on the
+remaining coefficients. For each shift z and
+Boolean input X, a permutation of the uniform
+mask a must increase T(a) by the total Hamming
+weight of X times z. For fixed response and
+starting mask, the resulting test must be the
+sign of a binary polynomial of degree d satisfying
+Fits d m. With t blocks the absolute gap is at most
+
+    2 q (1 − 1/(4(8m+5)))^t.
+
+No independence of F and T is required. The
+argument leaves the smaller offsets to a separate
+comparison of noise distributions.
 
 ### A common shift for each additive character
 

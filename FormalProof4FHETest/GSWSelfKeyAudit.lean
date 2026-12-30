@@ -3555,6 +3555,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMajorityAgreementInterpolation
 import FormalProof4FHE.LWE.GSWOneCircularMajorityTransferBlocks
 import FormalProof4FHE.LWE.GSWOneCircularMajorityTransferTransfer
 import FormalProof4FHE.LWE.GSWOneCircularMajorityCharacterCorrelation
+import FormalProof4FHE.LWE.GSWOneCircularCharacterShiftComparison
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26496,6 +26497,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityCharacter.lower
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityCharacter.select
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityCharacter.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.orthogonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.wave
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.factor_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.thin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.frequency
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CharacterShift.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

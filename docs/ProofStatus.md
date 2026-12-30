@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Comparing responses by Fourier inversion](GSWOneCircular.md#comparing-responses-by-fourier-inversion)
+cancels the low-order characters exactly and
+bounds the others using the selected shift.
+
 [A common shift for each additive character](GSWOneCircular.md#a-common-shift-for-each-additive-character)
 uses an exact Hamming-weight collision identity
 to select a shift independently of the test.
