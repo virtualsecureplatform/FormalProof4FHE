@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusable fresh GSW security for randomized parity formulas](#reusable-fresh-gsw-security-for-randomized-parity-formulas)
+establishes the full stored comparison when
+the observer can use unbounded parity gates.
+
 [Binary approximation of parity formulas](#binary-approximation-of-parity-formulas)
 propagates degree and weighted error through
 AND, OR, NOT and parity gates.
@@ -22082,6 +22086,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusable fresh GSW security for randomized parity formulas
+
+[ParityStored.family](../FormalProof4FHE/LWE/GSWOneCircularParityStoredSecurity.lean)
+proves reusable correctness and one-circular
+security for the existing IntervalCover.noise
+family against AC0Parity observers. Theorem
+original gives the same statement for fresh,
+with its actual wideRadius.
+
+AC0Parity allows mixtures of fixed-depth
+formulas of polynomial fan-in using the stored
+wires, constants, AND, OR, NOT and parity.
+These formulas may depend on the security
+parameter. At fixed depth a circuit with shared
+gates can also be read as a formula by following
+each input of its output gate recursively.
+
+For two distributions, use their sum as the
+weights for parity formula approximation. This
+gives a single exact binary polynomial and an
+additive error at most
+
+    2 (l+1)^d · 2^(−r)
+
+for maximum fan-in l, depth d and r projections.
+The proof first fixes the test coins and then
+chooses this common polynomial. Its degree r^d
+must satisfy the stored degree bound. Theorems
+criterion and informed permit varying l, d and r.
+For fixed depth use BooleanRestriction.depthBound
+at index 4d, with negligible approximation error
+and sufficient degree budget.
+
+All secret coordinates and the same-key public
+rows are present. The informed version even
+allows separate observer choices per secret.
+These unconditional results have a restriction
+on the observer. The target for unrestricted
+polynomial-size tests under ordinary binary LWE
+remains open.
 
 ### Binary approximation of parity formulas
 

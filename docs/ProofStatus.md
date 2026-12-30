@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reusable fresh GSW security for randomized parity formulas](GSWOneCircular.md#reusable-fresh-gsw-security-for-randomized-parity-formulas)
+adds parity to the bounded-depth stored observer
+class at both existing noise distributions.
+
 [Binary approximation of parity formulas](GSWOneCircular.md#binary-approximation-of-parity-formulas)
 allows a common weighting for both branches
 of the game when fixing a formula approximation.
