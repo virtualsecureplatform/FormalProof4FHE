@@ -1,6 +1,6 @@
-"""Bit-preserving ULLBC normalization for the eight-lane Goldilocks helpers.
+"""Bit-preserving ULLBC normalization for the Goldilocks vector helpers.
 
-This pass only runs for the separately audited SIMD dependency extraction.
+The SIMD bodies and their mixed dot-product dispatcher use pointer views.
 The Lean frame uses a word for each i64 bit pattern and stores byte addresses
 independently of their pointee type. The inventory retains the type changes.
 """
@@ -74,4 +74,39 @@ def lower(c, f, notes=None):
             if notes is not None:
                 notes.append(f"# {here} {note}")
         constants(block)
+    return out
+
+
+def base_dispatch(c, f, notes=None):
+    """Keep slice data and length through the const-generic row pointer casts.
+
+    The sextic execution only takes the 6-to-6 view. Preserve the guards and
+    the other three blocks so that Lean checks the dispatch itself.
+    """
+    name = "algebra::goldilocks::extension::goldilocks_dot_base_160"
+    require(f.full_name == name, "unexpected base dispatcher", f.full_name)
+    out = deepcopy(f)
+    widths = {31: 3, 37: 4, 43: 5, 50: 6}
+    for j in reachable(out):
+        for k, stmt in enumerate(out.blocks[j]["statements"]):
+            assignment = stmt["kind"].get("Assign")
+            if not assignment or "UnaryOp" not in assignment[1]:
+                continue
+            lhs, rhs = assignment
+            op, operand = rhs["UnaryOp"]
+            if not isinstance(op, dict) or "RawPtr" not in op.get("Cast", {}):
+                continue
+            here = f"{f.key} b{j}.{k}"
+            require(j in widths and set(operand) == {"Move"}, "row pointer cast", here)
+            width = widths.pop(j)
+            src, dst = op["Cast"]["RawPtr"]
+            require(c.resolve(src) == c.resolve(operand["Move"]["ty"])
+                    and c.resolve(dst) == c.resolve(lhs["ty"])
+                    and rust_type(c, src) == f"*const [[{GOLD};6]]"
+                    and rust_type(c, dst) == f"*const [[{GOLD};{width}]]",
+                    "row pointer types", here)
+            assignment[1] = {"Use": [operand, "No"]}
+            if notes is not None:
+                notes.append(f"# {here} slice row view 6 -> {width}")
+    require(not widths, "missing row pointer views", widths)
     return out

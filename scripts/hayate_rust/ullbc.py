@@ -191,7 +191,7 @@ def value(obj):
         # Encode their identical u32 bits and retain the original type id.
         if x[0] in ({"Shl": "Wrap"}, {"Shr": "Wrap"}):
             count = x[2].get("Const", {})
-            for n in ("1", "8", "12", "16", "32", "64"):
+            for n in ("1", "8", "12", "16", "30", "32", "64"):
                 if count.get("kind") == {"Literal": {"Scalar": {"Signed": ["I32", n]}}}:
                     return (f".binary {binary(x[0])} {operand(x[1])} "
                             f"(.lit (.uint .u32 {n}) {ty(count['ty'])})")
