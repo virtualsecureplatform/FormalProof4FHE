@@ -937,7 +937,7 @@ def check_file(path, fresh, write):
 
 def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
-    modules = [base + "CreateSecurity"]
+    modules = [base + name for name in ("CreateSecurity", "WideSpecial", "DotScalar")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1036,7 +1036,22 @@ def check_lean(folder):
         "Dif.Top.loop", "Dif.Top.staged_eq", "Dif.Top.choose",
         "Dif.Top.call_staged", "Dif.Top.run_eq", "Dif.stage_supported",
         "Dif.evaluate", "Dif.bit_order", "Dif.returned",
-        "Dif.transform_eq", "Orbit.fft_eq")]
+        "Dif.transform_eq", "Orbit.fft_eq", "Arithmetic.plus_run",
+        "Arithmetic.scale_run", "Arithmetic.merge_run", "Arithmetic.finish_run",
+        "Arithmetic.calls_eq", "Arithmetic.product_field", "Arithmetic.product_run",
+        "Arithmetic.product_value", "Arithmetic.special_run", "Arithmetic.extension_run",
+        "Arithmetic.assign_run", "Arithmetic.value_eq", "Arithmetic.times_eq",
+        "Arithmetic.timesAssign_eq", "Arithmetic.initial_run", "Arithmetic.MultiplyAccumulate.storeU",
+        "Arithmetic.MultiplyAccumulate.storeW", "Arithmetic.MultiplyAccumulate.Job.through", "Arithmetic.MultiplyAccumulate.Job.result",
+        "Arithmetic.accumulate_run", "Arithmetic.finalize_run", "Arithmetic.sumRows_run",
+        "Arithmetic.addRow_value", "Arithmetic.Dot.machine_eq", "Arithmetic.Dot.Task.enter",
+        "Arithmetic.Dot.Task.beginTile", "Arithmetic.Dot.Task.step", "Arithmetic.Dot.Task.loop",
+        "Arithmetic.Dot.Task.finish", "Arithmetic.Dot.Task.tile", "Arithmetic.Dot.Task.all",
+        "Arithmetic.Dot.Task.scalar_run")]
+    funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Lazy." + fn for fn in (
+        "Holds.merge", "Holds.plus", "Holds.seven", "Holds.safe", "Holds.finish",
+        "convolution_eq", "convolution_bound", "lane_ok", "multiply_value", "empty_ok",
+        "Represents.next", "Represents.total", "Represents.output"))
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
