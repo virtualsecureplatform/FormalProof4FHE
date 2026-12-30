@@ -7943,6 +7943,12 @@ import FormalProof4FHE.HasteBoots.HayateSwitchReadPacket
 import FormalProof4FHE.HasteBoots.HayateSwitchReadReceipt
 import FormalProof4FHE.HasteBoots.HayateSwitchReadForest
 import FormalProof4FHE.HasteBoots.HayateSwitchReadHonest
+import FormalProof4FHE.HasteBoots.HayateSwitchKeySize
+import FormalProof4FHE.HasteBoots.HayateSwitchKeyMerkle
+import FormalProof4FHE.HasteBoots.HayateSwitchKeyFrames
+import FormalProof4FHE.HasteBoots.HayateSwitchKeyBounds
+import FormalProof4FHE.HasteBoots.HayateSwitchByteKeys
+import FormalProof4FHE.HasteBoots.HayateSwitchByteOracle
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
