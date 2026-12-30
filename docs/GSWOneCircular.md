@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An average fresh NAND test for adaptive ciphertexts](#an-average-fresh-nand-test-for-adaptive-ciphertexts)
+bounds the error of an encrypted NAND call on earlier
+wires by a fixed fresh-input correctness experiment.
+
 [Security with shared parity gates at growing depth](#security-with-shared-parity-gates-at-growing-depth)
 covers superpolynomially many shared gates and growing
 depth for both reusable samplers.
@@ -22198,6 +22202,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An average fresh NAND test for adaptive ciphertexts
+
+[FreshNand.fixed](../FormalProof4FHE/LWE/GSWOneCircularFreshNandReuse.lean)
+uses the ordinary table of n = binom(d,2) rows,
+d = FreeSet.aux k. Let R = WideCenter.radius k.
+For a proposed public operation V define its risk
+on a separate fresh table as follows. Two specified
+distinct columns encrypt independent uniform bits
+at weight p/2 with independent uniform errors in
+[−2R,2R]. All other columns encrypt zero with
+independent uniform errors in [−R,R]. All masks
+are uniform and independent under the same uniform
+binary secret. A failure means that V returns a row
+whose phase differs from p/2 times NAND by more than R
+in centered magnitude.
+
+Now fix any two rows computed from the ordinary
+table. On a common event G suppose they encode
+the specified bits at weight p/2 to tolerance R.
+The bits and G may both depend on the full table
+and secret. Reroll the table by the subset sums and
+interval errors of LevelResample. Add the previous
+rows to the two live columns and apply V. Some fixed
+rerolling tape works on an event H contained in G
+with additional failure probability at most
+
+    16 · risk(V) + 2 · LevelResample.price.
+
+Translation of the masks is exact. Theorem product
+bounds the two noise translations by a factor four
+and theorem four handles the four possible inputs.
+The statement does not assume independent failures
+across calls. It needs no security assumption. An
+accurate implementation of V remains to be supplied.
 
 ### Security with shared parity gates at growing depth
 

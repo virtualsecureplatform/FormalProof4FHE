@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An average fresh NAND test for adaptive ciphertexts](GSWOneCircular.md#an-average-fresh-nand-test-for-adaptive-ciphertexts)
+proves the reuse estimate for one fresh NAND
+on ciphertexts selected by an earlier computation.
+
 [Security with shared parity gates at growing depth](GSWOneCircular.md#security-with-shared-parity-gates-at-growing-depth)
 extends full stored security to shared parity circuits
 of growing depth and superpolynomial gate count.

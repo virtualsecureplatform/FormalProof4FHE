@@ -3604,6 +3604,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWindowStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWindowBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularParityCircuitApproximation
 import FormalProof4FHE.LWE.GSWOneCircularParityDepthSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFreshNandReuse
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27102,6 +27103,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.informed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityDepth.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.atom
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.patch_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.spread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.risk_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.per_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.per_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.allowance_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.four
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.loss_univ
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.loss_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.loss_inter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshNand.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
