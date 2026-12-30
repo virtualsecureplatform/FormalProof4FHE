@@ -7851,6 +7851,12 @@ import FormalProof4FHE.HasteBoots.HayateGoldWide
 import FormalProof4FHE.HasteBoots.HayateGoldConvolution
 import FormalProof4FHE.HasteBoots.HayateGoldScalar
 import FormalProof4FHE.HasteBoots.HayateGoldMac
+import FormalProof4FHE.HasteBoots.HayateGoldVectorLane
+import FormalProof4FHE.HasteBoots.HayateGoldVectorHalves
+import FormalProof4FHE.HasteBoots.HayateGoldVectorProduct
+import FormalProof4FHE.HasteBoots.HayateGoldVectorCarry
+import FormalProof4FHE.HasteBoots.HayateGoldVectorReduce
+import FormalProof4FHE.HasteBoots.HayateGoldVectorMask
 import FormalProof4FHE.HasteBoots.HayateSwitchDialogue
 import FormalProof4FHE.HasteBoots.HayateSwitchAddresses
 import FormalProof4FHE.HasteBoots.HayateSwitchRouting
