@@ -153,6 +153,10 @@ def expression (globals bank : Bank X) : Value → Cell X
   | .ref .shared x _ | .rawShared x _ => view globals bank x
   | .ref _ x _ => address globals bank x
   | .binary op x y => .binary op (operand globals bank x) (operand globals bank y)
+  | .cast .boolToU64 x =>
+    match operand globals bank x with
+    | .flag b => .word b.toNat
+    | _ => .empty
   | .cast (.scalar .u64 .u128) x =>
     match operand globals bank x with
     | .word n => .wide n

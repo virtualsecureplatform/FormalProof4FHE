@@ -42,6 +42,8 @@ def supported (ty : Nat) : Value → Bool
   | .binary f x y => binTypes ty f x y
   | .cast (.scalar src dst) x =>
     x.ty == releaseLayout.unsigned src && ty == releaseLayout.unsigned dst
+  | .cast .boolToU64 x =>
+    x.ty == releaseLayout.boolean && ty == releaseLayout.unsigned .u64
   | .cast (.transmute src dst) x => x.ty == src && ty == dst && boxPointer src dst
   | .cast (.unsize src _ _) x => x.ty == src
   | .ref _ _ md | .rawShared _ md => metadata md

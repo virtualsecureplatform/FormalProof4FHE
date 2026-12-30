@@ -153,6 +153,8 @@ def cast(op):
     require(tag == "Cast", "unary operator", op)
     kind, xs = single(data)
     if kind == "Scalar":
+        if xs == ["Bool", {"UInt": "U64"}]:
+            return ".boolToU64"
         return f".scalar {uint(xs[0]['UInt'])} {uint(xs[1]['UInt'])}"
     if kind == "Unsize":
         return f".unsize {ty(xs[0])} {ty(xs[1])} {natural(xs[2]['Length'])}"

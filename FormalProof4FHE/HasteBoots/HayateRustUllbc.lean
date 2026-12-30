@@ -58,6 +58,7 @@ inductive Cast
   | scalar (src dst : Size)
   | unsize (src dst len : Nat)
   | transmute (src dst : Nat)
+  | boolToU64
 
 inductive Borrow
   | shared | exclusive | twoPhase | uniqueImmutable
