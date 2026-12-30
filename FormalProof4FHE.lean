@@ -3733,6 +3733,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseShiftCircuit
 import FormalProof4FHE.LWE.GSWOneCircularSparseLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOneMessageCircuit
 import FormalProof4FHE.LWE.GSWOneCircularSharedLiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShared128Security
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

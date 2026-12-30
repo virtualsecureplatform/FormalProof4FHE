@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The additive overhead at the concrete work target](#the-additive-overhead-at-the-concrete-work-target)
+checks a shared reduction costing less than
+half the GSW budget in additional gates.
+
 [An additive gate cost for both security games](#an-additive-gate-cost-for-both-security-games)
 combines shared input words with a single
 evaluation of the adversary.
@@ -22490,6 +22494,20 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The additive overhead at the concrete work target
+
+[Shared128.family](../FormalProof4FHE/LWE/GSWOneCircularShared128Security.lean)
+uses the same binary LWE parameters as `Lift128.family` at a smaller
+work cap of `3 * 2^127`. It covers `2^128` GSW gates. The statistical
+error is at most `2^(-192)` in both games. The stored comparison uses
+twice the primitive advantage. No circular assumption is used.
+
+If the premise ends at exactly `2^128` LWE gates, `at_same_cap`
+covers 171261550844583184687376643603283163453 GSW gates. This is
+strictly above `2^127`. Theorem `threshold` states separately the
+additional primitive advantage bound sufficient for a numerical
+normalized advantage of at most `2^(-128)`.
 
 ### An additive gate cost for both security games
 
