@@ -7837,6 +7837,10 @@ import FormalProof4FHE.HasteBoots.HayateSwitchResidual
 import FormalProof4FHE.HasteBoots.HayateSwitchExpansion
 import FormalProof4FHE.HasteBoots.HayateSwitchFast
 import FormalProof4FHE.HasteBoots.HayateSwitchOptimized
+import FormalProof4FHE.HasteBoots.HayateSwitchBlocks
+import FormalProof4FHE.HasteBoots.HayateSwitchWire
+import FormalProof4FHE.HasteBoots.HayateSwitchBinding
+import FormalProof4FHE.HasteBoots.HayateSwitchStatement
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
