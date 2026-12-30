@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Lifting ordinary samples from a smaller index](GSWOneCircular.md#lifting-ordinary-samples-from-a-smaller-index)
+handles all rounding errors, including the
+secret-dependent errors in the new mask bits.
+
 [Logarithmic prefixes under the original outer assumption](GSWOneCircular.md#logarithmic-prefixes-under-the-original-outer-assumption)
 removes logarithmically many ordinary secret
 coordinates with the exact factor 2^r.

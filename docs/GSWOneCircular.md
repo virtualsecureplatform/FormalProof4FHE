@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Lifting ordinary samples from a smaller index](#lifting-ordinary-samples-from-a-smaller-index)
+compares the prefix experiment to an ordinary
+batch at a different dimension and modulus.
+
 [Logarithmic prefixes under the original outer assumption](#logarithmic-prefixes-under-the-original-outer-assumption)
 handles logarithmically many whole rows and an
 extra label under the dimension-d assumption.
@@ -21974,6 +21978,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Lifting ordinary samples from a smaller index
+
+[WiderRow.finite](../FormalProof4FHE/LWE/GSWOneCircularWiderRowSecurity.lean)
+compares the hint reader at k with ordinary binary
+LWE at another parameter j. Write w₀ for the
+width at j, u for its auxiliary dimension, and
+t = 2^(w−w₀). Require w₀ ≤ w, d ≥ 3 and
+d² ≤ count j ≤ count k. For r + u = d use the
+PrefixLists condition with m choices. The bound is
+
+    ProductBaseline.err k + WiderRow.error k j + m δ.
+
+Here δ controls ordinary conditional scores at j,
+at the circuit budget evaluated at k.
+[WiderRow.compare](../FormalProof4FHE/LWE/GSWOneCircularWiderRowLift.lean)
+appends low digits to uniform masks and responses,
+then applies the public mask translation. The
+uniform law is exact. On the real law the total
+change in any digit before packing is bounded by
+
+    t + t narrowPrecision(index j) + d t.
+
+This bound is pointwise despite dependence between
+the new mask digits and the error. The second
+noise term uses RadixDrift with this bound.
+[WiderRow.gate_bound](../FormalProof4FHE/LWE/GSWOneCircularWiderRowScores.lean)
+keeps the previous polynomial. The asymptotic
+choice of j must still control both the noise
+term and this circuit size at the smaller index.
 
 ### Logarithmic prefixes under the original outer assumption
 
