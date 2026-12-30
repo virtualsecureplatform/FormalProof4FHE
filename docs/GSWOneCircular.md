@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A randomized call with a fresh zero row](#a-randomized-call-with-a-fresh-zero-row)
+relates error in one randomized call to average
+error on a fresh uniform bit.
+
 [Public refresh with ordinary helper samples](#public-refresh-with-ordinary-helper-samples)
 bounds the size and failure probability of a
 recoder built from one public refresh circuit.
@@ -22018,6 +22022,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A randomized call with a fresh zero row
+
+[SmudgedRow.valid](../FormalProof4FHE/LWE/GSWOneCircularSmudgedRowDensity.lean)
+adds one ordinary encryption of zero to the prepared
+row, then shifts the response independently by a
+uniform integer in [−p/16,p/16). The resulting
+phase remains within 7p/32 of the target bit at
+weight p/2. This is strictly below p/4.
+
+[SmudgedRow.price and average](../FormalProof4FHE/LWE/GSWOneCircularSmudgedRowError.lean)
+compare one call with a separate experiment. Fix
+the secret and the helper rows. Draw a uniform mask,
+an independent uniform bit and independent noise
+uniform over the integers in [−7p/32,7p/32].
+The error event is failure to preserve the bit
+at weight p/2 within WideCenter.radius k.
+
+The fresh mask and the response offset give an
+injection into the space of all rows with image
+fraction 1/8. Every error on a valid row has a
+witness in the independent bit experiment.
+Consequently the expected penalty of one call
+is at most eight times this average error when
+the mask and offset are freshly randomized.
+Theorem correct verifies the resulting halving
+step when its actual input incurs no penalty.
 
 ### Public refresh with ordinary helper samples
 

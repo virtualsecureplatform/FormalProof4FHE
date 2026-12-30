@@ -3537,6 +3537,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRefreshStepAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularRefreshStepSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPublicRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPublicRefreshState
+import FormalProof4FHE.LWE.GSWOneCircularSmudgedRowDensity
+import FormalProof4FHE.LWE.GSWOneCircularSmudgedRowError
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26287,6 +26289,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.phases
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.pointwise
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.failure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.offset_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.of_large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.allowance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.offset_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.add_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.cardinal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.represent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SmudgedRow.average
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

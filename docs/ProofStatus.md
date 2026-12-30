@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A randomized call with a fresh zero row](GSWOneCircular.md#a-randomized-call-with-a-fresh-zero-row)
+bounds the error of one randomized refresh input
+by the error of an ordinary bit experiment.
+
 [Public refresh with ordinary helper samples](GSWOneCircular.md#public-refresh-with-ordinary-helper-samples)
 reduces the unrestricted stored game to a public
 refresh condition on ordinary helper samples.
