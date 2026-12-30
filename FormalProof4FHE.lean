@@ -3752,6 +3752,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLinearSwapReduction
 import FormalProof4FHE.LWE.GSWOneCircularLinearPublicSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskWaveSymmetry
 import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
+import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

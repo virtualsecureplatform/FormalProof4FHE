@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[From mask probes to full transcripts](GSWOneCircular.md#from-mask-probes-to-full-transcripts)
+propagates bounds at each bit level to
+all response coordinates without an independence assumption.
+
 [Bounding Walsh coefficients by products of smaller tests](GSWOneCircular.md#bounding-walsh-coefficients-by-products-of-smaller-tests)
 charges the diagonal once per subcube and
 reduces the off-diagonal terms to products of translates.

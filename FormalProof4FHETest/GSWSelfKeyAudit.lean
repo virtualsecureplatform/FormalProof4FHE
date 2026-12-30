@@ -3696,6 +3696,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLinearSwapReduction
 import FormalProof4FHE.LWE.GSWOneCircularLinearPublicSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskWaveSymmetry
 import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
+import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28113,6 +28114,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.Covers.mass_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.Covers.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.insensitive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.inc_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.inc_inc
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.smooth_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.smooth_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.smooth_iter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.smooth_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.anti
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.smooth_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.diff_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.steps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.layers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.translations
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.randomize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseWave.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

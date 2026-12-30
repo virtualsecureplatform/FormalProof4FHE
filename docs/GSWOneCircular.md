@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[From mask probes to full transcripts](#from-mask-probes-to-full-transcripts)
+bounds the full transcript deviation by
+local Walsh coefficients on selected mask bits.
+
 [Bounding Walsh coefficients by products of smaller tests](#bounding-walsh-coefficients-by-products-of-smaller-tests)
 proves a second moment bound for local
 restrictions of arbitrary full-view tests.
@@ -22562,6 +22566,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### From mask probes to full transcripts
+
+[ResponseWave.comparison](../FormalProof4FHE/LWE/GSWOneCircularResponseWaveComparison.lean)
+gives a deviation bound of `4 m w β` for modulus 2ʷ with m
+columns. For every column and bit level there must be a set
+of rows on which the average absolute Walsh coefficient is
+at most β under all fixed translations of the responses.
+The rows may differ across columns and bit levels.
+
+The proof averages by dyadic multiples of a response step.
+Successive differences change sign on shifting by that step.
+Telescoping up to 2ʷ, then along the m columns, compares to a
+fully uniform transcript for an arbitrary offset of the responses.
+Establishing the coefficient bounds is a separate obligation.
 
 ### Bounding Walsh coefficients by products of smaller tests
 
