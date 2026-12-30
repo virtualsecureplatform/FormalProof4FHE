@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A sharper count for true exterior bits](GSWOneCircular.md#a-sharper-count-for-true-exterior-bits)
+checks an exponential moment of the
+uniform binary secret.
+
 [Equal work at the concrete 128 bit target](GSWOneCircular.md#equal-work-at-the-concrete-128-bit-target)
 uses the same work cap for both games and
 for the primitive bound.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A sharper count for true exterior bits](#a-sharper-count-for-true-exterior-bits)
+gives an exponential tail estimate for the
+number of available fixed inputs.
+
 [Equal work at the concrete 128 bit target](#equal-work-at-the-concrete-128-bit-target)
 checks the 2^128 gate point with 2^89
 ordinary samples.
@@ -22534,6 +22538,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A sharper count for true exterior bits
+
+[ExteriorTail.average](../FormalProof4FHE/LWE/GSWOneCircularExteriorTailBound.lean)
+charges at most `2^(-z)` for the exceptional exteriors with fewer
+than a true bits among l positions, provided
+`9 * ceil(a/4) + 4*z ≤ l`. The proof uses the exact moment
+`E[(2/3)^weight] = (5/6)^l`. This allows a much larger per-column
+budget for computations on the ordinary LWE input.
 
 ### Equal work at the concrete 128 bit target
 
