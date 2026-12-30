@@ -68,9 +68,9 @@ theorem parallel_eq (H : Hash) (initCap : V) (capture : ℕ → V) (xs : Values)
 
 def first (xs : Values) := (batches xs).flatten
 def start (xs : Values) := (groups xs).length*8
-def last (xs : Values) := Blocks.serial Wire.block (start xs) 255 (tail xs)
+def last (xs : Values) := Blocks.serial blockKey (start xs) 255 (tail xs)
 
-theorem all_keys (xs : Values) : first xs ++ last xs = Wire.blocks xs := blocks_split xs
+theorem all_keys (xs : Values) : first xs ++ last xs = Wire.blocks (xs.map Serialize.lift) := blocks_split xs
 
 theorem size (H : Hash) (xs : Values) : (rows H (batches xs)).length = (groups xs).length := by
   rw [rows,List.length_map,batches,inputs_length]

@@ -36,33 +36,24 @@ def payloadOf (a : Setup) (tag : Digest) (p : Prepared) : Payload (Atom a) where
 def prepareFrame (a : Setup) : Option (Args (Atom a) × Cursor) := do
   let key := keyInput rest arg
   let tag := api.hash key
-  let (obj,log) ← Weight.execute api.hash (Model.weights arg) arg.mode
+  let (obj,log) ← Weight.execute api.hash arg.weights arg.mode
   let loaded := load arg pf (payloadOf a tag obj)
   let w := ofList (scalar (a := a) ∘ value) obj.values
   pure ({loaded with weights := w},⟨tag,key::log,[]⟩)
 
-theorem weights_eq (a : Setup) :
-    ofList (scalar (a := a) ∘ value) (Model.weights arg) = ofList (scalar ∘ value) arg.weights := by
-  unfold ofList Model.weights
-  congr 1
-  · rw [List.length_map,List.length_map]
-  · funext i
-    rw [List.getElem?_map,List.getElem?_map]
-    cases arg.weights[i]? with
-    | none => rfl
-    | some x => simp [value_sextic]
+theorem weights_eq : arg.weights.map Serialize.lift = Model.weights arg := by
+  rw [Model.weights,List.map_map,show Serialize.lift = sextic ∘ value from funext Serialize.lift_eq]
 
 theorem prepareFrame_eq (a : Setup) :
     prepareFrame api rest arg pf a =
       some (load arg pf (inputs api rest arg),Model.initial api rest arg) := by
-  rw [prepareFrame,Weight.execute_eq]
+  rw [prepareFrame,Weight.execute_eq,weights_eq]
   dsimp only [Bind.bind,Option.bind,Wire.prepare]
-  rw [weights_eq]
-  have same : Weight.events api.hash (Model.weights arg) arg.mode =
+  have same : Weight.events api.hash arg.weights arg.mode =
       match arg.mode with
       | .direct => []
       | .chunked => Wire.blocks (Model.weights arg) ++ [Wire.vector api.hash (Model.weights arg)] := by
-    cases arg.mode <;> rfl
+    cases arg.mode <;> simp only [Weight.events,Weight.queries,weights_eq]
   rw [same]
   rfl
 

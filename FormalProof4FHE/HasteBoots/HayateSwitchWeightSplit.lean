@@ -43,7 +43,7 @@ theorem full (xs : Values) : ∀ ys ∈ groups xs, ys.length = 2048 := by
 
 theorem head_messages (xs : Values) (g : ℕ) :
     Batch.messages g (xs.take 2048) =
-      (Blocks.lanes 255 8 xs).mapIdx fun j b => Wire.block (g*8+j) b := by
+      (Blocks.lanes 255 8 xs).mapIdx fun j b => blockKey (g*8+j) b := by
   apply List.ext_getElem
   · simp [Batch.messages,Blocks.lanes]
   intro i hi _
@@ -60,8 +60,8 @@ theorem inputs_length (g : ℕ) (ys : List Values) : (inputs g ys).length = ys.l
 
 theorem indexed_split (n g : ℕ) (xs : Values) (le : n*2048 ≤ xs.length) :
     (inputs g (Blocks.lanes 2047 n xs)).flatten ++
-      Blocks.serial Wire.block ((g+n)*8) 255 (xs.drop (n*2048)) =
-        Blocks.serial Wire.block (g*8) 255 xs := by
+      Blocks.serial blockKey ((g+n)*8) 255 (xs.drop (n*2048)) =
+        Blocks.serial blockKey (g*8) 255 xs := by
   induction n generalizing g xs with
   | zero => simp [Blocks.lanes,inputs]
   | succ n ih =>
@@ -79,11 +79,36 @@ theorem indexed_split (n g : ℕ) (xs : Values) (le : n*2048 ≤ xs.length) :
     rw [show 8*(255+1) = 2048 by decide, Nat.succ_mul g]
     simp only [add_assoc,add_comm 8]
 
+theorem chunks_lift (xs : Values) : Blocks.chunks 255 (xs.map Serialize.lift) =
+    (Blocks.chunks 255 xs).map (List.map Serialize.lift) := by
+  induction xs using (measure (List.length (α := Sextic))).wf.induction with
+  | h xs ih =>
+    by_cases e : xs = []
+    · subst xs
+      have nil : Blocks.chunks 255 ([] : Values) = [] := by rw [Blocks.chunks,ite_eq_left rfl]
+      rw [List.map_nil,nil,List.map_nil]
+    have ne : xs.map Serialize.lift ≠ [] := by simpa
+    have less : (xs.drop (255+1)).length < xs.length := by
+      have := List.length_pos_iff.mpr e
+      rw [List.length_drop]
+      omega
+    conv => rhs; rw [Blocks.chunks,ite_eq_right e]
+    rw [Blocks.chunks,ite_eq_right ne,← List.map_take,← List.map_drop,ih _ less,List.map_cons]
+
+theorem serial_lift (xs : Values) :
+    Blocks.serial blockKey 0 255 xs = Wire.blocks (xs.map Serialize.lift) := by
+  rw [Wire.blocks,Blocks.serial,Blocks.serial,chunks_lift]
+  apply List.ext_getElem
+  · simp
+  intro i h k
+  rw [List.getElem_mapIdx,List.getElem_mapIdx,List.getElem_map]
+  rfl
+
 theorem blocks_split (xs : Values) :
-    (inputs 0 (groups xs)).flatten ++ Blocks.serial Wire.block ((groups xs).length*8) 255
-      (tail xs) = Wire.blocks xs := by
-  rw [groups_length]
-  simpa only [Nat.zero_add,Nat.zero_mul,groups,tail,Wire.blocks] using
+    (inputs 0 (groups xs)).flatten ++ Blocks.serial blockKey ((groups xs).length*8) 255
+      (tail xs) = Wire.blocks (xs.map Serialize.lift) := by
+  rw [groups_length,← serial_lift]
+  simpa only [Nat.zero_add,Nat.zero_mul,groups,tail] using
     indexed_split (xs.length/2048) 0 xs (Nat.div_mul_le_self _ _)
 
 end Weight

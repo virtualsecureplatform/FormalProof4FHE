@@ -1053,6 +1053,14 @@ def check_gold(c, roots, rust):
             b = defs[i]
             require(a.definition == b.definition and a.inputs == b.inputs and a.output == b.output,
                     "Goldilocks entry mismatch", key, j, i)
+    # The weight root uses a separate declaration number for the same base slice.
+    views = []
+    for key, i in [("weights", 12), ("algebra", ALGEBRA["fieldView"])]:
+        caller = roots[key]
+        d = caller.functions[i]
+        v = foreign.declaration(caller, rust, projected_source, d, path(d))
+        views.append((v.definition, v.inputs, v.output))
+    require(views[0] == views[1], "weight field view mismatch")
     for i, name, fields in [
         (4, GOLD, [(None, "u64")]),
         (144, gold.MODULUS + "GoldilocksModulus", []),
@@ -1460,7 +1468,8 @@ def check_lean(folder):
         "Words.make_eq", "Words.source_eq", "Serialize.unpack_eq",
         "Serialize.value", "Serialize.value_eq", "Serialize.lift_eq",
         "Serialize.coeffs", "Serialize.extension", "Serialize.word_eq",
-        "Serialize.opening_eq", "Hashing.message_eq", "Model.observe_normalized")]
+        "Serialize.opening_eq", "Hashing.message_eq", "Model.observe_normalized",
+        "Weight.chunks_lift", "Weight.serial_lift")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",

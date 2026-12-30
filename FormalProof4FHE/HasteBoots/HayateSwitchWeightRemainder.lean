@@ -29,10 +29,10 @@ open WhirMultiProof (Raw raw)
 variable (H : Hash) (xs : Values) (buf : Bytes) (log : Log) (j : ℕ)
 attribute [local irreducible] scalar
 
-def pending (ys : List Values) := ys.mapIdx fun i y => Wire.block (start xs + (j+i)) y
+def pending (ys : List Values) := ys.mapIdx fun i y => blockKey (start xs + (j+i)) y
 
 theorem pending_cons (y : Values) (ys : List Values) :
-    pending xs j (y::ys) = Wire.block (start xs+j) y :: pending xs (j+1) ys := by
+    pending xs j (y::ys) = blockKey (start xs+j) y :: pending xs (j+1) ys := by
   rw [pending,List.mapIdx_cons,pending]
   simp only [add_zero,add_assoc,add_comm 1]
 
@@ -40,7 +40,7 @@ theorem pending_last : pending xs 0 (rest xs) = last xs := by
   simp only [pending,Nat.zero_add,last,Blocks.serial,rest]
 
 def after (y : Values) (ys : List Values) : Frame :=
-  let key := Wire.block (start xs+j) y
+  let key := blockKey (start xs+j) y
   ⟨38,[(2,hash buf),(10,combined H xs),(37,remaining (j+1) ys),
     (45,.ptr 2),(49,digest (H key))],log ++ [key]⟩
 
@@ -54,7 +54,7 @@ theorem hash_one (y : Values) (ys : List Values) :
   exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 theorem append_one (y : Values) (ys : List Values) :
-    let key := Wire.block (start xs+j) y
+    let key := blockKey (start xs+j) y
     Path H (finishing H xs buf log j (y::ys)) 7
       (finishing H xs (buf ++ List.ofFn (H key)) (log ++ [key]) (j+1) ys) :=
   (hash_one H xs buf log j y ys).trans (k := 3) fun _ => ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
@@ -70,7 +70,7 @@ theorem append_rest (ys : List Values) :
       List.append_nil,List.length_nil,Nat.add_zero]
     exact fun _ => ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
   | cons y ys ih =>
-    let key := Wire.block (start xs+j) y
+    let key := blockKey (start xs+j) y
     have step := (append_one H xs buf log j y ys).trans
       (ih (buf ++ List.ofFn (H key)) (log ++ [key]) (j+1))
     rw [pending_cons,List.length_cons,Nat.mul_succ,Nat.add_comm (7*ys.length),List.map_cons]
@@ -78,13 +78,13 @@ theorem append_rest (ys : List Values) :
       add_assoc,add_comm 1,key] at step ⊢
     exact step
 
-theorem accum : partialBuf H xs ++ payload ((last xs).map H) = Wire.vector H xs := by
-  rw [Wire.vector,← all_keys,List.map_append,partialBuf,allDigests,payload,payload,payload,
+theorem accum : partialBuf H xs ++ payload ((last xs).map H) = Wire.vector H (xs.map Serialize.lift) := by
+  rw [Wire.vector,List.length_map,← all_keys,List.map_append,partialBuf,allDigests,payload,payload,payload,
     List.flatMap_append,List.append_assoc]
 
 theorem all_path :
     Path H (entry xs) (5+1+6+5*(allDigests H xs).length+6+7*(rest xs).length)
-      (finishing H xs (Wire.vector H xs) (Wire.blocks xs) (rest xs).length []) := by
+      (finishing H xs (Wire.vector H (xs.map Serialize.lift)) (Wire.blocks (xs.map Serialize.lift)) (rest xs).length []) := by
   have step := (prefix_path H xs).trans (append_rest H xs _ _ _ (rest xs))
   rw [pending_last,accum,all_keys,Nat.zero_add] at step
   exact step

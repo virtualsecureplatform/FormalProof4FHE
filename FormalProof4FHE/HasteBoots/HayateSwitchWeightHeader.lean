@@ -69,7 +69,7 @@ def scalarVM (H : Hash) (write : ℕ → Values → Bytes → Option Bytes) : Ma
     | 18,[.ptr p] => output H m p
     | _,_ => none⟩
 
-def encoded (i : ℕ) (xs : Values) (_ : Bytes) := some (Wire.block i xs)
+def encoded (i : ℕ) (xs : Values) (_ : Bytes) := some (blockKey i xs)
 
 theorem encode_spec : encode = encoded :=
   funext fun _ => funext fun _ => funext fun _ => encode_eq _ _ _
@@ -78,7 +78,7 @@ def scalar (H : Hash) (i : ℕ) (xs : Values) :=
   Code.eval (scalarVM H encode) Code.weightHash 8 [.word i,elems xs] []
 
 theorem scalar_eq (H : Hash) (i : ℕ) (xs : Values) :
-    scalar H i xs = some (digest (H (Wire.block i xs)),[Wire.block i xs]) := by
+    scalar H i xs = some (digest (H (blockKey i xs)),[blockKey i xs]) := by
   rw [scalar,encode_spec]
   rfl
 

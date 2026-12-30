@@ -74,7 +74,7 @@ theorem vm_eq : vm H = vmWith (fun buf => some ((List.ofFn buf).map H,List.ofFn 
   rw [Shake.execute_eq,ite_eq_left List.length_ofFn]
   rfl
 
-def keys (i : Fin 8) := Wire.block (g*8+i.val) (slice xs i)
+def keys (i : Fin 8) := blockKey (g*8+i.val) (slice xs i)
 def current : Buffers := fun i => if i.val < j then keys g xs i else old i
 
 theorem current_zero : current g xs old 0 = old := by funext i; simp [current]
@@ -84,12 +84,12 @@ theorem current_end : current g xs old 8 = keys g xs := by
 
 def index := ((g*8)%2^64+j)%2^64
 
-theorem index_eq (ys : Values) : Wire.block (index g j) ys = Wire.block (g*8+j) ys := by
-  rw [index,Nat.mod_add_mod,Wire.block,show 2^64 = (256:ℕ)^8 by decide,Linked.le_mod]
+theorem index_eq (ys : Values) : blockKey (index g j) ys = blockKey (g*8+j) ys := by
+  rw [index,Nat.mod_add_mod,blockKey,Wire.block,show 2^64 = (256:ℕ)^8 by decide,Linked.le_mod]
   rfl
 
 theorem current_step (h : j < 8) :
-    Function.update (current g xs old j) ⟨j,h⟩ (Wire.block (index g j) (slice xs j)) =
+    Function.update (current g xs old j) ⟨j,h⟩ (blockKey (index g j) (slice xs j)) =
       current g xs old (j+1) := by
   rw [index_eq]
   funext i

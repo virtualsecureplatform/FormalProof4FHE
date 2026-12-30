@@ -32,10 +32,10 @@ def cost := 5+1+6+5*(allDigests H xs).length+6+7*(rest xs).length+5
 
 def compute := Code.eval (vm H) Code.weightDigest (cost H xs) [elems xs] []
 
-def queries := Wire.blocks xs ++ [Wire.vector H xs]
+def queries := Wire.blocks (xs.map Serialize.lift) ++ [Wire.vector H (xs.map Serialize.lift)]
 
 theorem compute_eq :
-    compute H xs = some (digest (H (Wire.vector H xs)),queries H xs) := by
+    compute H xs = some (digest (H (Wire.vector H (xs.map Serialize.lift))),queries H xs) := by
   have init : (entry xs).has (.atBlock 0 (Code.args [elems xs] [])) := ⟨rfl,rfl,rfl,trivial⟩
   obtain ⟨b,eq⟩ := Code.Entry.restart init
   obtain ⟨c,last⟩ := Code.Entry.restart (all_path H xs b)
@@ -73,7 +73,7 @@ def execute (mode : Mode) : Option (Prepared × Log) := do
 attribute [local irreducible] compute
 
 theorem execute_eq (mode : Mode) :
-    execute H xs mode = some (Wire.prepare H mode xs,events H xs mode) := by
+    execute H xs mode = some ({Wire.prepare H mode (xs.map Serialize.lift) with values := xs},events H xs mode) := by
   cases mode with
   | direct => rfl
   | chunked =>

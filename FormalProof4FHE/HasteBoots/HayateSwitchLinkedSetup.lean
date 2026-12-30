@@ -55,7 +55,7 @@ theorem stage_count (a : Setup) (role : Bool) :
   cases role <;> rfl
 
 def installedFrame (a : Setup) : Option (Args (Atom a) × Cursor) := do
-  let (p,log) ← Weight.execute api.hash (Model.weights arg) arg.mode
+  let (p,log) ← Weight.execute api.hash arg.weights arg.mode
   let loaded := load arg pf (payloadOf a obj.tag p)
   let w := ofList (scalar (a := a) ∘ value) p.values
   pure ({loaded with
