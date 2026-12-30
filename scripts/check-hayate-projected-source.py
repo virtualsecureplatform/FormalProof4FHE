@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the normal Charon blocks of the recursive projected verifier."""
+"""Audit the projected verifier, weight preparation, setup loader and setup generator."""
 
 import argparse
 import difflib
@@ -551,6 +551,11 @@ def check_setup(c, rust, defs):
                     [(arm, 1, ["Isize", str(k)]) for k, arm in enumerate(arms)],
                     "review setup result tags", i)
     for i, name, fields in [
+        (3, PREFIX + "reduction::setup::count::closure", []),
+        (13, PREFIX + "reduction::setup::create::closure", []),
+        (25, "core::ops::range::RangeTo", ["end"]),
+        (37, PREFIX + "reduction::setup::checked::closure", []),
+        (58, "rand_core#1::os::OsRng", []),
         (16, PREFIX + "reduction::Setup", ["stages", "tag"]),
         (30, PREFIX + "reduction::Stage", ["plan", "rows", "samples", "draws"]),
         (40, PREFIX + "Plan", ["k", "n", "root", "kind", "weights"]),
@@ -559,6 +564,9 @@ def check_setup(c, rust, defs):
         require(path(c.types[i]) == name and
                 [f["name"] for f in c.types[i]["kind"]["Struct"]] == fields,
                 "review setup fields", i)
+    require(path(c.types[36]) == "core::io::error::ErrorKind" and
+            [v["discriminant"]["Scalar"]["Signed"] for v in c.types[36]["kind"]["Enum"]
+             if v["name"] == "InvalidData"] == [["Isize", "21"]], "review InvalidData tag")
     require(path(c.types[41]) == PREFIX + "Variant" and
             [(v["name"], [f["name"] for f in v["fields"]], v["discriminant"]["Scalar"]["Signed"])
              for v in c.types[41]["kind"]["Enum"]] == [
@@ -655,7 +663,7 @@ def check_file(path, fresh, write):
 
 
 def check_lean(folder):
-    module = "FormalProof4FHE.HasteBoots.HayateSwitchFrameReplay"
+    module = "FormalProof4FHE.HasteBoots.HayateSwitchCreateSecurity"
     subprocess.run(["lake", "build", module], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -718,10 +726,18 @@ def check_lean(folder):
         "Material.load_eq", "Material.load_iff", "Material.error_iff",
         "Material.scope", "Material.recover_stage", "Material.read_back",
         "Material.recovered_exact", "Linked.installedFrame_eq", "Linked.loadedRuns_iff",
-        "Linked.acceptsFile_iff")]
+        "Linked.acceptsFile_iff", "Creation.parts", "Creation.fill_eq",
+        "Creation.terminate", "Creation.request_path", "Creation.test_path",
+        "Creation.reject_path", "Creation.write_path", "Creation.scan_path",
+        "Creation.pass", "Creation.completes", "Creation.sound",
+        "Creation.create_eq", "Creation.sample_sound", "Creation.sample_complete",
+        "Creation.emits_iff", "Creation.issued_iff", "Creation.issued_file",
+        "Creation.issued_ae", "Creation.loads", "Creation.issued_measurable",
+        "Creation.trial_eq", "Creation.uniform")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
-                            "replay_iff", "replay_exists"))
+                            "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
+                            "generated_binding", "generated_extraction"))
     path = folder / "Axioms.lean"
     path.write_text(f"import {module}\n" +
                     "".join(f"#print axioms {name}\n" for name in funcs))
@@ -770,7 +786,7 @@ def main():
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
-          f"{helpers} verifier helpers and {extra_count} preparation bodies.")
+          f"{helpers} verifier helpers and {extra_count} weight and setup bodies.")
 
 
 if __name__ == "__main__":
