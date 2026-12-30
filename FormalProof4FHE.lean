@@ -7853,6 +7853,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchRouting
 import FormalProof4FHE.HasteBoots.HayateSwitchQrom
 import FormalProof4FHE.HasteBoots.HayateSwitchPacket
 import FormalProof4FHE.HasteBoots.HayateSwitchRaw
+import FormalProof4FHE.HasteBoots.HayateSwitchScript
+import FormalProof4FHE.HasteBoots.HayateSwitchSimulation
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
