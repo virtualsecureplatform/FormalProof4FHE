@@ -3632,6 +3632,7 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformSignalComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformMomentBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQueryCharacterBound
+import FormalProof4FHE.LWE.GSWOneCircularQueryKernelComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27467,6 +27468,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.large
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.weights
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.coordinates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.back
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.uniform_pick
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.cut
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.trim
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.complex_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.multiplier
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

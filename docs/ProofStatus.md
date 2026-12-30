@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A common rounded mask for two uniform responses](GSWOneCircular.md#a-common-rounded-mask-for-two-uniform-responses)
+proves a joint identity for the first harmonic
+and quadratic cost when two queries share a mask.
+
 [First harmonic bounds at a doubly logarithmic modulus](GSWOneCircular.md#first-harmonic-bounds-at-a-doubly-logarithmic-modulus)
 gives a polynomial lower bound on the first
 harmonic at modulus of order log log k.

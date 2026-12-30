@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common rounded mask for two uniform responses](#a-common-rounded-mask-for-two-uniform-responses)
+gives the exact first harmonic transfer through
+randomized rounding with a shared query mask.
+
 [First harmonic bounds at a doubly logarithmic modulus](#first-harmonic-bounds-at-a-doubly-logarithmic-modulus)
 bounds how much of the first harmonic remains
 after averaging the discarded digits.
@@ -22326,6 +22330,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common rounded mask for two uniform responses
+
+[QueryKernel.comparison](../FormalProof4FHE/LWE/GSWOneCircularQueryKernelComparison.lean)
+takes uniform inputs A,y,z modulo p = uv and one
+common vector B of uniform digits below u. Add B
+to A and its coordinate sum to both responses.
+Keep the high digits by dividing by u and rounding
+down. For any real function F of the three rounded
+inputs, average
+
+    h Re(b ψₚ(y − ⟨s,A⟩)) F − F².
+
+This equals the corresponding average with three
+independent uniform inputs modulo v and the weight
+b replaced by bG from QueryCharacter. The same
+rounded mask is used in both evaluations. The
+identity holds for every fixed binary secret s.
+Theorem law gives the exact reindexing. At each
+coordinate the secret selects one of two independent
+low digits, so the law of their sum is independent
+of s.
 
 ### First harmonic bounds at a doubly logarithmic modulus
 
