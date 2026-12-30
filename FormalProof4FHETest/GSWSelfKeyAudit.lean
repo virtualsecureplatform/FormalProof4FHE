@@ -3718,6 +3718,7 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveFormulaSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorGateSignalsBound
 import FormalProof4FHE.LWE.GSWOneCircularExteriorBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSelectiveWaveComparison
+import FormalProof4FHE.LWE.GSWOneCircularNoisyWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28351,6 +28352,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectiveWave.average_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectiveWave.uniform_move
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectiveWave.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.mean_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.corr_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.mass_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NoisyWave.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

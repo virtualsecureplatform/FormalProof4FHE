@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mask probes with a common error draw](#mask-probes-with-a-common-error-draw)
+applies the second moment with the
+fresh errors inside the conditional average.
+
 [Changing selected high digits of the responses](#changing-selected-high-digits-of-the-responses)
 gives a comparison with a different
 starting level for each column.
@@ -22650,6 +22654,18 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mask probes with a common error draw
+
+[NoisyWave.estimate](../FormalProof4FHE/LWE/GSWOneCircularNoisyWaveBound.lean)
+controls the expected magnitude of a Walsh coefficient by
+the deviations of products evaluated on two mask translations.
+Both copies receive the same noisy response. The absolute
+conditional deviation used for each product averages over the
+errors before taking the absolute value. This order permits an
+ordinary LWE bound on the products. The theorem `cost` also
+allows the local test to be chosen after seeing the full input,
+including the noisy response.
 
 ### Changing selected high digits of the responses
 
