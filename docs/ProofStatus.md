@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Removing the affine part of the layer means](GSWOneCircular.md#removing-the-affine-part-of-the-layer-means)
+uses within-layer variances after subtracting
+a public affine function.
+
 [Arbitrary integer phase lifts on an ordinary table](GSWOneCircular.md#arbitrary-integer-phase-lifts-on-an-ordinary-table)
 removes the pointwise bound on the chosen
 integer lifts in the pair calculation.

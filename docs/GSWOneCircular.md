@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Removing the affine part of the layer means](#removing-the-affine-part-of-the-layer-means)
+uses only the variation inside each Hamming layer
+and the second difference of their means.
+
 [Arbitrary integer phase lifts on an ordinary table](#arbitrary-integer-phase-lifts-on-an-ordinary-table)
 allows arbitrary integer representatives and public
 affine adjustments in the pair coefficient test.
@@ -22370,6 +22374,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Removing the affine part of the layer means
+
+[WeightVariance.family](../FormalProof4FHE/LWE/GSWOneCircularWeightVarianceSecurity.lean)
+uses the ordinary 2d-coordinate tables at weights
+d−2, d and d+2 from WeightSlice, with means μ₋, μ₀
+and μ₊ of one circuit's centered output phase.
+Write C = (2μ₀−μ₋−μ₊)/4. Let S be the weighted
+average of the three within-layer variances with
+weights 1/4, 1/2 and 1/4. It suffices that
+
+    p² ≤ Q(k) (2 h |C| − C² − S − 3/8).
+
+Theorem retained shows that removing a line leaves
+the pair coefficient unchanged. Theorem shifted_second
+computes the remaining second moment exactly. The
+constant and slope are fixed before sampling. Rounding
+them to integers contributes at most 3/8. The extra
+mask and permutation are fixed by averaging. The
+binary LWE assumption and the actual stored sampler
+are unchanged. Existence of a circuit meeting this
+inequality for each accuracy exponent remains open.
 
 ### Arbitrary integer phase lifts on an ordinary table
 

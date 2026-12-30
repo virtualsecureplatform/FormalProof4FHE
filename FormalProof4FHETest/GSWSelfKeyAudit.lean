@@ -3643,6 +3643,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSecretGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularComplementTableCircuit
 import FormalProof4FHE.LWE.GSWOneCircularWeightSliceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSecretRegressionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWeightVarianceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27640,6 +27641,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretRegression.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.variance_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.signed_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.line_second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.retained
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.affine_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.shifted_second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.round_loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightVariance.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
