@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[All relative hints and an arbitrary additional short label](GSWOneCircular.md#all-relative-hints-and-an-arbitrary-additional-short-label)
+proves prediction bias negligible with all the
+affine samples and all relative hints.
+
 [Prediction under a mean rank bound on shifted hints](GSWOneCircular.md#prediction-under-a-mean-rank-bound-on-shifted-hints)
 proves negligible prediction bias under a mean
 rank condition on groups of hints.

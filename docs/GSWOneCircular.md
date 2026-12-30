@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[All relative hints and an arbitrary additional short label](#all-relative-hints-and-an-arbitrary-additional-short-label)
+allows every XOR within endpoint groups of
+hints and an additional polynomial list.
+
 [Prediction under a mean rank bound on shifted hints](#prediction-under-a-mean-rank-bound-on-shifted-hints)
 gives a rank estimate for prediction of a
 single missing hint.
@@ -21814,6 +21818,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### All relative hints and an arbitrary additional short label
+
+[HintRecords.records](../FormalProof4FHE/LWE/GSWOneCircularHintRecordsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index u. Choose any
+u of the d vertices and any target edge c. Give the
+predictor all the original affine equations. Its
+dependence on the erased genuine hints may use all
+of the following information together.
+
+* Every hint other than c on an edge touching
+  the exterior of the chosen set.
+* For each other internal edge assign the edge to
+  either endpoint. Keep every pairwise XOR within
+  each endpoint group.
+* A further arbitrary function of the visible
+  hints with polynomially many possible values.
+
+The absolute prediction bias from one half is
+negligible, uniformly over the choices. Theorem
+secure also allows the table acceptance function
+at a fixed relative record to lie in a space of
+polynomial dimension. These are conditions on the
+dependence of the predictor at each fixed hint.
+
+[HintRecords.recover](../FormalProof4FHE/LWE/GSWOneCircularHintRecordsGroup.lean)
+restores all visible hints from the relative record
+and at most u further bits. Use one reference per
+nonempty group, excluding the target. Theorem all
+therefore represents an unrestricted reader with
+a label of size 2ᵘ. The proof for polynomial lists
+does not cover this size in general. Theorem stored
+gives the corresponding condition on the compiled
+predictor for the full fresh stored game.
 
 ### Prediction under a mean rank bound on shifted hints
 
