@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two correlated copies with ordinary uniform masks](#two-correlated-copies-with-ordinary-uniform-masks)
+embeds the same table under two copies of the
+secret and preserves the output phase.
+
 [One averaged pair coefficient on ordinary zero rows](#one-averaged-pair-coefficient-on-ordinary-zero-rows)
 uses a second-order coefficient of the output phase
 on an ordinary table without a marked row.
@@ -22358,6 +22362,24 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two correlated copies with ordinary uniform masks
+
+[ComplementTable.build](../FormalProof4FHE/LWE/GSWOneCircularComplementTableCircuit.lean)
+starts from an ordinary table under s with masks A
+and responses y. Choose a bit vector r and an order
+of the two copies. In that order use the binary key
+(s, s XOR r). With a fresh independent uniform B,
+the new masks and responses are
+
+    (A−B, diag((−1)^r) B),     y − rᵀB.
+
+Theorem law uses a bijection of mask pairs. The
+original errors are retained exactly. Theorem
+fold_phase maps any returned row back to the
+original secret with identical phase. The proof
+accounts for the gates at every fixed r, order and B.
+The enlarged table is internal to the reduction.
 
 ### One averaged pair coefficient on ordinary zero rows
 

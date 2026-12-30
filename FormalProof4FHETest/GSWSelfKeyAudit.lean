@@ -3640,6 +3640,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryMatchGates
 import FormalProof4FHE.LWE.GSWOneCircularQueryRouteCircuit
 import FormalProof4FHE.LWE.GSWOneCircularQueryFixedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSecretGainSecurity
+import FormalProof4FHE.LWE.GSWOneCircularComplementTableCircuit
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27594,6 +27595,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretGain.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.inl
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.inr
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.left_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.right_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.draws
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.fold_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.output
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.apply_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.build
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
