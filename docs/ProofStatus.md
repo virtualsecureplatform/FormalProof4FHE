@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Prediction with a record admitting polynomially many completions](GSWOneCircular.md#prediction-with-a-record-admitting-polynomially-many-completions)
+permits discarding any further information that
+a polynomial-sized code could restore.
+
 [Weak prediction of membership in a list of hints](GSWOneCircular.md#weak-prediction-of-membership-in-a-list-of-hints)
 gives a weak membership criterion with any
 polynomial number of candidates.

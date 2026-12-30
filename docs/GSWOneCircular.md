@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Prediction with a record admitting polynomially many completions](#prediction-with-a-record-admitting-polynomially-many-completions)
+allows compression of the visible hints before
+predicting the target.
+
 [Weak prediction of membership in a list of hints](#weak-prediction-of-membership-in-a-list-of-hints)
 allows a joint distribution of the true hint
 and a polynomial list of candidate strings.
@@ -21830,6 +21834,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Prediction with a record admitting polynomially many completions
+
+[HintCompletions.full_iff](../FormalProof4FHE/LWE/GSWOneCircularHintCompletionsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Start with the HiddenHint prediction game. Before
+prediction replace the visible hints by a record.
+Suppose there is an additional label with polynomially
+many possible values such that equality of both
+record and label forces equality of the erased
+strings. Give only the record and the full affine
+samples to the predictor. For the compiled predictors
+the same inverse-polynomial error criterion is
+equivalent to Full. Theorem family allows that
+premise for all polynomial predictors using the
+record. This premise remains open.
+
+[HintCompletions.available](../FormalProof4FHE/LWE/GSWOneCircularHintCompletionsCompare.lean)
+takes one representative per possible label for
+the observed record and sets the erased bit to one.
+The complete genuine hint belongs to this list
+exactly when the target bit equals one. Theorem
+identity transfers success without any probability
+loss. The table circuit is bounded at each fixed
+record. The code and the choice of representatives
+need not be efficiently computable. No label value
+is provided as a separate input.
 
 ### Weak prediction of membership in a list of hints
 
