@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Polynomial noise growth on ordinary fresh inputs](GSWOneCircular.md#polynomial-noise-growth-on-ordinary-fresh-inputs)
+allows any fixed power of the auxiliary dimension
+as a multiplicative error increase per NAND.
+
 [Full security with a growing tolerance schedule](GSWOneCircular.md#full-security-with-a-growing-tolerance-schedule)
 reduces unrestricted security to gates at a
 sequence of radii with growing output error.

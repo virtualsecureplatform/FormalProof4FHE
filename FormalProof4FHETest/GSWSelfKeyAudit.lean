@@ -3616,6 +3616,7 @@ import FormalProof4FHE.LWE.GSWOneCircularGateResampleEstimate
 import FormalProof4FHE.LWE.GSWOneCircularLayerNandSimulation
 import FormalProof4FHE.LWE.GSWOneCircularLayerHalveProduct
 import FormalProof4FHE.LWE.GSWOneCircularLayerSecurityFamily
+import FormalProof4FHE.LWE.GSWOneCircularGateGrowthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27260,6 +27261,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.fix_coins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerSecurity.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.span_large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.dimension_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.layer_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.growth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.exponent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.last
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateGrowth.polynomial
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

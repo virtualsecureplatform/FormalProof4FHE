@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Polynomial noise growth on ordinary fresh inputs](#polynomial-noise-growth-on-ordinary-fresh-inputs)
+permits any fixed polynomial factor of noise
+expansion in the common-radius NAND experiment.
+
 [Full security with a growing tolerance schedule](#full-security-with-a-growing-tolerance-schedule)
 allows an average NAND failure of 1/d⁵ and
 noise growth over logarithmically many layers.
@@ -22246,6 +22250,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Polynomial noise growth on ordinary fresh inputs
+
+[GateGrowth.polynomial](../FormalProof4FHE/LWE/GSWOneCircularGateGrowthSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux
+and one polynomial bound for fresh NAND circuits.
+Let d = FreeSet.aux k, g = d^c for any fixed c, and
+
+    m(j) = 2 d¹¹ (2g)^j.
+
+For j below 12 (9 (⌊log₂ d⌋ + 1) + 4), the circuit
+at j sees d choose 2 ordinary LWE samples under a
+uniform binary secret. Two positions encrypt
+independent uniform bits at weight p/2 and the rest
+encrypt zero. All error radii are m(j). The circuit
+returns a row under the same secret whose phase is
+within g m(j) of NAND at weight p/2, except with
+average probability at most 1/d⁵.
+
+Theorem family permits any positive g with g^2048
+at most k+1 eventually. Theorem last verifies the
+entire tolerance schedule against the original
+modulus and final error allowance. Neither a change
+to the stored key distribution nor a modified
+evaluator is needed. The output is full security
+with reusable correctness, conditional on the fresh
+NAND circuits. This development does not construct
+those circuits.
 
 ### Full security with a growing tolerance schedule
 
