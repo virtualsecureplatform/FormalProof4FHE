@@ -1,6 +1,7 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupNext
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupOrder
+public import FormalProof4FHE.HasteBoots.HayateSwitchDomainCall
 
 @[expose] public section
 /-! Build a projected plan with the extracted width checks, wrapper calls and exact weight prefix. -/
@@ -49,24 +50,17 @@ def readPlan (v : V) : Option PlanData := do
 
 theorem read_view (p : PlanData) : readPlan (view p) = some p := rfl
 
-/-- The six calls to the external WHIR parameter constructor. Only its
-domain root (field 6) is observed. Unspecified profiles are unsupported. -/
-def rootAt (i : Fin 6) : Option V :=
-  some (ok (.data 0 fun j => if j = 6 then base (liveRoots i) else .empty))
+/-- Retain exactly field 6 of the successful WHIR result. -/
+def params (num rate : ℕ) : Option V :=
+  (Domains.build num rate).map fun root =>
+    ok (.data 0 fun j => if j = 6 then base root else .empty)
 
-def params : ℕ → ℕ → Option V
-  | 11,4 => rootAt 0
-  | 8,8 => rootAt 1
-  | 18,4 => rootAt 2
-  | 14,8 => rootAt 3
-  | 10,16 => rootAt 4
-  | 7,32 => rootAt 5
-  | _,_ => none
+abbrev Constructor := ℕ → ℕ → Option V
 
-def planCall : ℕ → List V → Option V
+def planCall (make : Constructor) : ℕ → List V → Option V
   | 101,[.word k] => some (.flag (decide (k = 2^k.log2)))
   | 102,[.word k] => if k = 0 then none else some (.word k.log2)
-  | 103,[.word bits,.word rate,.word 1] => params bits rate
+  | 103,[.word bits,.word rate,.word 1] => make bits rate
   | 104,[.data 0 f] => some (f 0)
   | 105,[r,.word w] => do
     let lo ← number (r.field 0)
@@ -76,7 +70,7 @@ def planCall : ℕ → List V → Option V
   | 107,[v,.word n] => some (.pair v (.word n))
   | _,_ => none
 
-def planVM : Machine Data SourceWords :=
+def planVMWith (make : Constructor) : Machine Data SourceWords :=
   ⟨globals,fun id args m =>
     match id,args with
     | 108,[v] => do
@@ -85,7 +79,9 @@ def planVM : Machine Data SourceWords :=
       guard (p = sourceSlot)
       let (ws,s) ← collect n m.state
       some (fields ws,{m with state := s})
-    | _,_ => (planCall id args).map (·,m)⟩
+    | _,_ => (planCall make id args).map (·,m)⟩
+
+def planVM := planVMWith params
 
 def planArgs (k rate width : ℕ) : List V :=
   [.word k,.word rate,projected width,sourcePtr]
@@ -98,11 +94,35 @@ def taking (i : Fin 6) (xs : SourceWords) : Entry :=
   ⟨28,[(53,.word (stage i).K),(54,.word (stage i).N),(55,base (liveRoots i)),
     (56,projected (stage i).w),(58,.pair sourcePtr (.word (Parameters.count i)))],xs⟩
 
+def withRoot (i : Fin 6) (xs : SourceWords) : Entry :=
+  ⟨11,[(1,.word (stage i).K),(2,.word (stage i).rate),(3,projected (stage i).w),
+    (4,sourcePtr),(10,ok (.data 0 fun j => if j = 6 then base (liveRoots i) else .empty))],xs⟩
+
+theorem before_plan (i : Fin 6) (xs : SourceWords) (make : Constructor)
+    (h : make (stage i).K.log2 (stage i).rate =
+      some (ok (.data 0 fun j => if j = 6 then base (liveRoots i) else .empty))) :
+    (withRoot i xs).has (Code.invoke (planVMWith make) Code.fromWeights 5
+      (planArgs (stage i).K (stage i).rate (stage i).w) xs) := by
+  let vm := planVMWith make
+  let vs := planArgs (stage i).K (stage i).rate (stage i).w
+  let m := Code.before vm Code.fromWeights 4 vs xs
+  have step : Code.invoke vm Code.fromWeights 5 vs xs =
+      Code.resume 10 11 ((make (stage i).K.log2 (stage i).rate).map (·,m)) := by
+    fin_cases i <;> rfl
+  rw [step,h]
+  fin_cases i <;> exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
+
+theorem after_plan (i : Fin 6) (xs : SourceWords) (make : Constructor) :
+    Code.Path (planVMWith make) Code.fromWeights (withRoot i xs) 7 (taking i xs) := by
+  fin_cases i <;> intro b <;> exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
+
 theorem to_collect (i : Fin 6) (xs : SourceWords) :
     (taking i xs).has (Code.invoke planVM Code.fromWeights 12
       (planArgs (stage i).K (stage i).rate (stage i).w) xs) := by
-  fin_cases i <;> exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
-
+  have h := before_plan i xs params (by rw [params,Domains.build_eq]; rfl)
+  obtain ⟨b,step⟩ := Code.Entry.restart h
+  rw [planVM,Code.invoke_add _ _ 5 7,step]
+  exact after_plan i xs params b
 
 theorem plan_eq (i : Fin 6) (rest : SourceWords) :
     plan (stage i).K (stage i).rate (stage i).w

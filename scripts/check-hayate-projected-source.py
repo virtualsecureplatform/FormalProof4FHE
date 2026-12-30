@@ -148,6 +148,17 @@ SETUP = {
     "setupFill": 28,
     "createSetup": 2,
 }
+DOMAINS = {
+    "whirNew": 103,
+    "whirSchedule": 130,
+    "whirFirst": 138,
+    "foldDefault": 139,
+    "finalDefault": 140,
+    "checkedRoot": 155,
+    "squareFn": 169,
+    "minusFn": 172,
+    "squareN": 176
+}
 EXTRA = {
     "Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt"),
     "Setup": ("reduction::setup", SETUP, "projected-setup.txt"),
@@ -163,6 +174,9 @@ def extract(rust, dest, target, root=VERIFY):
                "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
+    if root == "reduction::setup":
+        k = command.index("--dest-file")
+        command[k:k] = ["--include", "pcs::whir"]
     subprocess.run(command, cwd=rust, check=True, env={
         **os.environ, "CARGO_TARGET_DIR": str(target), "RUST_MIN_STACK": "67108864"})
 
@@ -261,8 +275,9 @@ def check_signature(c, decl, accessor):
 
 def helper(c, name, ident):
     decl = c.functions[ident]
-    require(decl["def_id"] == ident and decl["item_meta"]["is_local"],
-            "expected a local helper body", name)
+    external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
+    require(decl["def_id"] == ident and (decl["item_meta"]["is_local"] or external),
+            "unexpected helper body", name)
     body = decl["body"]["Unstructured"]
     f = Function(name, path(decl), body["body"], body["locals"]["locals"],
                  decl["item_meta"]["source_text"], len(decl["signature"]["inputs"]))
@@ -371,7 +386,7 @@ def check_method_arg(c, rust, defs, caller, arg, expected, name):
     ident = c.resolve(item)["FnDef"]["skip_binder"]["kind"]["Fun"]["Regular"]
     decl = c.functions[ident]
     require(ident == expected and path(decl) == name, "review function argument", caller, arg)
-    defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
+    defs[ident] = foreign.declaration(c, rust, projected_source, decl, path(decl))
 
 
 def resolve_call(c, kind):
@@ -381,7 +396,8 @@ def resolve_call(c, kind):
     info = c.resolve(ref)
     impl = info["kind"]["TraitImpl"]["id"]
     trait = info["trait_decl_ref"]["skip_binder"]["id"]
-    dest = {(43, 318, 0): 445, (5, 103, 0): 251, (5, 3, 0): 28}.get((trait, impl, method))
+    dest = {(43, 318, 0): 445, (5, 103, 0): 251, (5, 3, 0): 28,
+            (46, 121, 0): 172, (46, 118, 0): 169}.get((trait, impl, method))
     require(dest is not None, "review monomorphized dispatch", trait, impl, method)
     src = c.functions[dest]["src"]["TraitImpl"]
     require(src["impl_ref"]["id"] == impl and src["trait_ref"]["id"] == trait and
@@ -430,6 +446,19 @@ def setup_error_adapter(c, call, decl):
     return dict(decl, signature=dict(sig, inputs=[sig["inputs"][0], actual]))
 
 
+def projected_source(c, d, rust):
+    # rustc reports a signature span for the two Fn closures and a
+    # declaration span for the constants. Their MIR is checked separately.
+    name = path(d)
+    if not (name.startswith("pcs::whir::") and
+            ("::DEFAULT_" in name or name.endswith("::call"))):
+        return source(c, d, rust)
+    span = d["item_meta"]["span"]["data"]
+    file = c.mod["files"][span["file_id"]]["name"]["Local"]
+    require(file == "pcs/src/whir.rs", "review WHIR declaration", name)
+    return (rust / file).read_text().splitlines()[span["beg"]["line"] - 1]
+
+
 def add_calls(c, rust, v, defs):
     for block in reachable(v):
         end = v.blocks[block]["terminator"]["kind"]
@@ -439,7 +468,7 @@ def add_calls(c, rust, v, defs):
         ident = resolve_call(c, call["func"]["Regular"]["kind"])
         decl = c.functions[ident]
         if ident not in defs:
-            defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
+            defs[ident] = foreign.declaration(c, rust, projected_source, decl, path(decl))
         if v.key == "setupFill" and block == 2:
             decl = setup_error_adapter(c, call, decl)
         action = "call" if defs[ident].kind == "result" else "visit"
@@ -455,7 +484,7 @@ def inventory(c, rust, v):
         for name, ident in group.items():
             f, decl = helper(c, name, ident)
             if ident not in defs:
-                defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
+                defs[ident] = foreign.declaration(c, rust, projected_source, decl, path(decl))
             add_calls(c, rust, f, defs)
     check_callbacks(c, rust, defs)
     return call_inventory(c, defs)
@@ -489,6 +518,7 @@ def check_build(c, root):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
+            and o["include"] == (["pcs::whir"] if root == "reduction::setup" else [])
             and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
     require(c.mod["target_information"] == [{
         "key": "x86_64-unknown-linux-gnu",
@@ -538,10 +568,10 @@ def check_setup(c, rust, defs):
         require(" ".join(source(c, c.functions[ident], rust).split()) == expected,
                 "review the setup field adapter", ident)
 
-    check_options(c, (14, 24, 39, 43, 46, 48, 50, 68))
+    check_options(c, (14, 24, 39, 43, 46, 48, 50, 68, 109))
     for ids, name, arms in [
-        ((5, 10, 12, 15, 20, 27, 35, 56, 62), "core::result::Result", ("Ok", "Err")),
-        ((9, 19, 26, 34), "core::ops::control_flow::ControlFlow", ("Continue", "Break")),
+        ((5, 10, 12, 15, 20, 27, 35, 56, 62, 97, 98, 100, 101, 105, 106), "core::result::Result", ("Ok", "Err")),
+        ((9, 19, 26, 34, 96, 99, 104), "core::ops::control_flow::ControlFlow", ("Continue", "Break")),
     ]:
         for i in ids:
             d = c.types[i]
@@ -560,6 +590,13 @@ def check_setup(c, rust, defs):
         (30, PREFIX + "reduction::Stage", ["plan", "rows", "samples", "draws"]),
         (40, PREFIX + "Plan", ["k", "n", "root", "kind", "weights"]),
         (64, "core::ops::range::Range", ["start", "end"]),
+        (60, "pcs::whir::Parameters", [
+            "num_vars", "blowup", "folding_factors", "domain_shifts", "queries",
+            "final_vars", "domain_root", "pow_bits", "beep_samples", "_ext"]),
+        (103, "pcs::whir::impl::with_first_folding::closure", []),
+        (108, "pcs::whir::impl::with_first_folding::closure#1", []),
+        (110, "pcs::whir::impl::with_first_folding::closure#2", []),
+        (111, "pcs::whir::impl::with_first_folding::closure#3", []),
     ]:
         require(path(c.types[i]) == name and
                 [f["name"] for f in c.types[i]["kind"]["Struct"]] == fields,
@@ -586,28 +623,49 @@ def check_setup(c, rust, defs):
         require(foreign.rust_type(c, c.functions[ident]["signature"]["inputs"][pos]) ==
                 "&mut " + path(c.types[22]), "review repeat_with callback", ident)
 
-    # WHIR is a dependency. Pin the sole observed field of its opaque result.
-    params = c.types[60]
-    span = params["item_meta"]["span"]["data"]
-    file = c.mod["files"][span["file_id"]]["name"]["Local"]
-    require(path(params) == "pcs::whir::Parameters" and file == "pcs/src/whir.rs",
-            "review WHIR parameters")
-    lines = (rust / file).read_text().splitlines()[span["beg"]["line"]-1:]
-    fields = [line.strip() for line in lines[1:lines.index("}")]
-              if line.strip() and not line.strip().startswith("///")]
-    require(lines[0] == "pub struct Parameters<F, E> {" and fields[:7] == [
-        "pub num_vars: usize,", "pub blowup: usize,", "pub folding_factors: Vec<usize>,",
-        "pub domain_shifts: Vec<usize>,", "pub queries: Vec<usize>,", "pub final_vars: usize,",
-        "pub domain_root: F,"], "review WHIR domain root field")
+    check_constant(c, rust, 49, "algebra::extension::binomial_extension::impl::D#1",
+                   "usize", (GOLD, "6"), "algebra/src/extension/binomial_extension.rs",
+                   "const D: usize = D;")
+    for slot, initializer, name in [(45, 139, "DEFAULT_FOLDING_FACTOR"),
+                                    (46, 140, "DEFAULT_FINAL_VARS")]:
+        d = c.mod["global_decls"][slot]
+        target, args = d["value"]["kind"]["Call"]
+        require(not args and path(d) == "pcs::whir::" + name and
+                foreign.rust_type(c, d["ty"]) == "usize" and
+                target["kind"] == {"Fun": {"Regular": initializer}} and
+                path(c.functions[initializer]) == path(d),
+                "review default WHIR initializer", slot)
+    require(path(c.functions[152]) == "algebra::goldilocks::goldilocks_ntt::impl::get_ntt_root",
+            "review Goldilocks table lookup")
+
+    # Domains.specialize replaces the two Fn calls by these concrete
+    # implementations. Match every such edge and every WHIR dependency.
+    sites = set()
+    for name, ident in (SETUP | DOMAINS).items():
+        f, _ = helper(c, name, ident)
+        for block in reachable(f):
+            end = f.blocks[block]["terminator"]["kind"]
+            if "Call" not in end:
+                continue
+            kind = end["Call"]["call"]["func"]["Regular"]["kind"]
+            callee = resolve_call(c, kind)
+            if path(c.functions[callee]).startswith("pcs::whir::") or callee == 152 or (
+                    ident in DOMAINS.values() and "Trait" in kind):
+                sites.add((ident, block, callee, "Trait" in kind))
+    require(sites == {(60, 9, 103, False), (103, 0, 130, False), (130, 0, 138, False),
+                      (138, 51, 152, False), (138, 59, 155, False), (155, 5, 176, False),
+                      (155, 7, 176, False), (155, 9, 172, True), (176, 2, 169, True)},
+            "review WHIR constructor and Fn dispatch", sites)
 
 
 def independent(c, rust, root, group, validate):
     """Each additional root has its own Charon type, function and global IDs."""
     check_build(c, root)
     defs = {}
-    for name, ident in group.items():
+    helpers = group | DOMAINS if root == "reduction::setup" else group
+    for name, ident in helpers.items():
         f, decl = helper(c, name, ident)
-        defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
+        defs[ident] = foreign.declaration(c, rust, projected_source, decl, path(decl))
         add_calls(c, rust, f, defs)
     # The None path invokes the benchmark constructor. Material.provided
     # supplies Some and Material.validate_path follows the other edge.
@@ -733,7 +791,12 @@ def check_lean(folder):
         "Creation.create_eq", "Creation.sample_sound", "Creation.sample_complete",
         "Creation.emits_iff", "Creation.issued_iff", "Creation.issued_file",
         "Creation.issued_ae", "Creation.loads", "Creation.issued_measurable",
-        "Creation.trial_eq", "Creation.uniform")]
+        "Creation.trial_eq", "Creation.uniform", "Domains.searched",
+        "Domains.available", "Domains.table_root", "Domains.squared",
+        "Domains.cached_word", "Domains.lookup_eq", "Domains.cache_independent",
+        "Domains.squares_eq", "Domains.checked_eq", "Domains.values",
+        "Domains.before_root", "Domains.checked_path", "Domains.schedule",
+        "Domains.first_eq", "Domains.build_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
@@ -778,8 +841,13 @@ def main():
         for name, (root, group, inventory_file) in EXTRA.items():
             extra = Path(folder) / (name + ".ullbc")
             extract(args.rust.resolve(), extra, args.target_dir.resolve(), root)
-            content, decls = independent(Crate(extra), args.rust.resolve(), root, group,
+            c = Crate(extra)
+            content, decls = independent(c, args.rust.resolve(), root, group,
                                          {"Weight": check_weights, "Setup": check_setup}[name])
+            if name == "Setup":
+                check_file(SOURCE.with_name("HayateSwitchCodeDomains.lean"),
+                           render_helpers(c, DOMAINS), args.write)
+                extra_count += len(DOMAINS)
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"), content, args.write)
             check_file(CALLS.with_name(inventory_file), decls, args.write)
             extra_count += len(group)
