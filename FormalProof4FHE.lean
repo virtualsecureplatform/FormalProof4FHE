@@ -7875,6 +7875,12 @@ import FormalProof4FHE.HasteBoots.HayateSwitchScope
 import FormalProof4FHE.HasteBoots.HayateSwitchForest
 import FormalProof4FHE.HasteBoots.HayateSwitchWatch
 import FormalProof4FHE.HasteBoots.HayateSwitchWindow
+import FormalProof4FHE.HasteBoots.HayateSwitchSlice
+import FormalProof4FHE.HasteBoots.HayateSwitchWeightView
+import FormalProof4FHE.HasteBoots.HayateSwitchRetained
+import FormalProof4FHE.HasteBoots.HayateSwitchWords
+import FormalProof4FHE.HasteBoots.HayateSwitchNested
+import FormalProof4FHE.HasteBoots.HayateSwitchLength
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
