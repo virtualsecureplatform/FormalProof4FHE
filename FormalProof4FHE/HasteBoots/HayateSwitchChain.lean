@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.HayateSwitchCodec
 public import FormalProof4FHE.HasteBoots.HayateSwitchStatement
 
 @[expose] public section
-/-! Binding of recorded SHA-512 chains. Setup and chain inputs have disjoint
+/-! Binding of recorded 512-bit SHAKE256 chains. Setup and chain inputs have disjoint
 domain tags. The first dimension of the serialized setup separates the two
 roles, even if all later setup bytes are arbitrary. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch
