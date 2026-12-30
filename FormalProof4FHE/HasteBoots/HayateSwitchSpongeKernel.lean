@@ -1,5 +1,6 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchCommitRoot
+public import FormalProof4FHE.HasteBoots.HayateSwitchWatch
+public import FormalProof4FHE.HasteBoots.HayateSwitchShakeReturn
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeShakeSqueeze
 
 @[expose] public section

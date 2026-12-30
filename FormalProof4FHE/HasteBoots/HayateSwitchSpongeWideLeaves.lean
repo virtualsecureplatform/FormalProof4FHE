@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchCommitLeafHash
 public import FormalProof4FHE.HasteBoots.HayateSwitchSpongeWideBatch
 
 @[expose] public section

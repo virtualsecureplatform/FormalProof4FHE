@@ -1587,7 +1587,8 @@ def check_lean(folder):
         "CommitBase",
         "CommitLeafBatch",
         "CommitOriginal",
-        "CommitSecurity")]
+        "CommitSecurity",
+        "WeightSponge")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2148,7 +2149,11 @@ def check_lean(folder):
         "Sponge.Wide.eight_eq", "Sponge.Wide.representable", "Sponge.Wide.leafMessages",
         "Sponge.Wide.firstLength", "Sponge.Wide.uniformLeaves", "Sponge.Wide.leafBatch",
         "Commit.Rows.executed_iff", "Commit.Rows.sponge_iff", "Commit.Rows.submitted_iff",
-        "Sponge.backend_eq", "Sponge.engine_eq", "Sponge.lift_eq")]
+        "Sponge.backend_eq", "Sponge.engine_eq", "Sponge.lift_eq",
+        "Weight.Batch.vmKernel_eq", "Weight.Batch.current_zero", "Weight.Batch.current_end",
+        "Weight.Batch.index_eq", "Weight.Batch.current_step", "Weight.Batch.key_size",
+        "Weight.Batch.first_size", "Weight.Batch.uniform", "Weight.Batch.wide_hash",
+        "Weight.Batch.kernel_eq", "Weight.Batch.kernel_result")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",

@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchCommitPacked
 public import FormalProof4FHE.HasteBoots.HayateSwitchSpongeTagHash
 
 @[expose] public section

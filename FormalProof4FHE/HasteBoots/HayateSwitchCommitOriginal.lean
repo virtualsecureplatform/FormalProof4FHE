@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchCommitRoot
 public import FormalProof4FHE.HasteBoots.HayateSwitchSpongeOracleHash
 
 @[expose] public section

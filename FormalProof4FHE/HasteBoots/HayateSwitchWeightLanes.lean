@@ -1,5 +1,6 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchShakeReturn
+public import FormalProof4FHE.HasteBoots.HayateSwitchSpongeOracleHash
+public import FormalProof4FHE.HasteBoots.HayateSwitchSpongeWideBatch
 public import FormalProof4FHE.HasteBoots.HayateSwitchWeightHeader
 public import FormalProof4FHE.HasteBoots.HayateSwitchWeightInit
 
@@ -31,7 +32,6 @@ open WhirMultiProof (Raw raw)
 
 namespace Batch
 variable (H : Hash) (g : ℕ) (xs : Values) (old : Buffers) (j : ℕ)
-
 
 abbrev Frame := Code.Entry Data Log
 def owner := Code.weightBatch.locals.length
@@ -66,13 +66,20 @@ def vmWith (eight : Buffers → Option (List Digest × Log))
       (.custom (.digests out),{m with state := m.state ++ log})
     | _,_ => none⟩
 
-def vm := vmWith fun buf => Shake.execute (Shake.lift H) (List.ofFn buf)
+def vmKernel {W : Type} (k : Sponge.Kernel W) :=
+  vmWith fun buf => Shake.execute (Sponge.Wide.primitive k) (List.ofFn buf)
 
-theorem vm_eq : vm H = vmWith (fun buf => some ((List.ofFn buf).map H,List.ofFn buf)) := by
+def vm := vmKernel (Sponge.Symbolic.ideal H)
+
+theorem vmKernel_eq {W : Type} (k : Sponge.Kernel W) :
+    vmKernel k = vmWith (fun buf => some ((List.ofFn buf).map k.hash,List.ofFn buf)) := by
   apply congrArg vmWith
   funext buf
   rw [Shake.execute_eq,ite_eq_left List.length_ofFn]
   rfl
+
+theorem vm_eq : vm H = vmWith (fun buf => some ((List.ofFn buf).map H,List.ofFn buf)) := by
+  rw [vm,vmKernel_eq,Sponge.Symbolic.hash_eq]
 
 def keys (i : Fin 8) := blockKey (g*8+i.val) (slice xs i)
 def current : Buffers := fun i => if i.val < j then keys g xs i else old i
