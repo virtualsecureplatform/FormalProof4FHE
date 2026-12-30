@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Compiling only the selected columns](#compiling-only-the-selected-columns)
+bounds the gates for inserting the short batch
+and lifting only the required columns.
+
 [Shortening the ordinary LWE input table](#shortening-the-ordinary-lwe-input-table)
 keeps the original advantage with a smaller
 number of ordinary samples for stable tests.
@@ -22510,6 +22514,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Compiling only the selected columns
+
+[ColumnCost.table and total](../FormalProof4FHE/LWE/GSWOneCircularColumnCostCircuit.lean)
+show that inserting the short batch needs only wiring. Inactive
+columns are constant after the independent coins are fixed. Each
+remaining position costs at most `8*w` gates across the key and both
+messages.
 
 ### Shortening the ordinary LWE input table
 
