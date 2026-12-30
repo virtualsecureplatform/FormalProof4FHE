@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fixed address for each observed input](#a-fixed-address-for-each-observed-input)
+traces key and challenge bits before the
+independent simulator coins are chosen.
+
 [Compiling only the selected columns](#compiling-only-the-selected-columns)
 bounds the gates for inserting the short batch
 and lifting only the required columns.
@@ -22514,6 +22518,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fixed address for each observed input
+
+[LiftAccess.locate and respects](../FormalProof4FHE/LWE/GSWOneCircularLiftAccessCircuit.lean)
+assign a source position to each key and challenge wire independently
+of all offsets and coins. The exterior mask addresses determine a
+projection for `MaskRefresh`. After fixing the exterior masks, those
+same input wires are constant under any insertion of columns.
 
 ### Compiling only the selected columns
 
