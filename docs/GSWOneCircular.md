@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting columns after fixing exterior bits](#counting-columns-after-fixing-exterior-bits)
+charges the necessary columns to distinct exterior
+positions and bounds the exception probability.
+
 [Charging distinct fixed inputs in a Boolean circuit](#charging-distinct-fixed-inputs-in-a-boolean-circuit)
 proves a common set of determining wires and
 counts the gates saved by restricting those wires.
@@ -22498,6 +22502,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting columns after fixing exterior bits
+
+[LiveColumns.compile and light](../FormalProof4FHE/LWE/GSWOneCircularLiveColumnsBound.lean)
+charge a column when every exterior row with coefficient one has a
+read mask bit. Each such distinct input becomes constant after the
+exterior masks are fixed. The count pays for the whole preparation
+of those columns when the exterior secret contains at least `8*w+5`
+ones. The probability of fewer than a ones in at least `a*d` exterior
+bits is at most `a/2^d`, by grouping disjoint sets of d positions.
 
 ### Charging distinct fixed inputs in a Boolean circuit
 

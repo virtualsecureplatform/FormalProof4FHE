@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Counting columns after fixing exterior bits](GSWOneCircular.md#counting-columns-after-fixing-exterior-bits)
+limits the columns needing variable inputs and
+accounts for low-weight exterior secrets.
+
 [Charging distinct fixed inputs in a Boolean circuit](GSWOneCircular.md#charging-distinct-fixed-inputs-in-a-boolean-circuit)
 charges the restricted circuit for its fixed inputs
 only once.
