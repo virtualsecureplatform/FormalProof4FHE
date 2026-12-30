@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Correctness of a gate on independent encrypted bits](#correctness-of-a-gate-on-independent-encrypted-bits)
+makes one gate on two independent random messages
+a sufficient correctness target.
+
 [Allowing a growing number of inaccurate product columns](#allowing-a-growing-number-of-inaccurate-product-columns)
 raises the one-pair failure allowance to
 (r+1)/(2n) with a growing repair budget r.
@@ -22002,6 +22006,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Correctness of a gate on independent encrypted bits
+
+[BinaryGate.and_gate](../FormalProof4FHE/LWE/GSWOneCircularBinaryGateSecurity.lean)
+uses the original outer binary LWE assumption.
+In the short ordinary batch add x A + y C to the
+responses, with x and y independent uniform bits
+and A and C public rows of coefficients. This can
+represent two individual fresh encryptions and
+additional ordinary samples. The gate receives
+only the resulting batch. It should return one
+mask and response with phase close to −H (x AND y)
+under the same secret. Use the accuracy and failure
+allowance from SparsePhase. Existence of a polynomial
+gate with this correctness suffices for Full.
+
+Theorem family permits any input offsets L with
+zero mixed difference in every column and any
+output phase function G with mixed difference −H.
+The mixed difference of a truth table is its value
+at 11 minus its values at 10 and 01 plus its value
+at 00. The condition involves independent plaintexts.
+No extra ciphertexts of secret functions are supplied.
+
+[BinaryGate.average](../FormalProof4FHE/LWE/GSWOneCircularBinaryGateDistribution.lean)
+takes the two target secret bits and flips each
+independently. Public affine translations generate
+the correct ciphertext law. Subtract the affine
+part of the flipped output function and correct
+the sign. [BinaryGate.residual](../FormalProof4FHE/LWE/GSWOneCircularBinaryGateAlgebra.lean)
+preserves the magnitude of the output error.
+Averaging gives exactly the gate's failure on
+independent bits, so one fixed choice of flips
+works just as well. The construction of a gate
+meeting these bounds remains open.
 
 ### Allowing a growing number of inaccurate product columns
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Correctness of a gate on independent encrypted bits](GSWOneCircular.md#correctness-of-a-gate-on-independent-encrypted-bits)
+uses only ordinary samples in the input to a
+two-bit gate correctness condition.
+
 [Allowing a growing number of inaccurate product columns](GSWOneCircular.md#allowing-a-growing-number-of-inaccurate-product-columns)
 proves a larger one-pair tolerance by fixing
 one short list of corrected columns.

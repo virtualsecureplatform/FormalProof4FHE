@@ -3529,6 +3529,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOnePairPhaseDistribution
 import FormalProof4FHE.LWE.GSWOneCircularOnePairPhaseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSparsePhaseRepair
 import FormalProof4FHE.LWE.GSWOneCircularSparsePhaseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBinaryGateAlgebra
+import FormalProof4FHE.LWE.GSWOneCircularBinaryGateDistribution
+import FormalProof4FHE.LWE.GSWOneCircularBinaryGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26198,6 +26201,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.witness
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.sign
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.line
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.offset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.remove
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.good
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.into
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.and_target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.separated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.from_and
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.and_gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
