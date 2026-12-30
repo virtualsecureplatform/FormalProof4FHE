@@ -3439,6 +3439,8 @@ import FormalProof4FHE.LWE.GSWOneCircularVertexMessageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularVertexMessageTable
 import FormalProof4FHE.LWE.GSWOneCircularOffColumnInput
 import FormalProof4FHE.LWE.GSWOneCircularOffColumnRemove
+import FormalProof4FHE.LWE.GSWOneCircularFreePatternAgreement
+import FormalProof4FHE.LWE.GSWOneCircularFreePatternCondition
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25392,6 +25394,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OffColumn.erase
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OffColumn.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OffColumn.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.incorrect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.efficient_all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.component
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.loss_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.all_good
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.all_bad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.average_bad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.message
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.average
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

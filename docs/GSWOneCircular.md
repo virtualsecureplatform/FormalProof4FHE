@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Detecting changes chosen from the secret](#detecting-changes-chosen-from-the-secret)
+controls all hint changes at the same secret
+with one negligible average loss.
+
 [Reusing one column while keeping its own mask fixed](#reusing-one-column-while-keeping-its-own-mask-fixed)
 controls changes by bounded multiples of one
 translated signal outside the selected column.
@@ -21846,6 +21850,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Detecting changes chosen from the secret
+
+[FreePattern.all_good, all_bad and uniform](../FormalProof4FHE/LWE/GSWOneCircularFreePatternAgreement.lean)
+use the signed short table and the reader agree.
+Let x be TriangleWeak.outcome and n the number of pairs.
+For every secret s the rejection probability with
+the original signals is at most n(1−x+ε). For every
+nonzero pattern p of changes at that same s, acceptance
+with the changed signals is at most
+
+    2(1−x) + loss(s).
+
+The pattern can depend arbitrarily on s. In particular
+the changed positions can depend on s as well. For a
+fixed schedule and polynomial stored observer, ε is
+negligible, and OuterLWE.Secure FreeSet.index FreeSet.aux
+makes the mean of loss(s) over the uniform secret
+negligible. Theorem message applies this to arbitrary
+vertex messages differing from s at some assigned
+endpoint at each s.
+
+[FreePattern.point](../FormalProof4FHE/LWE/GSWOneCircularFreePatternCondition.lean)
+uses OffColumn to remove all other changes without a
+translation depending on the pattern. The remaining
+signal at the selected position is ±g. Ordinary LWE
+bounds the two corresponding translated tests.
+Summing over the positions makes the same loss valid
+for every pattern simultaneously. This controls the
+compiled test, leaving the unrestricted comparison
+between the original scores open.
 
 ### Reusing one column while keeping its own mask fixed
 

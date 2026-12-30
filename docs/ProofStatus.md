@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Detecting changes chosen from the secret](GSWOneCircular.md#detecting-changes-chosen-from-the-secret)
+bounds the effect of arbitrary changes chosen
+from the secret for the compiled test.
+
 [Reusing one column while keeping its own mask fixed](GSWOneCircular.md#reusing-one-column-while-keeping-its-own-mask-fixed)
 adds a column operation that can absorb signed
 changes at both signal sizes.
