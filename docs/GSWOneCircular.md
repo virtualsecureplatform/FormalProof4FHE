@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A short LWE premise at the 128-bit work target](#a-short-lwe-premise-at-the-128-bit-work-target)
+checks the 2,000-bit variant, including the
+normalized advantage and a separate threshold statement.
+
 [A finite security theorem with short LWE words](#a-finite-security-theorem-with-short-lwe-words)
 combines correctness with the two explicit
 security bounds and their LWE gate costs.
@@ -22466,6 +22470,22 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A short LWE premise at the 128-bit work target
+
+[Lift128.family](../FormalProof4FHE/LWE/GSWOneCircularLift128Security.lean)
+uses the GSW parameters at `Reusable128.index = 645`. Its premise is
+ordinary binary LWE at dimension 8192, modulus `2^2000`, uniform
+integer errors from `-2^64` through `2^64` and exactly
+21127602009544315948723082831782483 columns. The operational bound
+uses a `2^140` LWE gate cap. The stored bound alone needs `2^139`.
+
+For a `2^128` GSW gate cap the bias is at most `ε + 2^(-192)`.
+The stored gap is at most `2ε + 2^(-192)`. Theorem `threshold`
+gives the sufficient extra hypothesis `ε ≤ 2^(-130)` for normalized
+advantage and stored gap at most `2^(-128)`. The proof supplies no
+primitive advantage estimate. The public and control rows and their
+large storage cost remain those of the original GSW scheme.
 
 ### A finite security theorem with short LWE words
 

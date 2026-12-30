@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A short LWE premise at the 128-bit work target](GSWOneCircular.md#a-short-lwe-premise-at-the-128-bit-work-target)
+applies the short LWE bound to the existing
+fresh GSW parameter set.
+
 [A finite security theorem with short LWE words](GSWOneCircular.md#a-finite-security-theorem-with-short-lwe-words)
 packages the short LWE reductions with the
 correctness certificate.
