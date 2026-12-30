@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Negligible error at the existing fresh parameters](#negligible-error-at-the-existing-fresh-parameters)
+specializes the formula estimate and
+proves negligible error for fixed read and degree bounds.
+
 [Full transcript comparison for repeated-read formulas](#full-transcript-comparison-for-repeated-read-formulas)
 iterates the shrinking estimate to cover
 any fixed polynomial number of mask occurrences.
@@ -22586,6 +22590,18 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Negligible error at the existing fresh parameters
+
+[FormulaDecay.bound](../FormalProof4FHE/LWE/GSWOneCircularFormulaDecayBound.lean)
+uses k probe rows after shrinking and requires k(k+1) lightly
+read rows before shrinking on each mask plane. The result
+`eligible_of_reads` covers a fixed number of reads of every
+mask bit, including all columns and levels. The error
+`negligible_loss` follows by induction on a fixed round count,
+using polynomial multiplication, addition and square roots of
+nonnegative negligible functions. The threshold and constants
+are asymptotic.
 
 ### Full transcript comparison for repeated-read formulas
 

@@ -3702,6 +3702,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFormulaTestSemantics
 import FormalProof4FHE.LWE.GSWOneCircularFormulaProbeReduction
 import FormalProof4FHE.LWE.GSWOneCircularFormulaShrinkBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaEstimateBound
+import FormalProof4FHE.LWE.GSWOneCircularFormulaDecayBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28182,6 +28183,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.choose
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaEstimate.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.scaleBy_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.charged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.rooted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.loss_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.negligible_loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.eventually_ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.dim
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.eligible_of_reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.reads
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

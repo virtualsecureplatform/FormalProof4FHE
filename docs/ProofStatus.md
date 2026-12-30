@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Negligible error at the existing fresh parameters](GSWOneCircular.md#negligible-error-at-the-existing-fresh-parameters)
+handles each fixed finite alphabet at
+the original dimension and noise-independent width.
+
 [Full transcript comparison for repeated-read formulas](GSWOneCircular.md#full-transcript-comparison-for-repeated-read-formulas)
 controls the number of cuts and the
 alphabet growth at each step.
