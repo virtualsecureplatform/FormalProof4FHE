@@ -538,7 +538,11 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcPathFill",
             "HayateRustUllbcPathOuter",
             "HayateRustUllbcPathLevel",
-            "HayateRustUllbcPathInner")]
+            "HayateRustUllbcPathInner",
+            "HayateRustUllbcPathFields",
+            "HayateRustUllbcPathSelected",
+            "HayateRustUllbcPathParity",
+            "HayateRustUllbcPathSibling")]
 
 
 def run(command, log, cwd=ROOT):
