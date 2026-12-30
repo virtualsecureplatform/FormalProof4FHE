@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Charging distinct fixed inputs in a Boolean circuit](GSWOneCircular.md#charging-distinct-fixed-inputs-in-a-boolean-circuit)
+charges the restricted circuit for its fixed inputs
+only once.
+
 [The additive overhead at the concrete work target](GSWOneCircular.md#the-additive-overhead-at-the-concrete-work-target)
 gives the two 128-bit work interpretations and
 an optional numerical advantage threshold.

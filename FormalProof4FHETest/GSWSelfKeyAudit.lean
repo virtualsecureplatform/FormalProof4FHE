@@ -3678,6 +3678,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOneMessageCircuit
 import FormalProof4FHE.LWE.GSWOneCircularSharedLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShared128Security
+import FormalProof4FHE.LWE.GSWOneCircularFixedInputsBound
+import FormalProof4FHE.LWE.GSWOneCircularFixedInputsGates
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27954,6 +27956,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Shared128.at_same_cap
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Shared128.normalized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Shared128.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.parallel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.Literal.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.Literal.map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.Literal.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.Literal.finish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.series
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.pin_union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.no
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedInputs.gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

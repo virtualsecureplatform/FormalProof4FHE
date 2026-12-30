@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Charging distinct fixed inputs in a Boolean circuit](#charging-distinct-fixed-inputs-in-a-boolean-circuit)
+proves a common set of determining wires and
+counts the gates saved by restricting those wires.
+
 [The additive overhead at the concrete work target](#the-additive-overhead-at-the-concrete-work-target)
 checks a shared reduction costing less than
 half the GSW budget in additional gates.
@@ -22494,6 +22498,19 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Charging distinct fixed inputs in a Boolean circuit
+
+[FixedInputs.extract and compile](../FormalProof4FHE/LWE/GSWOneCircularFixedInputsBound.lean)
+choose a finite support once, independently of every subsequent
+restriction. The cost of a restricted circuit plus the number of
+distinct fixed input wires is bounded by the old cost plus the
+number of fixed outputs. A final unary output can use one extra gate.
+
+[The gate calculation](../FormalProof4FHE/LWE/GSWOneCircularFixedInputsGates.lean)
+absorbs a unary map into a later two-input gate. The parallel rule
+counts shared inputs once. The series rule cancels the fixed wires
+at the boundary between two circuits.
 
 ### The additive overhead at the concrete work target
 
