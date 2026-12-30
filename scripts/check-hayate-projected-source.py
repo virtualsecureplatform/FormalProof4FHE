@@ -1585,7 +1585,8 @@ def check_lean(folder):
         "BuildNew", "CommitGenerate",
         "CommitWriter",
         "CommitBase",
-        "CommitLeafBatch")]
+        "CommitLeafBatch",
+        "CommitRoot")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2071,7 +2072,12 @@ def check_lean(folder):
         "Commit.Leaf.Work.rows_read", "Commit.Leaf.Work.back", "Commit.Leaf.Work.column",
         "Commit.Leaf.batchHash_eq", "Commit.Leaf.Work.initial", "Commit.Leaf.Work.more",
         "Commit.Leaf.Work.hash_eq", "Commit.Leaf.Work.filled", "Commit.Leaf.Work.hashing",
-        "Commit.Leaf.Work.copied", "Commit.Leaf.Work.batch_eq")]
+        "Commit.Leaf.Work.copied", "Commit.Leaf.Work.batch_eq", "Commit.Leaf.output_eq",
+        "Commit.Leaf.parallel_eq", "Commit.Oracle.first", "Commit.Oracle.checked",
+        "Commit.Oracle.prepared", "Commit.Oracle.filled", "Commit.Oracle.allocate",
+        "Commit.Oracle.generate", "Commit.Oracle.assembled", "Commit.Oracle.execute_eq",
+        "Commit.Rows.canonical", "Commit.Rows.valid", "Commit.Rows.perform_eq",
+        "Commit.Rows.root_eq", "Commit.Rows.root_iff")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
