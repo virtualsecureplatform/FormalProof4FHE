@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Testing membership of the true hint in a supplied list](#testing-membership-of-the-true-hint-in-a-supplied-list)
+uses one table for all candidates and gives
+separate bounds for inclusion and exclusion.
+
 [A single changed position with any other hint discrepancies](#a-single-changed-position-with-any-other-hint-discrepancies)
 handles an arbitrary fixed pattern of changed
 hints using any one of its positions.
@@ -21822,6 +21826,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Testing membership of the true hint in a supplied list
+
+[HintAgreement.contains and HintAgreement.misses](../FormalProof4FHE/LWE/GSWOneCircularHintAgreementList.lean)
+are conditional estimates at every full genuine hint
+h and every list of l candidates. Draw a signed
+quadratic table and undo the decoder at h. This is
+the distribution of the affine samples given h in
+SingleHint. For each candidate decode the supplied
+table and run the conjunction of the votes over all
+n positions. Accept if any candidate passes.
+
+Write x for the original TriangleWeak gap and
+δ for the common error in HintPattern. If h appears
+in the list, the probability of rejection is at most
+n(1−x+δ). Otherwise acceptance is at most
+2l(1−x+δ). Lists with duplicate entries are allowed.
+
+[The common-input estimates](../FormalProof4FHE/LWE/GSWOneCircularHintAgreementAll.lean)
+use fresh test coins on the very same sample.
+Theorem polynomial gives a polynomial bound when
+l is polynomial and the list is held fixed. The
+estimate does not show that such tests have a
+nontrivial error on the genuine game.
 
 ### A single changed position with any other hint discrepancies
 
