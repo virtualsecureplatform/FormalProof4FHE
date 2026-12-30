@@ -94,6 +94,11 @@ HELPERS = {
         "powers": 146,
         "add": 39,
     },
+    "Shrink": {
+        "fold": 48,
+        "foldMut": 262,
+        "foldRow": 263,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -171,13 +176,19 @@ def check_signature(c, decl, accessor):
              for v in variant["kind"]["Enum"]] ==
             [("Rs", [], ["Isize", "0"]), ("Projected", ["width"], ["Isize", "1"]),
              ("Augmented", ["step"], ["Isize", "2"])], "review code variants")
-    for i in (9, 18, 25, 30, 35, 36, 47, 58, 91, 95, 119, 134, 135, 136, 138, 169, 173, 178, 181):
+    for i in (9, 18, 25, 30, 35, 36, 47, 58, 81, 91, 95, 105, 119, 134, 135, 136, 138, 169, 173, 178, 181, 188):
         d = c.types[i]
         require(path(d) == "core::option::Option" and
                 [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
                  for v in d["kind"]["Enum"]] ==
                 [("None", 0, ["Isize", "0"]), ("Some", 1, ["Isize", "1"])],
                 "review Option layout", i)
+    cow = c.types[37]
+    require(path(cow) == "alloc::borrow::Cow" and
+            [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+             for v in cow["kind"]["Enum"]] ==
+            [("Borrowed", 1, ["Isize", "0"]), ("Owned", 1, ["Isize", "1"])],
+            "review Cow layout")
     tape = c.types[20]
     require(path(tape) == PREFIX + "reduction::Tape" and
             [c.ty_name(f["ty"]) for f in tape["kind"]["Struct"]] ==
@@ -291,7 +302,7 @@ def check_callbacks(c, rust, defs):
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
         (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
-        (144, 1, 249), (146, 3, 251),
+        (144, 1, 249), (146, 3, 251), (152, 1, 262), (152, 1, 263),
         (51, 1, 55), (166, 1, 266), (172, 1, 268), (382, 1, 418), (275, 1, 372),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
@@ -299,7 +310,7 @@ def check_callbacks(c, rust, defs):
         _, inner, mode = c.resolve(receiver)["Ref"]
         suffix = "::call_mut<134>" if callback == 400 else "::call_mut"
         expected = "Mut"
-        if callback in (418, 372):
+        if callback in (418, 372, 263):
             suffix, expected = "::call", "Shared"
         require(defs[callback].definition.endswith(suffix) and mode == expected
                 and foreign.type_key(c, inner) == foreign.type_key(c, capture),
@@ -465,7 +476,12 @@ def check_lean(folder):
         "Accum.append_eq", "Accum.Input.sampled_eq", "Accum.Input.zipped_eq",
         "Accum.win_eq", "Accum.cyclic", "Accum.generate_eq",
         "Accum.Update.scale_tensors", "Accum.Update.scale_powers", "Accum.Update.new_terms",
-        "Accum.Update.execute_eq", "Linked.updateAt_eq", "Linked.addWrite_eq")]
+        "Accum.Update.execute_eq", "Linked.updateAt_eq", "Linked.addWrite_eq",
+        "Chunk.Job.apply_eq", "Chunk.invoke_eq", "Chunk.parallel_eq",
+        "Chunk.fold_eq", "Shrink.Work.explicit_path", "Shrink.Work.power_rows",
+        "Shrink.Work.term_rows", "Shrink.Work.execute_eq", "Shrink.drained_eq",
+        "Shrink.terms_eq", "Shrink.powers_eq", "Shrink.execute_eq",
+        "Linked.shrinkAt_eq", "Linked.shrinkWrite_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
