@@ -75,7 +75,7 @@ theorem laneWrite_eq (c : Config a) (ok : FlatChannels c) :
   split
   · rename_i cap
     have eq := fun n => terminal_eq (a := a) (fun i => Orbit.encode (P a i))
-      (fun i => Orbit.encode_law (Orbit.stage_fits a i)) n cap
+      (fun i => Orbit.encode_law (Orbit.stage_fits a i) (Dif.stage_supported i)) n cap
     simp only [eq]
     rfl
   · rfl

@@ -58,11 +58,11 @@ theorem length_check (enc : Encoder p) : Run (entry enc m 0) 2 (entry enc m 3) :
   rw [decide_eq_true rfl]
   exact ⟨rfl,rfl,rfl,rfl,trivial⟩
 
-theorem select (ok : Fits enc) : Run (entry enc m 3) 2 (transformed enc m) := by
+theorem select (ok : Fits enc) (domain : Dif.Supported p.k p.n enc.g) : Run (entry enc m 3) 2 (transformed enc m) := by
   intro b
   let u := (entry enc m 3).before machine Code.encode b 1
   change Code.Entry.has _ (Code.resume 25 12 ((transform (vec m) p.n enc.g).map (·,u)))
-  rw [transform_eq ok]
+  rw [transform_eq ok domain]
   exact ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 theorem applyAll (ok : Fits enc) : Run (transformed enc m) 2 (ready enc m) := by
@@ -86,9 +86,9 @@ theorem output (enc : Encoder p) : Code.Total machine Code.encode (ready enc m) 
   exact (Code.Total.returned (n := 2) (v := vec (Lanes.codeword enc m))
     (s := ()) (fun _ => rfl) rfl).after step le_rfl
 
-theorem encode_eq (ok : Fits enc) :
+theorem encode_eq (ok : Fits enc) (domain : Dif.Supported p.k p.n enc.g) :
     Code.evaluate machine Code.encode 9 [view enc,vec m] = some (vec (Lanes.codeword enc m)) := by
-  have path := ((length_check m enc).trans (select m ok)).trans (applyAll m ok)
+  have path := ((length_check m enc).trans (select m ok domain)).trans (applyAll m ok)
   have done := (output m enc).after path le_rfl
   obtain ⟨v,h,run,hv⟩ := done.use (o := .atBlock 0 (Code.args [view enc,vec m] ()))
     ⟨rfl,rfl,rfl,rfl,trivial⟩
@@ -100,7 +100,7 @@ def encode (p : Plan K) : Lanes.Encode p := fun enc xs => do
   let v ← Code.evaluate machine Code.encode 9 [view enc,vec xs.get]
   readVec p.n v
 
-theorem encode_law (ok : Fits enc) : Lanes.law (encode p) enc := by
+theorem encode_law (ok : Fits enc) (domain : Dif.Supported p.k p.n enc.g) : Lanes.law (encode p) enc := by
   intro m
   have h : vec (List.ofFn m).get = vec m := by
     have key (xs : List Goldilocks) : vec xs.get =
@@ -115,7 +115,7 @@ theorem encode_law (ok : Fits enc) : Lanes.law (encode p) enc := by
     funext i
     simp only [List.getElem?_ofFn,cells]
     split <;> rfl
-  rw [encode,h,encode_eq m ok]
+  rw [encode,h,encode_eq m ok domain]
   exact readVec_eq _
 
 end Orbit

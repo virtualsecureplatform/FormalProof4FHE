@@ -837,8 +837,7 @@ def check_file(path, fresh, write):
 
 def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
-    modules = [base + "CreateSecurity", base + "DifSerial", base + "DifExponent"]
-    modules.extend(base + "Code" + name for name in FFT_GROUPS)
+    modules = [base + "CreateSecurity"]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -926,7 +925,18 @@ def check_lean(folder):
         "Dif.Sweep.Visitor.all", "Dif.Sweep.Visitor.run_eq", "Dif.Base.run",
         "Dif.Base.fallback_eq", "Dif.Serial.extend", "Dif.Serial.full",
         "Dif.Serial.large", "Dif.Serial.small", "Dif.Serial.loop",
-        "Dif.Serial.run_eq", "Dif.Serial.chunk_eq")]
+        "Dif.Serial.run_eq", "Dif.Serial.chunk_eq", "Dif.Parallel.Sparse.step",
+        "Dif.Parallel.Sparse.run_eq", "Dif.Parallel.Sparse.tile", "Dif.Parallel.Dense.step",
+        "Dif.Parallel.Dense.run_eq", "Dif.Parallel.scatter_eq", "Dif.Parallel.schedule_eq",
+        "Dif.Parallel.order_independent", "Dif.Parallel.bulk_dense", "Dif.Parallel.bulk_sparse",
+        "Dif.Parallel.bulk_serial", "Dif.Parallel.tiles_eq", "Dif.Parallel.tiled_layer",
+        "Dif.Parallel.zeros_next", "Dif.Parallel.Limits.tiled", "Dif.Parallel.Limits.smaller",
+        "Dif.Top.setup", "Dif.Top.Round.branch", "Dif.Top.Round.many",
+        "Dif.Top.Round.few", "Dif.Top.Exit.run", "Dif.Top.one",
+        "Dif.Top.loop", "Dif.Top.staged_eq", "Dif.Top.choose",
+        "Dif.Top.call_staged", "Dif.Top.run_eq", "Dif.stage_supported",
+        "Dif.evaluate", "Dif.bit_order", "Dif.returned",
+        "Dif.transform_eq", "Orbit.fft_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",

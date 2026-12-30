@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchOrbitIndex
+public import FormalProof4FHE.HasteBoots.HayateSwitchDifOutput
 
 @[expose] public section
 /-! Vec reads and indexed parallel map/collect. Every success preserves
@@ -78,12 +78,14 @@ def zeroTo (v : V) : Option V :=
 
 def fft (k : ℕ) (f : ℕ → V) (n : ℕ) (g : Goldilocks) : Option V :=
   if k ≤ n ∧ valid k f then
-    some (vec (permutation (data k f) n g))
+    (Dif.transform (data k f) n g).map vec
   else none
 
-theorem fft_eq (m : Fin d → Goldilocks) (g : Goldilocks) (le : d ≤ n) :
+theorem fft_eq (m : Fin d → Goldilocks) (g : Goldilocks) (le : d ≤ n)
+    (domain : Dif.Supported d n g) :
     fft d (cells m) n g = some (vec (permutation m n g)) := by
-  rw [fft,ite_eq_left ⟨le,valid_cells m⟩,data_cells]
+  rw [fft,ite_eq_left ⟨le,valid_cells m⟩,data_cells,Dif.transform_eq m domain]
+  rfl
 
 end Orbit
 

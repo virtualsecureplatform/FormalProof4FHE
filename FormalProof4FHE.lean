@@ -8174,6 +8174,7 @@ import FormalProof4FHE.HasteBoots.HayateSwitchDifStageFew
 import FormalProof4FHE.HasteBoots.HayateSwitchDifStageExit
 import FormalProof4FHE.HasteBoots.HayateSwitchDifStageLoop
 import FormalProof4FHE.HasteBoots.HayateSwitchDifTop
+import FormalProof4FHE.HasteBoots.HayateSwitchDifOutput
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitCollect
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitTransform
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitApply

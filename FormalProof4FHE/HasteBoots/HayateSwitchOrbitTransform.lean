@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.HayateSwitchOrbitCollect
 
 @[expose] public section
 /-! Release path of orbit from the bit-reversed FFT through the
-parallel permutation. The FFT is the opaque pcs primitive. -/
+parallel permutation. Call 381 runs the extracted WHIR FFT. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -53,12 +53,13 @@ def raw (m : Fin d → Goldilocks) (n : ℕ) (g : Goldilocks) : Code.Entry Goldi
 def mapped (m : Fin d → Goldilocks) (n : ℕ) (g : Goldilocks) : Code.Entry Goldilocks Unit :=
   ⟨8,[(11,.iter n (cells (n := n) (orbit m g)) 0)],()⟩
 
-theorem first (m : Fin d → Goldilocks) (g : Goldilocks) (le : d ≤ n) :
+theorem first (m : Fin d → Goldilocks) (g : Goldilocks) (le : d ≤ n)
+    (domain : Dif.Supported d n g) :
     Code.Path fftVM Code.transform (start m n g) 1 (raw m n g) := by
   intro b
   let s := (start m n g).before fftVM Code.transform b 0
   change Code.Entry.has _ (Code.resume 4 2 ((fft d (cells m) n g).map (·,s)))
-  rw [fft_eq m g le]
+  rw [fft_eq m g le domain]
   exact ⟨rfl,rfl,rfl,rfl,trivial⟩
 
 theorem reversed (ok : Fits enc) (m : Fin d → Goldilocks) :
@@ -80,7 +81,8 @@ theorem reversed (ok : Fits enc) (m : Fin d → Goldilocks) :
   rw [indexed_eq _ _ (reorder_eq ok m)]
   exact ⟨rfl,rfl,rfl,trivial⟩
 
-theorem transform_eq (ok : Fits enc) (m : Fin p.k → Goldilocks) :
+theorem transform_eq (ok : Fits enc) (domain : Dif.Supported p.k p.n enc.g)
+    (m : Fin p.k → Goldilocks) :
     transform (vec m) p.n enc.g = some (vec (n := p.n) (orbit m enc.g)) := by
   let v := vec (n := p.n) (orbit m enc.g)
   let endStep : Code.Entry Goldilocks Unit := ⟨9,[(0,v)],()⟩
@@ -93,7 +95,7 @@ theorem transform_eq (ok : Fits enc) (m : Fin p.k → Goldilocks) :
     exact ⟨rfl,rfl,rfl,trivial⟩
   have final : Code.Total fftVM Code.transform endStep 2 (fun x _ => x = v) :=
     Code.Total.returned (v := v) (s := ()) (fun _ => rfl) rfl
-  have steps := ((first m enc.g ok.length).trans (reversed ok m)).trans done
+  have steps := ((first m enc.g ok.length domain).trans (reversed ok m)).trans done
   have proof := final.after steps (m := 7) le_rfl
   obtain ⟨x,h,run,hx⟩ := proof.use (o := .atBlock 0
     (Code.args [vec m,.word p.n,.custom enc.g] ())) ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
