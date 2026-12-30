@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Statistical security against adaptive real thresholds](#statistical-security-against-adaptive-real-thresholds)
+gives explicit bounds on the label length and total
+dimension when comparing masks with responses.
+
 [Statistical security from sampled mask patterns](#statistical-security-from-sampled-mask-patterns)
 uses actual mask positions and treats all public
 rows and all responses as part of the test input.
@@ -22294,6 +22298,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Statistical security against adaptive real thresholds
+
+[PlaneThreshold.explicit](../FormalProof4FHE/LWE/GSWOneCircularPlaneThresholdSecurity.lean)
+uses K = k+1, n = 2K⁵ and L = ⌊log₂ K⌋+1. Let an
+observer start with any K⁵-bit label of the entire
+response vector. Its local computation on all masks
+and its state is unrestricted. It can ask successive
+questions of the form
+
+    ⟨a(responses),v(masks,state)⟩ ≥ 0
+
+with arbitrary real vectors of total dimension at
+most ⌊K⁵/L²⌋. The state may carry all preceding
+answers and the label. The observer can finish with
+an arbitrary acceptance probability computed locally.
+Theorem explicit gives reusable correctness and
+statistical one-circular security on both fresh
+and IntervalCover.noise, including the public rows.
+
+Theorem family permits b label bits and total
+dimension d as long as (n−b)/((d+2)L) tends to
+infinity. Questions of bounded VC dimension are
+also available. Theorem allowed needs the count
+only at each control position in PlaneSample. This
+permits a different program after fixing the other
+mask digits. An unrestricted polynomial circuit need
+not be given in this form.
 
 ### Statistical security from sampled mask patterns
 

@@ -3628,6 +3628,7 @@ import FormalProof4FHE.LWE.GSWOneCircularCoarseRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
 import FormalProof4FHE.LWE.GSWOneCircularPlaneSampleSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPlaneThresholdSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27421,6 +27422,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneSample.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneSample.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneSample.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.key_log
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.long
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.counted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.global_to_local
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.controls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.slow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PlaneThreshold.explicit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
