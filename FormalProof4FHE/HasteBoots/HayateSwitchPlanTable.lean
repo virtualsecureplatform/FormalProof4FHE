@@ -1,13 +1,14 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchBuildNew
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodePlanTable
 public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodePath
 public import FormalProof4FHE.HasteBoots.ConcreteNTTGoldCache
 
 @[expose] public section
-/-! Run ConcreteTable::new and its setup wrappers. Plan::try_new
-is interpreted by the existing word-level prime64 model. Keep a
-failed Option distinct from an error return by the Rust constructor. -/
+/-! Run ConcreteTable::new and its setup wrappers, including the extracted
+prime64 plan constructor and root accessor. Distinguish a stopped execution
+from an ordinary Rust error return. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -61,11 +62,19 @@ def branch : V → Option V
   | .data 1 f => some (err (err (f 0)))
   | _ => none
 
-def attempt (n : ℕ) : Option V :=
-  match ConcreteNTTGoldPlan.goldilocks n.log2 with
-  | .constructed p => some (.present (plan p))
-  | .rejected => some .absent
-  | _ => none
+def wrapPlan : Option Plan → V
+  | some p => .present (plan p)
+  | none => .absent
+
+def attempt (n : ℕ) : Option V := (Build.NewPlan.attempt n).map wrapPlan
+
+def readRoot (p : Plan) : Option V := do
+  let .word x ← Build.root p | none
+  pure (.word x)
+
+theorem readRoot_eq (p : Plan) : readRoot p = some (.word p.root.val) := by
+  rw [readRoot,Build.root_eq]
+  rfl
 
 def constants : Bank Data
   | 2 => .word goldilocksModulus
@@ -79,7 +88,7 @@ def newCalls (native : ℕ → Option V) : Action
   | 255,[.data 1 f,_] => some (ok (f 0))
   | 256,[v] => branch v
   | 257,[.data 1 f] => some (err (f 0))
-  | 258,[.custom (.plan p)] => some (.word p.root.val)
+  | 258,[.custom (.plan p)] => readRoot p
   | 92,[.word x] => some (.word (Words.make x))
   | _,_ => none
 
@@ -106,7 +115,7 @@ theorem create_eq {d : ℕ} (hd : d < 64) : create d = result (newTable d) := by
   let m := Code.before vm Code.planNew 0 [.word d] ()
   have step : Code.invoke vm Code.planNew 1 [.word d] () =
       Code.resume 5 2 ((attempt (wrapped d)).map (·,m)) := rfl
-  rw [size_eq hd,attempt,Nat.log2_two_pow] at step
+  rw [size_eq hd,attempt,Build.NewPlan.attempt_eq d hd] at step
   rw [create,Code.evaluate,Code.eval,Code.invoke_add _ _ 1 8,step,newTable]
   cases h : ConcreteNTTGoldPlan.goldilocks d with
   | constructed p =>

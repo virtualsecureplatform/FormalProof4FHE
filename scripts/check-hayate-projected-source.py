@@ -1552,7 +1552,7 @@ def check_lean(folder):
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
         "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
-        "BuildNewRoot")]
+        "BuildNew")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1987,7 +1987,17 @@ def check_lean(folder):
         "Build.Read.planOf_eq", "Build.Read.decode_eq", "Build.NewPlan.size",
         "Build.NewPlan.small", "Build.NewPlan.probe", "Build.NewPlan.overflow",
         "Build.NewPlan.unwrap", "Build.NewPlan.miss", "Build.NewPlan.enter",
-        "Build.NewPlan.rejected", "Build.NewPlan.assertion")]
+        "Build.NewPlan.rejected", "Build.NewPlan.assertion", "Build.NewPlan.Params.allocate",
+        "Build.NewPlan.Params.first_bound", "Build.NewPlan.Params.first_set", "Build.NewPlan.Params.second_bound",
+        "Build.NewPlan.Params.second_set", "Build.NewPlan.Params.iter", "Build.NewPlan.Params.read",
+        "Build.NewPlan.Params.exhausted", "Build.NewPlan.Params.yield_word", "Build.NewPlan.Params.store",
+        "Build.NewPlan.Params.fill", "Build.NewPlan.Params.powers", "Build.NewPlan.Arrays.attach",
+        "Build.NewPlan.Arrays.exp_inv", "Build.NewPlan.Arrays.invert", "Build.NewPlan.Arrays.shoup_eq",
+        "Build.NewPlan.Arrays.constants", "Build.NewPlan.Arrays.reverse", "Build.NewPlan.Arrays.empty",
+        "Build.NewPlan.Arrays.finish", "Build.NewPlan.Arrays.result", "Build.NewPlan.initialized_gold",
+        "Build.NewPlan.root_bound", "Build.NewPlan.assembled", "Build.NewPlan.successful",
+        "Build.NewPlan.attempt_eq", "Plans.readRoot_eq")]
+    funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
