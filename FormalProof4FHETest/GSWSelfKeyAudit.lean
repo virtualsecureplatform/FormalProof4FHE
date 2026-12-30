@@ -3698,6 +3698,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskWaveSymmetry
 import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
 import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskFormulaCuts
+import FormalProof4FHE.LWE.GSWOneCircularFormulaTestSemantics
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28141,6 +28142,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.balanced
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Limited.sub
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskFormula.Cut.allocate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Tests.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Tests.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Runs.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Tests.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.bit_act
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Runs.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Runs.zip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Tests.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Runs.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Tests.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.factors
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

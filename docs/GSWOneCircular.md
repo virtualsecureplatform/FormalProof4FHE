@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mask formulas with arbitrary response access](#mask-formulas-with-arbitrary-response-access)
+allows every gate of a finite alphabet
+formula to use all responses.
+
 [Balancing formula cuts by mask reads](#balancing-formula-cuts-by-mask-reads)
 selects a balanced edge of a mask formula
 and shares the read budget on common probe rows.
@@ -22570,6 +22574,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mask formulas with arbitrary response access
+
+[FormulaTest.Tests.paired](../FormalProof4FHE/LWE/GSWOneCircularFormulaTestSemantics.lean)
+realizes a product of two translated formula tests on the same
+shape using the product alphabet. Every node can consult all
+responses, including the responses of the public rows. The mask
+read count of each bit is unchanged. The theorem `factors` expands
+a cut as a sum of products indexed by the cut wire value.
 
 ### Balancing formula cuts by mask reads
 
