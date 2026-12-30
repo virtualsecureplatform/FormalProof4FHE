@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A tenth of the upper rows under the original assumption](GSWOneCircular.md#a-tenth-of-the-upper-rows-under-the-original-assumption)
+obtains a constant fraction of the upper word
+with polynomial-range additional disclosure.
+
 [Lifting ordinary samples from a smaller index](GSWOneCircular.md#lifting-ordinary-samples-from-a-smaller-index)
 handles all rounding errors, including the
 secret-dependent errors in the new mask bits.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A tenth of the upper rows under the original assumption](#a-tenth-of-the-upper-rows-under-the-original-assumption)
+uses the same outer assumption at a smaller
+index to cover at least d/10 upper rows.
+
 [Lifting ordinary samples from a smaller index](#lifting-ordinary-samples-from-a-smaller-index)
 compares the prefix experiment to an ordinary
 batch at a different dimension and modulus.
@@ -21978,6 +21982,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A tenth of the upper rows under the original assumption
+
+[ShortIndex.labeled](../FormalProof4FHE/LWE/GSWOneCircularShortIndexSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux at
+its original parameter family. In SquarePad one can
+supply every polynomial reader at fixed hint with
+the entire low word, the first r = ShortIndex.first k
+packed rows of the high word, and any label of the
+whole hint with polynomially many values. The
+advantage is negligible, and eventually 10r ≥ d.
+Theorem compiled states the corresponding criterion
+on readers induced by the fresh stored game.
+
+[ShortIndex.start](../FormalProof4FHE/LWE/GSWOneCircularShortIndexChoice.lean)
+chooses j = 2^⌊25L/28⌋ − 1, L = ⌊log₂(k+1)⌋.
+Eventually k + 1 ≤ (j+1)², so every required
+circuit is polynomial in j. The assumption at j
+provides at least d² samples. With w₀ and u the
+width and dimension at j, the proof gives
+
+    89w ≤ 100w₀,   10w₀ ≤ 9w,   10u ≤ 9d.
+
+Use r = d−u. [ShortIndex.slack and small](../FormalProof4FHE/LWE/GSWOneCircularShortIndexError.lean)
+give w−w₀ + ⌊w/1000⌋ ≤ ⌊w/9⌋ and show that the
+entire widening cost is negligible. No smaller
+dimension assumption at the original modulus
+is used. Unrestricted use of the suffix remains
+outside this bound.
 
 ### Lifting ordinary samples from a smaller index
 
