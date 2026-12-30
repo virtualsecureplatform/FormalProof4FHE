@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Shared circuits near the minimum size for their support](GSWOneCircular.md#shared-circuits-near-the-minimum-size-for-their-support)
+permits all inputs and shared gates when
+the number of excess gates is small.
+
 [Absorbing the gate surplus in the probe bound](GSWOneCircular.md#absorbing-the-gate-surplus-in-the-probe-bound)
 uses a larger probe set to absorb any
 fixed cubic additive gate cost.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shared circuits near the minimum size for their support](#shared-circuits-near-the-minimum-size-for-their-support)
+proves a linear-size security case with
+a bound on gates in excess of determining inputs.
+
 [Absorbing the gate surplus in the probe bound](#absorbing-the-gate-surplus-in-the-probe-bound)
 accounts for an exponential number of
 terms in the read-once expansion.
@@ -22610,6 +22614,22 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shared circuits near the minimum size for their support
+
+[TightGate.family](../FormalProof4FHE/LWE/GSWOneCircularTightGateSecurity.lean)
+proves membership in the original linear-size class and
+unconditional security for randomized circuits whose deterministic
+branches have at most b excess gates. Here the excess is g+1−s,
+where g is the gate budget and s is a lower bound on the number
+of distinct inputs required to determine the output. The theorem
+includes reusable correctness of the fresh key.
+
+`full_support` specializes to at most `keyBits + a (k+1)^3`
+gates and at least `keyBits − a (k+1)^3` necessary inputs for any
+fixed a. Every bit is available. The lower bound on necessary
+inputs is an additional condition. The result does not cover
+every linear-size circuit.
 
 ### Absorbing the gate surplus in the probe bound
 

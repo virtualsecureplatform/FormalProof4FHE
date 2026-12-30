@@ -3764,6 +3764,7 @@ import FormalProof4FHE.LWE.GSWOneCircularOnePassExpansion
 import FormalProof4FHE.LWE.GSWOneCircularGateExpansionBound
 import FormalProof4FHE.LWE.GSWOneCircularWireFormulaReduction
 import FormalProof4FHE.LWE.GSWOneCircularExpansionLossBound
+import FormalProof4FHE.LWE.GSWOneCircularTightGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
