@@ -8125,6 +8125,12 @@ import FormalProof4FHE.HasteBoots.HayateSwitchHashFill
 import FormalProof4FHE.HasteBoots.HayateSwitchHashPaths
 import FormalProof4FHE.HasteBoots.HayateSwitchHashRows
 import FormalProof4FHE.HasteBoots.HayateSwitchHashLeaves
+import FormalProof4FHE.HasteBoots.HayateSwitchCodeLane
+import FormalProof4FHE.HasteBoots.HayateSwitchLaneIndex
+import FormalProof4FHE.HasteBoots.HayateSwitchLaneCall
+import FormalProof4FHE.HasteBoots.HayateSwitchLanePath
+import FormalProof4FHE.HasteBoots.HayateSwitchLaneRange
+import FormalProof4FHE.HasteBoots.HayateSwitchLinkedLanes
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeTape
 import FormalProof4FHE.HasteBoots.HayateSwitchTapeBind
 import FormalProof4FHE.HasteBoots.HayateSwitchTapePack

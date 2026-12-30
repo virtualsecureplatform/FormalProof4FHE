@@ -62,7 +62,7 @@ theorem through_terminal (stage : b.stage i = stageAt a j) (table : b.last = fie
     refine Back.final_all (y := extent (.word 6)) ?_
     change (lanes 6 ((bundle v y ids).capture b i)).map
       (fun b => (Cell.flag b,extent (.word 6),t)) = some (.flag true,extent (.word 6),t)
-    rw [lanes_eq b i stage last table, (columns_iff _ _ _ v y).mpr cols]
+    rw [lanes_eq b i stage last table len, (columns_iff _ _ _ v y).mpr cols]
     rfl
   have each (n : ℕ) (lt : n ≤ (P a j).t) :
       Ensures (engine c) b 198 ((bundle v y ids).each b i n) t t := by

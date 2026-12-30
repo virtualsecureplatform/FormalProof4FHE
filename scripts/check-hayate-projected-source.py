@@ -68,6 +68,11 @@ HELPERS = {
         "leafStep": 394,
         "leaves": 207,
     },
+    "Lane": {
+        "laneCoordinate": 266,
+        "laneEqual": 268,
+        "checkLane": 55,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -249,6 +254,7 @@ def check_callbacks(c, rust, defs):
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
         (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
+        (51, 1, 55), (166, 1, 266), (172, 1, 268),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
@@ -389,7 +395,10 @@ def check_lean(folder):
         "Hashing.groups_eq", "Hashing.one_eq", "Hashing.step_eq",
         "Hashing.chunk_symbols", "Hashing.one_lane", "Hashing.filled",
         "Hashing.chunk_path", "Hashing.leaves_eq", "Hashing.verify_eq",
-        "Linked.sparse_iff", "Linked.eight_width")]
+        "Linked.sparse_iff", "Linked.eight_width", "Lanes.project_eq",
+        "Lanes.equal_eq", "Lanes.all_eq", "Lanes.capture_table",
+        "Lanes.test_eq", "Lanes.run_eq", "Linked.terminal_eq",
+        "Linked.laneWrite_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))

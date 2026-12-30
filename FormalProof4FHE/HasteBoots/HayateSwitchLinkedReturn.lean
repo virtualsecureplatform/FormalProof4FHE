@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedIndices
+public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedLanes
 public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedOpen
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
 
@@ -33,11 +33,11 @@ variable {api : Backend} {f : Feed} {rest : SetupTail}
 def engine (c : Config a) : Engine a where
   global := Code.sexticGlobal
   read := openRead c.api c.top
-  modify := challengeWrite c
+  modify := laneWrite c
 
 theorem engine_flat (c : Config a) (ok : FlatChannels c) : engine c = Model.engine c := by
   unfold engine
-  rw [openRead_eq,challengeWrite_eq _ ok]
+  rw [openRead_eq,laneWrite_eq _ ok]
   rfl
 
 theorem engine_eq (a : Setup) (api : Backend) (f : Feed) (role : Bool) :

@@ -74,7 +74,9 @@ def count : Slot a → ℕ
 def lanes (n : ℕ) (cap : Slot a) : Option Bool :=
   match cap.field 3 with
   | .custom (.index j ids) =>
-    if stageKey (cap.field 1) = some j then
+    if stageKey (cap.field 1) = some j ∧ n = 6 ∧
+        (elements (cap.field 0)).length = (P a j).k ∧
+        count (cap.field 2) ≤ (elements (cap.field 4)).length then
       let table := Rust.takeN (P a j).k 0 (elements (cap.field 0))
       let xs := (elements (cap.field 4)).drop (count (cap.field 2))
       some (checkColumns (encoding liveRoots a j) table ids xs n)
@@ -82,14 +84,17 @@ def lanes (n : ℕ) (cap : Slot a) : Option Bool :=
   | _ => none
 
 theorem lanes_eq (b : Args (Atom a)) (i : ℕ) (stage : b.stage i = stageAt a j)
-    (xs : List Sextic) (last : b.last = fields xs) (ids : (P a j).Draws)
+    (xs : List Sextic) (last : b.last = fields xs) (len : xs.length = (P a j).k)
+    (ids : (P a j).Draws)
     (v : View (P a j)) (y : (P a j).Col → K) :
     lanes 6 ((bundle v y ids).capture b i) =
       some (checkColumns (encoding liveRoots a j) (Rust.elems (P a j).k xs) ids
         ((claimValues (v.sparse y) ids).drop (P a j).t) 6) := by
-  simp only [lanes,Bundle.capture,bundle,Cell.field,stage,key,↓reduceIte,last,elements_fields,
-    elements_vector]
-  simp only [count,points,ofList,Slice.cell,List.length_ofFn]
+  have enough : (P a j).t ≤ (claimValues (v.sparse y) ids).length := by
+    simp [claimValues]
+  simp only [lanes,Bundle.capture,bundle,Cell.field,stage,key,last,elements_fields,
+    elements_vector,List.length_map,len]
+  simp only [count,points,ofList,Slice.cell,List.length_ofFn,enough,and_self,↓reduceIte]
   rfl
 
 end Model

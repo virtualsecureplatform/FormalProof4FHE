@@ -45,7 +45,7 @@ theorem terminal (stage : b.stage i = stageAt a j)
   obtain ⟨r,call⟩ := final_all reach
   change (lanes 6 ((bundle v y ids).capture b i)).map
     (fun b => (Cell.flag b,extent (.word 6),h)) = some (.flag true,r,t) at call
-  rw [lanes_eq b i stage last table,Option.map_some,Option.some.injEq,
+  rw [lanes_eq b i stage last table len,Option.map_some,Option.some.injEq,
     Prod.mk.injEq,Cell.flag.injEq,Prod.mk.injEq] at call
   exact ⟨⟨w,fun l => (end_point table len l (each _ l.isLt.le)).1,
     (columns_iff _ _ _ v y).mp call.1⟩,call.2.2⟩
