@@ -3601,6 +3601,7 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitWindowComparison
 import FormalProof4FHE.LWE.GSWOneCircularWindowBatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularWindowGapParameters
 import FormalProof4FHE.LWE.GSWOneCircularWindowStoredSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWindowBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27046,6 +27047,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.explicit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.public_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.body_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.minimum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.choose_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

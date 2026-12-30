@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fractional cover by blocks with a mask degree bound](#a-fractional-cover-by-blocks-with-a-mask-degree-bound)
+combines ordinary binary LWE and local mask restrictions
+on a secret-dependent block of high internal products.
+
 [Stored security for binary degree d with d² log k sublinear in the dimension](#stored-security-for-binary-degree-d-with-d²-log-k-sublinear-in-the-dimension)
 proves reusable correctness and stored security for
 binary polynomial mixtures up to the new degree bound.
@@ -22186,6 +22190,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fractional cover by blocks with a mask degree bound
+
+[WindowBlock.family](../FormalProof4FHE/LWE/GSWOneCircularWindowBlockSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+It proves reusable correctness and security of the
+unchanged IntervalCover.noise key for polynomial
+observers admitting the following cover.
+
+A choice T assigns to each secret s a block T(s) of at
+least FreeSet.aux k positions. Changing s inside this
+block must preserve the block. A fixed block suffices.
+At a given s, only require WindowStored.Restricted at
+the top IntervalBits.band k levels of products between
+distinct positions in T(s) which are both set. All
+public columns, diagonal terms, responses and columns
+meeting the complement are unrestricted. Use a common
+degree d with (d+1)² log(k+1) = o((k+1)⁵).
+
+Theorem one allows a single choice and menu allows
+polynomially many choices, of which one must work at
+each secret. More generally assign nonnegative
+weights of polynomial total mass to any finite number
+of choices. For each s the mass on choices where
+the restriction holds must be at least one. There is
+no efficiency condition on selection.
+
+Theorem conditional bounds the mean of absolute
+conditional gaps by WindowGap.price plus the
+ordinary comparison bound times one plus the weight
+budget. The proof compares with the least costly
+admissible choice at each s. All choices use the
+same polynomial observer. This leaves a condition on
+the observer and does not settle unrestricted security.
 
 ### Stored security for binary degree d with d² log k sublinear in the dimension
 
