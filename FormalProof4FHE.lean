@@ -3737,6 +3737,7 @@ import FormalProof4FHE.LWE.GSWOneCircularShared128Security
 import FormalProof4FHE.LWE.GSWOneCircularFixedInputsBound
 import FormalProof4FHE.LWE.GSWOneCircularFixedInputsGates
 import FormalProof4FHE.LWE.GSWOneCircularLiveColumnsBound
+import FormalProof4FHE.LWE.GSWOneCircularMaskRefreshBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

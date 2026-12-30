@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing a response with an unread mask entry](#changing-a-response-with-an-unread-mask-entry)
+identifies a sufficient condition for arbitrary
+changes to a column response after averaging over exterior masks.
+
 [Counting columns after fixing exterior bits](#counting-columns-after-fixing-exterior-bits)
 charges the necessary columns to distinct exterior
 positions and bounds the exception probability.
@@ -22502,6 +22506,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing a response with an unread mask entry
+
+[MaskRefresh.stable](../FormalProof4FHE/LWE/GSWOneCircularMaskRefreshBound.lean)
+uses one exterior position with coefficient one in each column
+outside the required set. A translation of the unread masks offsets
+any changes to those responses. This is a bijection of the uniform
+exterior randomness. The equality holds for every fixed interior
+mask and every pair of responses agreeing on the required columns.
 
 ### Counting columns after fixing exterior bits
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Changing a response with an unread mask entry](GSWOneCircular.md#changing-a-response-with-an-unread-mask-entry)
+proves the exact equality behind removing
+unneeded responses.
+
 [Counting columns after fixing exterior bits](GSWOneCircular.md#counting-columns-after-fixing-exterior-bits)
 limits the columns needing variable inputs and
 accounts for low-weight exterior secrets.
