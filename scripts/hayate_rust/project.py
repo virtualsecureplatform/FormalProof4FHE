@@ -65,6 +65,39 @@ def find_cons(obj, table):
             find_cons(value, table)
 
 
+def rebase_types(crate, first):
+    """Apply one translation to every interned type definition and reference."""
+    require(crate.ids and type(first) is int and first >= 0, "invalid type table")
+    shift = first - min(crate.ids)
+
+    def move(i):
+        require(type(i) is int and i in crate.ids, "unresolved interned type", i)
+        return i + shift
+
+    def visit(obj):
+        if isinstance(obj, list):
+            for item in obj:
+                visit(item)
+        elif isinstance(obj, dict):
+            if "HashConsedValue" in obj:
+                require(len(obj) == 1, "unexpected type definition")
+                pair = obj["HashConsedValue"]
+                pair[0] = move(pair[0])
+                visit(pair[1])
+            elif "Deduplicated" in obj:
+                require(len(obj) == 1, "unexpected type reference")
+                obj["Deduplicated"] = move(obj["Deduplicated"])
+            else:
+                for value in obj.values():
+                    visit(value)
+
+    visit(crate.mod)
+    updated = {}
+    find_cons(crate.mod, updated)
+    require(updated == {move(i): v for i, v in crate.ids.items()}, "inconsistent type table")
+    crate.ids = updated
+
+
 @dataclass(frozen=True)
 class Function:
     key: str

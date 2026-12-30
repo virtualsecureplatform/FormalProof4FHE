@@ -257,13 +257,16 @@ def end(c, term):
             require(len(arms) == 2, "Boolean branches", arms)
             return f".bool {cond} {nat(arms[0])} {nat(arms[1])}"
         require(kind == "SwitchInt" and len(arms) == 3 and
-                arms[0] in ({"Int": "Isize"}, {"UInt": "Usize"}), "switch type", arms[0])
-        unsigned = arms[0] == {"UInt": "Usize"}
+                arms[0] in ({"Int": "Isize"}, {"UInt": "Usize"}, {"UInt": "U8"}),
+                "switch type", arms[0])
+        unsigned = "UInt" in arms[0]
+        expected = arms[0]["UInt" if unsigned else "Int"]
+        width = {"U8": 8, "Usize": 64, "Isize": 63}[expected]
         branches = []
         for value0, dest in arms[1]:
             size, n = value0["Scalar"]["Unsigned" if unsigned else "Signed"]
-            require(size == ("Usize" if unsigned else "Isize"), "switch discriminant", value0)
-            branches.append(f"({decimal(n, 64 if unsigned else 63)},{nat(dest)})")
+            require(size == expected, "switch discriminant", value0)
+            branches.append(f"({decimal(n, width)},{nat(dest)})")
         return f".switchInt {cond} [{','.join(branches)}] {nat(arms[2])}"
     if tag == "Goto":
         return ".jump " + nat(x["target"])

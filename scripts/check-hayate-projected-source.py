@@ -4,6 +4,7 @@
 import argparse
 import difflib
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -15,7 +16,7 @@ import tempfile
 sys.dont_write_bytecode = True
 from hayate_rust import foreign, gold, packed, ullbc
 from hayate_rust.concrete import EXT, GOLD, instance, source
-from hayate_rust.project import Crate, Function, path, reachable, require
+from hayate_rust.project import Crate, Function, path, reachable, rebase_types, require
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -345,6 +346,16 @@ COMPARE_PATHS = ["algebra::extension::binomial_extension", "core::cmp::PartialEq
                  "core::array::equality", "core::slice::cmp"]
 COMPARE = {"extensionNe": 40, "extensionEq": 153, "arrayEq": 278, "arraySpec": 385,
            "sliceEq": 447, "limbNe": 488}
+READER = "reduction::reader::decode"
+READER_GROUPS = {
+    "ReaderCount": {"readerCount": 9},
+    "ReaderLeaf": {"readerDigest": 15, "readerWord": 65},
+    "ReaderField": {"readerField": 26, "readerPair": 74},
+    "ReaderOuter": {"readerRound": 20, "readerProof": 0},
+    "ReaderList": {"readerDigests": 1, "readerRounds": 4, "readerFields": 6,
+                   "readerPairs": 56, "readerWords": 58},
+}
+READERS = {name: ident for group in READER_GROUPS.values() for name, ident in group.items()}
 GOLD_GROUPS = {
     "GoldCarry": {"goldAsm": 510, "goldSplit": 509, "goldReduce": 445, "goldLong": 438},
     "GoldOps": {"wordAdd": 327, "wordSub": 283, "wordMul": 326,
@@ -356,6 +367,30 @@ GOLD_GROUPS = {
                  "goldArray": 196, "goldFill": 435},
 }
 GOLD_BODIES = {name: ident for group in GOLD_GROUPS.values() for name, ident in group.items()}
+
+
+# The first interned type number depends on unrelated crate declarations.
+# Keep the previous numbering for each entry point. Only Charon's two
+# explicit hash-consing forms contain these references. Declaration IDs,
+# locals, constants, branches and instruction order are untouched.
+FIRST_TYPE = {"crate::" + VERIFY: 372, "crate::reduction::weights": 428,
+              "crate::reduction::setup": 470, "crate::" + READER: 339}
+
+
+def projected_crate(file):
+    c = Crate(file)
+    root, = c.mod["options"]["start_from_if_exists"]
+    rebase_types(c, FIRST_TYPE[root])
+    return c
+
+
+def type_inventory(crates):
+    out = ["# Projected Charon type tables after uniform renumbering.",
+           "# Root, number of entries, SHA-256 of the complete table."]
+    for name, c in sorted(crates.items()):
+        table = json.dumps(c.ids, sort_keys=True, separators=(",", ":")).encode()
+        out.append(f"{name} {len(c.ids)} {hashlib.sha256(table).hexdigest()}")
+    return "\n".join(out) + "\n"
 
 
 def default_includes(root):
@@ -1207,6 +1242,34 @@ def check_compare(c, primary, words, rust):
     return report
 
 
+def check_reader(c, primary, words, algebra, rust):
+    """Match decoder output and verification input, including the nested field order."""
+    check_build(c, READER)
+    defs, report = plan_inventory(c, rust, READERS, "Projected proof byte reader.")
+    require(not unlinked_calls(c, list(READERS.values())), "review local reader calls")
+    for i, j in [(1, 5), (10, 11), (19, 24), (31, 42), (22, 31)]:
+        def description(crate, idx):
+            ty = crate.types[idx]
+            fields = [(f["name"], foreign.rust_type(crate, f["ty"]))
+                      for f in ty["kind"]["Struct"]]
+            return path(ty), fields
+        require(description(c, i) == description(primary, j), "decoder layout mismatch", i, j)
+    require(defs[0].inputs == ("&[u8]",) and
+            defs[0].output == f"core::option::Option<{PREFIX}reduction::Proof>",
+            "review decoder signature")
+    check_options(c, [i for i, d in enumerate(c.types)
+                      if d and path(d) == "core::option::Option" and isinstance(d["kind"], dict)])
+    for i, d in enumerate(c.types):
+        if d and path(d) == "core::ops::control_flow::ControlFlow":
+            require([(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+                     for v in d["kind"]["Enum"]] ==
+                    [("Continue", 1, ["Isize", "0"]), ("Break", 1, ["Isize", "1"])],
+                    "review try branch", i)
+    link_entry(words, GOLD_BODIES["goldNew"], defs[63], rust)
+    link_entry(algebra, ALGEBRA["fieldRead"], defs[64], rust)
+    return report
+
+
 def check_gold(c, roots, rust):
     """Link the word-level bodies to all six arithmetic callers."""
     check_build(c, VERIFY, includes=GOLD_PATHS)
@@ -1412,7 +1475,7 @@ def independent(c, rust, root, group, validate):
 
 
 def render(file, rust=ROOT.parent / "HasteBoots"):
-    c = Crate(file)
+    c = projected_crate(file)
     check_build(c, VERIFY)
     v, decl = routine(c, VERIFY)
     w, accessor = routine(c, "reduction::weights::impl::values")
@@ -1748,7 +1811,7 @@ def main():
         source, count, calls = render(file, args.rust.resolve())
         check_file(SOURCE, source, args.write)
         check_file(CALLS, calls, args.write)
-        c = Crate(file)
+        c = projected_crate(file)
         for name, group in HELPERS.items():
             path = SOURCE.with_name(f"HayateSwitchCode{name}.lean")
             check_file(path, render_helpers(c, group), args.write)
@@ -1756,7 +1819,7 @@ def main():
         for name, (root, group, inventory_file) in EXTRA.items():
             extra = Path(folder) / (name + ".ullbc")
             extract(args.rust.resolve(), extra, args.target_dir.resolve(), root)
-            c = Crate(extra)
+            c = projected_crate(extra)
             content, decls = independent(c, args.rust.resolve(), root, group,
                                          {"Weight": check_weights, "Setup": check_setup}[name])
             if name == "Setup":
@@ -1768,23 +1831,23 @@ def main():
             extra_count += len(group)
         fft = Path(folder) / "fft.ullbc"
         extract(args.rust.resolve(), fft, args.target_dir.resolve(), includes=["pcs::whir"])
-        with_whir = Crate(fft)
-        fft_calls = check_fft(with_whir, Crate(file), args.rust.resolve())
+        with_whir = projected_crate(fft)
+        fft_calls = check_fft(with_whir, projected_crate(file), args.rust.resolve())
         check_file(CALLS.with_name("projected-fft.txt"), fft_calls, args.write)
         for name, group in FFT_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_whir, group), args.write)
         algebra = Path(folder) / "algebra.ullbc"
         extract(args.rust.resolve(), algebra, args.target_dir.resolve(), includes=ALGEBRA_PATHS)
-        with_algebra = Crate(algebra)
-        algebra_calls = check_algebra(with_algebra, Crate(file), args.rust.resolve())
+        with_algebra = projected_crate(algebra)
+        algebra_calls = check_algebra(with_algebra, projected_crate(file), args.rust.resolve())
         check_file(CALLS.with_name("projected-algebra.txt"), algebra_calls, args.write)
         for name, group in ALGEBRA_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_algebra, group), args.write)
         vector = Path(folder) / "vector.ullbc"
         extract(args.rust.resolve(), vector, args.target_dir.resolve(), includes=VECTOR_PATHS)
-        with_vector = Crate(vector)
+        with_vector = projected_crate(vector)
         vector_calls = check_vectors(with_vector, with_algebra, args.rust.resolve())
         check_file(CALLS.with_name("projected-vector.txt"), vector_calls, args.write)
         for name, group in VECTOR_GROUPS.items():
@@ -1792,18 +1855,18 @@ def main():
                        render_helpers(with_vector, group), args.write)
         hashing = Path(folder) / "hash.ullbc"
         extract(args.rust.resolve(), hashing, args.target_dir.resolve(), includes=HASH_PATHS)
-        with_hash = Crate(hashing)
-        hash_calls = check_hash(with_hash, Crate(file), Crate(Path(folder) / "Weight.ullbc"),
-                                Crate(Path(folder) / "Setup.ullbc"), args.rust.resolve())
+        with_hash = projected_crate(hashing)
+        hash_calls = check_hash(with_hash, projected_crate(file), projected_crate(Path(folder) / "Weight.ullbc"),
+                                projected_crate(Path(folder) / "Setup.ullbc"), args.rust.resolve())
         check_file(CALLS.with_name("projected-hash.txt"), hash_calls, args.write)
         for name, group in HASH_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_hash, group), args.write)
         words = Path(folder) / "gold.ullbc"
         extract(args.rust.resolve(), words, args.target_dir.resolve(), includes=GOLD_PATHS)
-        with_gold = Crate(words)
-        roots = {"verify": Crate(file), "weights": Crate(Path(folder) / "Weight.ullbc"),
-                 "setup": Crate(Path(folder) / "Setup.ullbc"), "fft": with_whir,
+        with_gold = projected_crate(words)
+        roots = {"verify": projected_crate(file), "weights": projected_crate(Path(folder) / "Weight.ullbc"),
+                 "setup": projected_crate(Path(folder) / "Setup.ullbc"), "fft": with_whir,
                  "algebra": with_algebra, "vector": with_vector}
         gold_calls = check_gold(with_gold, roots, args.rust.resolve())
         check_file(CALLS.with_name("projected-gold.txt"), gold_calls, args.write)
@@ -1813,7 +1876,7 @@ def main():
         plans = Path(folder) / "root.ullbc"
         extract(args.rust.resolve(), plans, args.target_dir.resolve(),
                 root="reduction::setup", includes=PLAN_PATHS)
-        with_plans = Crate(plans)
+        with_plans = projected_crate(plans)
         root_calls = check_root(with_plans, roots["setup"], with_gold, args.rust.resolve())
         check_file(CALLS.with_name("projected-root.txt"), root_calls, args.write)
         for name, group in ROOT_GROUPS.items():
@@ -1821,7 +1884,7 @@ def main():
                        render_helpers(with_plans, group), args.write)
         native = Path(folder) / "native.ullbc"
         extract(args.rust.resolve(), native, args.target_dir.resolve(), includes=NATIVE_PATHS)
-        with_native = Crate(native)
+        with_native = projected_crate(native)
         native_calls = check_native(with_native, with_whir, with_gold, with_vector, with_plans,
                                     args.rust.resolve())
         check_file(CALLS.with_name("projected-native.txt"), native_calls, args.write)
@@ -1830,11 +1893,22 @@ def main():
                        render_helpers(with_native, group), args.write)
         compare = Path(folder) / "compare.ullbc"
         extract(args.rust.resolve(), compare, args.target_dir.resolve(), includes=COMPARE_PATHS)
-        with_compare = Crate(compare)
-        compare_calls = check_compare(with_compare, Crate(file), with_gold, args.rust.resolve())
+        with_compare = projected_crate(compare)
+        compare_calls = check_compare(with_compare, projected_crate(file), with_gold, args.rust.resolve())
         check_file(CALLS.with_name("projected-compare.txt"), compare_calls, args.write)
         check_file(SOURCE.with_name("HayateSwitchCodeCompare.lean"),
                    render_helpers(with_compare, COMPARE), args.write)
+        decoder = Path(folder) / "reader.ullbc"
+        extract(args.rust.resolve(), decoder, args.target_dir.resolve(), root=READER)
+        reader = projected_crate(decoder)
+        reader_calls = check_reader(reader, projected_crate(file), with_gold, with_algebra, args.rust.resolve())
+        check_file(CALLS.with_name("projected-reader.txt"), reader_calls, args.write)
+        for name, group in READER_GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(reader, group), args.write)
+        tables = {**roots, "gold": with_gold, "hash": with_hash, "plan": with_plans, "native": with_native,
+                  "compare": with_compare, "reader": reader}
+        check_file(CALLS.with_name("projected-types.txt"), type_inventory(tables), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
@@ -1842,7 +1916,8 @@ def main():
           f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies, "
           f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies, "
           f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies, "
-          f"{len(NATIVE_BODIES)} native FFT bodies and {len(COMPARE)} comparison bodies.")
+          f"{len(NATIVE_BODIES)} native FFT bodies, {len(COMPARE)} comparison bodies and "
+          f"{len(READERS)} decoding bodies.")
 
 
 if __name__ == "__main__":

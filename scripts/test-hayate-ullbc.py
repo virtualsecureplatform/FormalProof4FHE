@@ -5,6 +5,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 from hayate_rust import block_depth, borrow_paths, return_needs, ullbc as ir
+from hayate_rust.project import find_cons, rebase_types
 
 
 def slot(i, t=24):
@@ -18,6 +19,28 @@ def literal(n, width="Usize"):
 
 def projection(p):
     return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
+
+
+class InternedTypes(unittest.TestCase):
+    def test_move_entire_table(self):
+        def crate(first):
+            obj = [{"HashConsedValue": [first, {"ty": {"Deduplicated": first + 3}}]},
+                   {"HashConsedValue": [first + 3, ["word", {"Deduplicated": first}]]},
+                   {"index": 401, "ty": {"Deduplicated": first}}]
+            table = {}
+            find_cons(obj, table)
+            return SimpleNamespace(mod=obj, ids=table)
+
+        c = crate(401)
+        for base in (400, 402, 401):
+            rebase_types(c, base)
+            self.assertEqual(c, crate(base))
+
+    def test_dangling_type(self):
+        for bad in (399, 402, "401", True):
+            c = SimpleNamespace(mod=[{"HashConsedValue": [401, {}]}, {"Deduplicated": bad}],
+                                ids={401: {}})
+            self.assertRaises(ValueError, rebase_types, c, 400)
 
 
 class ReturnNeeds(unittest.TestCase):
@@ -629,6 +652,15 @@ class Reader(unittest.TestCase):
                          ".check (.move (.slot 2 10)) false (.division (.copy (.slot 7 24))) 12 35")
         check["expected"] = 0
         self.assertRaises(ValueError, ir.end, None, term)
+
+    def test_switch_byte(self):
+        value = {"Scalar": {"Unsigned": ["U8", "253"]}}
+        targets = [{"UInt": "U8"}, [(value, 6)], 1]
+        term = {"Switch": {"discr": {"Copy": slot(3)}, "targets": {"SwitchInt": targets}}}
+        self.assertEqual(ir.end(None, term), ".switchInt (.copy (.slot 3 24)) [(253,6)] 1")
+        for bad in (["U8", "256"], ["U8", "-1"], ["Usize", "253"]):
+            value["Scalar"]["Unsigned"] = bad
+            self.assertRaises(ValueError, ir.end, None, term)
 
     def test_switch(self):
         value = {"Scalar": {"Signed": ["Isize", "4"]}}
