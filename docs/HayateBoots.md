@@ -1427,11 +1427,36 @@ instance the marker also reads the completed result from register
 zero. The ordinary caller reads the first write.
 
 `StackRun.fixed_rules` removes these seven methods from
-`StackRun.Laws.methods`. Together with the two dispatchers, group
-worker, leaf loop and six digest wrappers, Lean now supplies local
-execution rules for 17 of 183 methods. The Merkle computation,
-other method bodies, public entry rules and remaining conversions
-still require implementation proofs.
+`StackRun.Laws.methods`.
+
+### Merkle node hashing
+
+`HayateRustUllbcNodeExecution.returned` identifies the message in
+every returning `hash_internal_node` frame. The frame receives a
+level, a 32-bit index and two borrowed digests. Rust forms the six
+header bytes from the domain byte 1, the level and the four
+little-endian bytes of the index. It absorbs the header and the two
+64-byte digests in order. The two references may alias.
+
+`NodeRun.recorded` executes the same four index accesses in the
+Aeneas reader. `StackRun.node_output` relates its digest to the Rust
+return slot. Both computations read the same indexed hash world.
+The comparison uses no assumption about distinct hashes.
+
+`NodeRun.put_guard` verifies the literal and comparison at each of
+the four array bounds checks. It also checks the origin of each
+register so an initial value cannot replace the computed one.
+`NodeRun.visit` matches the five SHAKE calls to the actual requests
+and replies. The owner in slot 5 holds the accumulated bytes and
+reset records the digest before the return marker.
+
+`StackRun.node_rules` gives the local execution proof. Together
+with the two dispatchers, group worker, leaf loop, six digest
+wrappers and seven fixed serializers, Lean now supplies local
+execution rules for 18 of 183 methods. The caller still has to
+establish the arguments of every node call in `check_multi`.
+The other method bodies, public entry rules and remaining conversions
+also require implementation proofs.
 
 ### Receiver state during digest computation
 

@@ -283,16 +283,25 @@ theorem fixed_rules {host : Heap} {ptr : Address} {buf : HayateRustUllbcFixedSer
       (FixedRun.During meaning i host ptr buf (system.readHash w)) :=
   ⟨FixedRun.calls sel,FixedRun.parallel sel,FixedRun.external sel input,
     FixedRun.edges sel input⟩
+/-- The internal node routine checks four byte accesses and updates
+    one SHAKE owner with the header, left digest and right digest. -/
+theorem node_rules {host : Heap} {info : NodeRun.Parameters}
+    (input : NodeRun.NodeInput info a host) :
+    LocalRules system enc api meaning w id fuel depth internalNode.id a
+      (NodeRun.Boundary meaning host info (system.readHash w))
+      (NodeRun.During meaning host info (system.readHash w)) :=
+  ⟨NodeRun.calls,NodeRun.parallel,NodeRun.external input,NodeRun.edges input⟩
 /-- Local invariants for the remaining private methods and the public
     submissions. The dispatchers, group worker, leaf loop, six
-    digest wrappers and seven fixed serializers already have local rules. -/
+    digest wrappers, seven fixed serializers and internal node hash
+    already have local rules. -/
 structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
   exports : Exports api meaning
   methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
     i ≠ tableWorker.id → i ≠ tableLeaves.id →
     ¬ HayateRustUllbcForwardSites.Selected i →
-    ¬ HayateRustUllbcFixedServices.Selected i →
+    ¬ HayateRustUllbcFixedServices.Selected i → i ≠ internalNode.id →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
@@ -345,7 +354,11 @@ theorem Laws.for_call (law : Laws system enc api meaning)
   · obtain ⟨host,ptr,buf,input,start⟩ :=
       FixedRun.recover (read := system.readHash w) fx entering
     exact ⟨_,_,fixed_rules fx input,start,fun out stop done => FixedRun.done fx out stop done⟩
-  exact law.methods (i := i) sel group₀ leaf₀ fw fx entering w id fuel depth
+  by_cases node : i = internalNode.id
+  · subst i
+    obtain ⟨host,info,input,start⟩ := NodeRun.recover (read := system.readHash w) entering
+    exact ⟨_,_,node_rules input,start,fun out stop done => NodeRun.done out stop done⟩
+  exact law.methods (i := i) sel group₀ leaf₀ fw fx node entering w id fuel depth
 theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -376,5 +389,7 @@ end Native
 #print axioms Native.StackRun.forward_rules
 
 #print axioms Native.StackRun.fixed_rules
+
+#print axioms Native.StackRun.node_rules
 end
 end RustMachine
