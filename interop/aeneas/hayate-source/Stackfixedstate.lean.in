@@ -241,13 +241,14 @@ open HayateOracleSetup (hash)
 local notation "RustFrame" => HayateRustUllbcFixedFrame.Frame
 variable {stage : Stage} {mem₀ : Borrowed.Memory} {read : Read}
 /-- At each projected visit the owner has exactly the history of
-    the raw Rust SHAKE object. Reset is the only digest write. -/
+    the raw Rust SHAKE object. Reset supplies the first return write. A later MIR return marker
+    can repeat an already materialized result. -/
 def Owner (buf : Buffers) (read : Read) (mem : Borrowed.Memory) (acc : List (V α)) :
     Stage → Prop
   | .start => acc = []
   | .fresh => acc = [] ∧ mem 3 = some ⟨[]⟩
   | .written => acc = [] ∧ ∃ msg, Captured buf msg ∧ mem 3 = some ⟨msg⟩
-  | .done => ∃ msg, Captured buf msg ∧ acc = [dig (read .shake msg)]
+  | .done => ∃ msg rest, Captured buf msg ∧ acc = dig (read .shake msg) :: rest
 
 def Boundary (meaning : Interpretation α G) (host : Heap) (ptr : Address)
     (buf : Buffers) (read : Read) (pc : Option Nat) (heap : Heap) (state : G)
@@ -274,7 +275,7 @@ theorem done (sel : Chosen i)
     left = right ∧ Ordinary.readResult (Fallible.plain a).source i a s acc = some val := by
   obtain ⟨start,frame,owner,_⟩ := stop
   have eq : some left = some right := Eq.trans (Eq.symm start) view
-  obtain ⟨msg,got,rfl⟩ := owner
+  obtain ⟨msg,_,got,rfl⟩ := owner
   obtain ⟨d,stored,rfl⟩ := (meaning.digest (HayateRustUllbcFixedServices.returns sel)).mp out
   cases frame with
   | done used zero =>
