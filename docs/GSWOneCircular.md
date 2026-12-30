@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Weak prediction of membership in a list of hints](#weak-prediction-of-membership-in-a-list-of-hints)
+allows a joint distribution of the true hint
+and a polynomial list of candidate strings.
+
 [Testing membership of the true hint in a supplied list](#testing-membership-of-the-true-hint-in-a-supplied-list)
 uses one table for all candidates and gives
 separate bounds for inclusion and exclusion.
@@ -21826,6 +21830,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Weak prediction of membership in a list of hints
+
+[HintLists.full_iff](../FormalProof4FHE/LWE/GSWOneCircularHintListsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Use any joint distribution of a complete hint h
+and a polynomial-length list A. Given h, draw the
+ordinary affine input from its conditional law in
+SingleHint, independently of A. Give the list and
+that input to the reader. Its task is to predict
+whether h occurs in A.
+
+Full is equivalent to an eventual inverse-polynomial
+lower bound on error for each compiled test.
+Theorem family suffices under the stronger premise
+for every polynomial test at fixed list. To use
+this premise the membership bit must itself be
+uncertain given the list. A list always containing h,
+for example, would make the premise false.
+
+[HintLists.finite](../FormalProof4FHE/LWE/GSWOneCircularHintListsLaw.lean)
+holds at every h,A before averaging over the query.
+With an independent calibration coin run the
+membership test or return a fair bit. The coin
+uses a separate simulated input. If x is the
+TriangleWeak gap and e the prediction error, then
+
+    e ≤ (n+2l+1)(1−x+δ)
+    1−x ≤ 4e + drift.
+
+Here n is the number of pairs and l the list length.
+Both additive errors are negligible. The independent
+coin, simulated samples and lists belong only to the
+reduction. The stored comparison remains open.
 
 ### Testing membership of the true hint in a supplied list
 

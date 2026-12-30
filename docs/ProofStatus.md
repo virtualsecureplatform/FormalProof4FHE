@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Weak prediction of membership in a list of hints](GSWOneCircular.md#weak-prediction-of-membership-in-a-list-of-hints)
+gives a weak membership criterion with any
+polynomial number of candidates.
+
 [Testing membership of the true hint in a supplied list](GSWOneCircular.md#testing-membership-of-the-true-hint-in-a-supplied-list)
 turns the per-position vote into a test of
 membership in a list of complete hints.
