@@ -77,7 +77,8 @@ variable {rest : SetupTail} {role : Bool}
 theorem EqualOn.start {pf : Packet r} (h : EqualOn H G (pf.start H rest role).queries) :
     pf.start G rest role = pf.start H rest role := by
   let key := setupInput role (rest role)
-  have log : EqualOn H G (key :: (pf.header (H key)).inputs H) := h
+  have log : EqualOn H G (key :: (pf.header (H key)).inputs H) :=
+    fun x hx => h x (((chronological_perm _).cons _).mem_iff.mpr hx)
   have seed := log key List.mem_cons_self
   obtain ⟨state,history⟩ := EqualOn.header (st := pf.header (H key)) (H := H)
     (G := G) (fun x hx => log x (List.mem_cons_of_mem _ hx))

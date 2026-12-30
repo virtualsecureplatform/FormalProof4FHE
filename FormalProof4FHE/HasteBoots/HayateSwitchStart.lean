@@ -86,6 +86,31 @@ theorem statement_segment {st : Statement} (h : logged b st) :
   cases st with
   | mk setup root mode w v => cases mode <;> exact ⟨⟨first,next,last,trivial⟩,rfl⟩
 
+/-- Record the weight preparation by block number, followed by the vector
+digest. The three actual chain calls bind root, weight and targets. -/
+def chronological : List Bytes → List Bytes
+  | root :: last :: mid :: extra =>
+    (match extra with
+    | [] => []
+    | vector :: xs => xs ++ [vector]) ++ [root,mid,last]
+  | xs => xs
+
+theorem chronological_perm (xs : List Bytes) : (chronological xs).Perm xs := by
+  match xs with
+  | root :: last :: mid :: extra =>
+    have begin : (match extra with
+      | [] => []
+      | vector :: xs => xs ++ [vector]).Perm extra := by
+      cases extra with
+      | nil => exact List.Perm.refl _
+      | cons v xs => exact List.perm_append_comm (l₁ := xs) (l₂ := [v])
+    exact (begin.append (List.Perm.refl [root,mid,last])).trans
+      (List.perm_append_comm.trans (List.Perm.cons root (List.Perm.swap last mid extra)))
+  | [] | [_] | [_,_] => exact List.Perm.refl _
+
+theorem chronological_length (xs : List Bytes) : (chronological xs).length = xs.length :=
+  (chronological_perm xs).length_eq
+
 structure Packet {p : Plan K} (r : Route p) where
   style : Metadata
   weights : p.Message
@@ -103,14 +128,15 @@ def header (seed : Digest) : Statement :=
 def start (H : Hash) (rest : SetupTail) (role : Bool) : Cursor :=
   let key := setupInput role (rest role)
   let st := pf.header (H key)
-  ⟨st.start H,key :: st.inputs H,[]⟩
+  ⟨st.start H,key :: chronological (st.inputs H),[]⟩
 
 theorem begin_ok {role : Bool} (h : Backed b H names (pf.start H b.rest role)) :
     b.has (setupInput role (b.rest role)) ∧ logged b (pf.header (b.seed role)) ∧
     Segment b (b.seed role) ((pf.header (b.seed role)).frames b.hash)
       (pf.start H b.rest role).state := by
   have log : AtInputs b H (setupInput role (b.rest role) ::
-      (pf.header (H (setupInput role (b.rest role)))).inputs H) := h.1
+      (pf.header (H (setupInput role (b.rest role)))).inputs H) :=
+    fun x hx => h.1 x (((chronological_perm _).cons _).mem_iff.mpr hx)
   obtain ⟨seen,eq⟩ := log (setupInput role (b.rest role)) List.mem_cons_self
   have seed : b.seed role = H (setupInput role (b.rest role)) := eq
   obtain ⟨ok,same⟩ := statement_agrees (st := pf.header (b.seed role)) (H := H)

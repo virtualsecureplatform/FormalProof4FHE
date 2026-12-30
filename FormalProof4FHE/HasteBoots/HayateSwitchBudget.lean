@@ -58,7 +58,8 @@ def headerCost (p : Plan K) := 5 + (p.k+255)/256
 
 theorem header_count {r : Route p} (pf : Packet r) (rest : SetupTail) (role : Bool) :
     (pf.start H rest role).queries.length ≤ headerCost p := by
-  simp only [Packet.start,Packet.header,Statement.inputs,trace,List.length_cons,headerCost]
+  simp only [Packet.start,List.length_cons,chronological_length]
+  simp only [Packet.header,Statement.inputs,trace,List.length_cons,headerCost]
   cases pf.style.mode <;> simp only [List.length_nil,List.length_cons,block_count,
     List.length_map,List.length_ofFn] <;> omega
 
