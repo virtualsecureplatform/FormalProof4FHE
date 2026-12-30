@@ -1586,7 +1586,7 @@ def check_lean(folder):
         "CommitWriter",
         "CommitBase",
         "CommitLeafBatch",
-        "SpongeOutResult")]
+        "SpongeTagBody")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2092,7 +2092,19 @@ def check_lean(folder):
         "Sponge.Squeeze.result_start", "Sponge.Squeeze.result_step", "Sponge.Squeeze.result_end",
         "Sponge.Squeeze.emit", "Sponge.Squeeze.row", "Sponge.Squeeze.lanes_out",
         "Sponge.Squeeze.finish", "Sponge.Squeeze.returned", "Sponge.Squeeze.last",
-        "Sponge.Squeeze.both", "Sponge.Squeeze.run_eq", "Sponge.Squeeze.extract_eq")]
+        "Sponge.Squeeze.both", "Sponge.Squeeze.run_eq", "Sponge.Squeeze.extract_eq",
+        "Sponge.permute_eq", "Sponge.squeeze_eq", "Sponge.output_eq",
+        "Sponge.Fits.nil", "Sponge.Fits.values_ok", "Sponge.Fits.patch_eq",
+        "Sponge.Fits.place_eq", "Sponge.Fits.selected", "Sponge.Tag.enter",
+        "Sponge.Tag.take", "Sponge.Tag.first", "Sponge.Tag.writeTag",
+        "Sponge.Tag.writeLevel", "Sponge.Tag.addressRange", "Sponge.Tag.indexWrite",
+        "Sponge.Tag.headerWritten", "Sponge.Tag.rangeLeft", "Sponge.Tag.borrowLeft",
+        "Sponge.Tag.checkLeft", "Sponge.Tag.copyLeft", "Sponge.Tag.writeLeft",
+        "Sponge.Tag.rangeRight", "Sponge.Tag.borrowRight", "Sponge.Tag.checkRight",
+        "Sponge.Tag.copyRight", "Sponge.Tag.writeRight", "Sponge.Tag.endRange",
+        "Sponge.Tag.separator", "Sponge.Tag.highBit", "Sponge.Tag.row",
+        "Sponge.Tag.length", "Sponge.Tag.filled", "Sponge.Tag.fill_other",
+        "Sponge.Tag.good", "Sponge.Tag.constructed")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
