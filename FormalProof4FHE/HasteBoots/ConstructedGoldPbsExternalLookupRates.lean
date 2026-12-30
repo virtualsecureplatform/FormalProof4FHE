@@ -103,10 +103,12 @@ theorem external_lookup_risk (coins : Measure Tape) (dummy : Digest) :
     rintro (root | other)
     · exact h.1 (Or.inl ⟨n,root⟩)
     · exact h.2 ⟨n,Or.inr (Or.inr (Or.inr other))⟩
-  apply (measure_mono (fun e (h : lookupFailure ctx key decode a dummy e) => by
-    obtain ⟨good,n,hit⟩ := h
-    exact (show keep e ∧ ∃ n, lookupChecks (prefixProgram ctx.bundle pre a e.1 n) dummy e.2 ∧
-      ¬GlobalReferenceBad.Bad (prefixProgram ctx.bundle pre a e.1 n) dummy e.2 from ⟨good,n,hit,safe e n good⟩))).trans
+  have sub : {e | lookupFailure ctx key decode a dummy e} ⊆
+      {e | keep e ∧ ∃ n, lookupChecks (prefixProgram ctx.bundle pre a e.1 n) dummy e.2 ∧
+        ¬GlobalReferenceBad.Bad (prefixProgram ctx.bundle pre a e.1 n) dummy e.2} := by
+    rintro e ⟨good,n,hit⟩
+    exact ⟨good,n,hit,safe e n good⟩
+  apply (measure_mono sub).trans
   apply lifetime_program_risk_on ctx key decode a coins keep (fun p w => lookupChecks p dummy w ∧ ¬GlobalReferenceBad.Bad p dummy w)
     _ _ (fun p => program_lookup_risk p dummy)
   rintro e n good ⟨h,_⟩

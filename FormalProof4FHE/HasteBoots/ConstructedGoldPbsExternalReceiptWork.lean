@@ -111,7 +111,8 @@ private theorem low_receipt_bound (coins : Measure Tape) (threshold : ℕ) (kind
   have sm := PrivateCoinScores.score_measurable replay finite (lowReceiptScore threshold kind)
   have hm := measurable_packet_slices q replay finite (fun packet w => packet.2.length < threshold ∧ receiptTest kind packet w) (by
     intro t
-    apply (OracleExecutionLaw.event_measurable (replay t) (fun packet => packet.2.length < threshold)).inter
+    refine (OracleExecutionLaw.event_measurable (replay t) (fun packet => packet.2.length < threshold)).inter
+      (s₂ := {w | receiptTest kind (q t w).run w}) ?_
     cases kind with
     | batch => exact NativeEarlyReceiptBound.event_measurable (replay t) _ _
     | single => exact SingleOpeningEarlyReceiptBound.event_measurable (replay t) _ _)

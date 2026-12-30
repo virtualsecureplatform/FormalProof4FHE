@@ -106,7 +106,7 @@ private theorem ready_step (shape : Shape) (proof : Instance) (m : Machine) (w :
     all_goals cases atPrep
     all_goals simp [progress,stage, *,NativeFieldVector.initial,NativePrimeRequest.phase,
       NativeTranscript.beginField]
-    all_goals split <;> omega
+    split <;> omega
 
 private theorem finished_step (m : Machine) (r : Request) (s : NativeFieldVector.State) (n : ℕ) (proof : Instance)
     (h : m.inner.control = .sampling r s) (live : Active n m r)

@@ -96,7 +96,7 @@ theorem linkage_failure (source : Tables) {Memory : Type} (ctx : Context Memory)
 
 open ProbabilityTheory
 /-- One fresh packed query tests all three constraints on the fixed tables. -/
-theorem fresh_failure_bound [SampleableType (Fin 4 → Goldilocks)]
+theorem fresh_failure_bound
     (nodes : PackedSumcheckRound.Node 4 ↪ Goldilocks) (source : Tables) {Memory : Type} (ctx : Context Memory)
     (wrong : ConstructedGoldPbsBlindSplit.WrongArithmetic source ∨
       ConstructedGoldPbsBlindSplit.WrongLinkage source ctx ∨ WrongDuplicate source) :

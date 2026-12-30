@@ -49,12 +49,11 @@ theorem compression_bound (bundle : Bundle) (dummy : Digest) (coins : Measure Ta
   apply CompletedFirstReadKernel.lifetime_bound _ (continued bundle dummy) coins code publicData privateData
   intro fuel
   rw [mul_add]
-  apply (measure_union_le _ _).trans
-  apply add_le_add
-  · exact (NativeGoldNttCompressionKernel.prefix_bound (read bundle dummy) 8 4 NativeGoldNttCompressionKernel.productionRoundRate
-      coins code publicData privateData fuel).trans (mul_le_mul' le_rfl NativeGoldNttCompressionKernel.production_rate)
-  · exact (PrivateCoinReferenceProbability.prefix_bound coins code publicData privateData fuel (2^160) (by positivity)).trans
-      (mul_le_mul' le_rfl PrivateCoinReferenceProbability.rate_160)
+  exact (measure_union_le _ _).trans (add_le_add
+    ((NativeGoldNttCompressionKernel.prefix_bound (read bundle dummy) 8 4 NativeGoldNttCompressionKernel.productionRoundRate
+      coins code publicData privateData fuel).trans (mul_le_mul' le_rfl NativeGoldNttCompressionKernel.production_rate))
+    ((PrivateCoinReferenceProbability.prefix_bound coins code publicData privateData fuel (2^160) (by positivity)).trans
+      (mul_le_mul' le_rfl PrivateCoinReferenceProbability.rate_160)))
 
 def Hazard (bundle : Bundle) (code : List Instruction) (publicData : Input)
     (privateData : ClosedByteMachine.Tape → Input) (dummy : Digest) (e : Tape × World) : Prop :=

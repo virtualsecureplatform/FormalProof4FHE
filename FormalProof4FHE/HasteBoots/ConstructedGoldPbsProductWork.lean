@@ -125,7 +125,8 @@ theorem zero_bound (coins : Measure Tape) (Memory : Type) (bundle : Bundle) (cod
         TailCase Memory bundle code publicData privateData dummy execution) ∨
       Case Memory bundle code publicData privateData dummy (ZeroEvent Memory dummy) execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData * (ConstructedGoldPbsTailWork.rate + productRate) := by
-  apply (measure_mono (fun execution failed =>
+  apply (measure_mono (t := {e : Tape × World | ∃ fuel, Charged bundle dummy
+    (privateProgram code publicData e.1 privateData fuel) e.2}) (fun execution failed =>
     zero_event Memory bundle code publicData privateData dummy execution failed)).trans
   apply CompletedFirstReadKernel.lifetime_bound (Charged bundle dummy) (charged_continued bundle dummy) coins code publicData privateData
   intro fuel

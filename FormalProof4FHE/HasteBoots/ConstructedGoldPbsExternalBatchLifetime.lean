@@ -94,7 +94,6 @@ theorem batch_sites_lifetime (coins : Measure Tape) (fuel : ℕ → ℕ) (role :
       (1/(2 : ENNReal)^164 + 1/2^141) * expectedServiceWork ctx.bundle pre a (coins.prod law) := by
   intro pre
   apply batch_lifetime_work ctx key decode a coins fuel role dummy _ _ (fun _ h => h)
-  change MeasurableSet {e | ∃ n, e ∈ sent ctx.bundle pre a n ∧ batchAt ctx key decode a e n (fuel n) (role n) dummy}
   rw [show {e | ∃ n, e ∈ sent ctx.bundle pre a n ∧ batchAt ctx key decode a e n (fuel n) (role n) dummy} =
     ⋃ n, sent ctx.bundle pre a n ∩ {e | batchAt ctx key decode a e n (fuel n) (role n) dummy} by ext; simp]
   exact MeasurableSet.iUnion (fun n => (sent_measurable ctx.bundle pre a n).inter

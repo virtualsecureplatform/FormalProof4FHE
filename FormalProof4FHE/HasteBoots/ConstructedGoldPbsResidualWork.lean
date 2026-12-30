@@ -63,7 +63,7 @@ theorem rootBad_bound (coins : Measure Tape) (Memory : Type) (bundle : Bundle) (
     (coins.prod law) {execution | RootBad Memory bundle decoding code publicData privateData dummy execution} ≤
       rate * PrivateCoinByteWork.expectedWork coins code publicData privateData := by
   rw [mul_comm]
-  exact (measure_mono (rootBad_root Memory bundle decoding code publicData privateData dummy)).trans
+  exact (measure_mono (fun ⦃run⦄ => rootBad_root Memory bundle decoding code publicData privateData dummy run)).trans
     (PrivateCoinSharedHash.lifetime_bound coins code publicData privateData dummy)
 
 /-- Everything not yet bounded: a wrong-output witness at a horizon with a

@@ -409,7 +409,8 @@ theorem tailCase_bound (coins : Measure Tape) (Memory : Type) (bundle : Bundle) 
     (publicData : Input) (privateData : ClosedByteMachine.Tape → Input) (dummy : Digest) :
     (coins.prod law) {execution | TailCase Memory bundle code publicData privateData dummy execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData * tailRate := by
-  apply (measure_mono (fun execution failed =>
+  apply (measure_mono (t := {e : Tape × World | ∃ fuel, TailCharged bundle dummy
+    (privateProgram code publicData e.1 privateData fuel) e.2}) (fun execution failed =>
     tailCase_event Memory bundle code publicData privateData dummy execution failed)).trans
   exact CompletedFirstReadKernel.lifetime_bound (TailCharged bundle dummy) (tailCharged_continued bundle dummy) coins code publicData
     privateData _ (tailCharged_prefix coins bundle code publicData privateData dummy)
@@ -421,7 +422,8 @@ theorem zeroCase_bound (coins : Measure Tape) (Memory : Type) (bundle : Bundle) 
     (coins.prod law) {execution | HidingCase Memory bundle code publicData privateData dummy execution ∨
         TailCase Memory bundle code publicData privateData dummy execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData * rate := by
-  apply (measure_mono (fun execution failed =>
+  apply (measure_mono (t := {e : Tape × World | ∃ fuel, Charged bundle dummy
+    (privateProgram code publicData e.1 privateData fuel) e.2}) (fun execution failed =>
     zeroCase_event Memory bundle code publicData privateData dummy execution failed)).trans
   apply CompletedFirstReadKernel.lifetime_bound (Charged bundle dummy) (charged_continued bundle dummy) coins code publicData privateData
   intro fuel

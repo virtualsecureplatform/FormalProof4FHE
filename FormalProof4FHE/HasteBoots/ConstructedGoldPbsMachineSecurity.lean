@@ -39,7 +39,9 @@ theorem expectedWorkSecurity_128 (M : Type) (bundle : Bundle) :
     lintegral_map (by
       change Measurable (fun h : History Reference Output => ⨆ depth, (SecurityExperiment.prefixSteps .attacker h depth : ENNReal))
       exact Measurable.iSup (UnboundedHistorySecurity.prefixWork_measurable .attacker)) meas]
-  apply le_trans (mul_le_mul_of_nonneg_left (measure_mono (fun e bad => bad_covered bundle a e bad)) (by positivity))
+  apply le_trans (mul_le_mul_of_nonneg_left (measure_mono
+    (t := {e | ConstructedGoldPbsForged.ForgedWithin (some (2^14)) M bundle a.code a.publicData a.privateData e})
+    (fun e bad => bad_covered bundle a e bad)) (by positivity))
   simp_rw [totalSteps_eq]
   exact ConstructedGoldPbsCalibratedSoundness.forged_work_128 a.coins M bundle a.code a.publicData a.privateData
 

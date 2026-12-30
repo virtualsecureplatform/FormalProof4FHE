@@ -54,7 +54,7 @@ private theorem gated_site (coins : Measure Tape) (n k : ℕ) (gate hit : Set (T
     change _ ≤ if active (p w).run then rate else 0
     by_cases yes : (t,w) ∈ gate
     · rw [ite_eq_left ((eqn w).mpr yes)]
-      exact (measure_mono (fun _ h => h.2)).trans (charge t w yes)
+      exact (measure_mono (s := Prod.mk t ⁻¹' (gate ∩ hit)) (t := Prod.mk t ⁻¹' hit) (fun _ h => h.2)).trans (charge t w yes)
     · rw [ite_eq_right (fun h => yes ((eqn w).mp h))]
       change (law[|{o | (p o).run = (p w).run}]) {o | (t,o) ∈ gate ∧ (t,o) ∈ hit} ≤ 0
       rw [NativeShakeProjection.conditional_event_congr rep w (fun o => (t,o) ∈ gate ∧ (t,o) ∈ hit) (fun _ => False) (fun other same =>

@@ -48,7 +48,8 @@ theorem gated_batch_probability (t : Tape) (n fuel : ℕ) (role : Fin 4) (dummy 
     change _ ≤ if active (p w).run then rate else 0
     by_cases yes : w ∈ gate
     · rw [ite_eq_left ((active_eq w).mpr yes)]
-      exact (measure_mono (fun _ h => h.2)).trans (native_batch_prefix ctx key decode a t n fuel w role dummy)
+      refine (measure_mono ?_).trans (native_batch_prefix ctx key decode a t n fuel w role dummy)
+      exact fun _ h => h.2
     · rw [ite_eq_right (fun h => yes ((active_eq w).mp h))]
       rw [NativeShakeProjection.conditional_event_congr replay w _ (fun _ => False) (fun other same =>
         ⟨fun h => yes ((fixed w other same).mp h.1),False.elim⟩)]

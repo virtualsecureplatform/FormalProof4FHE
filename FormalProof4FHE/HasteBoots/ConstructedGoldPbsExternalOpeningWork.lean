@@ -138,7 +138,7 @@ theorem opening_hits_lifetime (coins : Measure Tape) (dummy : Digest) :
       rw [←lintegral_const_mul' _ _ (by finiteness),←lintegral_add_left (f := fun e => 457 * (paidWork ctx key decode a n e : ENNReal)) (measurable_const.mul (workMeas n)) (openingExcess ctx key decode a n)]
       exact lintegral_mono (fun _ => le_add_tsub)
     apply (tsum_le_tsum split).trans
-    rw [ENNReal.tsum_add,ENNReal.tsum_mul_left,←lintegral_tsum (fun n => (workMeas n).aemeasurable)]
+    rw [tsum_add,ENNReal.tsum_mul_left,←lintegral_tsum (fun n => (workMeas n).aemeasurable)]
     exact add_le_add (mul_le_mul' le_rfl (lintegral_mono (paidWork_total ctx key decode a))) le_rfl
   have risk (n k) : μ (⋃ i : OpeningKind × Fin 4, openingHit ctx key decode a i.1 i.2 n k dummy) ≤
       openingRate * ∑' i : OpeningKind × Fin 4, μ (gate i.1 i.2 n k) := by

@@ -46,7 +46,8 @@ theorem forged_work_budget {limit : optParam (Option ℕ) none} (coins : Measure
     (2 : ENNReal)^128 * (coins.prod law) {e | ConstructedGoldPbsForged.ForgedWithin limit M bundle code publicData privateData e} ≤
       (166/1024 : ENNReal)*W + (2 : ENNReal)^128 * (coins.prod law) {e | Residual (limit := limit) M bundle code publicData privateData dummy e} := by
   intro W
-  have residual := (measure_mono (μ := coins.prod law) (t :=
+  have residual := (measure_mono (μ := coins.prod law)
+    (s := {e | ConstructedGoldPbsMonomialWork.Residual (limit := limit) M bundle code publicData privateData dummy e}) (t :=
     {e | ConstructedGoldPbsHadamardOpening.Failure M bundle code publicData privateData dummy e} ∪
     {e | Residual (limit := limit) M bundle code publicData privateData dummy e}) (fun e h => cases (limit := limit) M bundle code publicData privateData dummy e h)).trans
     ((measure_union_le _ _).trans (add_le_add (ConstructedGoldPbsHadamardOpening.lifetime_bound M bundle coins code publicData privateData dummy) le_rfl))

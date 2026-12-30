@@ -127,10 +127,12 @@ theorem external_root_or_batch_risk (coins : Measure Tape) (dummy : Digest) :
     apply tsum_le_tsum
     intro n
     apply (measure_iUnion_le _).trans
+    dsimp only
     rw [←ENNReal.tsum_mul_left]
     apply tsum_le_tsum
     intro k
     apply (measure_iUnion_le _).trans
+    dsimp only
     rw [←ENNReal.tsum_mul_left]
     exact tsum_le_tsum (fun role => excess_bound ctx key decode a coins role n k dummy)
 

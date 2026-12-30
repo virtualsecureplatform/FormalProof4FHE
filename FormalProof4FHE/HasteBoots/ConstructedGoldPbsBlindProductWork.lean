@@ -49,6 +49,8 @@ theorem lifetime_bound (coins : Measure Tape) (bundle : Bundle) (code : List Ins
   intro fuel
   unfold rate
   rw [mul_add,mul_add]
+  unfold Charged
+  simp only [Set.ofPred_or]
   apply (measure_union_le _ _).trans
   apply add_le_add
   · exact CompletedFirstReadKernel.prefix_bound _ _ (fun machine pos world => NativeGoldRelationHidingKernel.conditional machine
@@ -94,7 +96,8 @@ theorem forged_work_budget {limit : optParam (Option ℕ) none} (coins : Measure
     (2 : ENNReal)^128 * (coins.prod law) {e | ConstructedGoldPbsForged.ForgedWithin limit M bundle code publicData privateData e} ≤
       (161/1024 : ENNReal)*W + (2 : ENNReal)^128 * (coins.prod law) {e | Residual (limit := limit) M bundle code publicData privateData dummy e} := by
   intro W
-  have residual := (measure_mono (μ := coins.prod law) (t :=
+  have residual := (measure_mono (μ := coins.prod law)
+    (s := {e | ConstructedGoldPbsHadamardWork.Residual (limit := limit) M bundle code publicData privateData dummy e}) (t :=
     {e : Tape × World | ∃ fuel, Charged bundle dummy (privateProgram code publicData e.1 privateData fuel) e.2} ∪
     {e | Residual (limit := limit) M bundle code publicData privateData dummy e}) (fun e h => cases (limit := limit) M bundle code publicData privateData dummy e h)).trans
     ((measure_union_le _ _).trans (add_le_add (lifetime_bound coins bundle code publicData privateData dummy) le_rfl))
