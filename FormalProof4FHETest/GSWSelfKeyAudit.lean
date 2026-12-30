@@ -3579,6 +3579,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelBitDistribution
 import FormalProof4FHE.LWE.GSWOneCircularLevelBitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelGainCalibrationBounds
 import FormalProof4FHE.LWE.GSWOneCircularLevelGainSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelRegressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26760,6 +26761,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.enough
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.phase_nearest
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.optimal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.tight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.iff_gain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelRegression.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

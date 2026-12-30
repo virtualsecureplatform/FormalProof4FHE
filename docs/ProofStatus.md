@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A deterministic mean-square test on one encrypted bit](GSWOneCircular.md#a-deterministic-mean-square-test-on-one-encrypted-bit)
+equates the weak program criterion with beating a
+zero phase by inverse-polynomial mean-square error.
+
 [Amplifying an inverse-polynomial signed gain](GSWOneCircular.md#amplifying-an-inverse-polynomial-signed-gain)
 permits arbitrarily small inverse-polynomial
 improvement in the signed phase experiment.

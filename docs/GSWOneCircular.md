@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A deterministic mean-square test on one encrypted bit](#a-deterministic-mean-square-test-on-one-encrypted-bit)
+characterizes the signed gain requirement using a
+deterministic row and its modular prediction error.
+
 [Amplifying an inverse-polynomial signed gain](#amplifying-an-inverse-polynomial-signed-gain)
 suffices with an inverse-polynomial gain
 in one weighted combination of the moments.
@@ -22130,6 +22134,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A deterministic mean-square test on one encrypted bit
+
+[LevelRegression.family](../FormalProof4FHE/LWE/GSWOneCircularLevelRegressionSecurity.lean)
+uses one deterministic public circuit V and a
+fixed set U of positions carrying the bit. Draw a
+uniform binary secret s, an independent uniform bit b,
+and n fresh LWE rows with independent uniform errors
+of radius WideCenter.radius k. Add p/2 times b to
+the responses in U. The circuit sees the rows.
+Its output is one mask and response under s.
+
+Write h = 2^(w−6z), with z = Query.depth c k.
+Measure the squared centered distance modulo p
+from the returned phase to (2b−1) h. At sufficiently
+large parameters the zero row has error h².
+For each c, the sufficient condition Better asks
+for polynomial size and a polynomial Q with
+
+    p² ≤ Q(k) (h² − mean squared error).
+
+Theorem iff_gain proves exact equivalence to
+LevelGain.Weak at positive depth. On one side use
+the lift closest to the target. On the other, fixing
+one program coin cannot increase the minimum mean
+squared error. The circuit never receives a target,
+lift, error or secret as a separate input.
+
+This is an equivalence between two functional
+conditions. The implication to full stored security
+uses ordinary binary LWE. The existence of the row
+circuit with the displayed improvement is open.
 
 ### Amplifying an inverse-polynomial signed gain
 
