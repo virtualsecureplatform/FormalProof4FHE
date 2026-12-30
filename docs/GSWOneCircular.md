@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Compiling only the variable rows](#compiling-only-the-variable-rows)
+charges the small table directly for stored bits and
+shared public subset sums, with no change to the experiments.
+
 [Sharing a carry across the output word](#sharing-a-carry-across-the-output-word)
 builds a fan-in-two circuit for modular addition
 with at most five gates per bit.
@@ -22402,6 +22406,23 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Compiling only the variable rows
+
+[ThinBatch.split_row](../FormalProof4FHE/LWE/GSWOneCircularThinBatchCircuit.lean)
+decomposes an installed table coordinate into a variable entry and
+a constant fixed by the exterior data and translation. This gives a
+circuit of size (b+1)W + b for a stored test of b gates. A challenge
+requires the subset sums of d+1 variable rows, shared by the two
+possible messages. All fixed offsets can be included at the end.
+Theorem `ciphertext` verifies the exact challenge word for each tape.
+
+[ThinBatch.indCPA](../FormalProof4FHE/LWE/GSWOneCircularThinBatchSecurity.lean)
+uses this compilation in the ordinary binary LWE reduction. For the
+two-stage game the cost is `publicCost k d + localCost k (2*b+3)`.
+Theorem `stored` needs only `localCost k b`. In each case the LWE
+hypothesis concerns one ordinary batch and the block selection still
+uses the original circuit's reads.
 
 ### Sharing a carry across the output word
 

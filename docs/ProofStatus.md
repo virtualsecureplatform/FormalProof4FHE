@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Compiling only the variable rows](GSWOneCircular.md#compiling-only-the-variable-rows)
+shrinks the ordinary LWE circuit by sharing the subset
+sums of the d inner rows and the response.
+
 [Sharing a carry across the output word](GSWOneCircular.md#sharing-a-carry-across-the-output-word)
 gives a linear Boolean gate bound per addition
 for a bank of modular subset sums.
