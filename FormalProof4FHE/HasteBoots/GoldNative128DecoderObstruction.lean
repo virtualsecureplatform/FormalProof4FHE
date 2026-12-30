@@ -66,8 +66,7 @@ theorem words (domain : Fin 512 ↪ Goldilocks) :
   simpa only [distance] using result
 
 theorem shared_probability {Test : Type} (raw claimed : Fin 512 → Fin 4 → Goldilocks)
-    (scalars : Test → Goldilocks) (apart : hammingDist raw claimed = 129)
-    [SampleableType (Fin 128 → Fin 512)] :
+    (scalars : Test → Goldilocks) (apart : hammingDist raw claimed = 129) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin 512)}[
       ColumnOpening.Agrees raw claimed draw ∧
       ∀ test, ColumnOpening.Agrees (scalars test • raw) (scalars test • claimed) draw] =
@@ -82,7 +81,7 @@ theorem shared_probability {Test : Type} (raw claimed : Fin 512 → Fin 4 → Go
 response and all its scalar checks survive with probability above 2^-64.
 All checks here share one uniform vector of exactly 128 ordered columns. -/
 theorem obstruction (domain : Fin 512 ↪ Goldilocks) {Test : Type}
-    (scalars : Test → Goldilocks) [SampleableType (Fin 128 → Fin 512)] :
+    (scalars : Test → Goldilocks) :
     ∃ raw claimed : Fin 512 → Fin 4 → Goldilocks, claimed ∈ code domain ∧ claimed ≠ 0 ∧
       CommonSource.decode (code domain : Set (Fin 512 → Fin 4 → Goldilocks)) 85
         (fun position (_ : Fin 512 × Fin 4) => raw position) = 0 ∧
@@ -97,7 +96,7 @@ theorem obstruction (domain : Fin 512 ↪ Goldilocks) {Test : Type}
 /-- Consequently a uniform 2^-64 bound on this generic fixed-decoder event
 is false. This does not negate a bound on actual false application outputs. -/
 theorem no_small_bound (domain : Fin 512 ↪ Goldilocks) {Test : Type}
-    (scalars : Test → Goldilocks) [SampleableType (Fin 128 → Fin 512)] :
+    (scalars : Test → Goldilocks) :
     ¬∀ raw claimed : Fin 512 → Fin 4 → Goldilocks, claimed ∈ code domain → claimed ≠ 0 →
       CommonSource.decode (code domain : Set (Fin 512 → Fin 4 → Goldilocks)) 85
         (fun position (_ : Fin 512 × Fin 4) => raw position) = 0 →

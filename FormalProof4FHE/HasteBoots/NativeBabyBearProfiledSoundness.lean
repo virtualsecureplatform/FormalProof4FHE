@@ -2523,7 +2523,7 @@ theorem comparisonProfiled_knownInputTraceOfPacket_stages
   all_goals
     simp only [trace, comparisonProfiled_knownInputTraceOfPacket, read, Option.bind_some, checked,
       Option.map_some, Option.getD_some, mask, selected]
-    try rfl
+  rfl
 
 open NativeBabyBearLookupRegistry (runVerifierStages) in
 open NativeBabyBearRadixProgram (BabyBearBoundCiphertexts BabyBearKeySwitchProductOpening) in

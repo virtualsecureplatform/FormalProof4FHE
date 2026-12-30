@@ -603,7 +603,7 @@ theorem reference_mismatch_bound (Memory : Type) {A : Type} (program : Program A
   simpa only [NativeFinalColumnOverlapLifetime.firstReadTest, NativeFinalColumnOverlapLifetime.firstReadPacketTest,
     first, Option.elim_some] using few
 
-private theorem fourteen_columns [SampleableType (Fin 128 → Fin 32)] :
+private theorem fourteen_columns :
     Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[(Finset.univ.image draw).card ≤ 14] ≤ (1 : ENNReal)/2^123 := by
   have cover := BalancedTwoOpeningColumns.final_known_coverage_of_minimum Finset.univ 32 14 (by simp) (by decide)
   have bound : (Nat.choose 32 14 : NNReal) * BalancedTwoOpeningColumns.miss 32 128 18 ≤ 1/2^123 := by
@@ -1090,8 +1090,7 @@ theorem prefix_receipt_key_switch_bound (Memory L R : Type) {A B : Type} (progra
   have bound := i.isLt
   omega
 
-private theorem twenty_four_coverage (known : Finset (Fin 32)) (enough : 24 ≤ known.card)
-    [SampleableType (Fin 128 → Fin 32)] :
+private theorem twenty_four_coverage (known : Finset (Fin 32)) (enough : 24 ≤ known.card) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[(known ∩ Finset.univ.image draw).card < 8] ≤
       (1 : ENNReal) / 2 ^ 121 := by
   have coverage := BalancedTwoOpeningColumns.final_known_coverage_of_minimum known 24 7 enough (by decide)
