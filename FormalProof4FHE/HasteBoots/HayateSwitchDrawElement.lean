@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchFieldArray
 public import FormalProof4FHE.HasteBoots.HayateSwitchDrawWord
 
 @[expose] public section
@@ -31,7 +32,6 @@ open NativeAtomicIndexLaw (blocks)
 open CanonicalByteMask (decode)
 variable {m n : ℕ}
 
-
 def limbVM : Machine Data (List ℕ) :=
   ⟨globals,fun id xs m =>
     match id,xs with
@@ -48,14 +48,43 @@ def limb (cap : Val) (j : ℕ) (xs : List ℕ) : Option (Goldilocks × List ℕ)
     [cap,.pair (.word j) .empty] xs | none
   return (x,ys)
 
-def fromBase (cap : Val) (xs : List ℕ) : Option (K × List ℕ) := do
+def limbs (cap : Val) (xs : List ℕ) : Option ((Fin 6 → Goldilocks) × List ℕ) := do
   let (a,xs) ← limb cap 0 xs
   let (b,xs) ← limb cap 1 xs
   let (c,xs) ← limb cap 2 xs
   let (d,xs) ← limb cap 3 xs
   let (e,xs) ← limb cap 4 xs
   let (f,xs) ← limb cap 5 xs
-  return (HayateGoldSix.basis.equivFun.symm ![a,b,c,d,e,f],xs)
+  return (![a,b,c,d,e,f],xs)
+
+def coefficients (x : Fin 6 → Goldilocks) : Val :=
+  .vector 6 fun j => if h : j < 6 then .custom (.base (x ⟨j,h⟩)) else .empty
+
+def arrayBuilder : FieldArray.Build Data (List ℕ) :=
+  fun cap xs => (limbs cap xs).map fun (x,ys) => (coefficients x,ys)
+
+def readArray (v : Val) : Fin 6 → Goldilocks := fun d =>
+  match v.part d.val with
+  | .custom (.base x) => x
+  | _ => 0
+
+theorem read_coefficients (x : Fin 6 → Goldilocks) : readArray (coefficients x) = x := by
+  funext d
+  fin_cases d <;> rfl
+
+def fromBase (cap : Val) (xs : List ℕ) : Option (K × List ℕ) :=
+  (FieldArray.generate arrayBuilder cap xs).map fun (v,ys) =>
+    (HayateGoldSix.basis.equivFun.symm (readArray v),ys)
+
+theorem fromBase_eq : fromBase = fun cap xs =>
+    (limbs cap xs).map fun (x,ys) => (HayateGoldSix.basis.equivFun.symm x,ys) := by
+  funext cap xs
+  rw [fromBase,FieldArray.generate_eq,arrayBuilder]
+  cases limbs cap xs with
+  | none => rfl
+  | some pair =>
+    rcases pair with ⟨x,ys⟩
+    simp only [Option.map_some,read_coefficients]
 
 def elementVM : Machine Data (List ℕ) :=
   ⟨globals,fun id xs m =>
@@ -74,6 +103,8 @@ theorem element_eq (i : ℕ) (xs : List ℕ) :
       | a::b::c::d::e::f::ys =>
         some (HayateGoldSix.basis.equivFun.symm ![a,b,c,d,e,f],ys)
       | _ => none := by
+  unfold element elementVM
+  rw [fromBase_eq]
   match xs with
   | [] | [_] | [_,_] | [_,_,_] | [_,_,_,_] | [_,_,_,_,_] | _::_::_::_::_::_::_ => rfl
 

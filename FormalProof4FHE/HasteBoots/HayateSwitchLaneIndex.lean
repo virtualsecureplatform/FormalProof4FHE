@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchFieldArray
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeLane
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameColumns
@@ -28,7 +29,6 @@ variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 variable {p : Plan K}
 
-
 abbrev Word (p : Plan K) := p.Col → Goldilocks
 
 inductive Data (p : Plan K) where
@@ -50,7 +50,7 @@ def baseSlice (x : K) : V p :=
 
 def primitive (id : ℕ) (xs : List (V p)) : Option (V p) :=
   match id,xs with
-  | 66,[.custom (.scalar x)] => some (baseSlice x)
+  | 66,[.custom (.scalar x)] => FieldArray.view (baseSlice x)
   | 368,[.custom (.code code),.custom (.index i)] => some (.custom (.base (code i)))
   | 369,[.custom (.base x),.custom (.base y)] => some (.flag (decide (x = y)))
   | _,_ => none

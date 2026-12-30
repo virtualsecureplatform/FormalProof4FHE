@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchFieldArray
 public import FormalProof4FHE.HasteBoots.HayateSwitchTapePack
 
 @[expose] public section
@@ -27,7 +28,6 @@ open WhirMultiProof (Raw raw array)
 open TranscriptFrame (littleEndian sized)
 open NativeTranscript (utf8)
 
-
 abbrev Update (X : Type) := Cursor → ℕ → X → Option Cursor
 
 def changeTape (p : ℕ) (m : Locals Data Cursor) (f : Cursor → Option Cursor) :
@@ -50,7 +50,8 @@ def fieldVM (append : Bytes → List Raw → Option Bytes)
           m.write p (.custom (.elements ys)))
       | _ => none
     | 65,[v] => some (v,m)
-    | 66,[.custom (.element x)] => some (.custom (.limbs (List.ofFn (sextic x))),m)
+    | 66,[.custom (.element x)] =>
+      (FieldArray.view (.custom (.limbs (List.ofFn (sextic x))))).map (·,m)
     | 67,[.custom (.limbs ys),.ptr p] => do
       let .custom (.bytes buf) := m.slots p | none
       let zs ← append buf ys
