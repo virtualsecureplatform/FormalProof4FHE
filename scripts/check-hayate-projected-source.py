@@ -85,6 +85,15 @@ HELPERS = {
     "Expand": {
         "equality": 24,
     },
+    "Power": {
+        "power": 153,
+        "factors": 249,
+        "appendPower": 251,
+    },
+    "Accumulate": {
+        "powers": 146,
+        "add": 39,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -96,6 +105,7 @@ LAYOUTS = {
     24: ("reduction::Opening", "symbols path"),
     26: ("reduction::linear::Claims", "value points ids values"),
     33: ("Plan", "k n root kind weights"),
+    39: ("reduction::linear::Tensor", "scale factors"),
 }
 
 
@@ -161,7 +171,7 @@ def check_signature(c, decl, accessor):
              for v in variant["kind"]["Enum"]] ==
             [("Rs", [], ["Isize", "0"]), ("Projected", ["width"], ["Isize", "1"]),
              ("Augmented", ["step"], ["Isize", "2"])], "review code variants")
-    for i in (9, 18, 25, 30, 35, 36, 47, 58, 119, 134, 135, 138, 169, 173, 178, 181):
+    for i in (9, 18, 25, 30, 35, 36, 47, 58, 91, 95, 119, 134, 135, 136, 138, 169, 173, 178, 181):
         d = c.types[i]
         require(path(d) == "core::option::Option" and
                 [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
@@ -281,6 +291,7 @@ def check_callbacks(c, rust, defs):
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
         (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
+        (144, 1, 249), (146, 3, 251),
         (51, 1, 55), (166, 1, 266), (172, 1, 268), (382, 1, 418), (275, 1, 372),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
@@ -312,7 +323,7 @@ def resolve_call(c, kind):
     info = c.resolve(ref)
     impl = info["kind"]["TraitImpl"]["id"]
     trait = info["trait_decl_ref"]["skip_binder"]["id"]
-    dest = {(43, 318, 0): 445}.get((trait, impl, method))
+    dest = {(43, 318, 0): 445, (5, 103, 0): 251}.get((trait, impl, method))
     require(dest is not None, "review monomorphized dispatch", trait, impl, method)
     src = c.functions[dest]["src"]["TraitImpl"]
     require(src["impl_ref"]["id"] == impl and src["trait_ref"]["id"] == trait and
@@ -450,7 +461,11 @@ def check_lean(folder):
         "Orbit.project_eq", "Orbit.encode_eq", "Orbit.encode_law",
         "Model.expand_coords", "Expansion.final_coeff", "Expansion.init",
         "Expansion.Round.step", "Expansion.execute_eq", "Linked.table_return",
-        "Linked.expandRead_eq")]
+        "Linked.expandRead_eq", "Binary.power_eq", "Accum.factors_eq",
+        "Accum.append_eq", "Accum.Input.sampled_eq", "Accum.Input.zipped_eq",
+        "Accum.win_eq", "Accum.cyclic", "Accum.generate_eq",
+        "Accum.Update.scale_tensors", "Accum.Update.scale_powers", "Accum.Update.new_terms",
+        "Accum.Update.execute_eq", "Linked.updateAt_eq", "Linked.addWrite_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
