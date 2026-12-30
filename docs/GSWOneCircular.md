@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A finite work check with the exact block condition](#a-finite-work-check-with-the-exact-block-condition)
+keeps the block witness explicit and combines the two
+games with correctness and statistical bounds.
+
 [Counting stored reads once for both messages](#counting-stored-reads-once-for-both-messages)
 fixes the challenge coin and identifies at most b+2
 stored inputs for the selector and the guess together.
@@ -22410,6 +22414,20 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A finite work check with the exact block condition
+
+[FiniteWork.family](../FormalProof4FHE/LWE/GSWOneCircularFiniteWorkSecurity.lean)
+uses the exact block condition in `Check k d b z`. One ordinary binary
+LWE advantage bound through `charge k d b` gates gives correctness,
+IND-CPA bias at most ε + 2⁻ᶻ and stored-key advantage at most 2ε + 2⁻ᶻ.
+For the stored game alone, `stored` needs only `ThinBatch.localCost k b`
+gates. Theorem `initial` lowers the LWE budget in the k = 741 example
+to 2^170 gates at the same error.
+
+Theorem `size` gives a necessary condition for this argument. Whenever
+`NativeSize.Limit k d u` holds for positive d, the GSW dimension N
+satisfies 4du < N³. This constraint concerns the block criterion only.
 
 ### Counting stored reads once for both messages
 

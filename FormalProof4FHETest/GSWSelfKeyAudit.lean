@@ -3656,6 +3656,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSharedAdderCircuit
 import FormalProof4FHE.LWE.GSWOneCircularThinBatchCircuit
 import FormalProof4FHE.LWE.GSWOneCircularThinBatchSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedReadsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFiniteWorkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27765,6 +27766,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.coins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedReads.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.local_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.upgrade
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.initial_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteWork.initial
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
