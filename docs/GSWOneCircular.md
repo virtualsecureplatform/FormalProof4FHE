@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sharing a carry across the output word](#sharing-a-carry-across-the-output-word)
+builds a fan-in-two circuit for modular addition
+with at most five gates per bit.
+
 [A concrete example at two to the power 128 gates](#a-concrete-example-at-two-to-the-power-128-gates)
 checks an explicit instance with a GSW gate budget of 2¹²⁸,
 a larger LWE work hypothesis and a storage lower bound.
@@ -22398,6 +22402,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sharing a carry across the output word
+
+[SharedAdder.ripple](../FormalProof4FHE/LWE/GSWOneCircularSharedAdderCircuit.lean)
+retains the output bits already produced and one carry. Each stage
+shares its XOR gate between the sum bit and the next carry. The resulting
+`plus` and `sum` bounds charge five gates per bit per addition, including
+the wires for all output bits. This accounts for public computations
+that become part of a Boolean circuit in the LWE reduction.
 
 ### A concrete example at two to the power 128 gates
 
