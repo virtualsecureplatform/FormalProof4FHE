@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchShrinkView
 
 @[expose] public section
@@ -85,12 +85,12 @@ theorem power_eq (x : Goldilocks) (k : ℕ) :
   rw [power,Binary.power_eq]
   rfl
 
-def calls (mul mulAssign : K → K → K) : Calls Data Heap := fun id xs m =>
+def calls (op : Arithmetic.Coeff.Ops) : Calls Data Heap := fun id xs m =>
   match id,xs with
   | 24,[.custom (.values d z)] => (equality d z).map (·,m)
   | 148,[cow] => some (cow.field 0,m)
   | 5,[.custom (.values n _)] | 10,[.custom (.values n _)] => some (.word n,m)
-  | 76,[] => some (ext 0,m)
+  | 76,[] => some (ext op.zero,m)
   | 112,[.custom (.ext x),.word k] => some (.custom (.fill k x),m)
   | 124,[x] | 151,[x] | 158,[x] => some (x,m)
   | 150,[.ptr dst,.word 256] => some (.ptr dst,m)
@@ -101,16 +101,16 @@ def calls (mul mulAssign : K → K → K) : Calls Data Heap := fun id xs m =>
   | 63,[.custom (.values d z)] | 142,[.custom (.values d z)] => some (.iter d (weight z) 0,m)
   | 22,[.word k] => if k = 0 then none else some (.word k.log2,m)
   | 153,[.custom (.base x),.word k] => (power x k).map (·,m)
-  | 74,[] => some (ext 1,m)
+  | 74,[] => some (ext op.one,m)
   | 155,[] => some (base 1,m)
   | 157,[.custom (.base x),.custom (.base y)] => some (base (x-y),m)
-  | 159,[.custom (.ext x),.custom (.base y)] => some (ext (x * algebraMap Goldilocks K y),m)
-  | 136,[.custom (.ext x),.custom (.ext y)] => some (ext (x+y),m)
+  | 159,[.custom (.ext x),.custom (.base y)] => some (ext (op.scale x y),m)
+  | 136,[.custom (.ext x),.custom (.ext y)] => some (ext (op.add x y),m)
   | 111,[.subptr k [3,i,1],.custom (.ext x)] =>
-    if k = owner ∧ i < m.state.powers then some (.empty,{m with state := m.state.scalePower i x mulAssign})
+    if k = owner ∧ i < m.state.powers then some (.empty,{m with state := m.state.scalePower i x op.mulAssign})
     else none
   | 111,[.subptr k [2,i,0],.custom (.ext x)] =>
-    if k = owner ∧ i < m.state.terms then some (.empty,{m with state := m.state.scaleTensor i x mulAssign})
+    if k = owner ∧ i < m.state.terms then some (.empty,{m with state := m.state.scaleTensor i x op.mulAssign})
     else none
   | 161,[.ptr k,.custom (.base x)] => do
     let .custom (.base y) := m.slots k | none
@@ -118,18 +118,18 @@ def calls (mul mulAssign : K → K → K) : Calls Data Heap := fun id xs m =>
   | 154,[.subptr k [2,i,1],range] => drain m k i range
   | 156,[.iter n f 0,.iter k g 0] =>
     some (.iter (min n k) (fun i => .pair (f i) (g i)) 0,m)
-  | 162,[.custom (.ext x),.custom (.ext y)] => some (ext (x-y),m)
-  | 80,[.custom (.ext x),.custom (.ext y)] => some (ext (mul x y),m)
+  | 162,[.custom (.ext x),.custom (.ext y)] => some (ext (op.sub x y),m)
+  | 80,[.custom (.ext x),.custom (.ext y)] => some (ext (op.mul x y),m)
   | _,_ => none
 
 def vm : Machine Data Heap :=
-  ⟨Code.sexticGlobal,calls (· * ·) (· * ·)⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.spec⟩
 
 def sourceVM : Machine Data Heap :=
-  ⟨Code.sexticGlobal,calls Arithmetic.times Arithmetic.timesAssign⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.source⟩
 
 theorem sourceVM_eq : sourceVM = vm := by
-  rw [sourceVM,Arithmetic.times_eq,Arithmetic.timesAssign_eq]
+  rw [sourceVM,Arithmetic.Coeff.source_eq]
   rfl
 
 abbrev Path := Code.Path vm Code.fold

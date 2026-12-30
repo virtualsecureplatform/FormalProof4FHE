@@ -71,7 +71,7 @@ theorem coefficient_fit (ids : (P a j).Draws) :
     decide +kernel
   exact le_trans (Nat.add_le_add_left (picks_card ids) _) (small j)
 
-attribute [local irreducible] Arithmetic.times Arithmetic.checkedDot
+attribute [local irreducible] Arithmetic.Coeff.source Arithmetic.checkedDot
 
 theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
     (v : K) (pts : Slot a) (xs : List K) (s : Cursor)
@@ -102,9 +102,10 @@ theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
       rw [elements_vector]
       exact len
     rw [dotWeights_run w vec count (coefficient_fit ids)] at call
-    let z := Arithmetic.times (coeffArray (p := P a j) ids β 0) v +
-      dot (coeffTail (p := P a j) ids β)
-        (Rust.takeN ((P a j).t + (picks ids).card) 0 (elements (vector (a := a) xs).cell))
+    let z := Arithmetic.Coeff.source.add
+      (Arithmetic.Coeff.source.mul (coeffArray (p := P a j) ids β 0) v)
+      (dot (coeffTail (p := P a j) ids β)
+        (Rust.takeN ((P a j).t + (picks ids).card) 0 (elements (vector (a := a) xs).cell)))
     have ret : vm.run Code.batch (.atBlock 4
         (({ m with state := u } : Locals _ _).write 3 (.custom (.coeff j ids β)))) 7 =
         .returned (.pair (scalar z) (.custom (.coeff j ids β))) u := by
@@ -115,7 +116,9 @@ theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
       | 0 | 1 => rfl
       | _+2 => rfl
     unfold z at ret
-    rw [Arithmetic.times_eq,elements_vector,flatWeighted] at ret
+    rw [Arithmetic.Coeff.source_eq,elements_vector] at ret
+    simp only [Arithmetic.Coeff.spec] at ret
+    rw [flatWeighted] at ret
     simp only [Option.map_some,Code.resume]
     erw [ret]
     rfl

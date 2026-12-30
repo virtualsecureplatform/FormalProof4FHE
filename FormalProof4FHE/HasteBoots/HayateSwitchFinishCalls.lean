@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchFinishChunks
 
 @[expose] public section
@@ -31,15 +31,15 @@ def access (m : Mem) (s i : ℕ) : Ans := do
 def pairAt (f : ℕ → V) (i : ℕ) : V := .pair (.word i) (f i)
 def zip (f g : ℕ → V) (i : ℕ) : V := .pair (f i) (g i)
 
-def calls (mul mulAssign : K → K → K) : Calls Data Unit := fun id args m =>
+def calls (op : Arithmetic.Coeff.Ops) : Calls Data Unit := fun id args m =>
   match id,args with
   | 108,[v] => some (v.field 0,m)
   | 109,[.ptr s] | 126,[.ptr s] => iterate m s
   | 110,[.ptr s] | 114,[.ptr s] | 121,[.ptr s] | 125,[.ptr s] | 79,[.ptr s]
   | 130,[.ptr s] | 133,[.ptr s] => moveNext m s
-  | 111,[.subptr s [i],.custom (.ext y)] => update m s i (fun x => mulAssign x y)
-  | 132,[.subptr s [i],.custom (.ext y)] => update m s i (· + y)
-  | 76,[] => some (ext 0,m)
+  | 111,[.subptr s [i],.custom (.ext y)] => update m s i (fun x => op.mulAssign x y)
+  | 132,[.subptr s [i],.custom (.ext y)] => update m s i (fun x => op.addAssign x y)
+  | 76,[] => some (ext op.zero,m)
   | 10,[.vector n _] => some (.word n,m)
   | 112,[.custom (.ext x),.word n] => some (arr n (fun _ => x),m)
   | 113,[.vector n f] | 115,[.vector n f] | 123,[.vector n f] => some (.iter n f 0,m)
@@ -55,17 +55,17 @@ def calls (mul mulAssign : K → K → K) : Calls Data Unit := fun id args m =>
   | 127,[.iter n f 0,.vector k g] | 129,[.iter n f 0,.vector k g] =>
     some (.iter (min n k) (zip f g) 0,m)
   | 50,[.vector n f,.word i] => if i < n then some (f i,m) else none
-  | 80,[.custom (.ext x),.custom (.ext y)] => some (ext (mul x y),m)
+  | 80,[.custom (.ext x),.custom (.ext y)] => some (ext (op.mul x y),m)
   | _,_ => none
 
 def vm : Machine Data Unit :=
-  ⟨Code.sexticGlobal,calls (· * ·) (· * ·)⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.spec⟩
 
 def sourceVM : Machine Data Unit :=
-  ⟨Code.sexticGlobal,calls Arithmetic.times Arithmetic.timesAssign⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.source⟩
 
 theorem sourceVM_eq : sourceVM = vm := by
-  rw [sourceVM,Arithmetic.times_eq,Arithmetic.timesAssign_eq]
+  rw [sourceVM,Arithmetic.Coeff.source_eq]
   rfl
 
 abbrev Path := Code.Path vm Code.finish

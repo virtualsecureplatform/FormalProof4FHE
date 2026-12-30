@@ -77,7 +77,7 @@ def dispatch (m : State p) (k : ℕ) (arg : V p) : Option (V p × State p) := do
   let us ← append (m.slots k) i x m.state
   some (.empty,{m with state := us})
 
-def calls (windowCall : V p → ℕ → Option (V p)) : Calls (Data p) Powers := fun id xs m =>
+def calls (op : Arithmetic.Coeff.Ops) (windowCall : V p → ℕ → Option (V p)) : Calls (Data p) Powers := fun id xs m =>
   if id = Machine.fnMut then
     match xs with
     | [.ptr k,arg] => dispatch m k arg
@@ -91,13 +91,20 @@ def calls (windowCall : V p → ℕ → Option (V p)) : Calls (Data p) Powers :=
   | 253,[.ptr k] | 258,[.ptr k] => moveNext m k
   | 254,[v,.word i] => (windowCall v i).map (·,m)
   | 256,[.iter n f 0] => some (.iter n (enumerate f) 0,m)
-  | 159,[.custom (.ext x),.custom (.base y)] => some (ext (x * algebraMap Goldilocks K y),m)
+  | 159,[.custom (.ext x),.custom (.base y)] => some (ext (op.scale x y),m)
   | _,_ => none
 
 def withWindow (call : V p → ℕ → Option (V p)) : Machine (Data p) Powers :=
-  ⟨Code.sexticGlobal,calls call⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.spec call⟩
 
 abbrev vm (p : Plan K) := withWindow (p := p) win
+
+def sourceVM (p : Plan K) : Machine (Data p) Powers :=
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.source win⟩
+
+theorem sourceVM_eq (p : Plan K) : sourceVM p = vm p := by
+  rw [sourceVM,Arithmetic.Coeff.source_eq]
+  rfl
 
 abbrev Path {p : Plan K} (e : Entry p) := Code.Path (vm p) Code.powers e
 

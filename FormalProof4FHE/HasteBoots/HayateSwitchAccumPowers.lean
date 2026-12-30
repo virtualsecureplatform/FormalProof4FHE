@@ -110,7 +110,7 @@ end Input
 def generate (claims plan coeff closure : V p) (us : Powers) :=
   let count := match claims.field 2 with | .vector n _ => n | _ => 0
   let width := match (plan.field 3).field 0 with | .word n => n-1 | _ => 0
-  (Code.eval (vm p) Code.powers (7+(9+6*width+3)*count+4)
+  (Code.eval (sourceVM p) Code.powers (7+(9+6*width+3)*count+4)
     [claims,plan,coeff,closure] us).map Prod.snd
 
 theorem generate_eq (s : Input p) (us : Powers) (ok : Orbit.Fits s.enc) (lt : p.t+1 < 2^64) :
@@ -121,8 +121,9 @@ theorem generate_eq (s : Input p) (us : Powers) (ok : Orbit.Fits s.enc) (lt : p.
   have done := (s.finish _).after path le_rfl
   obtain ⟨v,h,run,hv⟩ := done.use (o := .atBlock 0
     (Code.args [s.claims,view s.enc,s.coeffs,cap s.enc] us)) ⟨rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
-  change (Code.eval (vm p) Code.powers (7+s.cost*s.S.card+4)
+  change (Code.eval (sourceVM p) Code.powers (7+s.cost*s.S.card+4)
     [s.claims,view s.enc,s.coeffs,cap s.enc] us).map Prod.snd = _
+  rw [sourceVM_eq]
   unfold Code.eval Code.invoke
   rw [run,hv]
   rfl

@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeShrink
 public import FormalProof4FHE.HasteBoots.HayateSwitchExpandOuter
 
@@ -43,8 +43,8 @@ def arr (n : ℕ) (f : Fn) : V := .vector n (fun i => .custom (f i))
 
 def atPtr (i : ℕ) : V := .subptr owner [i]
 
-def add (a : Buffer) (i : ℕ) (y : K) : Buffer :=
-  ⟨a.len,fun j => if j = i then a.get i+y else a.get j⟩
+def add (a : Buffer) (i : ℕ) (y : K) (assign : K → K → K := (· + ·)) : Buffer :=
+  ⟨a.len,fun j => if j = i then assign (a.get i) y else a.get j⟩
 
 def suffix (n : ℕ) (f : ℕ → V) (v : V) : Option V := do
   let .word i := v.field 0 | none
@@ -54,7 +54,7 @@ def row (k : ℕ) (f : ℕ → V) (i : ℕ) : V := .vector k fun j => f (i*k+j)
 
 def zip (f g : ℕ → V) (i : ℕ) : V := .pair (f i) (g i)
 
-def calls (mul : K → K → K) : Calls K Buffer := fun id xs m =>
+def calls (op : Arithmetic.Coeff.Ops) : Calls K Buffer := fun id xs m =>
   match id,xs with
   | 20,[x] | 148,[x] | 362,[x] | 128,[x] => some (x,m)
   | 142,[.vector n f] => some (.iter n f 0,m)
@@ -65,20 +65,20 @@ def calls (mul : K → K → K) : Calls K Buffer := fun id xs m =>
   | 363,[.ptr k] | 130,[.ptr k] => moveNext m k
   | 126,[.ptr k] => if k = owner then some (.iter m.state.len atPtr 0,m) else none
   | 139,[.vector n f,r] => (suffix n f r).map (·,m)
-  | 80,[.custom x,.custom y] => some (.custom (mul x y),m)
+  | 80,[.custom x,.custom y] => some (.custom (op.mul x y),m)
   | 132,[.subptr k [i],.custom y] =>
-    if k = owner ∧ i < m.state.len then some (.empty,{m with state := add m.state i y})
+    if k = owner ∧ i < m.state.len then some (.empty,{m with state := add m.state i y op.addAssign})
     else none
   | _,_ => none
 
 def vm : Machine K Buffer :=
-  ⟨Code.sexticGlobal,calls (· * ·)⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.spec⟩
 
 def sourceVM : Machine K Buffer :=
-  ⟨Code.sexticGlobal,calls Arithmetic.times⟩
+  ⟨Code.sexticGlobal,calls Arithmetic.Coeff.source⟩
 
 theorem sourceVM_eq : sourceVM = vm := by
-  rw [sourceVM,Arithmetic.times_eq]
+  rw [sourceVM,Arithmetic.Coeff.source_eq]
   rfl
 
 abbrev Path := Code.Path vm Code.foldRow

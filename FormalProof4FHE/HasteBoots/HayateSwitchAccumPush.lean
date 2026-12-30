@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchBinaryPower
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeAccumulate
 public import FormalProof4FHE.HasteBoots.HayateSwitchOrbitWindow
@@ -56,19 +57,21 @@ def view (enc : Encoder p) : V p :=
     | 4 => .custom (.layout enc)
     | _ => .empty
 
-def factorsCall : ℕ → List (V p) → Option (V p)
-  | 74,[] => some (ext 1)
-  | 162,[.custom (.ext x),.custom (.ext y)] => some (ext (x-y))
+def factorsCall (op : Arithmetic.Coeff.Ops) : ℕ → List (V p) → Option (V p)
+  | 74,[] => some (ext op.one)
+  | 162,[.custom (.ext x),.custom (.ext y)] => some (ext (op.sub x y))
   | _,_ => none
 
 def factors (p : Plan K) (x : K) : Option (Bool → K) := do
-  let .vector 2 f ← Code.evaluate (Code.plain (factorsCall (p := p))) Code.factors 3
+  let .vector 2 f ← Code.evaluate (Code.plain (factorsCall (p := p) Arithmetic.Coeff.source)) Code.factors 3
     [.absent,.pair (ext x) .empty] | none
   let .custom (.ext a) := f 0 | none
   let .custom (.ext b) := f 1 | none
   some (fun high => if high then b else a)
 
-theorem factors_eq (p : Plan K) (x : K) : factors p x = some (low x) := by rfl
+theorem factors_eq (p : Plan K) (x : K) : factors p x = some (low x) := by
+  rw [factors,Arithmetic.Coeff.source_eq]
+  rfl
 
 def power (x : Goldilocks) (n : ℕ) : Option (V p) := do
   let .custom y ← Binary.power x n | none

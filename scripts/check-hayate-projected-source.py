@@ -1291,7 +1291,8 @@ def check_lean(folder):
         "Arithmetic.BaseDot.Task.wrapper_run", "Arithmetic.BaseDot.Task.extension_value", "Arithmetic.BaseDot.Task.raw_dot",
         "Arithmetic.BaseDot.compute_eq", "Columns.step_eq", "Columns.accumulate_eq",
         "Columns.zipped_width", "FieldArray.view_vector", "FieldArray.view_custom",
-        "FieldArray.generate_eq", "Sampling.read_coefficients", "Sampling.fromBase_eq")]
+        "FieldArray.generate_eq", "Sampling.read_coefficients", "Sampling.fromBase_eq",
+        "Finish.Worker.sourceVM_eq", "Accum.sourceVM_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",

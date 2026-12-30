@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchFinishBuffer
 
 @[expose] public section
@@ -26,20 +27,26 @@ namespace Worker
 variable (k : ℕ) (xs : List Pow) (i j : ℕ)
 
 
-def calls : Calls Data Unit := fun id args m =>
+def calls (op : Arithmetic.Coeff.Ops) : Calls Data Unit := fun id args m =>
   match id,args with
-  | 76,[] => some (ext 0,m)
+  | 76,[] => some (ext op.zero,m)
   | 112,[.custom (.ext x),.word n] => some (arr n (fun _ => x),m)
   | 344,[.custom (.powers us)] => some (.iter us.length (powerAt us) 0,m)
   | 345,[.ptr s] | 110,[.ptr s] => moveNext m s
   | 109,[.ptr s] => iterate m s
-  | 132,[.subptr s [j],.custom (.ext y)] => update m s j (· + y)
+  | 132,[.subptr s [j],.custom (.ext y)] => update m s j (fun x => op.addAssign x y)
   | 346,[.ptr s,.custom (.base y)] => do
     let .custom (.ext x) := m.slots s | none
-    some (.empty,m.write s (ext (x * algebraMap Goldilocks K y)))
+    some (.empty,m.write s (ext (op.scaleAssign x y)))
   | _,_ => none
 
-def vm : Machine Data Unit := ⟨Code.sexticGlobal,calls⟩
+def vm : Machine Data Unit := ⟨Code.sexticGlobal,calls Arithmetic.Coeff.spec⟩
+def sourceVM : Machine Data Unit := ⟨Code.sexticGlobal,calls Arithmetic.Coeff.source⟩
+
+theorem sourceVM_eq : sourceVM = vm := by
+  rw [sourceVM,Arithmetic.Coeff.source_eq]
+  rfl
+
 abbrev Path := Code.Path vm Code.partialSum
 def cap : V := .data 0 (fun i => if i = 0 then .word k else .empty)
 def arg : V := .data 0 (fun i => if i = 0 then powerList xs else .empty)

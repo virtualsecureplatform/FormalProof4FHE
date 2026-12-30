@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeLinear
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameLinear
@@ -29,14 +29,17 @@ namespace Linked
 variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 
-def arithmetic (id : ℕ) (xs : List (Slot a)) : Option (Slot a) :=
+def arithmeticWith (op : Arithmetic.Coeff.Ops) (id : ℕ) (xs : List (Slot a)) : Option (Slot a) :=
   match id,xs with
-  | 74,[] => some (scalar 1)
-  | 80,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (Arithmetic.times x y))
-  | 136,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (x+y))
-  | 162,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (x-y))
+  | 74,[] => some (scalar op.one)
+  | 80,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (op.mul x y))
+  | 136,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (op.add x y))
+  | 162,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (op.sub x y))
   | 83,[] | 84,[] => some Slice.zero.cell
   | _,_ => none
+
+def arithmetic : ℕ → List (Slot a) → Option (Slot a) :=
+  arithmeticWith Arithmetic.Coeff.source
 
 def nextTerm (v c quad z : K) : Option (Slot a) :=
   Code.evaluate (Code.plain arithmetic) Code.nextValue 8
@@ -45,8 +48,8 @@ def nextTerm (v c quad z : K) : Option (Slot a) :=
 theorem nextTerm_eq (v c quad z : K) :
     nextTerm (a := a) v c quad z =
       some (scalar (c + z * ((v - c - c - quad) + z * quad))) := by
-  change some (scalar (c + Arithmetic.times z ((v-c-c-quad) + Arithmetic.times z quad))) = _
-  rw [Arithmetic.times_eq]
+  rw [nextTerm,arithmetic,Arithmetic.Coeff.source_eq]
+  rfl
 
 def advance (v : K) (p : List K) (z : K) : Option (Slot a) :=
   match p with
@@ -76,6 +79,7 @@ def initialResidual (j : Fin 6) (x : Slot a) : Option (Slot a) :=
 
 theorem initialResidual_eq (j : Fin 6) (x : Slot a) :
     initialResidual j x = some (initResidual j x) := by
+  rw [initialResidual,arithmetic,Arithmetic.Coeff.source_eq]
   change some (.custom (.residual j ⟨Rust.takeN (P a j).k 0
     (elements (vector (a := a) (elements x)).cell),1,[],[]⟩) : Slot a) = _
   rw [elements_vector]

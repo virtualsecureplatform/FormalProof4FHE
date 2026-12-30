@@ -52,7 +52,7 @@ theorem leave : Path (outer k xs xs.length) 1 (finish k xs) := by
 def execute (capture arg : V) : Option V := do
   let .word k := capture.field 0 | none
   let .custom (.powers us) := arg.field 0 | none
-  Code.evaluate vm Code.partialSum (4+cost k*us.length+1+2) [capture,arg]
+  Code.evaluate sourceVM Code.partialSum (4+cost k*us.length+1+2) [capture,arg]
 
 theorem execute_eq : execute (cap k) (arg xs) = some (arr k (geo xs)) := by
   let inputs := [cap k,arg xs]
@@ -60,7 +60,8 @@ theorem execute_eq : execute (cap k) (arg xs) = some (arr k (geo xs)) := by
   have init : (start k xs).has (.atBlock 0 (Code.args inputs ())) := ⟨rfl,rfl,rfl,rfl,trivial⟩
   obtain ⟨b,eq⟩ := Code.Entry.restart init
   obtain ⟨c,last⟩ := Code.Entry.restart (path b)
-  change Code.evaluate vm Code.partialSum (4+cost k*xs.length+1+2) inputs = _
+  change Code.evaluate sourceVM Code.partialSum (4+cost k*xs.length+1+2) inputs = _
+  rw [sourceVM_eq]
   unfold Code.evaluate Code.eval Code.invoke
   rw [eq,Machine.run_add,last]
   rfl

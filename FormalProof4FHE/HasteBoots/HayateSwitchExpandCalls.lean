@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
+public import FormalProof4FHE.HasteBoots.HayateSwitchCoeffOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchExpandRows
 
 @[expose] public section
@@ -54,39 +54,40 @@ def access (m : State) (k i : ℕ) : Answer := do
   let .vector n _ := m.slots k | none
   if i < n then some (.subptr k [i],m) else none
 
-def subtract (m : State) (k i : ℕ) (y : K) : Answer := do
+def subtract (m : State) (k i : ℕ) (y : K)
+    (assign : K → K → K := (· - ·)) : Answer := do
   let .vector n get := m.slots k | none
   if i < n then
     let .custom x := get i | none
-    some (.empty,m.write k (.vector n (put get i (x-y))))
+    some (.empty,m.write k (.vector n (put get i (assign x y))))
   else none
 
-def calls (mul : K → K → K) : Calls K Unit := fun id xs m =>
+def calls (op : Arithmetic.Coeff.Ops) : Calls K Unit := fun id xs m =>
   match id,xs with
   | 73,[] => allocate m
-  | 74,[] => some (.custom 1,m)
+  | 74,[] => some (.custom op.one,m)
   | 75,[v] => singleton m v
   | 63,[.vector n get] => some (.iter n get 0,m)
   | 64,[.ptr k] | 79,[.ptr k] => moveNext m k
-  | 76,[] => some (.custom 0,m)
+  | 76,[] => some (.custom op.zero,m)
   | 77,[.ptr k,.word size,.custom x] => resize m k size x
   | 78,[r] => do
     let .word 0 := r.field 0 | none
     let .word n := r.field 1 | none
     some (.iter n Cell.word 0,m)
-  | 80,[.custom x,.custom y] => some (.custom (mul x y),m)
+  | 80,[.custom x,.custom y] => some (.custom (op.mul x y),m)
   | 81,[.ptr k,.word i] => access m k i
-  | 82,[.subptr k [i],.custom y] => subtract m k i y
+  | 82,[.subptr k [i],.custom y] => subtract m k i y op.subAssign
   | _,_ => none
 
 def vm : Machine K Unit :=
-  ⟨Code.sexticGlobal,coreCalls (calls (· * ·))⟩
+  ⟨Code.sexticGlobal,coreCalls (calls Arithmetic.Coeff.spec)⟩
 
 def sourceVM : Machine K Unit :=
-  ⟨Code.sexticGlobal,coreCalls (calls Arithmetic.times)⟩
+  ⟨Code.sexticGlobal,coreCalls (calls Arithmetic.Coeff.source)⟩
 
 theorem sourceVM_eq : sourceVM = vm := by
-  rw [sourceVM,Arithmetic.times_eq]
+  rw [sourceVM,Arithmetic.Coeff.source_eq]
   rfl
 
 abbrev Path := Code.Path vm Code.equality
