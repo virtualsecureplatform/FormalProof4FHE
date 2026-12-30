@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A prefix of the linear hint](#a-prefix-of-the-linear-hint)
+turns reading r upper rows into retaining only
+the first r rows of the packed product.
+
 [The lower hint with arbitrary bounded disclosure](#the-lower-hint-with-arbitrary-bounded-disclosure)
 proves statistical privacy for the low word and
 a short arbitrary function of the whole hint.
@@ -21958,6 +21962,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A prefix of the linear hint
+
+[HintPrefix.transfer](../FormalProof4FHE/LWE/GSWOneCircularHintPrefixResidue.lean)
+uses the permutation f(u) = u + c u² for the
+OneSquare coefficient c. With secret encoding x,
+the change h ↦ f⁻¹(f(h + x) + z) − x permutes
+the hints. Its difference from h is a multiple
+of z. Thus any response shift z(s) that generates
+only unobserved hint differences can be removed
+exactly from the shifted comparison. The change
+is inside a proof of equality and needs no circuit.
+
+[HintPrefix.compare](../FormalProof4FHE/LWE/GSWOneCircularHintPrefixProduct.lean)
+specializes to a reader of h modulo Q p^(rd) for
+0 ≤ r ≤ d. These are the lower word and r rows
+of d further radix-p digits. Replace U by the sum
+over i < r in (p−H) U V. The change to the upper
+word is divisible by p^(rd), so the change to the
+double-width response is invisible. When d ≥ 3
+the remaining advantage differs from the one-row
+comparison with this shortened product by at most
+ProductBaseline.err. No hardness assumption enters
+the comparison.
 
 ### The lower hint with arbitrary bounded disclosure
 

@@ -3500,6 +3500,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSquarePadTranslation
 import FormalProof4FHE.LWE.GSWOneCircularHintExtractDistribution
 import FormalProof4FHE.LWE.GSWOneCircularHintExtractLabel
 import FormalProof4FHE.LWE.GSWOneCircularHintExtractSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHintPrefixProduct
+import FormalProof4FHE.LWE.GSWOneCircularHintPrefixResidue
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25939,6 +25941,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.bounded
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.pulls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.width_dvd
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.scatter_residue
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.invisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.apply_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.absorb_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.shifted_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.gap_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
