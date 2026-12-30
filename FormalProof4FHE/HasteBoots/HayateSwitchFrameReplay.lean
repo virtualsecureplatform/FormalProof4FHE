@@ -40,7 +40,7 @@ open NativeFields (Goldilocks)
 variable {a : Setup} {p q : Plan K}
 
 namespace Release
-open HayateSwitch.Source.Model (runs acceptsRequest request_iff runs_iff)
+open HayateSwitch.Source.Linked (runs acceptsRequest request_iff runs_iff)
 open InputIndexedOracle (World law)
 open Single (Other Output Extra enc continuation)
 open Single.Extraction (Ticket)

@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
+public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedReturn
 public import FormalProof4FHE.HasteBoots.HayateSwitchVecReplay
 
 @[expose] public section
@@ -41,7 +41,7 @@ open NativeFields (Goldilocks)
 variable {a : Setup} {p q : Plan K}
 
 namespace Release
-open HayateSwitch.Source.Model (runs acceptsRequest request_iff runs_iff)
+open HayateSwitch.Source.Linked (runs acceptsRequest request_iff runs_iff)
 open InputIndexedOracle (World law)
 
 
@@ -66,7 +66,7 @@ theorem parsed {w : World} {file bytes : Bytes} {arg : Public} {s : Cursor} :
     returns w file ⟨arg,.encoded bytes⟩ s ↔ ∃ a, file = Parameters.file a ∧
       ∃ pf, codec.read bytes = some (pf,[]) ∧
       runs a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a) arg pf s := by
-  simp only [returns,Parameters.load_iff,HayateSwitch.Source.Model.bytes_iff]
+  simp only [returns,Parameters.load_iff,HayateSwitch.Source.Linked.bytes_iff]
 
 theorem decides : ∀ᵐ w ∂law, ∀ file req,
     execute w file req = .reject ∨ ∃! s, returns w file req s := by
