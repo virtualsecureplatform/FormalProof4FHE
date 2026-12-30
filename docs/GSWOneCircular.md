@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Coupling a fresh bit to a uniform query](#coupling-a-fresh-bit-to-a-uniform-query)
+obtains a uniform independent row at modulus
+of order √d with label disagreement at most 1/8.
+
 [A shorter uniform query by centered rounding](#a-shorter-uniform-query-by-centered-rounding)
 bounds the square of the query modulus by a constant
 times d log d and verifies the rounding error budget.
@@ -22314,6 +22318,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Coupling a fresh bit to a uniform query
+
+[UniformSignal.marginal](../FormalProof4FHE/LWE/GSWOneCircularUniformSignalComparison.lean)
+uses an ordinary table at p with uniform errors
+in the WideCenter.radius interval. Encrypt an
+independent uniform bit at weight p/2 in one row.
+Add a uniform offset in [0,p/2) to its response
+and apply centered mask rounding to modulus v.
+The new row is uniform and independent of the
+secret and the remaining helpers.
+
+[The change of variables](../FormalProof4FHE/LWE/GSWOneCircularUniformSignalRow.lean)
+replaces the live mask by a uniform translate and
+uses the two halves of the response interval.
+Theorem mismatch bounds the probability that the
+original bit differs from the high bit of the
+rounded phase by 1/8. Theorems fits and modulus_bound
+permit one power of two with 256²d ≤ v² ≤ 512²d,
+where d = FreeSet.aux k. The label disagreement here
+is a property of the coupled draws. Computing the
+encrypted label remains a separate question.
 
 ### A shorter uniform query by centered rounding
 

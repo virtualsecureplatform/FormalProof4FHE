@@ -3628,6 +3628,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCoarseRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRoundingTailComparison
 import FormalProof4FHE.LWE.GSWOneCircularRoundingTailProbability
 import FormalProof4FHE.LWE.GSWOneCircularRoundingTailSecurity
+import FormalProof4FHE.LWE.GSWOneCircularUniformSignalComparison
+import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
 import FormalProof4FHE.LWE.GSWOneCircularPlaneSampleSecurity
@@ -27418,6 +27420,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.build
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundingTail.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.mismatch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.modulus_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.rotated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.rotations
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.left_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.edge_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.vary_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.averages
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.stay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.sample
