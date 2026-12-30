@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Allowing a growing number of inaccurate product columns](GSWOneCircular.md#allowing-a-growing-number-of-inaccurate-product-columns)
+proves a larger one-pair tolerance by fixing
+one short list of corrected columns.
+
 [One designated pair instead of a full phase table](GSWOneCircular.md#one-designated-pair-instead-of-a-full-phase-table)
 reduces the required phase simulation to one
 fixed pair of coordinates.

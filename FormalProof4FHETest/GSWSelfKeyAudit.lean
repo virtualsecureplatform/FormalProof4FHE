@@ -3527,6 +3527,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseBatchSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseBatchTranslation
 import FormalProof4FHE.LWE.GSWOneCircularOnePairPhaseDistribution
 import FormalProof4FHE.LWE.GSWOneCircularOnePairPhaseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSparsePhaseRepair
+import FormalProof4FHE.LWE.GSWOneCircularSparsePhaseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26184,6 +26186,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.build
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.witness
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.bit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.count_bad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.best
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.positions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.witness
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparsePhase.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

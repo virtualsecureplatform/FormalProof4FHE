@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Allowing a growing number of inaccurate product columns](#allowing-a-growing-number-of-inaccurate-product-columns)
+raises the one-pair failure allowance to
+(r+1)/(2n) with a growing repair budget r.
+
 [One designated pair instead of a full phase table](#one-designated-pair-instead-of-a-full-phase-table)
 gives a one-output sufficient condition with failure
 probability at most 1/(2n) for n pairs.
@@ -21998,6 +22002,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Allowing a growing number of inaccurate product columns
+
+[SparsePhase.family](../FormalProof4FHE/LWE/GSWOneCircularSparsePhaseSecurity.lean)
+uses the same one-pair trial and ordinary binary LWE
+assumption. Put L = ⌊log₂(k+1)⌋, R = ⌊log₂ L⌋ and
+fix a natural z. Use the repair budget
+
+    r = ⌊z L / (2R + 2⌊log₂ R⌋ + 12)⌋.
+
+The one-pair procedure may now fail with probability
+up to (r+1)/(2n). Its existence at this accuracy is
+still an open condition for full security.
+
+[SparsePhase.recover and total](../FormalProof4FHE/LWE/GSWOneCircularSparsePhaseRepair.lean)
+encode r corrections by their positions and one
+product bit per position. Set the corresponding mask
+to zero and the response to the target. The proof
+counts all lists and averages over ordinary draws,
+including draws with more than r inaccurate columns.
+
+[SparsePhase.best and positions](../FormalProof4FHE/LWE/GSWOneCircularSparsePhaseSecurity.lean)
+then select a single fixed list for the circuit at
+each parameter. There are at most (k+1)^(4z) lists
+for large k. The selected list gives simultaneous
+success at least 1/(2(k+1)^(4z)). The circuit itself
+uses no information about the sampled secret or
+the locations of inaccurate columns.
 
 ### One designated pair instead of a full phase table
 
