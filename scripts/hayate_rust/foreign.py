@@ -97,12 +97,12 @@ class Declaration:
     digest: str | None
 
 
-def declaration(c, rust, source, d, symbol):
+def declaration(c, rust, source, d, symbol, *, unsafe=False):
     name = path(d)
     require(symbol == name or (symbol.startswith(name + "<") and symbol.endswith(">")),
             "external target", name, symbol)
     sig = d["signature"]
-    require(not sig["is_unsafe"] and sig["abi"] == "Rust" and not sig["is_variadic"],
+    require(sig["is_unsafe"] == unsafe and sig["abi"] == "Rust" and not sig["is_variadic"],
             "unsupported external calling convention", symbol)
     output = sig["output"]
     result, unit, _ = payload(c, symbol, output)

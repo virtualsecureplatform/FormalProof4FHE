@@ -201,13 +201,49 @@ FFT_GROUPS = {
     },
 }
 FFT = {name: ident for group in FFT_GROUPS.values() for name, ident in group.items()}
+ALGEBRA_PATHS = ["algebra::goldilocks::extension", "algebra::extension::binomial_extension",
+                 "algebra::modulus::goldilocks"]
+ALGEBRA_GROUPS = {
+    "Wide": {
+        "goldAdd": 425,
+        "goldScale": 426,
+        "goldMerge": 490,
+        "goldFinish": 427,
+    },
+    "Multiply": {
+        "goldProduct": 317,
+    },
+    "Mac": {
+        "goldMac": 437,
+    },
+    "Acc": {
+        "goldAccDefault": 434,
+        "goldAccFinish": 435,
+    },
+    "WideProduct": {
+        "extensionMultiply": 80,
+        "specializedMultiply": 199,
+        "assignMultiply": 118,
+    },
+    "DotScalar": {
+        "goldScalar": 325,
+        "goldSum": 436,
+        "goldSumLane": 525,
+    },
+    "WideDispatch": {
+        "extensionDot": 25,
+        "specializedDot": 84,
+        "selectDot": 212,
+    },
+}
+ALGEBRA = {name: ident for group in ALGEBRA_GROUPS.values() for name, ident in group.items()}
 EXTRA = {
     "Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt"),
     "Setup": ("reduction::setup", SETUP, "projected-setup.txt"),
 }
 
 
-def extract(rust, dest, target, root=VERIFY, *, whir=False):
+def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False):
     tools = runpy.run_path(str(ROOT / "scripts/check-hayate-source.py"))
     tools["check_tools"]()
     tools["check_rayon"](rust)
@@ -216,6 +252,9 @@ def extract(rust, dest, target, root=VERIFY, *, whir=False):
                "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
+    if algebra:
+        k = command.index("--dest-file")
+        command[k:k] = [arg for name in ALGEBRA_PATHS for arg in ("--include", name)]
     if whir or root == "reduction::setup":
         k = command.index("--dest-file")
         command[k:k] = ["--include", "pcs::whir"]
@@ -319,6 +358,7 @@ def helper(c, name, ident):
     decl = c.functions[ident]
     external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= FFT.get(name) == ident and path(decl).startswith("pcs::whir::")
+    external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
     require(decl["def_id"] == ident and (decl["item_meta"]["is_local"] or external),
             "unexpected helper body", name)
     body = decl["body"]["Unstructured"]
@@ -495,6 +535,12 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if name.startswith("algebra::goldilocks::extension::") and name.endswith(
+            ("::EXT_DOT_TILE", "::call_mut", "::impl::default")):
+        span = d["item_meta"]["span"]["data"]
+        file = c.mod["files"][span["file_id"]]["name"]["Local"]
+        require(file == "algebra/src/goldilocks/extension.rs", "review algebra declaration", name)
+        return (rust / file).read_text().splitlines()[span["beg"]["line"] - 1]
     if not (name.startswith("pcs::whir::") and
             ("::DEFAULT_" in name or name.endswith(("::call", "::call_mut")))):
         return source(c, d, rust)
@@ -559,11 +605,12 @@ def call_inventory(c, defs):
     return "\n".join(lines) + "\n"
 
 
-def check_build(c, root, *, whir=False):
+def check_build(c, root, *, whir=False, algebra=False):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
-            and o["include"] == (["pcs::whir"] if whir or root == "reduction::setup" else [])
+            and o["include"] == (ALGEBRA_PATHS if algebra else
+                                 ["pcs::whir"] if whir or root == "reduction::setup" else [])
             and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
     require(c.mod["target_information"] == [{
         "key": "x86_64-unknown-linux-gnu",
@@ -770,6 +817,59 @@ def check_fft(c, primary, rust):
              "# Monomorphized FFT callees in the WHIR-inclusive verifier extraction."]
     for i, d in sorted(defs.items()):
         lines.append(f"{i} {d.definition}({', '.join(d.inputs)}) -> {d.output}")
+    return "\n".join(lines) + "\n"
+
+
+def check_algebra(c, primary, rust):
+    """Check signatures, layouts and dispatch in the algebra-inclusive extraction."""
+    check_build(c, VERIFY, algebra=True)
+    defs = {}
+    # Unlike ordinary Rust calls, the AVX-512 entry requires its feature guards.
+    for i, name in [(327, "ext6_dot_avx512")]:
+        d = c.functions[i]
+        symbol = "algebra::goldilocks::simd_avx512::" + name
+        require(path(d) == symbol, "review SIMD entry", name)
+        defs[i] = foreign.declaration(c, rust, projected_source, d, symbol, unsafe=True)
+    for name, ident in ALGEBRA.items():
+        f, d = helper(c, name, ident)
+        defs[ident] = foreign.declaration(c, rust, projected_source, d, path(d))
+        add_calls(c, rust, f, defs)
+    for entry, name in [(25, "extensionDot"), (80, "extensionMultiply"), (111, "assignMultiply")]:
+        d = primary.functions[entry]
+        a = foreign.declaration(primary, rust, source, d, path(d))
+        b = defs[ALGEBRA[name]]
+        require(a.definition == b.definition and a.inputs == b.inputs and a.output == b.output,
+                "algebra entry mismatch", entry, name)
+    tile = c.mod["global_decls"][133]
+    init, args = tile["value"]["kind"]["Call"]
+    require(path(tile) == "algebra::goldilocks::extension::EXT_DOT_TILE" and
+            foreign.rust_type(c, tile["ty"]) == "usize" and not args and
+            init["kind"] == {"Fun": {"Regular": 485}}, "review dot-product tile constant")
+    d = c.functions[485]
+    require(path(d) == path(tile) and projected_source(c, d, rust).strip() ==
+            "const EXT_DOT_TILE: usize = 1 << 20;", "review tile initializer")
+    check_options(c, (58, 64))
+    for i, name, fields, types in [
+        (3, "algebra::extension::binomial_extension::BinomialExtensionField", ["value"],
+         [f"[{GOLD};6]"]),
+        (31, "core::ops::range::Range", ["start", "end"], ["usize", "usize"]),
+        (199, "algebra::goldilocks::extension::Ext6Acc160", ["u_lo", "u_hi", "w_lo", "w_hi"],
+         ["[u128;6]", "[u64;6]", "[u128;5]", "[u64;5]"]),
+        (209, "algebra::goldilocks::extension::ext_add::closure", [None, None],
+         [f"&[{GOLD};6]"] * 2),
+    ]:
+        d = c.types[i]
+        components = d["kind"]["Struct"]
+        require(path(d) == name and [f["name"] for f in components] == fields and
+                [foreign.rust_type(c, f["ty"]) for f in components] == types,
+                "review algebra layout", i)
+    check_closures(c, defs, [(491, 0, 525)], set(), suffixes={525: "::call_mut<6>"})
+    lines = ["# Generated by scripts/check-hayate-projected-source.py.",
+             "# Algebra calls, monomorphized signatures and available implementation hashes."]
+    for i, d in sorted(defs.items()):
+        unsafe = "unsafe " if c.functions[i]["signature"]["is_unsafe"] else ""
+        signature = f"{i} {unsafe}{d.definition}({', '.join(d.inputs)}) -> {d.output}"
+        lines.append(signature + (f" sha256={d.digest}" if d.digest else ""))
     return "\n".join(lines) + "\n"
 
 
@@ -999,10 +1099,19 @@ def main():
         for name, group in FFT_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_whir, group), args.write)
+        algebra = Path(folder) / "algebra.ullbc"
+        extract(args.rust.resolve(), algebra, args.target_dir.resolve(), algebra=True)
+        with_algebra = Crate(algebra)
+        algebra_calls = check_algebra(with_algebra, Crate(file), args.rust.resolve())
+        check_file(CALLS.with_name("projected-algebra.txt"), algebra_calls, args.write)
+        for name, group in ALGEBRA_GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(with_algebra, group), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
-          f"{helpers} verifier helpers, {extra_count} weight and setup bodies and {len(FFT)} FFT bodies.")
+          f"{helpers} verifier helpers, {extra_count} weight and setup bodies, "
+          f"{len(FFT)} FFT bodies and {len(ALGEBRA)} algebra bodies.")
 
 
 if __name__ == "__main__":
