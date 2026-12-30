@@ -1,6 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedWeights
-public import FormalProof4FHE.HasteBoots.HayateSwitchTapeWords
+public import FormalProof4FHE.HasteBoots.HayateSwitchDrawLayout
 
 @[expose] public section
 /-! Release execution of Claims::batch, including the state after the
@@ -101,8 +100,27 @@ theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
     rfl
 
 def coeffDraw (c : Config a) (j : Fin 6) (ids : (P a j).Draws) : DrawCoeffs a j ids :=
-  fun n s => Transcript.query c.api.hash c.feed s 5 n
-    ((channel liveRoots a j).coeff ids).read
+  fun n s => (Sampling.draw c.api.hash c.feed s 5 n).map fun (vs,t) =>
+    let size := (P a j).t + (picks ids).card + 1
+    (coeffLayout (P a j).t (picks ids) (Rust.takeN size 0 vs),t)
+
+theorem coeffDraw_eq (c : Config a) (j : Fin 6) (ids : (P a j).Draws) (s : Cursor)
+    (n : ℕ) (len : n = (P a j).t + (picks ids).card + 1) :
+    coeffDraw c j ids (n % 2^64) s = Transcript.query c.api.hash c.feed s 5 n
+      ((channel liveRoots a j).coeff ids).read := by
+  subst n
+  let e := coeffLayout (P a j).t (picks ids)
+  let size := (P a j).t + (picks ids).card + 1
+  let t := s.feed c.api.hash [Wire.request 5 size]
+  rw [Nat.mod_eq_of_lt (batch_size ids),coeffDraw,Sampling.draw_eq,Transcript.query_eq]
+  change ((c.feed.get (PublicCoin.fields size) t.state).map
+    fun vs => (List.ofFn vs,Sampling.logged size t)).map _ =
+    (c.feed.get (fun r => (PublicCoin.fields size r).map e) t.state).map _
+  rw [get_map,Option.map_map,Option.map_map]
+  apply congrArg (Option.map · _)
+  funext vs
+  simp only [Function.comp_apply,take_ofFn]
+  rfl
 
 def batchDraw (c : Config a) (s : Cursor) (b : Slot a) : Write a :=
   match b.field 2 with
@@ -121,7 +139,8 @@ theorem batchDraw_eq (c : Config a) (s : Cursor) (b : Slot a) :
     rw [eq]
     dsimp only
     split
-    · rw [batch_eq,coeffDraw,Transcript.query_eq,request_mod,Option.map_map]
+    · rename_i len
+      rw [batch_eq,coeffDraw_eq _ _ _ _ _ (by omega),Transcript.query_eq,Option.map_map]
       rfl
     · rfl
   · split

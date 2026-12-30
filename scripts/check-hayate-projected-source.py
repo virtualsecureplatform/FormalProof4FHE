@@ -40,6 +40,16 @@ HELPERS = {
         "start": 16,
         "words": 68,
     },
+    "Draw": {
+        "readWord": 182,
+        "belowModulus": 184,
+        "nextLimb": 387,
+        "makeElement": 186,
+        "draw": 23,
+        "points": 17,
+        "maskIndex": 200,
+        "indices": 32,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -146,23 +156,73 @@ def render_helpers(c, group):
     return "\n".join(text + ["end " + NAMESPACE + ".Code", ""])
 
 
-def degree(c, rust):
-    # Charon leaves the dependency's associated constant opaque. Check
-    # its monomorphization and the declaration at rustc's actual span.
-    decl = c.mod["global_decls"][0]
-    name = "algebra::extension::binomial_extension::impl::D#1"
-    require(path(decl) == name and foreign.rust_type(c, decl["ty"]) == "usize"
-            and foreign.parameters(c, decl) == (GOLD, "6"), "expected E::D = 6")
+def check_constant(c, rust, ident, name, ty, params, filename, line):
+    # Charon leaves dependency constants opaque. Check the concrete
+    # instantiation and the declaration at rustc's actual span.
+    decl = c.mod["global_decls"][ident]
+    require(path(decl) == name and foreign.rust_type(c, decl["ty"]) == ty
+            and foreign.parameters(c, decl) == params, "review associated constant", name)
     target, args = decl["value"]["kind"]["Call"]
     f = c.functions[target["kind"]["Fun"]["Regular"]]
     require(not args and path(f) == name and f["body"] == "Opaque"
             and f["item_meta"]["span"] == decl["item_meta"]["span"],
-            "unexpected degree initializer")
+            "unexpected constant initializer", name)
     span = f["item_meta"]["span"]["data"]
     file = c.mod["files"][span["file_id"]]["name"]["Local"]
-    require(file == "algebra/src/extension/binomial_extension.rs"
-            and (rust / file).read_text().splitlines()[span["beg"]["line"]-1].strip()
-            == "const D: usize = D;", "check the associated degree declaration")
+    require(file == filename and
+            (rust / file).read_text().splitlines()[span["beg"]["line"]-1].strip() == line,
+            "review associated constant declaration", name)
+
+
+def check_sampling(c, rust):
+    check_constant(c, rust, 0, "algebra::extension::binomial_extension::impl::D#1",
+                   "usize", (GOLD, "6"), "algebra/src/extension/binomial_extension.rs",
+                   "const D: usize = D;")
+    check_constant(c, rust, 66, "algebra::goldilocks::impl::MODULUS_VALUE",
+                   "u64", (), "algebra/src/goldilocks/mod.rs",
+                   "const MODULUS_VALUE: Self::Value = modulus::GOLDILOCKS_P;")
+    directory = rust / "algebra/src/modulus"
+    require("pub use goldilocks::{GoldilocksModulus, P as GOLDILOCKS_P, to_canonical_u64};"
+            in (directory / "mod.rs").read_text().splitlines() and
+            "pub const P: u64 = 0xFFFF_FFFF_0000_0001;"
+            in (directory / "goldilocks/mod.rs").read_text().splitlines(),
+            "review the Goldilocks rejection threshold")
+    for ident, expected in {
+        66: "fn as_base_slice(&self) -> &[F] { &self.value }",
+        295: ("fn from_base_fn<Fn: FnMut(usize) -> F>(f: Fn) -> Self "
+              "{ Self { value: array::from_fn(f), } }"),
+        424: "fn new(value: Self::Value) -> Self { Self(value) }",
+        179: "fn value(self) -> Self::Value { to_canonical_u64(self.0) }",
+    }.items():
+        require(" ".join(source(c, c.functions[ident], rust).split()) == expected,
+                "review the field adapter", ident)
+    for old, new in [(4618, 20003), (13181, 20102)]:
+        require(foreign.type_key(c, {"Deduplicated": old}) ==
+                foreign.type_key(c, {"Deduplicated": new}),
+                "expected a region-only draw closure cast", old, new)
+    require(path(c.types[31]) == "core::ops::range::Range" and
+            [f["name"] for f in c.types[31]["kind"]["Struct"]] == ["start", "end"],
+            "review Range layout")
+
+
+def check_callbacks(c, rust, defs):
+    # Identify callbacks by the actual captured types, even at sites
+    # where different instantiations have the same display name.
+    for caller, arg, callback in [
+        (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
+        (295, 0, 387), (92, 1, 200),
+    ]:
+        capture = c.functions[caller]["signature"]["inputs"][arg]
+        receiver = c.functions[callback]["signature"]["inputs"][0]
+        _, inner, mode = c.resolve(receiver)["Ref"]
+        require(defs[callback].definition.endswith("::call_mut") and mode == "Mut"
+                and foreign.type_key(c, inner) == foreign.type_key(c, capture),
+                "review closure", caller, callback)
+    item = c.functions[59]["signature"]["inputs"][1]
+    ident = c.resolve(item)["FnDef"]["skip_binder"]["kind"]["Fun"]["Regular"]
+    decl = c.functions[ident]
+    require(ident == 57 and path(decl) == "alloc::slice::impl::to_vec", "review point copy")
+    defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
 
 
 def add_calls(c, rust, v, defs):
@@ -189,11 +249,7 @@ def inventory(c, rust, v):
             if ident not in defs:
                 defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
             add_calls(c, rust, f, defs)
-    # The library's map calls FnMut on the captured closure.
-    for iterator, callback in [(105, 238)]:
-        require(defs[callback].definition.endswith("::call_mut") and
-                defs[callback].inputs[0] == "&mut " + defs[iterator].inputs[1],
-                "review the captured iterator closure", iterator, callback)
+    check_callbacks(c, rust, defs)
     lines = [
         "# Generated by scripts/check-hayate-projected-source.py.",
         "# Calls and callbacks in the checked bodies. Rust types omit region names.",
@@ -226,7 +282,7 @@ def render(file, rust=ROOT.parent / "HasteBoots"):
     v, decl = routine(c, VERIFY)
     w, accessor = routine(c, "reduction::weights::impl::values")
     check_signature(c, decl, accessor)
-    degree(c, rust)
+    check_sampling(c, rust)
     calls = inventory(c, rust, v)
     content = [
         "module",
@@ -275,7 +331,11 @@ def check_lean(folder):
         "Linked.bytes_iff", "Linked.exact_cursor", "Code.mutate_eval",
         "Transcript.bind_eq", "Transcript.pack_eq", "Transcript.fields_eq",
         "Transcript.absorb_eq", "Transcript.start_eq", "Transcript.words_eq",
-        "Transcript.query_eq", "Linked.openTape_eq")]
+        "Transcript.query_eq", "Linked.openTape_eq", "Sampling.word_eq",
+        "Sampling.candidate_eq", "Sampling.scan_eq", "Sampling.element_eq",
+        "Sampling.series_eq", "Sampling.draw_eq", "Sampling.mask_eq",
+        "Sampling.indices_eq", "Linked.pointDraw_eq", "Linked.coeffDraw_eq",
+        "Linked.indexDraw_eq", "Linked.drawWrite_eq", "Linked.challengeWrite_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
