@@ -555,7 +555,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathSelected",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathParity",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathSibling",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathJoin"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathJoin",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathReject",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathStopped",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathComplete"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
