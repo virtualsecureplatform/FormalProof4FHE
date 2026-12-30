@@ -309,7 +309,16 @@ EXTRA = {
 }
 
 
-def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False, vector=False):
+HASH_PATHS = ["pcs::utils::hash"]
+HASH_GROUPS = {
+    "HashEngine": {"digestView": 29, "shakeDefault": 199, "shakeNew": 86,
+                   "shakeUpdate": 87, "shakeReset": 90},
+    "HashParallel": {"shakeEight": 324, "shakeEqual": 441, "shakeWrap": 443, "shakeSingle": 445},
+}
+HASHES = {name: ident for group in HASH_GROUPS.values() for name, ident in group.items()}
+
+
+def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False, vector=False, hashing=False):
     tools = runpy.run_path(str(ROOT / "scripts/check-hayate-source.py"))
     tools["check_tools"]()
     tools["check_rayon"](rust)
@@ -318,8 +327,8 @@ def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False, vecto
                "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
-    if algebra or vector:
-        names = VECTOR_PATHS if vector else ALGEBRA_PATHS
+    if algebra or vector or hashing:
+        names = HASH_PATHS if hashing else VECTOR_PATHS if vector else ALGEBRA_PATHS
         k = command.index("--dest-file")
         command[k:k] = [arg for name in names for arg in ("--include", name)]
     if whir or root == "reduction::setup":
@@ -426,6 +435,7 @@ def helper(c, name, ident):
     external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= FFT.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
+    external |= HASHES.get(name) == ident and path(decl).startswith("pcs::utils::hash::")
     external |= VECTORS.get(name) == ident and path(decl).startswith(packed.PREFIX)
     require(decl["def_id"] == ident and (decl["item_meta"]["is_local"] or external),
             "unexpected helper body", name)
@@ -607,6 +617,12 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if name in ("pcs::utils::hash::impl::hash_8x::impl::call_mut",
+                "pcs::utils::hash::impl::default"):
+        span = d["item_meta"]["span"]["data"]
+        file = c.mod["files"][span["file_id"]]["name"]["Local"]
+        require(file == "pcs/src/utils/hash.rs", "review hash declaration", name)
+        return (rust / file).read_text().splitlines()[span["beg"]["line"] - 1]
     if name == "algebra::extension::binomial_extension::impl::mul::impl::call_mut":
         span = d["item_meta"]["span"]["data"]
         file = c.mod["files"][span["file_id"]]["name"]["Local"]
@@ -689,11 +705,11 @@ def call_inventory(c, defs):
     return "\n".join(lines) + "\n"
 
 
-def check_build(c, root, *, whir=False, algebra=False, vector=False):
+def check_build(c, root, *, whir=False, algebra=False, vector=False, hashing=False):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
-            and o["include"] == (VECTOR_PATHS if vector else ALGEBRA_PATHS if algebra else
+            and o["include"] == (HASH_PATHS if hashing else VECTOR_PATHS if vector else ALGEBRA_PATHS if algebra else
                                  ["pcs::whir"] if whir or root == "reduction::setup" else [])
             and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
     require(c.mod["target_information"] == [{
@@ -983,6 +999,48 @@ def check_algebra(c, primary, rust):
     return "\n".join(lines) + "\n"
 
 
+def check_hash(c, primary, weight, setup, rust):
+    """Link all three roots to the same SHAKE wrappers in the release profile."""
+    check_build(c, VERIFY, hashing=True)
+    d = c.functions[401]
+    require(path(d) == "pcs::utils::keccak_avx512::shake256_8x", "review SHAKE SIMD entry")
+    defs = {401: foreign.declaration(c, rust, projected_source, d, path(d), unsafe=True)}
+    for name, ident in HASHES.items():
+        f, d = helper(c, name, ident)
+        defs[ident] = foreign.declaration(c, rust, projected_source, d, path(d))
+        add_calls(c, rust, f, defs)
+    names = ["shakeNew", "shakeUpdate", "shakeReset", "digestView", "shakeEight"]
+    for caller, entries in [(primary, [86, 87, 90, 29, 322]), (weight, [15, 17, 18, 32, 69]),
+                            (setup, [54, 55, 67])]:
+        for entry, name in zip(entries, names):
+            d = caller.functions[entry]
+            a = foreign.declaration(caller, rust, source, d, path(d))
+            b = defs[HASHES[name]]
+            require(a.definition == b.definition and a.inputs == b.inputs and a.output == b.output,
+                    "hash entry mismatch", entry, name)
+    closure = "impl::hash_8x::closure"
+    for i, name, field, ty in [
+        (1, "Digest512", None, "[u8;64]"),
+        (64, "Shake256Hash", "inner", "digest::core_api::wrapper::CoreWrapper<sha3::Shake256Core>"),
+        (194, closure, None, "&[&[u8];8]"),
+        (195, closure + "#1", None, "&[[u8;64];8]"),
+        (196, closure + "#2", None, "&[&[u8];8]"),
+    ]:
+        d = c.types[i]
+        components = d["kind"]["Struct"]
+        require(path(d) == "pcs::utils::hash::" + name and
+                [(f["name"], foreign.rust_type(c, f["ty"])) for f in components] == [(field, ty)],
+                "review hash layout", i)
+    check_closures(c, defs, [(400, 1, 441), (404, 0, 443), (403, 0, 445)], set())
+    lines = ["# Generated by scripts/check-hayate-projected-source.py.",
+             "# Hash calls, monomorphized signatures and available implementation hashes."]
+    for i, d in sorted(defs.items()):
+        unsafe = "unsafe " if c.functions[i]["signature"]["is_unsafe"] else ""
+        signature = f"{i} {unsafe}{d.definition}({', '.join(d.inputs)}) -> {d.output}"
+        lines.append(signature + (f" sha256={d.digest}" if d.digest else ""))
+    return "\n".join(lines) + "\n"
+
+
 def check_vectors(c, algebra, rust):
     """Link both SIMD entries and the scalar tail across independent extractions."""
     check_build(c, VERIFY, vector=True)
@@ -1121,7 +1179,8 @@ def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
-        "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast")]
+        "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
+        "ShakeReturn")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1292,7 +1351,14 @@ def check_lean(folder):
         "Arithmetic.BaseDot.compute_eq", "Columns.step_eq", "Columns.accumulate_eq",
         "Columns.zipped_width", "FieldArray.view_vector", "FieldArray.view_custom",
         "FieldArray.generate_eq", "Sampling.read_coefficients", "Sampling.fromBase_eq",
-        "Finish.Worker.sourceVM_eq", "Accum.sourceVM_eq")]
+        "Finish.Worker.sourceVM_eq", "Accum.sourceVM_eq", "Shake.view_eq",
+        "Shake.start_eq", "Shake.append_eq", "Shake.finish_eq",
+        "Shake.equal_eq", "Shake.pack_eq", "Shake.single_eq",
+        "Shake.check_eq", "Shake.many_eq", "Shake.fallback_eq",
+        "Shake.collect_eq", "Shake.simd_eq", "Shake.raw_eq",
+        "Shake.start_path", "Shake.packed_path", "Shake.wrap_path",
+        "Shake.fallback_path", "Shake.run_eq", "Shake.execute_eq",
+        "Shake.backend_eq", "Shake.borrow_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
@@ -1379,11 +1445,21 @@ def main():
         for name, group in VECTOR_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_vector, group), args.write)
+        hashing = Path(folder) / "hash.ullbc"
+        extract(args.rust.resolve(), hashing, args.target_dir.resolve(), hashing=True)
+        with_hash = Crate(hashing)
+        hash_calls = check_hash(with_hash, Crate(file), Crate(Path(folder) / "Weight.ullbc"),
+                                Crate(Path(folder) / "Setup.ullbc"), args.rust.resolve())
+        check_file(CALLS.with_name("projected-hash.txt"), hash_calls, args.write)
+        for name, group in HASH_GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(with_hash, group), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
           f"{helpers} verifier helpers, {extra_count} weight and setup bodies, "
-          f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies and {len(VECTORS)} SIMD bodies.")
+          f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies, "
+          f"{len(VECTORS)} SIMD bodies and {len(HASHES)} hash bodies.")
 
 
 if __name__ == "__main__":
