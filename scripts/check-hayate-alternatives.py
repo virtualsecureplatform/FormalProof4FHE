@@ -16,11 +16,19 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["FormalProof4FHE.HasteBoots." + name
            for name in ("HayateLateMinimum", "HayateSwitchRoots",
                         "HayateSwitchStream", "HayateSwitchTrace", "HayateSwitchVerifier",
-                        "HayateSwitchHonestSound")]
+                        "HayateSwitchHonestSound", "HayateSwitchFresh")]
 REPLAY = "FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay."
 THEOREMS = ("verifier_pq", "verifier_double", "support_pq", "support_double",
             "Stream.agrees_fields", "verify_cost", "separate", "key_tags", "main_tags",
-            "Honest.recovered", "Honest.sound_pq", "Honest.sound_double", "Honest.full_cost")
+            "Honest.recovered", "Honest.sound_pq", "Honest.sound_double", "Honest.full_cost",
+            "Access.verify", "Access.accepted_cost", "Honest.collected", "Single.Binding.pq",
+            "Single.Extraction.identity", "Single.Extraction.gap", "Single.Packed.fields",
+            "Parameters.proper", "Parameters.injective", "Parameters.row_order",
+            "Parameters.finishes", "Parameters.uniform", "Sampling.simultaneous",
+            "Sampling.draw_total", "Single.Xof.fields", "Single.Xof.sorted",
+            "Single.Xof.run_eq", "Single.Xof.accepts_iff", "Single.Xof.incorrect_iff",
+            "Single.Xof.binding", "Single.Xof.measured", "Single.Xof.extraction",
+            "Single.Xof.fresh_binding", "Single.Xof.fresh_extraction")
 
 
 def run(cwd, *args):
@@ -66,22 +74,62 @@ def reject_edits(data, geometry):
         edited[index] ^= 1
 
 
-def check_receipts(rust, tmp, role, geometry, direct_size):
+AUDIT = ("cargo", "run", "--release", "--locked", "--quiet", "-p", "pcs",
+         "--features", "hash-audit", "--example", "hayate_codes", "--")
+
+
+def fresh_material(rust, tmp):
+    path = tmp / "weights.bin"
+    run(rust, *AUDIT, "setup", str(path))
+    require(path.stat().st_size == 8495104 * 8, "Unexpected weight count")
+    data = path.read_bytes()
+    attempt = subprocess.run([*AUDIT, "setup", str(path)], cwd=rust, capture_output=True)
+    require(attempt.returncode and path.read_bytes() == data, "Setup overwritten")
+    # Include an unused-role edit in both directions. Reading a single
+    # profile must validate the entire public file.
+    bad = tmp / "invalid.bin"
+    bad.write_bytes(data)
+    for pos, edit, role, why in (
+        (0, bytes([255])*8, "rotation", b"noncanonical setup weight"),
+        (len(data)-8, bytes([255])*8, "switching", b"noncanonical setup weight"),
+        (len(data), b"x", "rotation", b"trailing setup bytes"),
+        (len(data)-1, b"", "switching", b"invalid projected setup"),
+    ):
+        with bad.open("r+b") as f:
+            f.seek(pos)
+            f.write(edit)
+            if not edit:
+                f.truncate()
+        attempt = subprocess.run([*AUDIT, "recursive", role, str(bad)], cwd=rust, capture_output=True)
+        require(attempt.returncode and why in attempt.stderr, f"Setup edit at {pos} went undetected")
+        with bad.open("r+b") as f:
+            f.seek(pos)
+            f.write(data[pos:pos+max(1, len(edit))])
+            f.truncate(len(data))
+    bad.unlink()
+    return path, memoryview(data)
+
+
+def check_receipts(rust, tmp, role, geometry, direct_size, material, weights):
     terms = []
-    for mode in ("direct", "chunked"):
+    for mode, fresh in (("direct", False), ("chunked", False), ("direct", True)):
         path = tmp / f"{role}-{mode}.hpr"
-        run(rust, "cargo", "run", "--release", "--locked", "--quiet", "-p", "pcs",
-            "--features", "hash-audit", "--example", "hayate_codes", "--",
-            "receipt", role, mode, str(path))
+        run(rust, *AUDIT, "receipt", role, mode, str(path), *([str(material)] if fresh else []))
         data = path.read_bytes()
         path.unlink()
-        report = replay(data, geometry, role == "rotation", mode == "chunked")
-        if (role, mode) == ("switching", "direct"):
+        report = replay(data, geometry, role == "rotation", mode == "chunked",
+                        weights if fresh else None)
+        if (role, mode, fresh) == ("switching", "direct", False):
             reject_edits(data, geometry)
-        if mode == "direct":
+        if mode == "direct" and not fresh:
             require(report.proof_bytes == direct_size, "Audit and default proof sizes differ")
-        print(f"{role} {mode} verified {report.hashes} hashes, {report.draws} challenge reads, "
-              f"{report.proof_bytes} proof bytes", flush=True)
+        origin = "fresh" if fresh else "fixture"
+        print(f"{role} {mode} {origin} verified {report.hashes} hashes, "
+              f"{report.draws} challenge reads, {report.proof_bytes} proof bytes", flush=True)
+        if fresh:
+            flag = str(role == "rotation").lower()
+            terms += [f"example (a : HayateDesign.Setup) : (Parameters.bytes a {flag}).length = "
+                      f"{report.setup_bytes} := Parameters.size a {flag}"]
         route = f"({role} (E := HayateGoldSix.K) liveRoots a)"
         terms += [
             f"example (a : HayateDesign.Setup) : labelsFor {route} .{mode} = {report.frames} := by rfl",
@@ -151,6 +199,7 @@ def statements(query_csv, projection_csv, openings, recursive, rust, tmp):
                      f"¬ spots {large} {params['draws']-1} ∧ ood {large} {params['ood']} ∧ "
                      f"¬ ood {large} {params['ood']-1} := cutoffs {large}")
     terms += ["open HayateSwitch HayateSwitch.Wire.Replay", "set_option maxRecDepth 12000"]
+    material, weights = fresh_material(rust, tmp)
     for offset, count, role in [(0, 2, "switching"), (2, 4, "rotation")]:
         report = recursive[role]
         summary, *stages = report.strip().splitlines()
@@ -183,7 +232,11 @@ def statements(query_csv, projection_csv, openings, recursive, rust, tmp):
                          f"s.draws = {values['draws']} ∧ "
                          f"s.samples = {values['samples']} := by decide +kernel")
         require(summary["final_elements"] == previous, "Wrong terminal table length")
-        terms.extend(check_receipts(rust, tmp, role, geometry, summary["proof_bytes"]))
+        size = sum(8 * s["n"] * (s["width"]-1) for s in geometry)
+        terms.extend(check_receipts(rust, tmp, role, geometry, summary["proof_bytes"],
+                                    material, weights[:size]))
+        weights = weights[size:]
+    require(not weights, "Unused setup words")
     terms += ["example : HayateDesign.setupBound (HayateSwitch.Guaranteed HayateSwitch.liveRoots) :=",
               "  HayateSwitch.live_interactive"]
     terms.extend(f"#print axioms {REPLAY}{name}" for name in THEOREMS)
@@ -220,7 +273,8 @@ def main():
             result.check_returncode()
         check_axioms(result.stdout)
     print("Checked 24 WHIR schedule vectors, two interactive profiles, six recursive stages "
-          "and four complete verifier receipts. Rejected five altered receipts. "
+          "and six complete verifier receipts. Matched all 8495104 fresh setup weights. "
+          "Rejected five altered receipts, four malformed setups and file replacement. "
           "Checked the interactive guarantee and "
           f"the axiom sets of {len(THEOREMS)} verifier theorems.")
 

@@ -338,13 +338,19 @@ class Report:
     frames: list
     proof_bytes: int
     merkle: list
+    setup_bytes: int
 
 
-def replay(data, geometry, rotation, chunked):
+def replay(data, geometry, rotation, chunked, expected_weights=None):
     tape = Tape(data)
     check(tape.take(10) == b"PRSLOG01" + bytes([rotation, chunked]), "wrong receipt header")
     setup, tape.state = tape.hashed()
     stages = parse_setup(setup, geometry)
+    if expected_weights is not None:
+        source = Reader(expected_weights)
+        for stage in stages:
+            check(stage.weights == source.take(len(stage.weights)), "wrong public weight slice")
+        source.finish()
     check(tape.take(1) == b"P", "missing proof")
     length = tape.number()
     roots, rounds, table = proof(tape.take(length))
@@ -400,4 +406,4 @@ def replay(data, geometry, rotation, chunked):
     check(tape.take(1) == b"Z", "missing verifier completion")
     tape.finish()
     check(len(set(tape.names)) == len(tape.names), "duplicate challenge address")
-    return Report(tape.hashes, len(tape.names), tape.frames, length, merkle)
+    return Report(tape.hashes, len(tape.names), tape.frames, length, merkle, len(setup))
