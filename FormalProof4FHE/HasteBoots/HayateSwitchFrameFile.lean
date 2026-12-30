@@ -1,11 +1,11 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedReturn
+public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedFile
 public import FormalProof4FHE.HasteBoots.HayateSwitchVecReplay
 
 @[expose] public section
 /-! Public boundary of the extracted projected verifier.
-Load one setup file and either submitted arrays or an exact encoded
-proof. Acceptance is a normal frame return with its full oracle log.
+Run the file-backed loader, prepare weights and verify submitted
+arrays or an exact encoded proof. Acceptance is a normal frame return with its full oracle log.
 Malformed bytes and preflight failures supply no such return. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch
 open Finset Module HayateOrbit HayateAffineFold
@@ -41,24 +41,23 @@ open NativeFields (Goldilocks)
 variable {a : Setup} {p q : Plan K}
 
 namespace Release
-open HayateSwitch.Source.Linked (runs acceptsRequest request_iff runs_iff)
+open HayateSwitch.Source.Linked (runs acceptsFile acceptsFile_iff request_iff)
 open InputIndexedOracle (World law)
 
 
 def returns (w : World) (file : Bytes) (req : Request) (s : Cursor) :=
-  ∃ a, Parameters.load file = some a ∧
-    acceptsRequest a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a) req s
+  acceptsFile (backend (Single.Xof.hash w)) (Single.Xof.feed w) s file req
 
 theorem returns_iff {w : World} {file : Bytes} {req : Request} {s : Cursor} :
     returns w file req s ↔ execute w file req = .done s := by
-  simp only [returns,request_iff,execute]
+  simp only [returns,acceptsFile_iff,request_iff,execute]
   cases Parameters.load file <;> simp
 
 theorem submitted {w : World} {req : Request} {s : Cursor} :
     returns w (Parameters.file a) req s ↔ ∃ pf, req.proof.fields = some pf ∧
       runs a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a)
         req.statement pf s := by
-  rw [returns,(Parameters.load_iff _ a).mpr rfl]
+  rw [returns,acceptsFile_iff,(Parameters.load_iff _ a).mpr rfl]
   simp only [Option.some.injEq,exists_eq_left']
   rfl
 
@@ -66,7 +65,7 @@ theorem parsed {w : World} {file bytes : Bytes} {arg : Public} {s : Cursor} :
     returns w file ⟨arg,.encoded bytes⟩ s ↔ ∃ a, file = Parameters.file a ∧
       ∃ pf, codec.read bytes = some (pf,[]) ∧
       runs a (backend (Single.Xof.hash w)) (Single.Xof.feed w) (Parameters.tail a) arg pf s := by
-  simp only [returns,Parameters.load_iff,HayateSwitch.Source.Linked.bytes_iff]
+  simp only [returns,acceptsFile_iff,Parameters.load_iff,HayateSwitch.Source.Linked.bytes_iff]
 
 theorem decides : ∀ᵐ w ∂law, ∀ file req,
     execute w file req = .reject ∨ ∃! s, returns w file req s := by

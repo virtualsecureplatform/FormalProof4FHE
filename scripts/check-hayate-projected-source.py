@@ -133,7 +133,25 @@ WEIGHTS = {
     "weightBatch": 49,
     "weightBuffer": 77,
 }
-EXTRA = {"Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt")}
+SETUP = {
+    "geometry": 0,
+    "setupCount": 1,
+    "countWords": 26,
+    "checkFile": 15,
+    "invalidWord": 98,
+    "loadSetup": 3,
+    "nextWeight": 41,
+    "buildSetup": 20,
+    "fromWeights": 60,
+    "setupPack": 77,
+    "sampleSetup": 11,
+    "setupFill": 28,
+    "createSetup": 2,
+}
+EXTRA = {
+    "Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt"),
+    "Setup": ("reduction::setup", SETUP, "projected-setup.txt"),
+}
 
 
 def extract(rust, dest, target, root=VERIFY):
@@ -333,12 +351,13 @@ def check_callbacks(c, rust, defs):
     check_method_arg(c, rust, defs, 59, 1, 57, "alloc::slice::impl::to_vec")
 
 
-def check_closures(c, defs, entries, shared_ids, special=()):
+def check_closures(c, defs, entries, shared_ids, special=(), suffixes=None):
     for caller, arg, callback in entries:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
         _, inner, mode = c.resolve(receiver)["Ref"]
         suffix = "::call_mut<134>" if callback in special else "::call_mut"
+        suffix = (suffixes or {}).get(callback, suffix)
         expected = "Mut"
         if callback in shared_ids:
             suffix, expected = "::call", "Shared"
@@ -362,7 +381,7 @@ def resolve_call(c, kind):
     info = c.resolve(ref)
     impl = info["kind"]["TraitImpl"]["id"]
     trait = info["trait_decl_ref"]["skip_binder"]["id"]
-    dest = {(43, 318, 0): 445, (5, 103, 0): 251}.get((trait, impl, method))
+    dest = {(43, 318, 0): 445, (5, 103, 0): 251, (5, 3, 0): 28}.get((trait, impl, method))
     require(dest is not None, "review monomorphized dispatch", trait, impl, method)
     src = c.functions[dest]["src"]["TraitImpl"]
     require(src["impl_ref"]["id"] == impl and src["trait_ref"]["id"] == trait and
@@ -371,10 +390,7 @@ def resolve_call(c, kind):
     return dest
 
 
-def check_local_calls(c, roots):
-    """Every direct local call must have an extracted body on the projected path."""
-    checked = [ident for group in HELPERS.values() for ident in group.values()]
-    checked += roots
+def unlinked_calls(c, checked):
     require(len(set(checked)) == len(checked), "repeated projected body")
     other = set()
     for caller in checked:
@@ -387,10 +403,31 @@ def check_local_calls(c, roots):
             d = c.functions[callee]
             if d["item_meta"]["is_local"] and callee not in checked:
                 other.add((caller, block, callee, path(d)))
+    return other
+
+
+def check_local_calls(c, roots):
+    """Every direct local call must have an extracted body on the projected path."""
+    checked = [ident for group in HELPERS.values() for ident in group.values()]
+    other = unlinked_calls(c, checked + roots)
     # Orbit.select proves that the projected layout takes block 6 at
     # the encoder switch. Only variant 2 (the augmented code) takes 7.
     require(other == {(HELPERS["Orbit"]["encode"], 7, 272, PREFIX + "impl::reserved")},
             "review calls outside projected bodies", sorted(other))
+
+
+def setup_error_adapter(c, call, decl):
+    """Charon numbers two identical monomorphizations of io::Error::other separately."""
+    sig = decl["signature"]
+    actual = call["args"][1]["Const"]["ty"]
+    expected = sig["inputs"][1]
+    a, b = c.resolve(actual)["FnDef"], c.resolve(expected)["FnDef"]
+    f, g = (x["skip_binder"]["kind"]["Fun"]["Regular"] for x in (a, b))
+    require((f, g) == (85, 115) and path(c.functions[f]) == "std::io::error::impl::other" and
+            dict(c.functions[f], def_id=g) == c.functions[g] and
+            dict(a, skip_binder=dict(a["skip_binder"], kind={"Fun": {"Regular": g}})) == b,
+            "review duplicate OsError mapper")
+    return dict(decl, signature=dict(sig, inputs=[sig["inputs"][0], actual]))
 
 
 def add_calls(c, rust, v, defs):
@@ -403,7 +440,10 @@ def add_calls(c, rust, v, defs):
         decl = c.functions[ident]
         if ident not in defs:
             defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
-        foreign.check_operands(c, v, block, "visit", call["args"], decl, defs[ident])
+        if v.key == "setupFill" and block == 2:
+            decl = setup_error_adapter(c, call, decl)
+        action = "call" if defs[ident].kind == "result" else "visit"
+        foreign.check_operands(c, v, block, action, call["args"], decl, defs[ident])
     return defs
 
 
@@ -487,6 +527,72 @@ def check_weights(c, rust, defs):
                 "review the preparation field adapter", ident)
 
 
+def check_setup(c, rust, defs):
+    check_constant(c, rust, 2, "algebra::goldilocks::impl::MODULUS_VALUE",
+                   "u64", (), "algebra/src/goldilocks/mod.rs",
+                   "const MODULUS_VALUE: Self::Value = modulus::GOLDILOCKS_P;")
+    for ident, expected in {
+        68: "fn value(self) -> Self::Value { to_canonical_u64(self.0) }",
+        92: "fn new(value: Self::Value) -> Self { Self(value) }",
+    }.items():
+        require(" ".join(source(c, c.functions[ident], rust).split()) == expected,
+                "review the setup field adapter", ident)
+
+    check_options(c, (14, 24, 39, 43, 46, 48, 50, 68))
+    for ids, name, arms in [
+        ((5, 10, 12, 15, 20, 27, 35, 56, 62), "core::result::Result", ("Ok", "Err")),
+        ((9, 19, 26, 34), "core::ops::control_flow::ControlFlow", ("Continue", "Break")),
+    ]:
+        for i in ids:
+            d = c.types[i]
+            require(path(d) == name and
+                    [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+                     for v in d["kind"]["Enum"]] ==
+                    [(arm, 1, ["Isize", str(k)]) for k, arm in enumerate(arms)],
+                    "review setup result tags", i)
+    for i, name, fields in [
+        (16, PREFIX + "reduction::Setup", ["stages", "tag"]),
+        (30, PREFIX + "reduction::Stage", ["plan", "rows", "samples", "draws"]),
+        (40, PREFIX + "Plan", ["k", "n", "root", "kind", "weights"]),
+        (64, "core::ops::range::Range", ["start", "end"]),
+    ]:
+        require(path(c.types[i]) == name and
+                [f["name"] for f in c.types[i]["kind"]["Struct"]] == fields,
+                "review setup fields", i)
+    require(path(c.types[41]) == PREFIX + "Variant" and
+            [(v["name"], [f["name"] for f in v["fields"]], v["discriminant"]["Scalar"]["Signed"])
+             for v in c.types[41]["kind"]["Enum"]] == [
+                ("Rs", [], ["Isize", "0"]), ("Projected", ["width"], ["Isize", "1"]),
+                ("Augmented", ["step"], ["Isize", "2"])], "review setup code variants")
+    require(path(c.types[0]) == PREFIX + "reduction::setup::Geometry" and
+            foreign.rust_type(c, c.types[0]["kind"]["Alias"]) ==
+            "(usize,usize,usize,usize,usize,usize)", "review setup geometry")
+
+    # The monomorphized closures have their own function and type IDs here.
+    check_closures(c, defs, [(5, 1, 26), (51, 1, 98), (11, 0, 28)], shared_ids=set(),
+                   suffixes={98: "::call_mut<std::fs::File>"})
+    require(path(c.types[22]) == PREFIX + "reduction::setup::load::closure" and
+            [foreign.rust_type(c, f["ty"]) for f in c.types[22]["kind"]["Struct"]] ==
+            ["&mut core::slice::iter::ChunksExact<u8>"], "review load closure capture")
+    for ident, pos in [(20, 1), (60, 3), (106, 0), (41, 0)]:
+        require(foreign.rust_type(c, c.functions[ident]["signature"]["inputs"][pos]) ==
+                "&mut " + path(c.types[22]), "review repeat_with callback", ident)
+
+    # WHIR is a dependency. Pin the sole observed field of its opaque result.
+    params = c.types[60]
+    span = params["item_meta"]["span"]["data"]
+    file = c.mod["files"][span["file_id"]]["name"]["Local"]
+    require(path(params) == "pcs::whir::Parameters" and file == "pcs/src/whir.rs",
+            "review WHIR parameters")
+    lines = (rust / file).read_text().splitlines()[span["beg"]["line"]-1:]
+    fields = [line.strip() for line in lines[1:lines.index("}")]
+              if line.strip() and not line.strip().startswith("///")]
+    require(lines[0] == "pub struct Parameters<F, E> {" and fields[:7] == [
+        "pub num_vars: usize,", "pub blowup: usize,", "pub folding_factors: Vec<usize>,",
+        "pub domain_shifts: Vec<usize>,", "pub queries: Vec<usize>,", "pub final_vars: usize,",
+        "pub domain_root: F,"], "review WHIR domain root field")
+
+
 def independent(c, rust, root, group, validate):
     """Each additional root has its own Charon type, function and global IDs."""
     check_build(c, root)
@@ -495,8 +601,11 @@ def independent(c, rust, root, group, validate):
         f, decl = helper(c, name, ident)
         defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
         add_calls(c, rust, f, defs)
-    require(len(set(group.values())) == len(group) and
-            {i for i in defs if c.functions[i]["item_meta"]["is_local"]} == set(group.values()),
+    # The None path invokes the benchmark constructor. Material.provided
+    # supplies Some and Material.validate_path follows the other edge.
+    outside = {(SETUP["loadSetup"], 2, 12, PREFIX + "reduction::impl::new")} \
+        if root == "reduction::setup" else set()
+    require(unlinked_calls(c, list(group.values())) == outside,
             "review local calls for", root)
     validate(c, rust, defs)
     return render_helpers(c, group), call_inventory(c, defs)
@@ -600,7 +709,16 @@ def check_lean(folder):
         "Weight.header_eq", "Weight.scalar_eq", "Weight.init_eq",
         "Weight.Batch.invoke_eq", "Weight.blocks_split", "Weight.workers_eq",
         "Weight.parallel_eq", "Weight.append_rest", "Weight.compute_eq",
-        "Weight.execute_eq", "Linked.weights_eq", "Linked.prepareFrame_eq")]
+        "Weight.execute_eq", "Linked.weights_eq", "Linked.prepareFrame_eq",
+        "Material.profile_eq", "Material.count_eq", "Material.file_iff",
+        "Material.checked_eq", "Material.checked_iff", "Material.select_role",
+        "Material.next_eq", "Material.collect_eq", "Material.plan_eq",
+        "Material.pack_eq", "Material.stage_path", "Material.stages_path",
+        "Material.window_path", "Material.build_eq", "Material.expected_tag",
+        "Material.load_eq", "Material.load_iff", "Material.error_iff",
+        "Material.scope", "Material.recover_stage", "Material.read_back",
+        "Material.recovered_exact", "Linked.installedFrame_eq", "Linked.loadedRuns_iff",
+        "Linked.acceptsFile_iff")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
@@ -645,7 +763,7 @@ def main():
             extra = Path(folder) / (name + ".ullbc")
             extract(args.rust.resolve(), extra, args.target_dir.resolve(), root)
             content, decls = independent(Crate(extra), args.rust.resolve(), root, group,
-                                         {"Weight": check_weights}[name])
+                                         {"Weight": check_weights, "Setup": check_setup}[name])
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"), content, args.write)
             check_file(CALLS.with_name(inventory_file), decls, args.write)
             extra_count += len(group)
