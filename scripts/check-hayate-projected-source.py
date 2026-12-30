@@ -1587,7 +1587,7 @@ def check_lean(folder):
         "CommitBase",
         "CommitLeafBatch",
         "CommitOriginal",
-        "SpongeWideDirect")]
+        "SpongeWideResult")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2130,7 +2130,21 @@ def check_lean(folder):
         "Sponge.Wide.fetch", "Sponge.Wide.combine", "Sponge.Wide.store",
         "Sponge.Wide.untouched", "Sponge.Wide.nextWord", "Sponge.Wide.word",
         "Sponge.Wide.words", "Sponge.Wide.lane_eq", "Sponge.Wide.test",
-        "Sponge.Wide.continueLoop", "Sponge.Wide.continueState", "Sponge.Wide.direct")]
+        "Sponge.Wide.continueLoop", "Sponge.Wide.continueState", "Sponge.Wide.direct",
+        "Sponge.Wide.Tail.bound", "Sponge.Wide.stopLoop", "Sponge.Wide.selectRow",
+        "Sponge.Wide.checkRow", "Sponge.Wide.destination", "Sponge.Wide.checkSource",
+        "Sponge.Wide.readSuffix", "Sponge.Wide.copySuffix", "Sponge.Wide.rowCopy",
+        "Sponge.Wide.toggle_eq", "Sponge.Wide.checkMarker", "Sponge.Wide.mark",
+        "Sponge.Wide.writeLast", "Sponge.Wide.writeRow", "Sponge.Wide.pad_byte",
+        "Sponge.Wide.changed", "Sponge.Wide.fill_fits", "Sponge.Wide.fill_other",
+        "Sponge.Wide.clean", "Sponge.Wide.good", "Sponge.Wide.paddedWord",
+        "Sponge.Wide.allRows", "Sponge.Wide.toWords", "Sponge.Wide.prepare",
+        "Sponge.Wide.permutation", "Sponge.Wide.output", "Sponge.Wide.last",
+        "Sponge.Wide.endPath", "Sponge.Wide.entries_eq", "Sponge.Wide.directWord",
+        "Sponge.Wide.direct_eq", "Sponge.Wide.suffix_eq", "Sponge.Wide.cost_succ",
+        "Sponge.Wide.path", "Sponge.Wide.target_zero", "Sponge.Wide.allBlocks",
+        "Sponge.Wide.args_eq", "Sponge.Wide.run_eq", "Sponge.Wide.execute_eq",
+        "Sponge.Wide.concrete_eq")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
