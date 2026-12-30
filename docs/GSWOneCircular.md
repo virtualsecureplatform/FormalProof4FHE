@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fresh interval samples suffice for the signed signal](#fresh-interval-samples-suffice-for-the-signed-signal)
+uses a weak public parity row on a fresh
+interval-noise batch with exact conditional mean.
+
 [Resampling a fresh interval batch from one ordinary table](#resampling-a-fresh-interval-batch-from-one-ordinary-table)
 bounds the conditional statistical error of
 public resampling on an ordinary table.
@@ -22118,6 +22122,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fresh interval samples suffice for the signed signal
+
+[LevelFresh.family](../FormalProof4FHE/LWE/GSWOneCircularLevelFreshSecurity.lean)
+assumes a public randomized row program on a
+fresh table of n independent zero samples with
+uniform errors on [−R,R], R = WideCenter.radius k.
+For every binary secret the mean of a bounded
+integer lift of the output phase must equal σ t
+and its second moment must be at most 4 h²,
+with h/4 ≤ t ≤ 2 h. Here σ and h are as in
+LevelAmplitude and the lift has magnitude at most p.
+
+The input to the reduction is still the original
+ordinary short table. Running LevelResample first
+incurs squared bias at most 4 p² times the average
+conditional statistical distance, and adds at most
+2 p² times this distance to the second moment.
+Both costs fit into the allowances in LevelAmplitude.
+All random choices eventually become fixed circuit
+parameters. The signed signal on fresh inputs is
+a separate functional hypothesis.
 
 ### Resampling a fresh interval batch from one ordinary table
 

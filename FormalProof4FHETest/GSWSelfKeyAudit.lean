@@ -3574,6 +3574,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelAverageCriterion
 import FormalProof4FHE.LWE.GSWOneCircularLevelAmplitudeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelResampleCircuit
 import FormalProof4FHE.LWE.GSWOneCircularLevelResampleDistance
+import FormalProof4FHE.LWE.GSWOneCircularLevelFreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26717,6 +26718,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelResample.leftover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelResample.real
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelResample.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.test_lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.abs_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.spread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelFresh.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

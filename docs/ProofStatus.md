@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Fresh interval samples suffice for the signed signal](GSWOneCircular.md#fresh-interval-samples-suffice-for-the-signed-signal)
+replaces the conditional bias bound by two
+moments on independent fresh samples.
+
 [Resampling a fresh interval batch from one ordinary table](GSWOneCircular.md#resampling-a-fresh-interval-batch-from-one-ordinary-table)
 accounts for the error after scaling by the
 squared ratio of the modulus and signal weight.
