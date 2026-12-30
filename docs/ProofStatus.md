@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One public query modulus at most 128 times the dimension](GSWOneCircular.md#one-public-query-modulus-at-most-128-times-the-dimension)
+charges only interior failures with probability
+at most 1/d³ for the encrypted high bit.
+
 [Short uniform coefficients for a direct refresh](GSWOneCircular.md#short-uniform-coefficients-for-a-direct-refresh)
 proves a factor two for the error when only two
 interior intervals of the short phase are tested.

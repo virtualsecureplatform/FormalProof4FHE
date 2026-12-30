@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One public query modulus at most 128 times the dimension](#one-public-query-modulus-at-most-128-times-the-dimension)
+uses one fixed modulus for the helpers and a
+short uniform public query to obtain full security.
+
 [Short uniform coefficients for a direct refresh](#short-uniform-coefficients-for-a-direct-refresh)
 uses a short random public query to refresh a bit
 under the original ordinary LWE helper distribution.
@@ -22278,6 +22282,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One public query modulus at most 128 times the dimension
+
+[CoarseRefresh.family](../FormalProof4FHE/LWE/GSWOneCircularCoarseRefreshSecurity.lean)
+assumes binary-secret LWE and one circuit correctness
+condition for each sufficiently large parameter. Write
+d = FreeSet.aux k, n = d choose 2, p = 2^w and
+v = 2^(⌊log₂ d⌋+7). Then 64(d+1) ≤ v ≤ 128d.
+Reserve ⌊w/3⌋ columns as in AverageRefresh and use one
+further column for the query. All remaining columns
+are ordinary zero samples at p with the original
+narrow errors and the same uniform binary secret s.
+
+Draw a and y uniformly and independently modulo v.
+Encode this public query in the high digits of the
+live column. For x = (y − ⟨s,a⟩) mod v, let b be its
+high bit. A polynomial public circuit must output one
+row under s with phase within WideCenter.radius k of
+b p/2. Count failures only when x/v lies in
+[1/64,31/64] or [33/64,63/64]. The probability of a
+counted failure must be at most 1/d³ on average over
+all the draws. The circuit ignores reserved columns.
+
+Theorems build and capacity account for the cost
+and for all the calls via AverageRefresh. This gives
+reusable correctness and the full stored comparison,
+including the same-key public rows, for the original
+fresh GSW sampler if the circuit is constructed. Its
+existence remains open.
 
 ### Short uniform coefficients for a direct refresh
 

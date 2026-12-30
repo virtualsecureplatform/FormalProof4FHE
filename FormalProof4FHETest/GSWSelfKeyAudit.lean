@@ -3624,6 +3624,7 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularRandomPhaseGate
 import FormalProof4FHE.LWE.GSWOneCircularRandomCircuitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCoarseQueryComparison
+import FormalProof4FHE.LWE.GSWOneCircularCoarseRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27367,6 +27368,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.local_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.keeps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.joins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseRefresh.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
