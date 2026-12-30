@@ -1,0 +1,135 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace PathCheck
+open HayateRustUllbcHeap (Heap Datum Address)
+open HayateRustUllbcPathData (Tree Valid)
+open HayateRustUllbcPathPlan (Event TreePlan Pairs Layers Separate parents pair single)
+open HayateRustUllbcPathOrder (Small)
+open HayateRustUllbcPathKeys (small_zip)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Copied)
+open HayateRustUllbcMerkleEntry (Layout method)
+open HayateRustUllbcMerkleQueries (Validated)
+open Tables (PathInput ProofFields merkleLayout merkle_valid merkle_args size_bound)
+open branches (Rows MerkleMultiProof keys entries entry)
+open Aeneas.Std (ControlFlow)
+open Aeneas.Std.ControlFlow
+variable {A G : Type} {system : System G} {host heap post : Heap}
+    {vals : List Datum} {q : Tree} {l : Layout}
+    {commit dg left right : Digest} {height limit layer level pos u₀ i₀ j₀ k₀ : Usize}
+    {ids : Slice Usize} {leaves : Slice Digest} {proof : MerkleMultiProof Digest}
+    {cur acc : Rows} {lev : U8} {ev : Event} {es more past : List Event}
+    {reader : Probe.Reader ParentInput Digest} {cache : Probe.Table ParentInput Digest}
+    {idx k j x y : Nat}
+variable {state u : G} {fuel depth gas : Nat} {p₀ p₁ p₂ p₃ : Address}
+    {vs : List (V α)} {raw : HayateRustUllbc.BasicBlock}
+theorem keys_ordered (sorted : (keys ids).Pairwise (· < ·))
+    {i j : Nat} (hi : i < ids.val.length) (hj : j < ids.val.length) (lt : i < j) :
+    ids.val[i].val < ids.val[j].val := by
+  have known := List.pairwise_iff_getElem.mp sorted i j
+    (by simp only [keys,List.length_map,hi]) (by simp only [keys,List.length_map,hj]) lt
+  simpa only [keys,List.getElem_map] using known
+
+theorem check_step (sorted : (keys ids).Pairwise (· < ·))
+    (range : ∀ x ∈ keys ids, x < limit.val) (lt : i₀.val < ids.val.length) :
+    ∃ n, branches.check_multi_loop0.body ids limit i₀ = ok (.cont n) ∧ n.val = i₀.val + 1 := by
+  have bound : i₀ < ids.len := by
+    change i₀.val < ids.len.val
+    rw [Slice.len_val]
+    exact lt
+  have hit := slice_index (v := ids) (i₀ := i₀) (List.getElem?_eq_getElem lt)
+  have good : ¬ ids.val[i₀.val] ≥ limit :=
+    not_le.mpr (range _ (List.mem_map_of_mem (List.getElem_mem lt)))
+  obtain ⟨n,plus,eq⟩ := inc (i₀ := i₀) (Nat.lt_of_lt_of_le lt ids.property)
+  refine ⟨n,?_,eq⟩
+  simp only [branches.check_multi_loop0.body,bound,hit,bind_tc_ok,↓reduceIte]
+  split
+  next bad => exact (good bad).elim
+  by_cases positive : i₀ > 0#usize
+  · have pos : 0 < i₀.val := by simpa using positive
+    obtain ⟨j,sub,prev⟩ := dec pos
+    have small : j.val < ids.val.length := by omega
+    have before := slice_index (v := ids) (i₀ := j) (List.getElem?_eq_getElem small)
+    have inc₀ : ¬ ids.val[j.val] ≥ ids.val[i₀.val] :=
+      not_le.mpr (keys_ordered sorted small lt (by omega))
+    simp only [positive,sub,before,bind_tc_ok,plus,↓reduceIte]
+    split
+    · next bad => exact (inc₀ bad).elim
+    rfl
+  simp only [positive,plus,bind_tc_ok,↓reduceIte]
+theorem validate (sorted : (keys ids).Pairwise (· < ·))
+    (range : ∀ x ∈ keys ids, x < limit.val) (le : i₀.val ≤ ids.val.length) :
+    branches.check_multi_loop0 ids limit i₀ = ok ids.len := by
+  induction h : ids.val.length - i₀.val using Nat.strongRecOn generalizing i₀ with
+  | ind n ih =>
+    rw [branches.check_multi_loop0,loop.eq_1]
+    by_cases lt : i₀.val < ids.val.length
+    · obtain ⟨j,step,eq⟩ := check_step sorted range lt
+      rw [step]
+      exact ih _ (by omega : ids.val.length - j.val < n) (i₀ := j) (by omega) rfl
+    have eq : i₀ = ids.len := by
+      apply UScalar.eq_of_val_eq
+      rw [Slice.len_val]
+      exact Nat.le_antisymm le (Nat.le_of_not_lt lt)
+    have stop : ¬i₀ < ids.len := by rw [eq]; exact lt_irrefl _
+    simp only [branches.check_multi_loop0.body,stop,↓reduceIte]
+    rw [eq]
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.keys_ordered
+#print axioms Native.StackRun.PathCheck.check_step
+#print axioms Native.StackRun.PathCheck.validate
+end
+end RustMachine

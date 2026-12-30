@@ -1,0 +1,155 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace PathCheck
+open HayateRustUllbcHeap (Heap Datum Address)
+open HayateRustUllbcPathData (Tree Valid)
+open HayateRustUllbcPathPlan (Event TreePlan Pairs Layers Separate parents pair single)
+open HayateRustUllbcPathOrder (Small)
+open HayateRustUllbcPathKeys (small_zip)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Copied)
+open HayateRustUllbcMerkleEntry (Layout method)
+open HayateRustUllbcMerkleQueries (Validated)
+open Tables (PathInput ProofFields merkleLayout merkle_valid merkle_args size_bound)
+open branches (Rows MerkleMultiProof keys entries entry)
+open Aeneas.Std (ControlFlow)
+open Aeneas.Std.ControlFlow
+variable {A G : Type} {system : System G} {host heap post : Heap}
+    {vals : List Datum} {q : Tree} {l : Layout}
+    {commit dg left right : Digest} {height limit layer level pos u₀ i₀ j₀ k₀ : Usize}
+    {ids : Slice Usize} {leaves : Slice Digest} {proof : MerkleMultiProof Digest}
+    {cur acc : Rows} {lev : U8} {ev : Event} {es more past : List Event}
+    {reader : Probe.Reader ParentInput Digest} {cache : Probe.Table ParentInput Digest}
+    {idx k j x y : Nat}
+variable {state u : G} {fuel depth gas : Nat} {p₀ p₁ p₂ p₃ : Address}
+    {vs : List (V α)} {raw : HayateRustUllbc.BasicBlock}
+theorem at_least : 2^32 ≤ 2^UScalarTy.Usize.numBits := by
+  rw [UScalarTy.Usize_numBits_eq]
+  rcases _root_.System.Platform.numBits_eq with eq|eq <;> rw [eq]
+  decide
+
+theorem max_len : Usize.max = 2^UScalarTy.Usize.numBits - 1 := by
+  rw [Usize.max,Usize.numBits]
+
+theorem add (bound : i₀.val + j₀.val ≤ Usize.max) :
+    ∃ next, i₀ + j₀ = ok next ∧ next.val = i₀.val + j₀.val := by
+  apply WP.spec_imp_exists
+  apply UScalar.add_spec
+  rw [UScalar.max]
+  rw [max_len] at bound
+  exact bound
+
+theorem inc (bound : i₀.val < Usize.max) :
+    ∃ next, i₀ + 1#usize = ok next ∧ next.val = i₀.val + 1 := by
+  simpa using add (i₀ := i₀) (j₀ := 1#usize) (by simp; omega)
+
+theorem bump (bound : i₀.val + 2 ≤ Usize.max) :
+    ∃ next, i₀ + 2#usize = ok next ∧ next.val = i₀.val + 2 := by
+  simpa using add (i₀ := i₀) (j₀ := 2#usize) (by simpa using bound)
+
+theorem dec (pos : 0 < i₀.val) :
+    ∃ prev, i₀ - 1#usize = ok prev ∧ prev.val = i₀.val - 1 := by
+  obtain ⟨p,h,v,_⟩ := WP.spec_imp_exists (UScalar.sub_spec (x := i₀) (y := 1#usize)
+    (by simp; omega))
+  exact ⟨p,h,by simpa using v⟩
+
+theorem reduce_half (i : Usize) : ∃ q, i / 2#usize = ok q ∧ q.val = i.val / 2 := by
+  obtain ⟨q,h,v⟩ := UScalar.div_spec i (y := 2#usize) (by simp)
+  exact ⟨q,h,by simpa using v⟩
+
+theorem parity (i : Usize) : ∃ q, i % 2#usize = ok q ∧ q.val = i.val % 2 := by
+  obtain ⟨q,h,v⟩ := WP.spec_imp_exists (UScalar.rem_spec i (y := 2#usize) (by simp))
+  exact ⟨q,h,by simpa using v⟩
+theorem shifted (small : height.val < UScalarTy.Usize.numBits) :
+    ∃ u, 1#usize <<< height = ok u ∧ u.val = 2^height.val := by
+  obtain ⟨u,h,val,_⟩ := WP.spec_imp_exists (UScalar.ShiftLeft_spec 1#usize height _ small rfl)
+  refine ⟨u,h,?_⟩
+  rw [val,Nat.shiftLeft_eq,UScalar.size]
+  simpa using Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide : 1 < 2) small)
+
+theorem slice_index {v : Slice A} {x : A} (hit : v.val[i₀.val]? = some x) :
+    v.index_usize i₀ = ok x := by
+  unfold Slice.index_usize
+  change (match v.val[i₀.val]? with | none => fail arrayOutOfBounds | some y => ok y) = ok x
+  rw [hit]
+
+theorem vec_index {v : Vec A} {x : A} (hit : v.val[i₀.val]? = some x) :
+    Vec.index (core.slice.index.SliceIndexUsizeSlice A) v i₀ = ok x :=
+  slice_index (v := v.deref) (i₀ := i₀) hit
+
+theorem push {v : Vec A} (x : A) (space : v.val.length < Usize.max) :
+    ∃ w, v.push x = ok w ∧ w.val = v.val ++ [x] := by
+  simp only [Vec.push]
+  split
+  · exact ⟨_,rfl,by simp⟩
+  next ne =>
+    have le : v.val.length + 1 ≤ Usize.max := space
+    simp [le] at ne
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.at_least
+#print axioms Native.StackRun.PathCheck.max_len
+#print axioms Native.StackRun.PathCheck.add
+#print axioms Native.StackRun.PathCheck.inc
+#print axioms Native.StackRun.PathCheck.bump
+#print axioms Native.StackRun.PathCheck.dec
+#print axioms Native.StackRun.PathCheck.reduce_half
+#print axioms Native.StackRun.PathCheck.parity
+#print axioms Native.StackRun.PathCheck.shifted
+#print axioms Native.StackRun.PathCheck.slice_index
+#print axioms Native.StackRun.PathCheck.vec_index
+#print axioms Native.StackRun.PathCheck.push
+end
+end RustMachine
