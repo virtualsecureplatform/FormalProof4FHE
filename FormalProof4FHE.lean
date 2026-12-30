@@ -7780,6 +7780,8 @@ import FormalProof4FHE.HasteBoots.HayateDesignPatterns
 import FormalProof4FHE.HasteBoots.HayateDesignRandom
 import FormalProof4FHE.HasteBoots.HayateDesignMoment
 import FormalProof4FHE.HasteBoots.HayateDesignGold
+import FormalProof4FHE.HasteBoots.HayateDesignLines
+import FormalProof4FHE.HasteBoots.HayateDesignOrbit
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
