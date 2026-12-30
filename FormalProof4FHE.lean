@@ -7949,6 +7949,9 @@ import FormalProof4FHE.HasteBoots.HayateSwitchKeyFrames
 import FormalProof4FHE.HasteBoots.HayateSwitchKeyBounds
 import FormalProof4FHE.HasteBoots.HayateSwitchByteKeys
 import FormalProof4FHE.HasteBoots.HayateSwitchByteOracle
+import FormalProof4FHE.HasteBoots.HayateSwitchByteBad
+import FormalProof4FHE.HasteBoots.HayateSwitchByteSound
+import FormalProof4FHE.HasteBoots.HayateSwitchBytePQ
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
