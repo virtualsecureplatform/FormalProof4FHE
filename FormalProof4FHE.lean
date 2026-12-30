@@ -7960,6 +7960,9 @@ import FormalProof4FHE.HasteBoots.HayateSwitchByteObserve
 import FormalProof4FHE.HasteBoots.HayateSwitchByteTransfer
 import FormalProof4FHE.HasteBoots.HayateSwitchByteLoss
 import FormalProof4FHE.HasteBoots.HayateSwitchByteExtraction
+import FormalProof4FHE.HasteBoots.HayateSwitchPack
+import FormalProof4FHE.HasteBoots.HayateSwitchPackLimit
+import FormalProof4FHE.HasteBoots.HayateSwitchPackLaw
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
