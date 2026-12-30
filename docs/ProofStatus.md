@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Twice the preceding depth with a small exceptional block](GSWOneCircular.md#twice-the-preceding-depth-with-a-small-exceptional-block)
+gives explicit levels for polynomial readers on the
+stored key with the subset encoding.
+
 [Security on the code indexed by subsets](GSWOneCircular.md#security-on-the-code-indexed-by-subsets)
 uses the subset encoding inside a chosen block
 and retains the public rows and all mask entries.

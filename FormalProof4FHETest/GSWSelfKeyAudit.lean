@@ -3595,6 +3595,7 @@ import FormalProof4FHE.LWE.GSWOneCircularCompactParityCode
 import FormalProof4FHE.LWE.GSWOneCircularCompactParityProducts
 import FormalProof4FHE.LWE.GSWOneCircularCompactLevelsCorrections
 import FormalProof4FHE.LWE.GSWOneCircularCompactLevelsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCompactRateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26935,6 +26936,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.saving
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.old
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.little
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.depth_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.approaches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.vanishing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.at_most_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.surplus
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.omissions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.raw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.global
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

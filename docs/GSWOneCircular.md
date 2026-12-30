@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Twice the preceding depth with a small exceptional block](#twice-the-preceding-depth-with-a-small-exceptional-block)
+proves a depth with leading constant five and bounds
+the number of unavailable bits on the chosen block.
+
 [Security on the code indexed by subsets](#security-on-the-code-indexed-by-subsets)
 proves reusable correctness and the stored-key
 comparison with all complete pairs on short supports.
@@ -22162,6 +22166,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Twice the preceding depth with a small exceptional block
+
+[CompactRate.family](../FormalProof4FHE/LWE/GSWOneCircularCompactRateSecurity.lean)
+uses the same binary LWE hypothesis as SeedBudget.global.
+It proves reusable correctness and the real versus
+zero comparison for any polynomial size bound under
+the following restriction. Write K = k+1, L = ⌊log₂ K⌋,
+R = ⌊log₂ L⌋, U = ⌊log₂ R⌋ and take
+
+    r = ⌊5 L / (R + 3U + 18)⌋
+    a = r − 2
+    B = (3 · 2^(R + 3U + 14))^r.
+
+Use LocalLevels.Reads at depth a for any block T
+of at least B positions. This keeps all masks, all
+public rows, all responses outside the restricted
+pairs and the top a+1 complete levels. Theorem raw
+uses the individual input bits. Theorem labeled
+also allows the extra label in CompactLevels with
+the full SeedBudget.extra allowance.
+
+Theorems depth_le and approaches show aR/L tends
+to five. Theorems twice and at_most_twice compare
+a to SeedBudget.globalDepth with limiting ratio
+two. The denominator reflects counting subsets of
+the seed positions instead of ordered tuples.
+
+The saving estimate B · 2^(2r) ≤ K^5 allows a block
+whose fraction of the key positions tends to zero.
+For a block of exactly B positions, theorem omissions
+bounds the number of unavailable bits by
+dimension(k)²/(L+1)^b eventually for each fixed b.
+The theorem does not give unrestricted security
+for readers of these remaining bits.
 
 ### Security on the code indexed by subsets
 
