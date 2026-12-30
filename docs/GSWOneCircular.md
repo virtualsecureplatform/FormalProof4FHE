@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Composing refresh operations at different radii](#composing-refresh-operations-at-different-radii)
+bounds the loss of a new refresh operation without
+scaling up earlier failure probabilities.
+
 [Average refresh of one fresh uniform bit](#average-refresh-of-one-fresh-uniform-bit)
 reduces the full stored game to average bit
 refresh with ordinary zero samples.
@@ -22030,6 +22034,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Composing refresh operations at different radii
+
+[BitContraction.errorAt and one](../FormalProof4FHE/LWE/GSWOneCircularBitContractionInput.lean)
+use a uniform bit, uniform mask, and uniform
+integer error from [−r,r]. The output should
+encode the bit at its original weight with phase
+error at most e. Suppose the previous output
+already has error at most b. Use a reserved
+ordinary sample of zero and a uniform integer
+offset in [−m,m] to prepare the next input.
+When B is the ordinary noise bound, it suffices
+to choose
+
+    b + B + m ≤ r ≤ 12m.
+
+The fresh mask and offset inject into the bit
+experiment even when the bit is fixed. The ratio
+of the sample space sizes is at most 24.
+
+[BitContraction.compose](../FormalProof4FHE/LWE/GSWOneCircularBitContractionRisk.lean)
+keeps the original input radius throughout.
+Both operations ignore the reserved zero column.
+Conditioning on the secret and using translation
+invariance gives a fixed choice of the new offset
+with failure probability at most the earlier
+probability plus 24 times the fresh error of the
+new operation. The factor 24 applies only to the
+new term.
+
+[BitContraction.extend](../FormalProof4FHE/LWE/GSWOneCircularBitContractionWires.lean)
+tracks the cost of the complete public table so
+each stage contributes additively to the circuit
+size as well.
 
 ### Average refresh of one fresh uniform bit
 

@@ -3543,6 +3543,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRefreshTraceCalls
 import FormalProof4FHE.LWE.GSWOneCircularRefreshTraceSampler
 import FormalProof4FHE.LWE.GSWOneCircularAverageRefreshRisk
 import FormalProof4FHE.LWE.GSWOneCircularAverageRefreshSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBitContractionInput
+import FormalProof4FHE.LWE.GSWOneCircularBitContractionRisk
+import FormalProof4FHE.LWE.GSWOneCircularBitContractionWires
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26346,6 +26349,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.place_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.place_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.span_miss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.embedded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.ratio
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.joined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.call
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.preserves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.update
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.draw_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.table_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.per_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.pack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.next_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.extend
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
