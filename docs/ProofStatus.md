@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One product of two linear encodings of the short secret](GSWOneCircular.md#one-product-of-two-linear-encodings-of-the-short-secret)
+puts the strict-pair table inside a single scalar
+product correction with independent added noise.
+
 [Replacing a batch by one noisy radix equation](GSWOneCircular.md#replacing-a-batch-by-one-noisy-radix-equation)
 bounds the cost of replacing digitwise inner
 products with one packed inner product.

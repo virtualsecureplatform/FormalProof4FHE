@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One product of two linear encodings of the short secret](#one-product-of-two-linear-encodings-of-the-short-secret)
+reduces the fresh comparison to one wide row
+with the product of two linear encodings.
+
 [Replacing a batch by one noisy radix equation](#replacing-a-batch-by-one-noisy-radix-equation)
 packs all columns into one equation with a
 quantified error for every correction vector.
@@ -21934,6 +21938,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One product of two linear encodings of the short secret
+
+[OneProduct.full_iff](../FormalProof4FHE/LWE/GSWOneCircularOneProductSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Write d = FreeSet.aux k, w = width (FreeSet.index k),
+p = 2^w, Q = p^(d²), H = 2^(w−floor(w/3)).
+For s uniform in {0,1}^d, define the two integers
+
+    U = ∑_i p^(d i) s_i,    V = ∑_j p^j s_j.
+
+Give the reader one uniform mask a in (ZMod Q)^d
+and one response in ZMod Q
+
+    sᵀa + (p−H) U V + E.
+
+Here E has the independent additive law of
+RadixDrift.one with d² digits, radius
+S = 2^floor(w/9) and floor(w/9) retries.
+Compare with a uniform mask and independent uniform
+response. Negligible advantage for the compiled
+readers is equivalent to Full. Theorem family
+permits all polynomial readers as a sufficient
+condition. The gate budget uses k.
+
+[OneProduct.lookup and joint_mean](../FormalProof4FHE/LWE/GSWOneCircularOneProductLayout.lean)
+select the digit d i + j for each strict pair.
+The reference law is exact. On a genuine row
+[OneProduct.valid](../FormalProof4FHE/LWE/GSWOneCircularOneProductPrecision.lean)
+bounds each selected error by d+2S+1, eventually
+at most S². The pointwise estimate handles
+dependencies of these errors on the mask. The
+extra digits and carries belong to the proof,
+leaving the fresh GSW key and public rows unchanged.
+
+The reduction does not assume ordinary LWE at Q.
+The effect of the one product is still open.
 
 ### Replacing a batch by one noisy radix equation
 

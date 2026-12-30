@@ -3485,6 +3485,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRadixDriftCarry
 import FormalProof4FHE.LWE.GSWOneCircularRadixDriftComparison
 import FormalProof4FHE.LWE.GSWOneCircularRadixDriftEquation
 import FormalProof4FHE.LWE.GSWOneCircularRadixDriftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOneProductLayout
+import FormalProof4FHE.LWE.GSWOneCircularOneProductPrecision
+import FormalProof4FHE.LWE.GSWOneCircularOneProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25783,6 +25786,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.unpacking
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.translate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RadixDrift.simulate_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.assembled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.lookup
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.mask_apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.body_apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.mask_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.joint_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.unsigned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.holds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OneProduct.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
