@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Binary degree approaching the square root of the dimension](#binary-degree-approaching-the-square-root-of-the-dimension)
+shows negligible loss when the square of the degree
+times log k is little o of the key dimension.
+
 [Changing responses on a selected set of LWE columns](#changing-responses-on-a-selected-set-of-lwe-columns)
 applies the short cycles to all mask rows
 or to a different set of rows at each digit.
@@ -22178,6 +22182,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Binary degree approaching the square root of the dimension
+
+[WindowGap.enough](../FormalProof4FHE/LWE/GSWOneCircularWindowGapParameters.lean)
+sets K = k+1, A = ⌊log₂ K⌋ + 1 and takes
+
+    m = (48d)²
+    t = ⌊K⁵ / (3(2m+1))⌋
+    b = 5⌊log₂ K⌋ + 7.
+
+Slow d requires c A (d+1)² ≤ K⁵ eventually for
+every constant c. Theorem enough gives t ≥ c A
+eventually for each c. Theorem active checks
+3(t(2m+1)+k) ≤ 2K⁵. The powers of 35/36 then
+absorb the cycle length 2^(b+1), the modulus
+width and every column.
+
+Theorem ordinary starts at digit ⌊K/2⌋ and uses
+the previous displacement estimate for all
+interval radii at least 2^K. For the larger
+IntervalCover.radiusAt, theorem interval can
+start at K²−(⌊log₂ k⌋+1)². All these choices
+are internal to the statistical estimates.
+
+Theorems square and example_slow verify the
+condition for d = K² and for the integer square
+root of ⌊K⁵/A²⌋ respectively.
 
 ### Changing responses on a selected set of LWE columns
 

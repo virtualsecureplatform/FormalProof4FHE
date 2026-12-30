@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Binary degree approaching the square root of the dimension](GSWOneCircular.md#binary-degree-approaching-the-square-root-of-the-dimension)
+uses superlogarithmically many blocks of active
+rows for the two existing noise families.
+
 [Changing responses on a selected set of LWE columns](GSWOneCircular.md#changing-responses-on-a-selected-set-of-lwe-columns)
 gives a finite comparison for selected
 columns and arbitrary exterior computation.
