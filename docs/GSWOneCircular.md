@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Paying for the simulator by restricting the circuit](#paying-for-the-simulator-by-restricting-the-circuit)
+eliminates the added gate count using the same
+fixed inputs that determine the active columns.
+
 [A fixed address for each observed input](#a-fixed-address-for-each-observed-input)
 traces key and challenge bits before the
 independent simulator coins are chosen.
@@ -22518,6 +22522,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Paying for the simulator by restricting the circuit
+
+[LiveGates.compile](../FormalProof4FHE/LWE/GSWOneCircularLiveGatesCircuit.lean)
+combines the exact address assignment with the circuit restriction
+lemma. The fixed inputs cover the additions for all live columns,
+the three challenge gates and a possible last gate. In the empty
+case there is a constant output. The LWE test uses at most b gates
+for every exterior with at least `8*w+5` ones.
 
 ### A fixed address for each observed input
 

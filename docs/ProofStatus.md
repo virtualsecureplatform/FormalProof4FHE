@@ -27,6 +27,9 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Paying for the simulator by restricting the circuit](GSWOneCircular.md#paying-for-the-simulator-by-restricting-the-circuit)
+proves the same gate cap after inserting columns.
+
 [A fixed address for each observed input](GSWOneCircular.md#a-fixed-address-for-each-observed-input)
 checks the observed positions in the lifted
 simulation.

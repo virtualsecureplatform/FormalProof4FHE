@@ -3741,6 +3741,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskRefreshBound
 import FormalProof4FHE.LWE.GSWOneCircularColumnInsertBatch
 import FormalProof4FHE.LWE.GSWOneCircularColumnCostCircuit
 import FormalProof4FHE.LWE.GSWOneCircularLiftAccessCircuit
+import FormalProof4FHE.LWE.GSWOneCircularLiveGatesCircuit
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
