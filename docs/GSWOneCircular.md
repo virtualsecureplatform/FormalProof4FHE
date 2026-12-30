@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stored security for binary degree d with d² log k sublinear in the dimension](#stored-security-for-binary-degree-d-with-d²-log-k-sublinear-in-the-dimension)
+proves reusable correctness and stored security for
+binary polynomial mixtures up to the new degree bound.
+
 [Binary degree approaching the square root of the dimension](#binary-degree-approaching-the-square-root-of-the-dimension)
 shows negligible loss when the square of the degree
 times log k is little o of the key dimension.
@@ -22182,6 +22186,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stored security for binary degree d with d² log k sublinear in the dimension
+
+[WindowStored.family and original](../FormalProof4FHE/LWE/GSWOneCircularWindowStoredSecurity.lean)
+prove reusable correctness and the stored real versus
+zero comparison for IntervalCover.noise and fresh.
+These are unconditional statistical bounds on a class
+of observers. Take a function d with
+
+    (d(k)+1)² log(k+1) = o((k+1)⁵).
+
+Allow any randomized mixture of binary polynomials
+of degree at most d(k) in all stored wires. The
+observer has all mask entries, all public samples
+under the same secret and all the controls. Theorem
+explicit covers both laws at degree
+
+    ⌊sqrt(⌊(k+1)⁵/(⌊log₂(k+1)⌋+1)²⌋)⌋.
+
+Theorem informed compares arbitrary translations
+to the ideal batch. Even the choice of reader can
+depend on the secret in that comparison.
+
+Theorems high_masks and original_controls only
+require the polynomial condition on the selected
+mask entries in WindowBatch.Local. At each secret
+the targets are controls with nonzero product and
+level above L. No public column is a target. Hold
+all responses and other columns fixed when checking
+the restriction. For the interval law take
+L = (k+1)²−(⌊log₂ k⌋+1)². For fresh take ⌊(k+1)/2⌋.
+In each case use t and b from WindowGap.
+
+A polynomial circuit size bound by itself does not
+supply the required polynomial degree or local
+representation. The unrestricted case remains open.
 
 ### Binary degree approaching the square root of the dimension
 

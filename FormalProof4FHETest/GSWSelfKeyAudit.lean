@@ -3600,6 +3600,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMajorityPeakCorrelation
 import FormalProof4FHE.LWE.GSWOneCircularDigitWindowComparison
 import FormalProof4FHE.LWE.GSWOneCircularWindowBatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularWindowGapParameters
+import FormalProof4FHE.LWE.GSWOneCircularWindowStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27031,6 +27032,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowGap.degree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowGap.square
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowGap.example_slow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.between
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.advantage_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.small_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.controls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.informed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.high_masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.original_controls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.explicit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowStored.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

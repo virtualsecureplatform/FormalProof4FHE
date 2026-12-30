@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stored security for binary degree d with d² log k sublinear in the dimension](GSWOneCircular.md#stored-security-for-binary-degree-d-with-d²-log-k-sublinear-in-the-dimension)
+raises the unconditional binary degree range
+for both original fresh key samplers.
+
 [Binary degree approaching the square root of the dimension](GSWOneCircular.md#binary-degree-approaching-the-square-root-of-the-dimension)
 uses superlogarithmically many blocks of active
 rows for the two existing noise families.
