@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reusable GSW security for arbitrary depth mask formulas](GSWOneCircular.md#reusable-gsw-security-for-arbitrary-depth-mask-formulas)
+combines full access on formula inputs
+with reusable correctness of the fresh key.
+
 [Negligible error at the existing fresh parameters](GSWOneCircular.md#negligible-error-at-the-existing-fresh-parameters)
 handles each fixed finite alphabet at
 the original dimension and noise-independent width.

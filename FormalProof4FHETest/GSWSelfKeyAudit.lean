@@ -3703,6 +3703,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFormulaProbeReduction
 import FormalProof4FHE.LWE.GSWOneCircularFormulaShrinkBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaEstimateBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaDecayBound
+import FormalProof4FHE.LWE.GSWOneCircularFormulaGameSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28194,6 +28195,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.eligible_of_reads
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaDecay.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.of_reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.read_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusable GSW security for arbitrary depth mask formulas](#reusable-gsw-security-for-arbitrary-depth-mask-formulas)
+proves real-versus-zero security for
+randomized bounded-read formulas at arbitrary depth.
+
 [Negligible error at the existing fresh parameters](#negligible-error-at-the-existing-fresh-parameters)
 specializes the formula estimate and
 proves negligible error for fixed read and degree bounds.
@@ -22590,6 +22594,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusable GSW security for arbitrary depth mask formulas
+
+[FormulaGame.family](../FormalProof4FHE/LWE/GSWOneCircularFormulaGameSecurity.lean)
+combines reusable correctness of the existing fresh key and
+real-versus-zero security for randomized finite alphabet formulas
+with any fixed bound on occurrences of each mask bit. All mask
+bits can be read. Every gate has access to all responses. Both
+branches include the same-key public rows. The comparison with
+uniform works with the absolute value inside the secret average
+for a fixed observer. The observer does not receive the secret.
+
+`secure` also covers formulas of polynomial size with at least
+k(k+1) lightly read rows on every mask plane. Security needs no
+computational assumption in this class. The proof is asymptotic
+and gives no concrete 128-bit bound. Reusing a mask-dependent
+intermediate result in a circuit can increase the number of reads
+in its expanded formula. Linear circuit size by itself does not
+provide the read certificate used by this theorem.
 
 ### Negligible error at the existing fresh parameters
 
