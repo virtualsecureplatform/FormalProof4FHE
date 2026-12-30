@@ -62,7 +62,8 @@ def bundle (v : View (P a j)) (y : (P a j).Col → K) (ids : (P a j).Draws) : Bu
 
 def assemble (a : Setup) (j : Fin 6) (v z ans : Slot a) (γ : Fin d → K)
     (ids : (P a j).Draws) (y : Slot a) : Slot a :=
-  let values := List.ofFn (collapse γ (replies (P a j).t d (elements ans))) ++ elements y
+  let xs := elements ans
+  let values := List.ofFn (collapse γ (replies (xs.length / 2^d) d xs)) ++ elements y
   .data 0 fun
     | 0 => v
     | 1 => z
@@ -71,11 +72,14 @@ def assemble (a : Setup) (j : Fin 6) (v z ans : Slot a) (γ : Fin d → K)
     | _ => .empty
 
 theorem assemble_eq (x : Rust.Round) (v : View (P a j))
+    (len : x.answers.val.length = 2^(P a j).d * (P a j).t)
     (eq : v.answers = x.response (P a j)) (ids : (P a j).Draws) (y : (P a j).Col → K) :
     assemble a j (scalar v.value) (points v.pts).cell (fields x.answers.val).cell v.rows ids
       (vector (requested (p := P a j) ids y)).cell = (bundle v y ids).cell := by
   unfold assemble bundle claimValues View.sparse
-  rw [elements_fields,elements_vector,eq]
+  dsimp only
+  rw [elements_fields,elements_vector,List.length_map,len,
+    Nat.mul_div_cancel_left _ (by positivity),eq]
   rfl
 
 end Model

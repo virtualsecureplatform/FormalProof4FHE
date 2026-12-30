@@ -28,7 +28,8 @@ variable {c : Config a} {b : Args (Atom a)} {i : ℕ} {h t : Cursor}
 variable {root : Digest} {x : Rust.Round} {v : View (P a j)}
     {child pts : Slot a} {ids : (P a j).Draws} {y : (P a j).Col → K}
 
-theorem through_inspect (stage : b.stage i = stageAt a j) (here : b.round i = round x)
+theorem through_inspect (count : x.answers.val.length = 2^(P a j).d * (P a j).t)
+    (stage : b.stage i = stageAt a j) (here : b.round i = round x)
     (ans : v.answers = x.response (P a j))
     {w : (P a j).Draws → ((P a j).Col → K) → Cursor → Outcome}
     (ok : sample c.api.hash c.feed h [Wire.request 4 (P a j).count]
@@ -67,7 +68,7 @@ theorem through_inspect (stage : b.stage i = stageAt a j) (here : b.round i = ro
     rfl
   refine Back.claims ?_ (cont ids y g op)
   rw [here]
-  exact congrArg (fun cell => some (cell,g)) (assemble_eq x v ans ids y)
+  exact congrArg (fun cell => some (cell,g)) (assemble_eq x v count ans ids y)
 
 end Model
 

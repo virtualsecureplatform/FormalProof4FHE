@@ -56,7 +56,8 @@ theorem last_step (valid : Valid b) (stage : b.stage i = stageAt a j) (endAt : i
   subst s
   have run : Active (engine c) b 117 ((carry root v).bound b i .absent emptyPoints)
       (h.feed c.api.hash [fieldFrame 12 (last.map value)]) t := more
-  obtain ⟨ids,y,w,openEq,got⟩ := inspect_layer stage here ans run
+  obtain ⟨ids,y,w,openEq,got⟩ := inspect_layer (valid.answerCount (by omega) stage here)
+    stage here ans run
   obtain ⟨check,rfl⟩ := terminal stage table len got
   erw [Rust.loop]
   erw [openEq]

@@ -50,7 +50,8 @@ theorem through_last (valid : Valid b) (stage : b.stage i = stageAt a j) (endAt 
       [fieldFrame 12 (elements (fields (a := a) last).cell)]) = _
     rw [elements_fields]
   erw [Rust.loop] at ok
-  refine through_inspect stage here ans ok ?_
+  refine through_inspect (valid.answerCount (by omega) stage here)
+    stage here ans ok ?_
   intro ids y u pass
   split at pass
   · rename_i good

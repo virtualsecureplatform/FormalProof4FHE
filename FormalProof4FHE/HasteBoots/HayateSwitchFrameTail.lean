@@ -94,6 +94,17 @@ theorem Valid.polyCount (z : Valid b) (step : i < b.links)
   rw [Args.polySize,ite_eq_right (by omega : i+1 ≠ 0),layer] at actual
   simpa only [Args.polys,stageAt,Nat.log2_two_pow] using actual
 
+
+theorem Valid.answerCount (z : Valid b) (lt : i < b.links+1)
+    (stage : b.stage i = stageAt a j) (here : b.round i = round x) :
+    x.answers.val.length = 2^(P a j).d * (P a j).t := by
+  have small : ∀ k : Fin 6, 2^(P a k).d * (P a k).t < 2^64 := by
+    simp only [P,plan]
+    decide +kernel
+  have eq := (z.checked.2.2.2.2.2 i lt).1
+  rw [Args.answerSize,stage,here] at eq
+  exact eq.trans (Nat.mod_eq_of_lt (small j))
+
 end Model
 
 end

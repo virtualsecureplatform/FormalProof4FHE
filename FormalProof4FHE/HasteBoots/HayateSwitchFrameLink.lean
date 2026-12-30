@@ -42,7 +42,8 @@ theorem step_layer (valid : Valid b) (stage : b.stage i = stageAt a j)
       (⟨encoding liveRoots a j,link⟩,tailEnc) (channel liveRoots a j,cs)
       (fmt a j i) root (next::rs) x (u::xs) v h = .done t := by
   obtain ⟨z,s,draw,opened⟩ := bind_child valid lt rest.key track.here rest.more.here ok
-  obtain ⟨ids,y,w,checked,combined⟩ := inspect_layer stage rest.here ans opened
+  obtain ⟨ids,y,w,checked,combined⟩ := inspect_layer (valid.answerCount (by omega) stage rest.here)
+    stage rest.here ans opened
   obtain ⟨β,batch,batchEq,atLoop⟩ := reduce_claims stage combined
   obtain ⟨γ,result,cursor,stepsEq,atFold⟩ :=
     run_polys valid lt track.here rest.more.here atLoop

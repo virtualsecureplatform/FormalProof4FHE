@@ -69,7 +69,8 @@ theorem get_values (here : b.round i = round x)
   · exact ⟨by assumption,more⟩
   exact False.elim (missing more)
 
-theorem get_claims (here : b.round i = round x) (ans : v.answers = x.response (P a j))
+theorem get_claims (len : x.answers.val.length = 2^(P a j).d * (P a j).t)
+    (here : b.round i = round x) (ans : v.answers = x.response (P a j))
     (ok : Active (engine c) b 139 ((172,.present (vector (requested (p := P a j) ids y)).cell)::
       (carry root v).selected b i child pts (.index j ids)) h t) :
     Active (engine c) b 157
@@ -78,12 +79,13 @@ theorem get_claims (here : b.round i = round x) (ans : v.answers = x.response (P
   rw [here] at call
   change some (assemble a j (scalar v.value) (points v.pts).cell (fields x.answers.val).cell
     v.rows ids (vector (requested (p := P a j) ids y)).cell,h) = some (z,u) at call
-  rw [assemble_eq x v ans,Option.some.injEq,Prod.mk.injEq] at call
+  rw [assemble_eq x v len ans,Option.some.injEq,Prod.mk.injEq] at call
   obtain ⟨rfl,rfl⟩ := call
   exact more
 
 
-theorem inspect_layer (stage : b.stage i = stageAt a j) (here : b.round i = round x)
+theorem inspect_layer (count : x.answers.val.length = 2^(P a j).d * (P a j).t)
+    (stage : b.stage i = stageAt a j) (here : b.round i = round x)
     (ans : v.answers = x.response (P a j))
     (ok : Active (engine c) b 117 ((carry root v).bound b i child pts) h t) :
     ∃ ids y u,
@@ -102,7 +104,7 @@ theorem inspect_layer (stage : b.stage i = stageAt a j) (here : b.round i = roun
       ((carry root v).selected b i child pts (.index j ids)) s t := run
   obtain ⟨keys,authOk,atValues⟩ := root_auth stage here selected
   obtain ⟨len,atClaims⟩ := get_values here atValues
-  refine ⟨ids,_,_,?_,get_claims here ans atClaims⟩
+  refine ⟨ids,_,_,?_,get_claims count here ans atClaims⟩
   intro w
   rw [draw,Rust.inspect,authOk]
   exact ite_eq_left len

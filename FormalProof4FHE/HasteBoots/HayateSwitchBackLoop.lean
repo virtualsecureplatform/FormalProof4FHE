@@ -57,7 +57,8 @@ theorem through_layer (valid : Valid b) (stage : b.stage i = stageAt a j)
   erw [Rust.loop,track.channel_eq] at ok
   refine through_child valid lt rest.key track.here rest.more.here ok ?_
   intro z s opened
-  refine through_inspect stage rest.here ans opened ?_
+  refine through_inspect (valid.answerCount (by omega) stage rest.here)
+    stage rest.here ans opened ?_
   intro ids y w combined
   refine through_batch stage combined ?_
   intro β batch atLoop
