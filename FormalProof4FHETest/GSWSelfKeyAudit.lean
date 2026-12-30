@@ -3497,6 +3497,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOneSquareSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSquarePadLaws
 import FormalProof4FHE.LWE.GSWOneCircularSquarePadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSquarePadTranslation
+import FormalProof4FHE.LWE.GSWOneCircularHintExtractDistribution
+import FormalProof4FHE.LWE.GSWOneCircularHintExtractLabel
+import FormalProof4FHE.LWE.GSWOneCircularHintExtractSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25913,6 +25916,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.even
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.dot
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.exact_low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.plain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.fiber
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.weights
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.accumulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.side
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.plus_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.universal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.words_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.given
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.joined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintExtract.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The lower hint with arbitrary bounded disclosure](#the-lower-hint-with-arbitrary-bounded-disclosure)
+proves statistical privacy for the low word and
+a short arbitrary function of the whole hint.
+
 [One linear hint on a uniformly masked equation](#one-linear-hint-on-a-uniformly-masked-equation)
 expresses the square comparison using a single
 hint that is uniform in isolation.
@@ -21954,6 +21958,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The lower hint with arbitrary bounded disclosure
+
+[HintExtract.low and finite](../FormalProof4FHE/LWE/GSWOneCircularHintExtractSecurity.lean)
+give unconditional SquarePad bounds. A reader
+can see the full masked row and the lower word
+of the hint with zero advantage. Also give it
+g(h) for any function into a finite set J.
+Its advantage is at most
+
+    (1/2) sqrt(|J| / 2^d).
+
+This holds for every randomized reader. Theorem
+secure gives negligible advantage when
+|J| · 2^(2w) ≤ 2^d eventually. The label and the
+reader may change with the parameter. Under the
+outer binary LWE assumption, theorem compiled
+covers stored readers whose induced hint reader
+factors through such a disclosure.
+
+[HintExtract.law](../FormalProof4FHE/LWE/GSWOneCircularHintExtractDistribution.lean)
+fixes the lower hint, binary secret and upper
+noise. The upper hint and lower noise together
+map bijectively onto the response before adding
+the mask product. With different secrets, one
+random mask entry suffices for universality.
+[HintExtract.side](../FormalProof4FHE/LWE/GSWOneCircularHintExtractLabel.lean)
+applies the leftover hash lemma on each label
+fiber and sums by Cauchy–Schwarz. No balance
+of the fibers is needed. The upper word in
+full contains w d² bits, beyond this bound.
 
 ### One linear hint on a uniformly masked equation
 

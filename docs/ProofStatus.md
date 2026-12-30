@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The lower hint with arbitrary bounded disclosure](GSWOneCircular.md#the-lower-hint-with-arbitrary-bounded-disclosure)
+gives exact lower-word privacy and negligible
+advantage with up to d−2w further bits.
+
 [One linear hint on a uniformly masked equation](GSWOneCircular.md#one-linear-hint-on-a-uniformly-masked-equation)
 makes the masked row exactly uniform given any
 fixed secret, before disclosure of the hint.
