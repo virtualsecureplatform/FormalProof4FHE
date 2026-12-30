@@ -505,7 +505,12 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcFixedVector",
             "HayateRustUllbcFixedDestructors",
             "HayateRustUllbcFixedReset",
-            "HayateRustUllbcFixedExecution")]
+            "HayateRustUllbcFixedExecution",
+            "HayateRustUllbcFixedSites",
+            "HayateRustUllbcFixedControl",
+            "HayateRustUllbcFixedTags",
+            "HayateRustUllbcFixedBranches",
+            "HayateRustUllbcFixedReplay")]
 
 
 def run(command, log, cwd=ROOT):
