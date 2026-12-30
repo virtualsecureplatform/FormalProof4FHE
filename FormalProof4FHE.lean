@@ -7776,6 +7776,8 @@ import FormalProof4FHE.HasteBoots.HayateProjectionLists
 import FormalProof4FHE.HasteBoots.HayateDesignWindow
 import FormalProof4FHE.HasteBoots.HayateDesignDirection
 import FormalProof4FHE.HasteBoots.HayateDesignExcess
+import FormalProof4FHE.HasteBoots.HayateDesignPatterns
+import FormalProof4FHE.HasteBoots.HayateDesignRandom
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
