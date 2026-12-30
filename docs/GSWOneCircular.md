@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common shift for each additive character](#a-common-shift-for-each-additive-character)
+finds a shift with sufficient majority correlation
+even for power-of-two character orders.
+
 [From majority correlations to complex factors](#from-majority-correlations-to-complex-factors)
 transfers the correlation bound to products of
 unit complex functions on disjoint blocks.
@@ -22050,6 +22054,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common shift for each additive character
+
+[MajorityCharacter.second](../FormalProof4FHE/LWE/GSWOneCircularMajorityCharacterCorrelation.lean)
+takes a character χ on a finite additive group.
+Assume that the powers of χ numbered 1 through
+2m+1 are nontrivial. For a shift z let
+
+    φ_z(X) = χ(z)^(number of ones in X)
+
+on blocks of length L = 2m+1. If c(z) is its
+majority coefficient, the mean of |c(z)|² over
+uniform z equals the probability that two uniform
+blocks have equal Hamming weights, namely
+
+    binom(2L,L) / 4^L.
+
+Orthogonality cancels every unequal-weight pair.
+Equal weights have the same majority sign. The
+central binomial lower bound gives a shift with
+(8m+5)|c(z)|⁴ ≥ 1, so theorem uniform applies
+the complex transfer simultaneously to every
+binary polynomial of the chosen degree on the
+same number of blocks. The shift need not be
+computed by the circuit.
+
+This argument permits powers of two as character
+orders. It uses the freedom to choose z separately
+for each character.
 
 ### From majority correlations to complex factors
 

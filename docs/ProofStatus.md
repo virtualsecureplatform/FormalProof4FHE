@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A common shift for each additive character](GSWOneCircular.md#a-common-shift-for-each-additive-character)
+uses an exact Hamming-weight collision identity
+to select a shift independently of the test.
+
 [From majority correlations to complex factors](GSWOneCircular.md#from-majority-correlations-to-complex-factors)
 bounds a product of complex block functions
 using one majority coefficient.
