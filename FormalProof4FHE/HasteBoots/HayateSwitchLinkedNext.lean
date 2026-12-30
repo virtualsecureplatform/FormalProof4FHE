@@ -1,13 +1,14 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeLinear
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameLinear
 
 @[expose] public section
 /-! Execute the extracted polynomial step and residual constructor.
-The field calls and empty vector constructors are the only operations
-interpreted here. Both indices of the fixed coefficient array and the
-order of all arithmetic operations come from the extracted blocks. -/
+Both products pass through the extracted binomial extension
+multiplication. Direct field addition, subtraction and the empty vector
+constructors are the remaining operations interpreted here. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -28,11 +29,10 @@ namespace Linked
 variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 
-
 def arithmetic (id : ℕ) (xs : List (Slot a)) : Option (Slot a) :=
   match id,xs with
   | 74,[] => some (scalar 1)
-  | 80,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (x*y))
+  | 80,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (Arithmetic.times x y))
   | 136,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (x+y))
   | 162,[.custom (.scalar x),.custom (.scalar y)] => some (scalar (x-y))
   | 83,[] | 84,[] => some Slice.zero.cell
@@ -44,7 +44,9 @@ def nextTerm (v c quad z : K) : Option (Slot a) :=
 
 theorem nextTerm_eq (v c quad z : K) :
     nextTerm (a := a) v c quad z =
-      some (scalar (c + z * ((v - c - c - quad) + z * quad))) := by rfl
+      some (scalar (c + z * ((v - c - c - quad) + z * quad))) := by
+  change some (scalar (c + Arithmetic.times z ((v-c-c-quad) + Arithmetic.times z quad))) = _
+  rw [Arithmetic.times_eq]
 
 def advance (v : K) (p : List K) (z : K) : Option (Slot a) :=
   match p with
@@ -54,7 +56,11 @@ def advance (v : K) (p : List K) (z : K) : Option (Slot a) :=
 theorem advance_eq (v : K) (p : List K) (z : K) :
     advance (a := a) v p z = (Model.advance v p z).map scalar := by
   match p with
-  | [] | [_] | [_,_] | _::_::_::_ => rfl
+  | [] | [_] | _::_::_::_ => rfl
+  | [c,q] =>
+    change nextTerm v c q z = _
+    rw [nextTerm_eq]
+    rfl
 
 def residualResult (a : Setup) (j : Fin 6) (raw : Slot a) : Option (Slot a) := do
   let .data 0 borrowed := raw.field 0 | none

@@ -33,7 +33,7 @@ theorem terminal (stage : b.stage i = stageAt a j)
     (ok : Active (engine c) b 157
       ((185,(bundle v y ids).cell)::(carry root v).bound b i .absent pts) h t) :
     v.endTest (encoding liveRoots a j) y ids (Rust.elems (P a j).k last) ∧ h = t := by
-  obtain ⟨w,start⟩ := end_weight table ok
+  obtain ⟨w,start⟩ := end_weight table len ok
   have each : ∀ l, l ≤ (P a j).t →
       Active (engine c) b 198 ((bundle v y ids).each b i l) h t := by
     intro l bound

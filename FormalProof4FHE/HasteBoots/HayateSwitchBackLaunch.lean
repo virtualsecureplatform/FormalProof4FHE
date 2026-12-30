@@ -42,8 +42,8 @@ theorem through_seed (arg : Rust.Public) (x : Rust.Round) (valid : Valid b)
     exact eq
   refine Back.first_dot (x := scalar (Rust.firstValue γ arg.targets)) (u := h) ?_ ?_
   · rw [targets]
-    change some (scalar (a := a) (dotRows γ (elements (fields (a := a) arg.targets).cell)),h) = _
-    rw [elements_fields,dotTargets _ _ len]
+    change (dotExt (.custom (.rows _ γ)) (fields (a := a) arg.targets).cell).map (·,h) = _
+    rw [targets_run (j := c.top) _ _ len,Option.map_some]
   refine Back.first_residual (u := h) (x := .custom (.residual c.top (Residual.start Goldilocks
     (Rust.elems (P a c.top).k arg.weights)))) ?_ ?_
   · rw [ws]

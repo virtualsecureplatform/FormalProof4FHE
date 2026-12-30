@@ -34,7 +34,7 @@ theorem read_same {u w : K}
   change some (Cell.flag (X := Atom a) (decide (u ≠ w)),h) = some (.flag false,t) at eq
   simpa using eq
 
-theorem end_weight (table : b.last = fields last)
+theorem end_weight (table : b.last = fields last) (len : last.length = (P a j).k)
     (ok : Active (engine c) b 157
       ((185,(bundle v y ids).cell)::(carry root v).bound b i .absent pts) h t) :
     dot v.residual.finish (Rust.elems (P a j).k last) = v.value ∧
@@ -44,9 +44,9 @@ theorem end_weight (table : b.last = fields last)
   cases op
   obtain ⟨z,s,op,more⟩ := final_dot more
   rw [table] at op
-  change some (scalar (a := a) (dot v.residual.finish
-    (Rust.takeN (P a j).k 0 (elements (fields (a := a) last).cell))),h) = some (z,s) at op
-  rw [elements_fields] at op
+  change (dotExt (.custom (.weights _ v.residual.finish))
+    (fields (a := a) last).cell).map (·,h) = some (z,s) at op
+  rw [weight_run (j := j) _ _ len,Option.map_some] at op
   cases op
   obtain ⟨s,eq,more⟩ := final_check more
   obtain ⟨same,rfl⟩ := read_same eq
@@ -66,9 +66,9 @@ theorem end_point (table : b.last = fields last) (len : last.length = (P a j).k)
   cases op
   obtain ⟨z,s,op,more⟩ := point_dot more
   rw [table] at op
-  change some (scalar (a := a) (dotRows (v.pts l) (elements (fields (a := a) last).cell)),h) =
+  change (dotExt (.custom (.rows _ (v.pts l))) (fields (a := a) last).cell).map (·,h) =
     some (z,s) at op
-  rw [elements_fields,dotPoint _ _ len] at op
+  rw [point_run (j := j) _ _ len,Option.map_some] at op
   cases op
   obtain ⟨s,eq,more⟩ := point_check more
   obtain ⟨same,rfl⟩ := read_same eq

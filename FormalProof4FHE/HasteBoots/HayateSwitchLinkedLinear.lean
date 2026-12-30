@@ -26,13 +26,12 @@ namespace Linked
 variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 
-
 def linearRead (api : Backend) (top : Fin 6) (id : ℕ) (xs : List (Slot a))
     (h : Cursor) : Read a :=
   match id,xs with
   | 26,[w] => (initialResidual top w).map (·,h)
-  | 36,[v,z,ans,.custom (.rows _ γ),.custom (.index j ids),obs] =>
-    (assemble j v z ans γ ids obs).map (·,h)
+  | 36,[v,z,ans,.custom (.rows d γ),.custom (.index j ids),obs] =>
+    if d < 64 then (assemble j v z ans γ ids obs).map (·,h) else none
   | 52,[.custom (.scalar v),poly,.custom (.scalar z)] =>
     (advance v (elements poly) z).map (·,h)
   | _,_ => Model.read api top id xs h
@@ -50,8 +49,12 @@ theorem linearRead_eq (api : Backend) (top : Fin 6) :
   split
   · rw [initialResidual_eq]
     rfl
-  · rw [assemble_eq]
-    rfl
+  · rename_i d γ j ids obs
+    change (if d < 64 then _ else none) = (if d < 64 then _ else none)
+    split
+    · rw [assemble_eq _ _ _ _ _ _ _ (by assumption)]
+      rfl
+    · rfl
   · rw [advance_eq,Option.map_map]
     rfl
   · rfl

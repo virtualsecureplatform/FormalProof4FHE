@@ -46,9 +46,9 @@ theorem seed_loop (arg : Rust.Public) (x : Rust.Round) (valid : Valid b)
     exact eq
   obtain ⟨v,s,op,more⟩ := first_dot ok
   rw [targets] at op
-  change some (scalar (a := a) (dotRows γ (elements (fields (a := a) arg.targets).cell)),h) =
+  change (dotExt (.custom (.rows _ γ)) (fields (a := a) arg.targets).cell).map (·,h) =
     some (v,s) at op
-  rw [elements_fields,dotTargets _ _ len] at op
+  rw [targets_run (j := c.top) _ _ len,Option.map_some] at op
   cases op
   obtain ⟨r,w,op,more⟩ := first_residual more
   rw [ws] at op

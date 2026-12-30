@@ -48,8 +48,8 @@ theorem through_point (table : b.last = fields last) (len : last.length = (P a j
     rw [expand_coords _ _ (stage_dimension a j)]
   refine Back.point_dot (x := scalar (collapse v.rows v.answers l)) (u := h) ?_ ?_
   · rw [table]
-    change some (scalar (a := a) (dotRows (v.pts l) (elements (fields (a := a) last).cell)),h) = _
-    rw [elements_fields,dotPoint _ _ len,eq]
+    change (dotExt (.custom (.rows _ (v.pts l))) (fields (a := a) last).cell).map (·,h) = _
+    rw [point_run (j := j) _ _ len,Option.map_some,eq]
   exact Back.point_check (read_refl _ _ _) tail
 
 theorem through_terminal (stage : b.stage i = stageAt a j) (table : b.last = fields last)
@@ -75,9 +75,9 @@ theorem through_terminal (stage : b.stage i = stageAt a j) (table : b.last = fie
     (x := .custom (.weights (P a j).k v.residual.finish)) (u := t) rfl ?_
   refine Back.final_dot (x := scalar v.value) (u := t) ?_ ?_
   · rw [table]
-    change some (scalar (a := a) (dot v.residual.finish
-      (Rust.takeN (P a j).k 0 (elements (fields (a := a) last).cell))),t) = _
-    rw [elements_fields]
+    change (dotExt (.custom (.weights _ v.residual.finish))
+      (fields (a := a) last).cell).map (·,t) = _
+    rw [weight_run (j := j) _ _ len,Option.map_some]
     exact congrArg (fun x => some (scalar x,t)) weight
   exact Back.final_check (read_refl _ _ _) (each 0 (Nat.zero_le _))
 

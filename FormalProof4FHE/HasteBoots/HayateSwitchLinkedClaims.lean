@@ -25,7 +25,6 @@ namespace Linked
 variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 
-
 def claimCalls : Calls (Atom a) Unit := fun id xs m =>
   match id,xs with
   | 5,[.custom (.rows d _)] => some (.word (2^d),m)
@@ -52,7 +51,7 @@ def assemble (j : Fin 6) (v z ans : Slot a) (γ : Fin d → K)
   Code.evaluate claimVM Code.newClaims 6 (claimArgs j v z ans γ ids y)
 
 theorem assemble_eq (j : Fin 6) (v z ans : Slot a) (γ : Fin d → K)
-    (ids : (P a j).Draws) (y : Slot a) :
+    (ids : (P a j).Draws) (y : Slot a) (size : d < 64) :
     assemble j v z ans γ ids y = some (Model.assemble a j v z ans γ ids y) := by
   let xs := claimArgs j v z ans γ ids y
   let m := Code.before claimVM Code.newClaims 3 xs ()
@@ -62,7 +61,7 @@ theorem assemble_eq (j : Fin 6) (v z ans : Slot a) (γ : Fin d → K)
       Code.resume 7 12 ((collectChunks (.data 0 get)
         (elements (vector (a := a) (elements ans)).cell) (2^d)).map
           fun zs => ((vector zs).cell,m)) := by rfl
-  rw [elements_vector,collectChunks_eq γ _ _ (by rfl)] at step
+  rw [elements_vector,collectChunks_eq γ _ _ (by rfl) size] at step
   have ret : Code.invoke claimVM Code.newClaims 6 xs () = .returned
       (.data 0 fun
         | 0 => v

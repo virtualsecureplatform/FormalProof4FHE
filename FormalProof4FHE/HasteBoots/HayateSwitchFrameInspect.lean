@@ -77,12 +77,11 @@ theorem get_claims (len : x.answers.val.length = 2^(P a j).d * (P a j).t)
       ((185,(bundle v y ids).cell)::(carry root v).bound b i child pts) h t := by
   obtain ⟨z,u,call,more⟩ := claims ok
   rw [here] at call
-  change some (assemble a j (scalar v.value) (points v.pts).cell (fields x.answers.val).cell
-    v.rows ids (vector (requested (p := P a j) ids y)).cell,h) = some (z,u) at call
-  rw [assemble_eq x v len ans,Option.some.injEq,Prod.mk.injEq] at call
+  change (if (P a j).d < 64 then some (assemble a j (scalar v.value) (points v.pts).cell (fields x.answers.val).cell
+    v.rows ids (vector (requested (p := P a j) ids y)).cell,h) else none) = some (z,u) at call
+  rw [ite_eq_left (stage_depth a j),assemble_eq x v len ans,Option.some.injEq,Prod.mk.injEq] at call
   obtain ⟨rfl,rfl⟩ := call
   exact more
-
 
 theorem inspect_layer (count : x.answers.val.length = 2^(P a j).d * (P a j).t)
     (stage : b.stage i = stageAt a j) (here : b.round i = round x)

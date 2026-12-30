@@ -25,7 +25,6 @@ namespace Linked
 variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 
-
 variable {ids : (P a j).Draws}
 
 def batchPrim (id : ℕ) (xs : List (Slot a)) : Option (Slot a) :=
@@ -65,8 +64,18 @@ def batch (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
   (Code.eval (batchVM j ids draw) Code.batch 9
     (batchArgs v pts (.custom (.index j ids)) xs) s).map fun (y,t) => (y,tape,t)
 
+theorem coefficient_fit (ids : (P a j).Draws) :
+    (P a j).t + (picks ids).card ≤ 2^63 := by
+  have small : ∀ i, (P a i).t + (P a i).count ≤ 2^63 := by
+    simp only [P,plan]
+    decide +kernel
+  exact le_trans (Nat.add_le_add_left (picks_card ids) _) (small j)
+
+attribute [local irreducible] Arithmetic.times Arithmetic.checkedDot
+
 theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
-    (v : K) (pts : Slot a) (xs : List K) (s : Cursor) :
+    (v : K) (pts : Slot a) (xs : List K) (s : Cursor)
+    (len : xs.length = (P a j).t + (picks ids).card) :
     batch j ids draw v pts xs s = (draw ((1 + xs.length) % 2^64) s).map fun (β,u) =>
       (Cell.pair (scalar (Model.weighted (p := P a j) ids β v xs))
         (.custom (.coeff j ids β)),tape,u) := by
@@ -82,19 +91,31 @@ theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
   | none => rfl
   | some r =>
     obtain ⟨β,u⟩ := r
-    let z := coeffArray (p := P a j) ids β 0 * v +
+    let vec := (vector (a := a) xs).cell
+    let w := coeffTail (p := P a j) ids β
+    let r := ({ m with state := u } : Locals _ _).write 3 (.custom (.coeff j ids β))
+    let e : Code.Entry (Atom a) Cursor := ⟨4,[],u⟩
+    let b := e.before vm Code.batch r.slots 4
+    have call : vm.run Code.batch (.atBlock 4 r) 5 = Code.resume 14 12
+        ((dotExt (.custom (.weights _ w)) vec).map (·,b)) := by rfl
+    have count : (elements vec).length = (P a j).t + (picks ids).card := by
+      rw [elements_vector]
+      exact len
+    rw [dotWeights_run w vec count (coefficient_fit ids)] at call
+    let z := Arithmetic.times (coeffArray (p := P a j) ids β 0) v +
       dot (coeffTail (p := P a j) ids β)
         (Rust.takeN ((P a j).t + (picks ids).card) 0 (elements (vector (a := a) xs).cell))
     have ret : vm.run Code.batch (.atBlock 4
         (({ m with state := u } : Locals _ _).write 3 (.custom (.coeff j ids β)))) 7 =
         .returned (.pair (scalar z) (.custom (.coeff j ids β))) u := by
+      rw [show 7 = 5+2 from rfl,Machine.run_add,call]
       refine congrArg (fun f => Progress.returned (Cell.data 0 f) u) ?_
       funext i
       match i with
       | 0 | 1 => rfl
       | _+2 => rfl
     unfold z at ret
-    rw [elements_vector,flatWeighted] at ret
+    rw [Arithmetic.times_eq,elements_vector,flatWeighted] at ret
     simp only [Option.map_some,Code.resume]
     erw [ret]
     rfl
@@ -140,7 +161,7 @@ theorem batchDraw_eq (c : Config a) (s : Cursor) (b : Slot a) :
     dsimp only
     split
     · rename_i len
-      rw [batch_eq,coeffDraw_eq _ _ _ _ _ (by omega),Transcript.query_eq,Option.map_map]
+      rw [batch_eq _ _ _ _ _ _ _ len,coeffDraw_eq _ _ _ _ _ (by omega),Transcript.query_eq,Option.map_map]
       rfl
     · rfl
   · split

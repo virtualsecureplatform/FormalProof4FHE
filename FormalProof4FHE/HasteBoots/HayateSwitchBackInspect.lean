@@ -68,6 +68,10 @@ theorem through_inspect (count : x.answers.val.length = 2^(P a j).d * (P a j).t)
     rfl
   refine Back.claims ?_ (cont ids y g op)
   rw [here]
+  change (if (P a j).d < 64 then some (assemble a j (scalar v.value) (points v.pts).cell
+    (fields x.answers.val).cell v.rows ids (vector (requested (p := P a j) ids y)).cell,g)
+    else none) = _
+  rw [ite_eq_left (stage_depth a j)]
   exact congrArg (fun cell => some (cell,g)) (assemble_eq x v count ans ids y)
 
 end Model
