@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Composing mask coefficient bounds through a cut](#composing-mask-coefficient-bounds-through-a-cut)
+propagates bounds through both sides of
+a cut in the presence of arbitrary other factors.
+
 [Mask formulas with arbitrary response access](#mask-formulas-with-arbitrary-response-access)
 allows every gate of a finite alphabet
 formula to use all responses.
@@ -22574,6 +22578,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Composing mask coefficient bounds through a cut
+
+[FormulaProbe.Reduces.join](../FormalProof4FHE/LWE/GSWOneCircularFormulaProbeReduction.lean)
+combines estimates on the two sides of a cut, charging one
+alphabet factor. The estimates must survive multiplication by an
+arbitrary common function and restriction to any smaller subset
+of the probe rows. This permits separate recursions even when
+the same mask bit occurs on both sides.
 
 ### Mask formulas with arbitrary response access
 

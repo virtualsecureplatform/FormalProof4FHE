@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Composing mask coefficient bounds through a cut](GSWOneCircular.md#composing-mask-coefficient-bounds-through-a-cut)
+allows shared probe positions on both
+sides of a formula cut.
+
 [Mask formulas with arbitrary response access](GSWOneCircular.md#mask-formulas-with-arbitrary-response-access)
 pairs translated evaluations at fixed mask
 multiplicity and expands a cut at its output.

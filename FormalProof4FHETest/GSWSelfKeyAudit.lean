@@ -3699,6 +3699,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
 import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskFormulaCuts
 import FormalProof4FHE.LWE.GSWOneCircularFormulaTestSemantics
+import FormalProof4FHE.LWE.GSWOneCircularFormulaProbeReduction
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28154,6 +28155,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.Tests.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.decompose
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaTest.factors
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.mass_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.remote
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.refl
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.drop
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.Reduces.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.Reduces.join
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaProbe.Reduces.apply
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -3755,6 +3755,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
 import FormalProof4FHE.LWE.GSWOneCircularResponseWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskFormulaCuts
 import FormalProof4FHE.LWE.GSWOneCircularFormulaTestSemantics
+import FormalProof4FHE.LWE.GSWOneCircularFormulaProbeReduction
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
