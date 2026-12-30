@@ -3550,6 +3550,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHalfErrorChain
 import FormalProof4FHE.LWE.GSWOneCircularHalfErrorSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMajorityBasisAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularMajorityBasisSpan
+import FormalProof4FHE.LWE.GSWOneCircularMajorityAgreementCorrelation
+import FormalProof4FHE.LWE.GSWOneCircularMajorityAgreementInterpolation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26431,6 +26433,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.equal_degree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.spans
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.short_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.short_exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.tags
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.index_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.sign_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.sign_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.upper_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.correlation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.count_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.central_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.central_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.isolate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.relation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.remove
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityAgreement.dimension
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

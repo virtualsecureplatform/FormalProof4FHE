@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Correlation with the XOR of majorities](#correlation-with-the-xor-of-majorities)
+bounds the correlation of binary polynomials with
+the XOR of majorities on disjoint blocks.
+
 [Binary polynomial expansion on odd blocks](#binary-polynomial-expansion-on-odd-blocks)
 develops the polynomial basis for a new
 comparison allowing parity gates.
@@ -22042,6 +22046,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Correlation with the XOR of majorities
+
+[MajorityAgreement.restrict](../FormalProof4FHE/LWE/GSWOneCircularMajorityAgreementInterpolation.lean)
+works on a subset where the XOR of the majority
+bits agrees with a binary polynomial of degree d.
+For each monomial with a low block, select the first
+such block and exclude all terms carrying its
+majority factor. Replacing the selected factor by
+the polynomial plus the other majority bits gives
+allowed terms or terms of strictly smaller weight.
+Consequently the remaining functions still span
+every function on that subset.
+
+[MajorityAgreement.correlation and estimate](../FormalProof4FHE/LWE/GSWOneCircularMajorityAgreementCorrelation.lean)
+use t disjoint blocks, each of length 2m+1. The
+absolute correlation is at most ρ^t, where ρ is
+the fraction of subsets of size at most m whose
+size exceeds m−2d. The binomial estimate gives
+
+    (m + 1) ρ² ≤ 16d².
+
+This is the binary-field case of the bound in
+[Chattopadhyay et al., Corollary 3.4](https://arxiv.org/abs/2609.28839v2),
+with the displayed constants. The polynomial
+degree refers to the Boolean input bits.
 
 ### Binary polynomial expansion on odd blocks
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Correlation with the XOR of majorities](GSWOneCircular.md#correlation-with-the-xor-of-majorities)
+establishes an exponential correlation bound for
+binary polynomials on disjoint majority blocks.
+
 [Binary polynomial expansion on odd blocks](GSWOneCircular.md#binary-polynomial-expansion-on-odd-blocks)
 proves the majority expansion and degree
 accounting used to bound polynomial agreement.
