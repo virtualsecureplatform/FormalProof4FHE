@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Means conditional on phase prefixes](GSWOneCircular.md#means-conditional-on-phase-prefixes)
+removes the choice of a bounded test weight
+from the uniform-response experiment.
+
 [A uniform row with ordinary helpers](GSWOneCircular.md#a-uniform-row-with-ordinary-helpers)
 cancels a common offset and bounds the cost
 of the original error on the replaced row.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Means conditional on phase prefixes](#means-conditional-on-phase-prefixes)
+uses the mean difference between two bins of
+the first input phase and one second moment.
+
 [A uniform row with ordinary helpers](#a-uniform-row-with-ordinary-helpers)
 uses the difference of two outputs when one
 response is replaced twice by uniform values.
@@ -22150,6 +22154,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Means conditional on phase prefixes
+
+[LevelPrefix.family](../FormalProof4FHE/LWE/GSWOneCircularLevelPrefixSecurity.lean)
+uses the LevelUniform experiment on one uniform
+row beside the ordinary helpers. Suppress t low
+bits of its first input phase x. Write R for
+WideCenter.radius k. The bin width B = 2^t can
+be any power of two with 2 R² ≤ B ≤ p.
+
+Let f be the centered difference between the
+returned phases and m(j) its conditional mean at
+⌊val(x)/B⌋ = j. For independent uniform bins
+i and j, the sufficient condition is
+
+    p² ≤ Q(k) ((h/4) E |m(j) − m(i)| − E[f²]).
+
+For just the most significant bit, theorem
+bit_enough uses the actual two means with
+coefficient h/8. The program can have either
+ordering of the two means.
+
+[The conditional calculation](../FormalProof4FHE/LWE/GSWOneCircularLevelPrefixProfile.lean)
+sets the first response to give a selected phase
+and averages over its low digits. This change
+of variables is only in the proof. Comparing
+each mean with a random other mean gives a
+centered weight with the required correlation.
+
+[The displacement estimate](../FormalProof4FHE/LWE/GSWOneCircularLevelPrefixDigits.lean)
+charges at most 2/B for a shift by one. Only
+the final residue within each bin can cross a
+boundary. Telescoping along the centered error
+gives at most 2R/B, which is at most 1/R.
+The gain inequality still needs a polynomial
+row circuit. Ordinary binary LWE handles the
+other computational comparison.
 
 ### A uniform row with ordinary helpers
 

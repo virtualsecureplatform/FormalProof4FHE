@@ -3588,6 +3588,9 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelSpreadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelUniformDifference
 import FormalProof4FHE.LWE.GSWOneCircularLevelUniformSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelPrefixDigits
+import FormalProof4FHE.LWE.GSWOneCircularLevelPrefixProfile
+import FormalProof4FHE.LWE.GSWOneCircularLevelPrefixSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26853,6 +26856,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.affordable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelUniform.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.words_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.high_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.increment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.drift_neg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.drift_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.nat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.antisym
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.balance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.gini
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.opened
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.partition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.match_gain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.halves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.bit_enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelPrefix.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
