@@ -38,6 +38,9 @@ def constants(node):
 
 def lower(c, f, notes=None):
     require(f.full_name.startswith(PREFIX), "unexpected SIMD helper", f.full_name)
+    views = POINTERS
+    if f.full_name == PREFIX + "butterfly_add_sub_inplace_avx512":
+        views = views | {("*mut " + GOLD, "*mut " + X8), ("*mut " + X8, "*const " + X8)}
     out = deepcopy(f)
     for j in reachable(out):
         block = out.blocks[j]
@@ -64,7 +67,7 @@ def lower(c, f, notes=None):
                 types = rust_type(c, src), rust_type(c, dst)
                 if "RawPtr" in cast:
                     a, b = cast["RawPtr"]
-                    require(types in POINTERS and c.resolve(src) == c.resolve(a)
+                    require(types in views and c.resolve(src) == c.resolve(a)
                             and c.resolve(dst) == c.resolve(b), "pointer view", here, types)
                 else:
                     require(cast == {"Scalar": [{"UInt": "U64"}, {"Int": "I64"}]}
