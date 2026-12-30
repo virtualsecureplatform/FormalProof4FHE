@@ -262,7 +262,7 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
   let packet :=
     if ctx.method = tablePaths.id ∨ ctx.method = tableCallback.id ∨
         ctx.method = tableWorker.id ∨ ctx.method = tableLeaves.id ∨
-        ctx.method ∈ HayateRustUllbcForwardSites.family then some (blank α)
+        ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family then some (blank α)
     else api.marshal ctx heap op
   let normal := packet.map (stamp enc ctx heap op)
   match op with
@@ -305,6 +305,20 @@ theorem replay_leaves (seen : List (V α)) (ok : LeafOutput post val) :
   simp only [observeLeaves,last,Option.bind_eq_bind,Option.bind_some,read_image roots_injective]
   exact (HayateRustUllbcLeafReturns.exported ret).symm
 
+/-- Creation and absorption never read a digest. Recompute them on
+    the request. For a reset the typed call must supply its digest,
+    and the Rust receiver gets reset to the empty history. -/
+def observeShake (seen : List (V α)) : Service := fun mem req =>
+  match req.func with
+  | .direct 57 => HayateRustUllbcHashState.eval (fun _ _ _ => 0) mem .shake .new req.values
+  | .direct 62 => HayateRustUllbcHashState.eval (fun _ _ _ => 0) mem .shake .update req.values
+  | .direct 64 =>
+    match seen.getLast? with
+    | some (.atom (.digest d)) => some (HayateRustUllbcHashState.update .shake []
+        (ProofMemory.digest d))
+    | _ => none
+  | _ => none
+
 /-- Reconstruct replies with a fixed representation. The raw evaluator
     has already executed the callee before this observation. -/
 def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service :=
@@ -316,7 +330,8 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k ∈ HayateRustUllbcDigestReturns.methods then observeDigest seen
       else if k = tableLeaves.id then observeLeaves seen
       else api.library i j seen mem req
-    | none => api.library i j seen mem req
+    | none => if i ∈ Tables.serializers then observeShake seen mem req
+      else api.library i j seen mem req
 
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=
   {api with

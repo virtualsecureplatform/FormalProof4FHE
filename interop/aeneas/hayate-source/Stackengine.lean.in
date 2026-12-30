@@ -223,7 +223,8 @@ def System.support (system : System G) (w : World) (id : Block) : Handler G :=
   HayateRustUllbcDigestSites.separate (system.hashes w) (system.other w id)
 
 def System.std (system : System G) :=
-  HayateRustUllbcSliceServices.install system.auxiliary
+  HayateRustUllbcSliceServices.install
+    (HayateRustUllbcFixedServices.install Tables.fixedCodec system.auxiliary)
 
 def System.helpers (system : System G) :=
   HayateRustUllbcTableServices.helpers Tables.eval system.std
@@ -329,6 +330,18 @@ theorem shake_reset (msg : Input) (system : System G) (w : World) :
       HayateRustUllbcHashState.digest (system.readHash w .shake msg) =
         ProofMemory.digest (HayateOracleSetup.hash w msg) :=
   ⟨Shake.reset_eq w msg,rfl⟩
+
+theorem fixed_output {gas : Nat}
+    (sel : HayateRustUllbcFixedServices.Selected i)
+    (input : Tables.FixedInput i a heap values)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth)
+      system.cleanup i gas (some 0) (HayateRustUllbcMirror.enter i heap values)
+      state = some (post,state')) :
+    ∃ msg, (∀ k, Runtime.Packets.packet i a k = some msg) ∧
+      post (.localSlot 0) = ProofMemory.digest (HayateOracleSetup.hash w msg) :=
+  Tables.fixed_returned (orders := system.orders) (env := system.other w id)
+    (read := system.readHash w) (p := system.auxiliary)
+    (fuel := fuel) (depth := depth) system.safe sel input run
 end StackRun
 end Native
 
@@ -343,5 +356,7 @@ end Native
 #print axioms Native.StackRun.table_reply
 
 #print axioms Native.StackRun.slice_reply
+
+#print axioms Native.StackRun.fixed_output
 end
 end RustMachine

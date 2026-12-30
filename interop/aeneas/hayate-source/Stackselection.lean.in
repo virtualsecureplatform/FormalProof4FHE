@@ -250,7 +250,8 @@ theorem exact_group (stored : Tables.Stored u.base u.layout data₀)
     ∃ ix root ms proof, SelectedGroup a u data₀ ix root ms proof := by
   obtain ⟨ix,root,ms,proof,sel,vals,len,_⟩ := stored.selection fit small
   refine ⟨ix,root,ms,proof,⟨stored,sel,vals,len,
-    stored.checked_queries (p := system.auxiliary) (orders := system.orders)
+    stored.checked_queries (p := HayateRustUllbcFixedServices.install Tables.fixedCodec
+      system.auxiliary) (orders := system.orders)
       (env := system.support w id) ran len⟩,?_⟩
   rwa [sel.pos]
 

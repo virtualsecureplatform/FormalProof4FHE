@@ -3513,6 +3513,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.fixed_output",
     "RustMachine.Native.StackRun.Tables.single_tuple",
     "RustMachine.Native.StackRun.Tables.group_tuple",
     "RustMachine.Native.StackRun.Tables.serializer_iff",
