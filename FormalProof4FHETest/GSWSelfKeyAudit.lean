@@ -3494,6 +3494,9 @@ import FormalProof4FHE.LWE.GSWOneCircularHighWordCarry
 import FormalProof4FHE.LWE.GSWOneCircularHighWordSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOneSquareCoefficient
 import FormalProof4FHE.LWE.GSWOneCircularOneSquareSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSquarePadLaws
+import FormalProof4FHE.LWE.GSWOneCircularSquarePadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSquarePadTranslation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25883,6 +25886,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OneSquare.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.row_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.linked_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.separate_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.mix_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.mix_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.decode_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.bridge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.add_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.mix_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.undo_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.mix_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.unmask_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.even
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SquarePad.complete
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

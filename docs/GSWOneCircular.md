@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One linear hint on a uniformly masked equation](#one-linear-hint-on-a-uniformly-masked-equation)
+expresses the square comparison using a single
+hint that is uniform in isolation.
+
 [A single square of a linear encoding](#a-single-square-of-a-linear-encoding)
 writes the packed product as the high word
 of a single square with a public coefficient.
@@ -21950,6 +21954,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One linear hint on a uniformly masked equation
+
+[SquarePad.perm](../FormalProof4FHE/LWE/GSWOneCircularSquarePadTranslation.lean)
+proves that f(u) = u + c u² permutes the ring
+modulo Q² for the even OneSquare coefficient c.
+The difference factors with a second factor
+of the form 1 + 2z, a unit. Let x = V + Q U
+be the linear encoding of the binary secret.
+
+[SquarePad.linked_score and separate_score](../FormalProof4FHE/LWE/GSWOneCircularSquarePadLaws.lean)
+use independent uniform u and a, and give the
+reader a and y = sᵀa + f(u) + noise. Supply one
+additional word h. Its two laws are
+
+* h = u − x,
+* h fresh uniform and independent.
+
+The row alone is exactly uniform for each fixed
+secret. With a true hint, translate a by adding
+(1 + 2 c h) times the coefficient vector of x,
+and subtract f(h) from y. This gives exactly
+the OneSquare sample, independently of h. The
+same translation on the separate branch gives
+a uniform row, with no approximation in either law.
+
+[SquarePad.private_iff](../FormalProof4FHE/LWE/GSWOneCircularSquarePadSecurity.lean)
+uses polynomial gate bounds at each fixed h and
+OuterLWE.Secure FreeSet.index FreeSet.aux to
+equate privacy here with OneSquare.Private.
+Theorem full_iff needs only the compiled readers.
+The two uniform marginals do not prove joint
+privacy. This last comparison is open.
 
 ### A single square of a linear encoding
 

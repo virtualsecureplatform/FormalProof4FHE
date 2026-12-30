@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One linear hint on a uniformly masked equation](GSWOneCircular.md#one-linear-hint-on-a-uniformly-masked-equation)
+makes the masked row exactly uniform given any
+fixed secret, before disclosure of the hint.
+
 [A single square of a linear encoding](GSWOneCircular.md#a-single-square-of-a-linear-encoding)
 turns the packed comparison into a square shift
 on one scalar sample with a uniform lower pad.
