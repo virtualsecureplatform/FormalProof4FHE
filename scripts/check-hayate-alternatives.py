@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["FormalProof4FHE.HasteBoots." + name
            for name in ("HayateLateMinimum", "HayateSwitchRoots",
                         "HayateSwitchStream", "HayateSwitchTrace", "HayateSwitchVerifier",
-                        "HayateSwitchHonestSound", "HayateSwitchFresh")]
+                        "HayateSwitchHonestSound", "HayateSwitchVecBinding")]
 REPLAY = "FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay."
 THEOREMS = ("verifier_pq", "verifier_double", "support_pq", "support_double",
             "Stream.agrees_fields", "verify_cost", "separate", "key_tags", "main_tags",
@@ -28,7 +28,11 @@ THEOREMS = ("verifier_pq", "verifier_double", "support_pq", "support_double",
             "Sampling.draw_total", "Single.Xof.fields", "Single.Xof.sorted",
             "Single.Xof.run_eq", "Single.Xof.accepts_iff", "Single.Xof.incorrect_iff",
             "Single.Xof.binding", "Single.Xof.measured", "Single.Xof.extraction",
-            "Single.Xof.fresh_binding", "Single.Xof.fresh_extraction")
+            "Single.Xof.fresh_binding", "Single.Xof.fresh_extraction",
+            "Parameters.load_iff", "Rust.roundtrip", "Rust.trailing", "Rust.subtract",
+            "Rust.reply_order", "Rust.preflight_iff", "Rust.child_root", "Rust.loop_eq",
+            "Rust.verify_eq", "Rust.encoded_iff", "Rust.execute_iff", "Rust.accurate_iff",
+            "Rust.binding", "Rust.extraction")
 
 
 def run(cwd, *args):
@@ -200,6 +204,8 @@ def statements(query_csv, projection_csv, openings, recursive, rust, tmp):
                      f"¬ ood {large} {params['ood']-1} := cutoffs {large}")
     terms += ["open HayateSwitch HayateSwitch.Wire.Replay", "set_option maxRecDepth 12000"]
     material, weights = fresh_material(rust, tmp)
+    terms += [f"example (a : HayateDesign.Setup) : (Parameters.file a).length = {len(weights)} := "
+              "Parameters.file_size a"]
     for offset, count, role in [(0, 2, "switching"), (2, 4, "rotation")]:
         report = recursive[role]
         summary, *stages = report.strip().splitlines()

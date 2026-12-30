@@ -7,6 +7,10 @@ profiles using Goldilocks. The native dimension is 728 and the polynomial
 degree is 1024. All Lean module names below are relative to
 `FormalProof4FHE.HasteBoots`.
 
+The [projected code proof guide](HayateProjected.md) covers the separate
+`hayate_codes` experiment, its fresh setup and the two security theorems
+for a single recursive opening.
+
 ## What follows from the proofs
 
 For one to 1,024 gates at blowups 2, 4 and 8, the **ideal byte
