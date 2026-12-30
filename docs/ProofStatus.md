@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Halving the error of a fresh uniform bit](GSWOneCircular.md#halving-the-error-of-a-fresh-uniform-bit)
+reduces full security to halving the phase error
+bound of an ordinary fresh bit ciphertext.
+
 [Composing refresh operations at different radii](GSWOneCircular.md#composing-refresh-operations-at-different-radii)
 controls the error and size of a sequence of
 operations using fresh ordinary columns.

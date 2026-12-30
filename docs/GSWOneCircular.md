@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Halving the error of a fresh uniform bit](#halving-the-error-of-a-fresh-uniform-bit)
+gives a sufficient average test with only a
+factor-two contraction at each radius.
+
 [Composing refresh operations at different radii](#composing-refresh-operations-at-different-radii)
 bounds the loss of a new refresh operation without
 scaling up earlier failure probabilities.
@@ -22034,6 +22038,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Halving the error of a fresh uniform bit
+
+[HalfError.fresh](../FormalProof4FHE/LWE/GSWOneCircularHalfErrorSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Take d = FreeSet.aux k, n = d choose 2, p = 2^w,
+and S = WideCenter.radius k. Consider the following
+correctness requirement at each integer radius
+
+    2S ≤ r ≤ 7p/32.
+
+Column zero holds a uniform bit at weight p/2
+under the uniform binary secret, with independent
+uniform mask and uniform integer error in [−r,r].
+Ordinary samples of zero under that same secret
+occupy the remaining columns. A public circuit may
+use column zero and columns d through n−1. Require
+a single output row with phase within ⌊r/2⌋ of
+the same bit at weight p/2 except with probability
+at most 1/d⁴. The circuit may depend on the radius,
+with a common polynomial size bound in k.
+
+This condition suffices for the full fresh stored
+game and reusable correctness. The proof supplies
+the schedule and all accounting. It leaves the
+construction of the individual circuits open.
+
+[HalfError.chain](../FormalProof4FHE/LWE/GSWOneCircularHalfErrorChain.lean)
+first takes the broad error to at most p/8.
+To pass from 8m to 4m, use input radii 12m and
+8m, targeting 6m and 4m. At each step the
+additional ordinary error is at most m. After L
+such levels, the error bound is S and the average
+failure probability is at most (1 + 48L)ε for
+individual failure bound ε. Theorem family needs
+only the listed radii. Theorems slots and capacity
+verify the column and probability budgets.
 
 ### Composing refresh operations at different radii
 

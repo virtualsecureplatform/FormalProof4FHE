@@ -3546,6 +3546,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAverageRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBitContractionInput
 import FormalProof4FHE.LWE.GSWOneCircularBitContractionRisk
 import FormalProof4FHE.LWE.GSWOneCircularBitContractionWires
+import FormalProof4FHE.LWE.GSWOneCircularHalfErrorChain
+import FormalProof4FHE.LWE.GSWOneCircularHalfErrorSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26376,6 +26378,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.base
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.next_cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BitContraction.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.of_large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.level_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.final_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.halve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.ignores
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.begin_chain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.add_stage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.chain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.actual_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.count_ok
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.slots
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.fresh
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
