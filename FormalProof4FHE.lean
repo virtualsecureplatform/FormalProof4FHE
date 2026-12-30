@@ -8140,6 +8140,10 @@ import FormalProof4FHE.HasteBoots.HayateSwitchDifCell
 import FormalProof4FHE.HasteBoots.HayateSwitchDifMatch
 import FormalProof4FHE.HasteBoots.HayateSwitchDifPowers
 import FormalProof4FHE.HasteBoots.HayateSwitchDifExponent
+import FormalProof4FHE.HasteBoots.HayateSwitchDifPair
+import FormalProof4FHE.HasteBoots.HayateSwitchDifRead
+import FormalProof4FHE.HasteBoots.HayateSwitchDifWrites
+import FormalProof4FHE.HasteBoots.HayateSwitchDifLaneRun
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitCollect
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitTransform
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitApply
