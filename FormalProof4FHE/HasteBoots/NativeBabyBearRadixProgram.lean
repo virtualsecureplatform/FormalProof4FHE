@@ -11717,6 +11717,18 @@ theorem BabyBearExtractionFirstTestOrigin.pending_request {Factor Term : Type} [
     change (utf8 "packed zero atomic first coins v4").length < TranscriptFrame.lengthLimit
     decide +kernel
 
+private theorem sameMixing {T : Type}
+    (mk : ∀ u v : Fin 8 → Polynomial BabyBear, u ≠ v →
+      (∀ i, (u i).natDegree ≤ 30) → (∀ i, (v i).natDegree ≤ 30) → T)
+    {u v u' v' : Fin 8 → Polynomial BabyBear}
+    {d : u ≠ v} {d' : u' ≠ v'} {l : ∀ i, (u i).natDegree ≤ 30}
+    {r : ∀ i, (v i).natDegree ≤ 30} {l' : ∀ i, (u' i).natDegree ≤ 30}
+    {r' : ∀ i, (v' i).natDegree ≤ 30} (left : u = u') (right : v = v') :
+    mk u v d l r = mk u' v' d' l' r' := by
+  cases left
+  cases right
+  rfl
+
 open NativeTranscript (utf8 appendBytes) in
 /-- The arithmetic test itself agrees on a matched safe first-reduction
 fiber once the base extraction tables have been fixed. -/
@@ -11764,9 +11776,9 @@ theorem BabyBearExtractionFirstTestOrigin.test_eq_on_fiber {A Factor Term : Type
       obtain ⟨firstEq, pointsEq⟩ := babyBearExtractionMixing_points_on_fiber ambient world other fuel otherFuel
         bound otherBound before otherBefore points otherPoints first otherFirst framed otherFramed valid otherValid
         drawn otherDrawn included otherIncluded safe otherSafe collisionFree same read fiber
-      congr 1
-      · rw [firstEq]
-      · rw [pointsEq]
+      exact sameMixing (@BabyBearExtractionAgreementTest.mixing Factor Term _ arity coefficient indices)
+        (congrArg babyBearExtractionFirstPolynomial firstEq)
+        (congrArg (PackedZeroCube.firstPolynomials babyBearExtractionNodes arity coefficient indices tables) pointsEq)
 
 private theorem BabyBearExtractionFirstTestOrigin.consumed_empty {Factor Term : Type} [Fintype Term]
     {world : World} {history : List NativeTranscript.Observation}
@@ -24830,9 +24842,9 @@ theorem BabyBearPbsHadamardFirstTestOrigin.test_eq_on_fiber {A : Type}
       obtain ⟨firstEq, pointsEq⟩ := babyBearPbsHadamardMixing_points_on_fiber ambient world other fuel otherFuel
         bound otherBound before otherBefore points otherPoints first otherFirst framed otherFramed valid otherValid
         drawn otherDrawn included otherIncluded safe otherSafe collisionFree same read fiber
-      congr 1
-      · rw [firstEq]
-      · rw [pointsEq]
+      exact sameMixing BabyBearPbsHadamardFirstTest.mixing
+        (congrArg babyBearExtractionFirstPolynomial firstEq)
+        (congrArg (PackedZeroCube.firstPolynomials babyBearExtractionNodes PBSHadamard.arity PBSHadamard.coefficient PBSHadamard.indices tables) pointsEq)
 
 open NativeTranscript (utf8 appendBytes) in
 theorem BabyBearPbsHadamardFirstTestOrigin.pending_request
@@ -34521,7 +34533,7 @@ theorem pbsComparisonSchedule_concreteGuardedOpeningCoverage {dimension : ℕ}
     babyBearKeySwitchNttStage, babyBearKeySwitchProductStage, extraction, babyBearExtractionStage] at opening batch
   constructor
   · convert opening using 1 <;> simp only [fields, beforeMonomial, accumulatorStage, BabyBearAccumulatorCall.stage,
-      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]; try ring
+      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]; ring
   · simpa only [beforeMonomial, accumulatorStage, BabyBearAccumulatorCall.stage,
       List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero] using batch
 
