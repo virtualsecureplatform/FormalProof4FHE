@@ -1544,7 +1544,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage", "PrimeEntry", "PrimeDepth")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup", "PrimeStage", "PrimeEntry", "PrimeDepth", "PrimeForward")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1907,7 +1907,12 @@ def check_lean(folder):
         "Prime.Node.upper_view", "Prime.Node.join", "Prime.Node.large_start",
         "Prime.Node.large_stage", "Prime.Node.split_parent", "Prime.Node.first_call",
         "Prime.Node.second_call", "Prime.Node.parent", "Prime.Node.execute",
-        "Prime.Node.normal")]
+        "Prime.Node.normal", "Prime.Plan.package_eq", "Prime.Plan.detect_eq",
+        "Prime.Plan.threshold_eq", "Prime.Plan.kernel_eq", "Prime.Plan.length_eq",
+        "Prime.Plan.compare", "Prime.Plan.solinas", "Prime.Plan.choose",
+        "Prime.Plan.call", "Prime.Plan.run_eq", "Prime.loadWord_eq",
+        "Prime.collect_eq", "Prime.root_valid", "Prime.forward_eq",
+        "Prime.feature_independent")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
