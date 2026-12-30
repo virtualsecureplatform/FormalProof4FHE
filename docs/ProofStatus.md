@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A transformation of one ordinary binary LWE table](GSWOneCircular.md#a-transformation-of-one-ordinary-binary-lwe-table)
+reduces the auxiliary pair condition to one
+polynomial map with prescribed low residues.
+
 [An inverse polynomial chance of a valid short table](GSWOneCircular.md#an-inverse-polynomial-chance-of-a-valid-short-table)
 allows a polynomial fraction of valid
 short tables in an auxiliary comparison.

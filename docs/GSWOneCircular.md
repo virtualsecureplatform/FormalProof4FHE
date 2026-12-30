@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A transformation of one ordinary binary LWE table](#a-transformation-of-one-ordinary-binary-lwe-table)
+gives a sufficient target for a public map
+of one short ordinary LWE table.
+
 [An inverse polynomial chance of a valid short table](#an-inverse-polynomial-chance-of-a-valid-short-table)
 reduces security to two evaluations of the
 shuffled reader on a single shared sample.
@@ -21910,6 +21914,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A transformation of one ordinary binary LWE table
+
+[SeedTransform.family](../FormalProof4FHE/LWE/GSWOneCircularSeedTransformSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Consider a polynomial Boolean circuit Z on the
+ordinary short table. For t = floor(w/3) impose
+two conditions on its low t bits.
+
+* The low mask must agree with a permutation
+  of the input mask selected from a fixed list.
+* The low table must agree with a permutation
+  of the input table selected from a fixed list.
+
+Each list may have up to 2^(SeedMenu.bits k)
+entries. The selectors may inspect the entire
+input and need no circuit bound. All high bits
+are unrestricted, subject to the size bound
+on Z itself.
+
+[SeedTransform.mask_price and joint_price](../FormalProof4FHE/LWE/GSWOneCircularSeedTransformLow.lean)
+show that the two errors after the secret shuffle
+only depend on the respective low bits. On the
+ordinary branch, maximize the mask error over
+the first list at each fixed input mask. On the
+uniform branch use the second list directly.
+Both expected errors are negligible. Applying Z
+to both branches preserves indistinguishability
+under ordinary binary LWE.
+
+It suffices for Z to produce a valid short table
+with inverse polynomial probability on ordinary
+inputs. The output can use any binary secret and
+bounded errors. This last requirement is open.
+The theorem does not supply such a map.
 
 ### An inverse polynomial chance of a valid short table
 
