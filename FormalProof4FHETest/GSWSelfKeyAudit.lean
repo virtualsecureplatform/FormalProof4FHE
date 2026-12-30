@@ -3577,6 +3577,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelResampleDistance
 import FormalProof4FHE.LWE.GSWOneCircularLevelFreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelBitDistribution
 import FormalProof4FHE.LWE.GSWOneCircularLevelBitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelGainCalibrationBounds
+import FormalProof4FHE.LWE.GSWOneCircularLevelGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26748,6 +26750,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBit.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.weight_lt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.calibrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.control
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGain.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

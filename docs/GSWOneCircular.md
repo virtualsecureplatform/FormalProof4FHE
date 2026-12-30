@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Amplifying an inverse-polynomial signed gain](#amplifying-an-inverse-polynomial-signed-gain)
+suffices with an inverse-polynomial gain
+in one weighted combination of the moments.
+
 [Two average moments for one encrypted random bit](#two-average-moments-for-one-encrypted-random-bit)
 reduces the full comparison to a weak signed
 phase response to an independent encrypted bit.
@@ -22126,6 +22130,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Amplifying an inverse-polynomial signed gain
+
+[LevelGain.family](../FormalProof4FHE/LWE/GSWOneCircularLevelGainSecurity.lean)
+uses the same encrypted-bit experiment as LevelBit.
+Write t = E[(2b−1) f] and v = E[f²].
+It suffices that for some polynomial Q
+
+    p² ≤ Q(k) (2 h t − v).
+
+This allows a smaller signed response provided
+its second moment is also small. The signed gain
+is the reduction in squared error relative to
+returning zero at target (2b−1) h.
+
+[Calibration](../FormalProof4FHE/LWE/GSWOneCircularLevelGainCalibrationBounds.lean)
+chooses m ≤ Q(k) so the sum approximates the desired
+phase scale and m v ≤ L h². The resampling error
+remains affordable even after multiplication by
+Q(k)². The proof reuses LevelAverage and the
+one-pair compilation. Both the polynomial size
+bound and the gain polynomial may depend on the
+requested precision. A program with the indicated
+gain is still a hypothesis.
 
 ### Two average moments for one encrypted random bit
 

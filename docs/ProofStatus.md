@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Amplifying an inverse-polynomial signed gain](GSWOneCircular.md#amplifying-an-inverse-polynomial-signed-gain)
+permits arbitrarily small inverse-polynomial
+improvement in the signed phase experiment.
+
 [Two average moments for one encrypted random bit](GSWOneCircular.md#two-average-moments-for-one-encrypted-random-bit)
 uses random complements and a random bit flip
 to make both the secret and bit uniform.
