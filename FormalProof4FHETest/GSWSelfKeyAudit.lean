@@ -3593,6 +3593,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelPrefixProfile
 import FormalProof4FHE.LWE.GSWOneCircularLevelPrefixSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCompactParityCode
 import FormalProof4FHE.LWE.GSWOneCircularCompactParityProducts
+import FormalProof4FHE.LWE.GSWOneCircularCompactLevelsCorrections
+import FormalProof4FHE.LWE.GSWOneCircularCompactLevelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26913,6 +26915,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactParity.direct
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactParity.exact_product
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactParity.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.phases
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.swapped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.relative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.preserved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.agrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.trivial_label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactLevels.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

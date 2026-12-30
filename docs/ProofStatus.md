@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Security on the code indexed by subsets](GSWOneCircular.md#security-on-the-code-indexed-by-subsets)
+uses the subset encoding inside a chosen block
+and retains the public rows and all mask entries.
+
 [One coordinate for each distinct parity](GSWOneCircular.md#one-coordinate-for-each-distinct-parity)
 gives exact affine formulas for twice the products
 whose combined parity has a stored coordinate.

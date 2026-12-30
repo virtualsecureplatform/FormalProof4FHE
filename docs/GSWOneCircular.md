@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Security on the code indexed by subsets](#security-on-the-code-indexed-by-subsets)
+proves reusable correctness and the stored-key
+comparison with all complete pairs on short supports.
+
 [One coordinate for each distinct parity](#one-coordinate-for-each-distinct-parity)
 counts parity coordinates by the sets of indices
 with odd multiplicity.
@@ -22158,6 +22162,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Security on the code indexed by subsets
+
+[CompactLevels.family](../FormalProof4FHE/LWE/GSWOneCircularCompactLevelsSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Place the parity coordinates of order a+2 in
+any block T. The seed length d and a label
+allowance of b bits must satisfy
+
+    2^b (|T|+1)^(FreeSet.aux k) 2^(2w) ≤ 2^d,
+
+where w is the auxiliary modulus width. The
+label is internal to the proof. Within each
+label, Restores allows an additional affine
+correction to the responses. It must give
+the same conditional score for the observer
+as applying the remaining product correction.
+
+Theorem trivial_label and [the entry comparison](../FormalProof4FHE/LWE/GSWOneCircularCompactLevelsCorrections.lean)
+give a concrete sufficient condition. Keep all
+the entries and relative differences specified
+by LocalLevels.Agrees for T and a. Also keep
+every product column for pairs whose combined
+parity has a stored coordinate. No extra label
+is needed with these observations.
+
+The affine replacement uses the exterior key
+bits fixed in each translate. At levels below
+the active band it uses the ordinary interval
+noise estimate. The other levels share one
+symmetric correction across both orientations
+of each pair. Under the stated restriction
+the total error is at most IntervalBits.loss
+plus twice IntervalFifteen.price. Unrestricted
+access to every pair remains open.
 
 ### One coordinate for each distinct parity
 
