@@ -25,6 +25,20 @@ variable {a : Setup} {j k : Fin 6} {d n : ℕ}
 open Model
 
 
+/-- The two schedules begin at stages 0 and 2. Both initially borrow
+the caller's weights. Every stage reached through a fold owns its vector. -/
+def owned (j : Fin 6) : Bool := decide (j ≠ 0 ∧ j ≠ 2)
+
+theorem borrowed_top (a : Setup) (api : Backend) (f : Feed) (role : Bool) :
+    owned (config a api f role).top = false := by
+  cases role <;> rfl
+
+theorem owned_next (a : Setup) (j k : Fin 6) (next : nextStage j = k)
+    (size : (P a j).k = 2^(P a k).d * (P a k).k) : owned k = true := by
+  subst k
+  simp only [P,plan] at size
+  fin_cases j <;> first | rfl | revert size; decide +kernel
+
 theorem stage_k (a : Setup) (j : Fin 6) : (P a j).k = 2^(P a j).m := by
   simp only [P,plan]
   fin_cases j <;> decide +kernel
@@ -38,7 +52,7 @@ def shrinkAt (a : Setup) (j k : Fin 6) (r : Residual Goldilocks (P a j))
     if (P a j).m = (P a k).m + (P a k).d then
       if n = (P a k).k then
         (Shrink.execute (P a k) r (Rust.takeN (P a k).d 0 (elements g))
-          (decide (j.val ≠ 0))).map fun u => .custom (.residual k u)
+          (owned j)).map fun u => .custom (.residual k u)
       else none
     else none
   else none

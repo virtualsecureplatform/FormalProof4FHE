@@ -99,6 +99,11 @@ HELPERS = {
         "foldMut": 262,
         "foldRow": 263,
     },
+    "Finish": {
+        "finish": 37,
+        "partialMut": 240,
+        "partialSum": 241,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -176,7 +181,8 @@ def check_signature(c, decl, accessor):
              for v in variant["kind"]["Enum"]] ==
             [("Rs", [], ["Isize", "0"]), ("Projected", ["width"], ["Isize", "1"]),
              ("Augmented", ["step"], ["Isize", "2"])], "review code variants")
-    for i in (9, 18, 25, 30, 35, 36, 47, 58, 81, 91, 95, 105, 119, 134, 135, 136, 138, 169, 173, 178, 181, 188):
+    for i in (9, 18, 25, 30, 35, 36, 47, 58, 74, 76, 79, 81, 88, 91, 95,
+              105, 119, 134, 135, 136, 138, 169, 173, 178, 181, 186, 188):
         d = c.types[i]
         require(path(d) == "core::option::Option" and
                 [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
@@ -303,6 +309,7 @@ def check_callbacks(c, rust, defs):
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
         (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
         (144, 1, 249), (146, 3, 251), (152, 1, 262), (152, 1, 263),
+        (120, 1, 240), (120, 1, 241),
         (51, 1, 55), (166, 1, 266), (172, 1, 268), (382, 1, 418), (275, 1, 372),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
@@ -310,7 +317,7 @@ def check_callbacks(c, rust, defs):
         _, inner, mode = c.resolve(receiver)["Ref"]
         suffix = "::call_mut<134>" if callback == 400 else "::call_mut"
         expected = "Mut"
-        if callback in (418, 372, 263):
+        if callback in (418, 372, 263, 241):
             suffix, expected = "::call", "Shared"
         require(defs[callback].definition.endswith(suffix) and mode == expected
                 and foreign.type_key(c, inner) == foreign.type_key(c, capture),
@@ -341,6 +348,28 @@ def resolve_call(c, kind):
             src["item_id"] == {"Method": method} and not src["reuses_default"],
             "review closure implementation", dest)
     return dest
+
+
+def check_local_calls(c, roots):
+    """Every direct local call must have an extracted body on the projected path."""
+    checked = [ident for group in HELPERS.values() for ident in group.values()]
+    checked += roots
+    require(len(set(checked)) == len(checked), "repeated projected body")
+    other = set()
+    for caller in checked:
+        f, _ = helper(c, "body", caller)
+        for block in reachable(f):
+            end = f.blocks[block]["terminator"]["kind"]
+            if "Call" not in end:
+                continue
+            callee = resolve_call(c, end["Call"]["call"]["func"]["Regular"]["kind"])
+            d = c.functions[callee]
+            if d["item_meta"]["is_local"] and callee not in checked:
+                other.add((caller, block, callee, path(d)))
+    # Orbit.select proves that the projected layout takes block 6 at
+    # the encoder switch. Only variant 2 (the augmented code) takes 7.
+    require(other == {(HELPERS["Orbit"]["encode"], 7, 272, PREFIX + "impl::reserved")},
+            "review calls outside projected bodies", sorted(other))
 
 
 def add_calls(c, rust, v, defs):
@@ -400,6 +429,7 @@ def render(file, rust=ROOT.parent / "HasteBoots"):
     v, decl = routine(c, VERIFY)
     w, accessor = routine(c, "reduction::weights::impl::values")
     check_signature(c, decl, accessor)
+    check_local_calls(c, [decl["def_id"], accessor["def_id"]])
     check_sampling(c, rust)
     calls = inventory(c, rust, v)
     content = [
@@ -481,7 +511,12 @@ def check_lean(folder):
         "Chunk.fold_eq", "Shrink.Work.explicit_path", "Shrink.Work.power_rows",
         "Shrink.Work.term_rows", "Shrink.Work.execute_eq", "Shrink.drained_eq",
         "Shrink.terms_eq", "Shrink.powers_eq", "Shrink.execute_eq",
-        "Linked.shrinkAt_eq", "Linked.shrinkWrite_eq")]
+        "Linked.shrinkAt_eq", "Linked.shrinkWrite_eq", "Finish.Worker.execute_eq",
+        "Finish.Worker.invoke_eq", "Finish.flatten_chunks", "Finish.series_eq",
+        "Finish.collect_eq", "Finish.scratch", "Finish.Work.expand",
+        "Finish.Work.all_terms", "Finish.Work.map_chunks", "Finish.Work.all_sums",
+        "Finish.Work.execute_eq", "Finish.execute_eq", "Linked.finishAt_eq",
+        "Linked.finishRead_eq", "Linked.borrowed_top", "Linked.owned_next")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))

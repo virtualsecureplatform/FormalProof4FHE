@@ -1,6 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedShrink
-public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedExpand
+public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedFinish
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
 
 @[expose] public section
@@ -32,12 +31,12 @@ variable {api : Backend} {f : Feed} {rest : SetupTail}
 
 def engine (c : Config a) : Engine a where
   global := Code.sexticGlobal
-  read := expandRead c.api c.top
+  read := finishRead c.api c.top
   modify := shrinkWrite c
 
 theorem engine_flat (c : Config a) (ok : FlatChannels c) : engine c = Model.engine c := by
   unfold engine
-  rw [expandRead_eq,shrinkWrite_eq _ ok]
+  rw [finishRead_eq,shrinkWrite_eq _ ok]
   rfl
 
 theorem engine_eq (a : Setup) (api : Backend) (f : Feed) (role : Bool) :
