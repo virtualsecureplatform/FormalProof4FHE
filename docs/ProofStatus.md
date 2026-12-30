@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Charging only successful product translations](GSWOneCircular.md#charging-only-successful-product-translations)
+keeps the loss from limited precision outside
+the multiplier for the reciprocal success rate.
+
 [Separating mask precision from the product level](GSWOneCircular.md#separating-mask-precision-from-the-product-level)
 proves a uniform circuit bound and a separate
 error budget for the high product digits.

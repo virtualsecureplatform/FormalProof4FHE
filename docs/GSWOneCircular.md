@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Charging only successful product translations](#charging-only-successful-product-translations)
+bounds the squared stored gap with a program
+whose phase accuracy can depend on the level.
+
 [Separating mask precision from the product level](#separating-mask-precision-from-the-product-level)
 keeps the recycled mask digits fixed while choosing
 the coefficient of the quadratic correction.
@@ -22090,6 +22094,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Charging only successful product translations
+
+[LevelMoment.estimate](../FormalProof4FHE/LWE/GSWOneCircularLevelMomentBound.lean)
+draws two independent ordinary short LWE tables X
+and Y under the same binary secret. The input to
+the variable-level test is Y + U(X), for a public
+program U. Success means that the phase of U(X)
+is zero modulo the recycled modulus and, after
+subtracting the desired quadratic correction,
+its centered magnitude plus the narrow error
+bound is at most 2^(w−2z) in every column.
+
+If the program succeeds with probability at
+least 1/c then
+
+    (stored real-to-ideal gap)²
+        ≤ 2 VariableLevel.cost + c · moment.
+
+Here moment is the second moment of the randomized
+test score about the ideal stored score. On a
+successful input the independent table Y provides
+the averaging in VariableLevel.honest_average.
+Unsuccessful inputs contribute a nonnegative
+quantity. Thus the cost of limited precision
+escapes multiplication by c.
+
+Theorem small makes moment negligible for every
+polynomial program and every level schedule
+under OuterLWE.Secure FreeSet.index FreeSet.aux.
+It uses the stored test and its conjunction with
+an independent run at the same input.
 
 ### Separating mask precision from the product level
 

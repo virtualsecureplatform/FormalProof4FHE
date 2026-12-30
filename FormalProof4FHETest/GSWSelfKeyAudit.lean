@@ -3566,6 +3566,7 @@ import FormalProof4FHE.LWE.GSWOneCircularParityFormulaApproximation
 import FormalProof4FHE.LWE.GSWOneCircularParityStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularVariableLevelBounds
 import FormalProof4FHE.LWE.GSWOneCircularVariableLevelReader
+import FormalProof4FHE.LWE.GSWOneCircularLevelMomentBound
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26629,6 +26630,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.compile
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.efficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VariableLevel.jointly_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.masks_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.charged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.fair_moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
