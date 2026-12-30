@@ -1566,7 +1566,18 @@ def check_lean(folder):
         "Material.sourceBuildVM_eq", "Orbit.sourceVM_eq", "Dif.sourceFields_eq",
         "Dif.Exponent.sourceVM_eq", "Dif.Serial.sourceVM_eq", "Dif.Parallel.sourceMachine_eq",
         "Words.wordNeg_eq", "Words.goldNeg_eq", "Words.fieldNeg_eq",
-        "Domains.sourceFields_eq")]
+        "Domains.sourceFields_eq", "Plans.unpack_table", "Plans.size_eq",
+        "Plans.create_eq", "Plans.generate_eq", "Plans.rootOf_table",
+        "Plans.roots_test", "Plans.tables_test", "Plans.consumed_le",
+        "Plans.walk_eq", "Plans.find_eq", "Plans.cloned_eq",
+        "Plans.mapped_eq", "Plans.search_eq", "Plans.initRoots_eq",
+        "Plans.recover_eq", "Plans.opened_eq", "Plans.guarded_eq",
+        "Plans.continue_eq", "Plans.acquire", "Plans.read_roots",
+        "Plans.read_tables", "Plans.looked", "Plans.root_hit",
+        "Plans.retained_path", "Plans.saved", "Plans.retained_hit",
+        "Plans.temporary", "Plans.fetch_observed", "Plans.fetch_eq",
+        "Plans.success_iff", "Plans.successful", "Domains.loaded",
+        "Domains.rootAt_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",

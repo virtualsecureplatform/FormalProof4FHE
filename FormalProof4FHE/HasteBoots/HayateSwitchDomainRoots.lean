@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchPlanExecute
 public import FormalProof4FHE.HasteBoots.WhirPlanRange
 public import FormalProof4FHE.HasteBoots.ConcreteNTTGoldCacheRCU
 public import FormalProof4FHE.HasteBoots.HayateSwitchSetupNext
@@ -70,12 +71,11 @@ theorem squared : (candidate i : Goldilocks)^2 = liveRoots i := by
   · change (1532612707718625687 : ZMod 18446744069414584321)^2 = 17492915097719143606
     reduce_mod_char
 
-
 open ConcreteNTTGoldCache (getRoot State)
 open ConcreteNTTGoldCacheRCU (Reachable reachable_valid)
 open ConcreteNTTCacheLookup (lookup)
 
-attribute [local irreducible] newTable
+attribute [local irreducible] newTable Plans.fetch
 
 theorem cache_total (s : State) :
     ∃ r t, getRoot (bits i) s = .success r t := by
@@ -97,16 +97,29 @@ theorem cached_word (s : State) (valid : ConcreteNTTGoldCache.Valid s) :
   obtain ⟨a,ha,rfl⟩ := post.2.2.2
   exact ⟨_,_,h,post.1,table_root i a ha⟩
 
-def lookupRoot (s : State) (d : ℕ) : Option Goldilocks :=
-  match getRoot d s with
-  | .success r _ => some (r.val : Goldilocks)
+theorem loaded (cfg : Plans.Access) (s : State) (valid : ConcreteNTTGoldCache.Valid s) :
+    ∃ r t, Plans.fetch cfg s (bits i) = some (.success r t) ∧
+      ConcreteNTTGoldCache.Valid t ∧ r.val = candidate i := by
+  obtain ⟨r,t,h,post⟩ := cached_word i s valid
+  have fit : bits i < 64 := (sizes i).2.1.trans_lt (by decide)
+  exact ⟨r,t,(Plans.success_iff cfg s _ fit r t).mpr h,post⟩
+
+def rootAt (cfg : Plans.Access) (s : State) (d : ℕ) : Option Goldilocks :=
+  match Plans.fetch cfg s d with
+  | some (.success r _) => some (r.val : Goldilocks)
   | _ => none
 
-theorem lookup_eq (s : State) (valid : ConcreteNTTGoldCache.Valid s) :
-    lookupRoot s (bits i) = some (candidate i : Goldilocks) := by
-  obtain ⟨r,t,h,_,hr⟩ := cached_word i s valid
-  rw [lookupRoot,h]
+theorem rootAt_eq (cfg : Plans.Access) (s : State) (valid : ConcreteNTTGoldCache.Valid s) :
+    rootAt cfg s (bits i) = some (candidate i : Goldilocks) := by
+  obtain ⟨r,t,h,_,hr⟩ := loaded i cfg s valid
+  rw [rootAt,h]
   exact congrArg (fun u : ℕ => some (u : Goldilocks)) hr
+
+def lookupRoot := rootAt Plans.fresh
+
+theorem lookup_eq (s : State) (valid : ConcreteNTTGoldCache.Valid s) :
+    lookupRoot s (bits i) = some (candidate i : Goldilocks) :=
+  rootAt_eq i _ _ valid
 
 theorem cache_independent (m : ConcreteNTTGoldCacheRCU.Machine) (h : Reachable m) :
     lookupRoot m.current (bits i) = lookupRoot {} (bits i) := by
