@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import foreign, packed, ullbc
+from hayate_rust import foreign, gold, packed, ullbc
 from hayate_rust.concrete import EXT, GOLD, instance, source
 from hayate_rust.project import Crate, Function, path, reachable, require
 
@@ -318,7 +318,26 @@ HASH_GROUPS = {
 HASHES = {name: ident for group in HASH_GROUPS.values() for name, ident in group.items()}
 
 
-def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False, vector=False, hashing=False):
+GOLD_PATHS = ["algebra::goldilocks", "algebra::modulus::goldilocks",
+              "algebra::extension::binomial_extension", "algebra::extension::helper"]
+GOLD_GROUPS = {
+    "GoldCarry": {"goldAsm": 510, "goldSplit": 509, "goldReduce": 445, "goldLong": 438},
+    "GoldOps": {"wordAdd": 327, "wordSub": 283, "wordMul": 326,
+                "wordAddAssign": 328, "wordSubAssign": 408, "wordMulAssign": 286},
+    "GoldField": {"goldPlus": 208, "goldSub": 162, "goldMul": 206,
+                  "goldAddAssign": 209, "goldSubAssign": 287, "goldMulAssign": 166},
+    "GoldCast": {"goldZero": 198, "goldOne": 160, "goldNew": 322, "goldValue": 184,
+                 "goldCanon": 311, "goldView": 485, "goldEqual": 413,
+                 "goldArray": 196, "goldFill": 435},
+}
+GOLD_BODIES = {name: ident for group in GOLD_GROUPS.values() for name, ident in group.items()}
+
+
+def default_includes(root):
+    return ["pcs::whir"] if root == "reduction::setup" else []
+
+
+def extract(rust, dest, target, root=VERIFY, *, includes=None):
     tools = runpy.run_path(str(ROOT / "scripts/check-hayate-source.py"))
     tools["check_tools"]()
     tools["check_rayon"](rust)
@@ -327,13 +346,9 @@ def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False, vecto
                "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
-    if algebra or vector or hashing:
-        names = HASH_PATHS if hashing else VECTOR_PATHS if vector else ALGEBRA_PATHS
-        k = command.index("--dest-file")
-        command[k:k] = [arg for name in names for arg in ("--include", name)]
-    if whir or root == "reduction::setup":
-        k = command.index("--dest-file")
-        command[k:k] = ["--include", "pcs::whir"]
+    names = includes if includes is not None else default_includes(root)
+    k = command.index("--dest-file")
+    command[k:k] = [arg for name in names for arg in ("--include", name)]
     subprocess.run(command, cwd=rust, check=True, env={
         **os.environ, "CARGO_TARGET_DIR": str(target), "RUST_MIN_STACK": "67108864"})
 
@@ -435,6 +450,7 @@ def helper(c, name, ident):
     external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= FFT.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
+    external |= GOLD_BODIES.get(name) == ident and path(decl).startswith("algebra::")
     external |= HASHES.get(name) == ident and path(decl).startswith("pcs::utils::hash::")
     external |= VECTORS.get(name) == ident and path(decl).startswith(packed.PREFIX)
     require(decl["def_id"] == ident and (decl["item_meta"]["is_local"] or external),
@@ -453,7 +469,9 @@ def render_helpers(c, group):
             "set_option maxRecDepth 24000", "set_option maxHeartbeats 8000000", ""]
     for name, ident in group.items():
         f, decl = helper(c, name, ident)
-        if VECTORS.get(name) == ident:
+        if name == "goldAsm":
+            f = gold.lower(c, f)
+        elif VECTORS.get(name) == ident:
             f = packed.lower(c, f)
         elif name == "selectBase":
             f = packed.base_dispatch(c, f)
@@ -617,6 +635,13 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if name == gold.SHIM:
+        return gold.check_source(c, d, rust)
+    if name == "algebra::extension::helper::field_to_array::impl::call_mut":
+        span = d["item_meta"]["span"]["data"]
+        file = c.mod["files"][span["file_id"]]["name"]["Local"]
+        require(file == "algebra/src/extension/helper.rs", "review field_to_array closure")
+        return (rust / file).read_text().splitlines()[span["beg"]["line"] - 1]
     if name in ("pcs::utils::hash::impl::hash_8x::impl::call_mut",
                 "pcs::utils::hash::impl::default"):
         span = d["item_meta"]["span"]["data"]
@@ -705,12 +730,11 @@ def call_inventory(c, defs):
     return "\n".join(lines) + "\n"
 
 
-def check_build(c, root, *, whir=False, algebra=False, vector=False, hashing=False):
+def check_build(c, root, *, includes=None):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
-            and o["include"] == (HASH_PATHS if hashing else VECTOR_PATHS if vector else ALGEBRA_PATHS if algebra else
-                                 ["pcs::whir"] if whir or root == "reduction::setup" else [])
+            and o["include"] == (includes if includes is not None else default_includes(root))
             and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
     require(c.mod["target_information"] == [{
         "key": "x86_64-unknown-linux-gnu",
@@ -852,7 +876,7 @@ def check_setup(c, rust, defs):
 
 def check_fft(c, primary, rust):
     """Match verifier call 381 across the two independent crate extractions."""
-    check_build(c, VERIFY, whir=True)
+    check_build(c, VERIFY, includes=["pcs::whir"])
     defs, dispatch = {}, set()
     for name, ident in FFT.items():
         f, decl = helper(c, name, ident)
@@ -922,7 +946,7 @@ def check_fft(c, primary, rust):
 
 def check_algebra(c, primary, rust):
     """Check signatures, layouts and dispatch in the algebra-inclusive extraction."""
-    check_build(c, VERIFY, algebra=True)
+    check_build(c, VERIFY, includes=ALGEBRA_PATHS)
     defs = {}
     # Unlike ordinary Rust calls, the AVX-512 entry requires its feature guards.
     notes = []
@@ -999,9 +1023,72 @@ def check_algebra(c, primary, rust):
     return "\n".join(lines) + "\n"
 
 
+def check_gold(c, roots, rust):
+    """Link the word-level bodies to all six arithmetic callers."""
+    check_build(c, VERIFY, includes=GOLD_PATHS)
+    defs = {}
+    for name, i in GOLD_BODIES.items():
+        f, d = helper(c, name, i)
+        if name == "goldAsm":
+            gold.check_source(c, d, rust)
+            f = gold.lower(c, f)
+        defs[i] = foreign.declaration(c, rust, projected_source, d, path(d),
+                                      unsafe=(name == "goldAsm"))
+        add_calls(c, rust, f, defs)
+    entries = {
+        "verify": {155: 160, 157: 162, 161: 166, 179: 184, 274: 198, 369: 413, 415: 209,
+                   424: 322, 447: 206},
+        "weights": {40: 184},
+        "setup": {68: 184, 92: 322, 184: 206, 186: 160, 188: 413},
+        "fft": {155: 160, 157: 162, 161: 166, 274: 198, 369: 413, 448: 206, 511: 208},
+        "algebra": {160: 160, 196: 196, 198: 198, 206: 206, 208: 208, 209: 209, 285: 287,
+                    318: 322, 427: 438, 480: 445, 481: 283},
+        "vector": {206: 206, 209: 209, 318: 322},
+    }
+    for key, mapping in entries.items():
+        caller = roots[key]
+        for j, i in mapping.items():
+            d = caller.functions[j]
+            a = foreign.declaration(caller, rust, source, d, path(d))
+            b = defs[i]
+            require(a.definition == b.definition and a.inputs == b.inputs and a.output == b.output,
+                    "Goldilocks entry mismatch", key, j, i)
+    for i, name, fields in [
+        (4, GOLD, [(None, "u64")]),
+        (144, gold.MODULUS + "GoldilocksModulus", []),
+        (159, "algebra::extension::helper::field_to_array::closure", []),
+    ]:
+        d = c.types[i]
+        require(path(d) == name and
+                [(v["name"], foreign.rust_type(c, v["ty"])) for v in d["kind"]["Struct"]] == fields,
+                "review Goldilocks layout", i)
+    check_closures(c, defs, [(319, 0, 435)], set(), suffixes={435: f"::call_mut<{GOLD},6>"})
+    for i, j, name, line in [
+        (127, 482, "EPSILON", "const EPSILON: u64 = (1 << 32) - 1;"),
+        (134, 498, "P", "pub const P: u64 = 0xFFFF_FFFF_0000_0001;"),
+    ]:
+        g = c.mod["global_decls"][i]
+        init, args = g["value"]["kind"]["Call"]
+        d = c.functions[j]
+        span = d["item_meta"]["span"]["data"]
+        file = c.mod["files"][span["file_id"]]["name"]["Local"]
+        require(not args and init["kind"] == {"Fun": {"Regular": j}} and
+                path(g) == path(d) == gold.MODULUS + name and foreign.rust_type(c, g["ty"]) == "u64"
+                and file == "algebra/src/modulus/goldilocks/mod.rs" and
+                (rust / file).read_text().splitlines()[span["beg"]["line"]-1].strip() == line,
+                "review Goldilocks constant", i)
+    lines = ["# Generated by scripts/check-hayate-projected-source.py.",
+             "# Goldilocks arithmetic, including the x86-64 ADD and SBB shim."]
+    for i, d in sorted(defs.items()):
+        unsafe = "unsafe " if c.functions[i]["signature"]["is_unsafe"] else ""
+        signature = f"{i} {unsafe}{d.definition}({', '.join(d.inputs)}) -> {d.output}"
+        lines.append(signature + (f" sha256={d.digest}" if d.digest else ""))
+    return "\n".join(lines) + "\n"
+
+
 def check_hash(c, primary, weight, setup, rust):
     """Link all three roots to the same SHAKE wrappers in the release profile."""
-    check_build(c, VERIFY, hashing=True)
+    check_build(c, VERIFY, includes=HASH_PATHS)
     d = c.functions[401]
     require(path(d) == "pcs::utils::keccak_avx512::shake256_8x", "review SHAKE SIMD entry")
     defs = {401: foreign.declaration(c, rust, projected_source, d, path(d), unsafe=True)}
@@ -1043,7 +1130,7 @@ def check_hash(c, primary, weight, setup, rust):
 
 def check_vectors(c, algebra, rust):
     """Link both SIMD entries and the scalar tail across independent extractions."""
-    check_build(c, VERIFY, vector=True)
+    check_build(c, VERIFY, includes=VECTOR_PATHS)
     calls, defs, notes = set(VECTORS.values()), {}, []
     for name, i in VECTORS.items():
         f, _ = helper(c, name, i)
@@ -1180,7 +1267,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn")]
+        "ShakeReturn", "WordsOps")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1358,7 +1445,19 @@ def check_lean(folder):
         "Shake.collect_eq", "Shake.simd_eq", "Shake.raw_eq",
         "Shake.start_path", "Shake.packed_path", "Shake.wrap_path",
         "Shake.fallback_path", "Shake.run_eq", "Shake.execute_eq",
-        "Shake.backend_eq", "Shake.borrow_eq", "Weight.Batch.vm_eq")]
+        "Shake.backend_eq", "Shake.borrow_eq", "Weight.Batch.vm_eq",
+        "Words.correction_eq", "Words.add_word", "Words.add_eq",
+        "Words.sub_word", "Words.sub_eq", "Words.sbb_eq",
+        "Words.asm_word", "Words.carry_eq", "Words.top_eq",
+        "Words.upper_eq", "Words.product_bound", "Words.product_eq",
+        "Words.corrected_eq", "Words.shim_eq", "Words.finish",
+        "Words.reduce_eq", "Words.mul_word", "Words.bin_eq",
+        "Words.word_val", "Words.calls_eq", "Words.long_eq",
+        "Words.assign_eq", "Words.binary_eq", "Words.write_eq",
+        "Words.new_eq", "Words.zero_eq", "Words.one_eq",
+        "Words.canon_eq", "Words.convert_eq", "Words.value_eq",
+        "Words.equal_eq", "Words.lane", "Words.row_eq",
+        "Words.make_eq", "Words.source_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
@@ -1422,7 +1521,7 @@ def main():
             check_file(CALLS.with_name(inventory_file), decls, args.write)
             extra_count += len(group)
         fft = Path(folder) / "fft.ullbc"
-        extract(args.rust.resolve(), fft, args.target_dir.resolve(), whir=True)
+        extract(args.rust.resolve(), fft, args.target_dir.resolve(), includes=["pcs::whir"])
         with_whir = Crate(fft)
         fft_calls = check_fft(with_whir, Crate(file), args.rust.resolve())
         check_file(CALLS.with_name("projected-fft.txt"), fft_calls, args.write)
@@ -1430,7 +1529,7 @@ def main():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_whir, group), args.write)
         algebra = Path(folder) / "algebra.ullbc"
-        extract(args.rust.resolve(), algebra, args.target_dir.resolve(), algebra=True)
+        extract(args.rust.resolve(), algebra, args.target_dir.resolve(), includes=ALGEBRA_PATHS)
         with_algebra = Crate(algebra)
         algebra_calls = check_algebra(with_algebra, Crate(file), args.rust.resolve())
         check_file(CALLS.with_name("projected-algebra.txt"), algebra_calls, args.write)
@@ -1438,7 +1537,7 @@ def main():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_algebra, group), args.write)
         vector = Path(folder) / "vector.ullbc"
-        extract(args.rust.resolve(), vector, args.target_dir.resolve(), vector=True)
+        extract(args.rust.resolve(), vector, args.target_dir.resolve(), includes=VECTOR_PATHS)
         with_vector = Crate(vector)
         vector_calls = check_vectors(with_vector, with_algebra, args.rust.resolve())
         check_file(CALLS.with_name("projected-vector.txt"), vector_calls, args.write)
@@ -1446,7 +1545,7 @@ def main():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_vector, group), args.write)
         hashing = Path(folder) / "hash.ullbc"
-        extract(args.rust.resolve(), hashing, args.target_dir.resolve(), hashing=True)
+        extract(args.rust.resolve(), hashing, args.target_dir.resolve(), includes=HASH_PATHS)
         with_hash = Crate(hashing)
         hash_calls = check_hash(with_hash, Crate(file), Crate(Path(folder) / "Weight.ullbc"),
                                 Crate(Path(folder) / "Setup.ullbc"), args.rust.resolve())
@@ -1454,12 +1553,24 @@ def main():
         for name, group in HASH_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_hash, group), args.write)
+        words = Path(folder) / "gold.ullbc"
+        extract(args.rust.resolve(), words, args.target_dir.resolve(), includes=GOLD_PATHS)
+        with_gold = Crate(words)
+        roots = {"verify": Crate(file), "weights": Crate(Path(folder) / "Weight.ullbc"),
+                 "setup": Crate(Path(folder) / "Setup.ullbc"), "fft": with_whir,
+                 "algebra": with_algebra, "vector": with_vector}
+        gold_calls = check_gold(with_gold, roots, args.rust.resolve())
+        check_file(CALLS.with_name("projected-gold.txt"), gold_calls, args.write)
+        for name, group in GOLD_GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(with_gold, group), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
           f"{helpers} verifier helpers, {extra_count} weight and setup bodies, "
           f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies, "
-          f"{len(VECTORS)} SIMD bodies and {len(HASHES)} hash bodies.")
+          f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies and "
+          f"{len(GOLD_BODIES)} Goldilocks bodies.")
 
 
 if __name__ == "__main__":
