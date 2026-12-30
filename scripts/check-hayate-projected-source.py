@@ -159,13 +159,55 @@ DOMAINS = {
     "minusFn": 172,
     "squareN": 176
 }
+FFT_GROUPS = {
+    "DifCache": {
+        "cachedPlan": 498,
+        "matchingPlan": 522,
+        "planLookup": 542,
+        "planEqual": 545,
+    },
+    "DifPowers": {
+        "difTwiddles": 495,
+        "difPowers": 520,
+        "twiddleMul": 536,
+    },
+    "DifLanes": {
+        "difLanes": 532,
+        "difButterfly": 517,
+        "difPartition": 530,
+    },
+    "DifBase": {
+        "fftBase": 455,
+        "difVisit": 496,
+        "difVisitCall": 519,
+        "difParallel": 552,
+        "difTile": 555,
+        "difOffset": 568,
+    },
+    "DifSerial": {
+        "fftSerial": 460,
+        "serialChunk": 494,
+    },
+    "DifButterfly": {
+        "difPow": 509,
+        "sparseChunk": 482,
+        "sparseTile": 485,
+        "denseChunk": 488,
+        "denseTile": 491,
+    },
+    "DifTop": {
+        "fftNtt": 381,
+        "fftStaged": 419,
+    },
+}
+FFT = {name: ident for group in FFT_GROUPS.values() for name, ident in group.items()}
 EXTRA = {
     "Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt"),
     "Setup": ("reduction::setup", SETUP, "projected-setup.txt"),
 }
 
 
-def extract(rust, dest, target, root=VERIFY):
+def extract(rust, dest, target, root=VERIFY, *, whir=False):
     tools = runpy.run_path(str(ROOT / "scripts/check-hayate-source.py"))
     tools["check_tools"]()
     tools["check_rayon"](rust)
@@ -174,7 +216,7 @@ def extract(rust, dest, target, root=VERIFY):
                "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
-    if root == "reduction::setup":
+    if whir or root == "reduction::setup":
         k = command.index("--dest-file")
         command[k:k] = ["--include", "pcs::whir"]
     subprocess.run(command, cwd=rust, check=True, env={
@@ -276,6 +318,7 @@ def check_signature(c, decl, accessor):
 def helper(c, name, ident):
     decl = c.functions[ident]
     external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
+    external |= FFT.get(name) == ident and path(decl).startswith("pcs::whir::")
     require(decl["def_id"] == ident and (decl["item_meta"]["is_local"] or external),
             "unexpected helper body", name)
     body = decl["body"]["Unstructured"]
@@ -372,10 +415,10 @@ def check_closures(c, defs, entries, shared_ids, special=(), suffixes=None):
         receiver = c.functions[callback]["signature"]["inputs"][0]
         _, inner, mode = c.resolve(receiver)["Ref"]
         suffix = "::call_mut<134>" if callback in special else "::call_mut"
-        suffix = (suffixes or {}).get(callback, suffix)
         expected = "Mut"
         if callback in shared_ids:
             suffix, expected = "::call", "Shared"
+        suffix = (suffixes or {}).get(callback, suffix)
         require(defs[callback].definition.endswith(suffix) and mode == expected
                 and foreign.type_key(c, inner) == foreign.type_key(c, capture),
                 "review closure", caller, callback)
@@ -397,7 +440,9 @@ def resolve_call(c, kind):
     impl = info["kind"]["TraitImpl"]["id"]
     trait = info["trait_decl_ref"]["skip_binder"]["id"]
     dest = {(43, 318, 0): 445, (5, 103, 0): 251, (5, 3, 0): 28,
-            (46, 121, 0): 172, (46, 118, 0): 169}.get((trait, impl, method))
+            (46, 121, 0): 172, (46, 118, 0): 169,
+            (5, 363, 0): 519, (43, 377, 0): 536, (43, 380, 0): 542,
+            (43, 383, 0): 545, (43, 361, 0): 517}.get((trait, impl, method))
     require(dest is not None, "review monomorphized dispatch", trait, impl, method)
     src = c.functions[dest]["src"]["TraitImpl"]
     require(src["impl_ref"]["id"] == impl and src["trait_ref"]["id"] == trait and
@@ -451,7 +496,7 @@ def projected_source(c, d, rust):
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
     if not (name.startswith("pcs::whir::") and
-            ("::DEFAULT_" in name or name.endswith("::call"))):
+            ("::DEFAULT_" in name or name.endswith(("::call", "::call_mut")))):
         return source(c, d, rust)
     span = d["item_meta"]["span"]["data"]
     file = c.mod["files"][span["file_id"]]["name"]["Local"]
@@ -514,11 +559,11 @@ def call_inventory(c, defs):
     return "\n".join(lines) + "\n"
 
 
-def check_build(c, root):
+def check_build(c, root, *, whir=False):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
-            and o["include"] == (["pcs::whir"] if root == "reduction::setup" else [])
+            and o["include"] == (["pcs::whir"] if whir or root == "reduction::setup" else [])
             and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
     require(c.mod["target_information"] == [{
         "key": "x86_64-unknown-linux-gnu",
@@ -658,6 +703,76 @@ def check_setup(c, rust, defs):
             "review WHIR constructor and Fn dispatch", sites)
 
 
+def check_fft(c, primary, rust):
+    """Match verifier call 381 across the two independent crate extractions."""
+    check_build(c, VERIFY, whir=True)
+    defs, dispatch = {}, set()
+    for name, ident in FFT.items():
+        f, decl = helper(c, name, ident)
+        defs[ident] = foreign.declaration(c, rust, projected_source, decl, path(decl))
+        add_calls(c, rust, f, defs)
+        for block in reachable(f):
+            end = f.blocks[block]["terminator"]["kind"]
+            if "Call" not in end:
+                continue
+            kind = end["Call"]["call"]["func"]["Regular"]["kind"]
+            if "Trait" in kind:
+                dispatch.add((ident, block, resolve_call(c, kind)))
+    require(dispatch == {(496, 5, 519), (520, 10, 536), (522, 9, 542),
+                         (522, 15, 545), (532, 11, 517)}, "review FFT dispatch", dispatch)
+    require({i for i in defs if path(c.functions[i]).startswith("pcs::whir::")} ==
+            set(FFT.values()), "review the WHIR FFT call graph")
+    entry = primary.functions[381]
+    declared = foreign.declaration(primary, rust, source, entry, path(entry))
+    body = defs[FFT["fftNtt"]]
+    require(body.definition == declared.definition ==
+            f"pcs::whir::fft_bit_reversed_ntt<{GOLD}>" and
+            body.inputs == declared.inputs and body.output == declared.output,
+            "FFT entry mismatch")
+    bits = c.mod["global_decls"][31]
+    ty = bits["item_meta"]["name"][2]["Impl"]["Ty"]["skip_binder"]
+    require(path(bits) == "core::num::impl::BITS" and
+            foreign.rust_type(c, ty) == "usize" and foreign.rust_type(c, bits["ty"]) == "u32",
+            "review usize::BITS")
+    check_options(c, (58, 202, 215, 220, 226))
+    for i, name, arms in [
+        (225, "core::ops::control_flow::ControlFlow", ("Continue", "Break")),
+        (228, "core::result::Result", ("Ok", "Err")),
+    ]:
+        d = c.types[i]
+        require(path(d) == name and
+                [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+                 for v in d["kind"]["Enum"]] ==
+                [(arm, 1, ["Isize", str(k)]) for k, arm in enumerate(arms)],
+                "review FFT result layout", i)
+    for i, name, fields in [(31, "Range", ["start", "end"]), (198, "RangeTo", ["end"])]:
+        require(path(c.types[i]) == "core::ops::range::" + name and
+                [f["name"] for f in c.types[i]["kind"]["Struct"]] == fields,
+                "review FFT range", i)
+    vector = f"alloc::vec::Vec<{GOLD},alloc::alloc::Global>"
+    op = f"&pcs::whir::fft_bit_reversed_base::closure<{GOLD}>"
+    for i, inputs in {
+        200: ["&usize", "&usize", "&" + GOLD], 207: ["&" + GOLD],
+        208: ["&usize", "&" + GOLD], 211: ["&" + GOLD], 212: ["&" + GOLD],
+        213: [], 214: ["&usize", "&mut " + vector, "&" + vector, op],
+        218: [], 219: [], 221: [],
+        222: ["&usize", "&" + vector, "&usize", op],
+        223: ["&usize", "&" + vector, "&usize", op],
+    }.items():
+        require(path(c.types[i]).startswith("pcs::whir::") and
+                [foreign.rust_type(c, f["ty"]) for f in c.types[i]["kind"]["Struct"]] == inputs,
+                "review FFT captures", i)
+    callbacks = [(461, 1, 494), (463, 1, 482), (465, 1, 488), (475, 1, 491),
+                 (477, 1, 485), (531, 1, 552), (533, 1, 555)]
+    shared = {t for _, _, t in callbacks}
+    check_closures(c, defs, callbacks, shared, suffixes={t: f"::call<{GOLD}>" for t in shared})
+    lines = ["# Generated by scripts/check-hayate-projected-source.py.",
+             "# Monomorphized FFT callees in the WHIR-inclusive verifier extraction."]
+    for i, d in sorted(defs.items()):
+        lines.append(f"{i} {d.definition}({', '.join(d.inputs)}) -> {d.output}")
+    return "\n".join(lines) + "\n"
+
+
 def independent(c, rust, root, group, validate):
     """Each additional root has its own Charon type, function and global IDs."""
     check_build(c, root)
@@ -721,8 +836,10 @@ def check_file(path, fresh, write):
 
 
 def check_lean(folder):
-    module = "FormalProof4FHE.HasteBoots.HayateSwitchCreateSecurity"
-    subprocess.run(["lake", "build", module], cwd=ROOT, check=True)
+    base = "FormalProof4FHE.HasteBoots.HayateSwitch"
+    modules = [base + "CreateSecurity", base + "DifNative"]
+    modules.extend(base + "Code" + name for name in FFT_GROUPS)
+    subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
         "Model.refines", "Model.realizes", "Model.runs_iff", "Model.request_iff",
@@ -796,13 +913,16 @@ def check_lean(folder):
         "Domains.cached_word", "Domains.lookup_eq", "Domains.cache_independent",
         "Domains.squares_eq", "Domains.checked_eq", "Domains.values",
         "Domains.before_root", "Domains.checked_path", "Domains.schedule",
-        "Domains.first_eq", "Domains.build_eq")]
+        "Domains.first_eq", "Domains.build_eq", "Dif.searched",
+        "Dif.primitive", "Dif.square", "Dif.stage_root",
+        "Dif.fetched", "Dif.independent", "Dif.reverse_eq",
+        "Dif.words_eq", "Dif.native_eq", "Dif.difference")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists", "generated_eq", "extracted_eq",
                             "generated_binding", "generated_extraction"))
     path = folder / "Axioms.lean"
-    path.write_text(f"import {module}\n" +
+    path.write_text("".join(f"import {module}\n" for module in modules) +
                     "".join(f"#print axioms {name}\n" for name in funcs))
     result = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT, text=True,
                             stdout=subprocess.PIPE, check=True)
@@ -851,10 +971,18 @@ def main():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"), content, args.write)
             check_file(CALLS.with_name(inventory_file), decls, args.write)
             extra_count += len(group)
+        fft = Path(folder) / "fft.ullbc"
+        extract(args.rust.resolve(), fft, args.target_dir.resolve(), whir=True)
+        with_whir = Crate(fft)
+        fft_calls = check_fft(with_whir, Crate(file), args.rust.resolve())
+        check_file(CALLS.with_name("projected-fft.txt"), fft_calls, args.write)
+        for name, group in FFT_GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(with_whir, group), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
-          f"{helpers} verifier helpers and {extra_count} weight and setup bodies.")
+          f"{helpers} verifier helpers, {extra_count} weight and setup bodies and {len(FFT)} FFT bodies.")
 
 
 if __name__ == "__main__":

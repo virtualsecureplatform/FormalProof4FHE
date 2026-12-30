@@ -187,11 +187,14 @@ def value(obj):
     if tag == "Discriminant":
         return ".discriminant " + place(x)
     if tag == "BinaryOp":
-        # The power loop shifts a usize by the literal 1_i32. Its low
-        # six bits are identical to 1_u32. Keep the original type id.
-        one = {"Literal": {"Scalar": {"Signed": ["I32", "1"]}}}
-        if x[0] == {"Shr": "Wrap"} and x[2].get("Const", {}).get("kind") == one:
-            return f".binary .wrapShr {operand(x[1])} (.lit (.uint .u32 1) {ty(x[2]['Const']['ty'])})"
+        # The powering and FFT loops use nonnegative i32 shift counts.
+        # Encode their identical u32 bits and retain the original type id.
+        if x[0] in ({"Shl": "Wrap"}, {"Shr": "Wrap"}):
+            count = x[2].get("Const", {})
+            for n in ("1", "8", "12", "16"):
+                if count.get("kind") == {"Literal": {"Scalar": {"Signed": ["I32", n]}}}:
+                    return (f".binary {binary(x[0])} {operand(x[1])} "
+                            f"(.lit (.uint .u32 {n}) {ty(count['ty'])})")
         return f".binary {binary(x[0])} {operand(x[1])} {operand(x[2])}"
     if tag == "UnaryOp":
         return f".cast ({cast(x[0])}) {operand(x[1])}"
