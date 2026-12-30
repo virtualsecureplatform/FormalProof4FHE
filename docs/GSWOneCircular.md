@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One designated pair instead of a full phase table](#one-designated-pair-instead-of-a-full-phase-table)
+gives a one-output sufficient condition with failure
+probability at most 1/(2n) for n pairs.
+
 [A sufficient phase identity using an independent LWE batch](#a-sufficient-phase-identity-using-an-independent-lwe-batch)
 reduces the sufficient condition on a simulation to
 its phases on an ordinary batch.
@@ -21994,6 +21998,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One designated pair instead of a full phase table
+
+[OnePairPhase.family](../FormalProof4FHE/LWE/GSWOneCircularOnePairPhaseSecurity.lean)
+uses the same OuterLWE.Secure FreeSet.index FreeSet.aux
+and auxiliary ordinary batch as PhaseBatch. Choose
+just one ordered pair i < j, fixed before the draw.
+A polynomial circuit on the ordinary batch outputs
+one mask a and one response y. Suppose that with
+failure probability at most 1/(2n), n = d choose 2,
+
+    |y − ⟨s,a⟩ + H sᵢ sⱼ| centered mod 2^w
+      + narrowPrecision (FreeSet.index k) ≤ WideCenter.room k.
+
+This suffices for the original stored comparison
+against all polynomial readers. The existence of
+such a circuit remains open.
+
+[OnePairPhase.distribution and union](../FormalProof4FHE/LWE/GSWOneCircularOnePairPhaseDistribution.lean)
+send i and j to any two distinct coordinates by a
+permutation of the mask rows. Relabeling the output
+mask restores the original secret. Every copy has
+the same probability of failure. All n copies may
+share the ordinary table. Their simultaneous success
+probability is at least one half. Theorem build
+checks the circuit cost of this reuse.
 
 ### A sufficient phase identity using an independent LWE batch
 

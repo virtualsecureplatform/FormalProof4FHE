@@ -3525,6 +3525,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGroupPadQueries
 import FormalProof4FHE.LWE.GSWOneCircularGroupPadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseBatchSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseBatchTranslation
+import FormalProof4FHE.LWE.GSWOneCircularOnePairPhaseDistribution
+import FormalProof4FHE.LWE.GSWOneCircularOnePairPhaseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26165,6 +26167,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.compile
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.bias
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.send
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.distribution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.work
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.witness
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePairPhase.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One designated pair instead of a full phase table](GSWOneCircular.md#one-designated-pair-instead-of-a-full-phase-table)
+reduces the required phase simulation to one
+fixed pair of coordinates.
+
 [A sufficient phase identity using an independent LWE batch](GSWOneCircular.md#a-sufficient-phase-identity-using-an-independent-lwe-batch)
 separates phase accuracy from the distribution
 of the masks in a sufficient simulation.
