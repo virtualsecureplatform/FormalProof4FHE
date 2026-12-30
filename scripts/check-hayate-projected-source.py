@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import foreign, gold, packed, ullbc
+from hayate_rust import foreign, gold, packed, prime, ullbc
 from hayate_rust.concrete import EXT, GOLD, instance, source
 from hayate_rust.project import Crate, Function, path, reachable, rebase_types, require
 
@@ -324,6 +324,7 @@ GOLD_PATHS = ["algebra::goldilocks", "algebra::modulus::goldilocks",
 PLAN_PATHS = ["pcs::whir", "algebra::goldilocks", "algebra::modulus::goldilocks",
               "algebra::transformation::concrete"]
 NATIVE_PATHS = [*PLAN_PATHS, "algebra::field::canonicalize_chunk"]
+PRIME_PATHS = [*NATIVE_PATHS, "concrete_ntt", "pulp::x86::v3"]
 NATIVE_GROUPS = {
     "NativeNormal": {"canonicalWord": 536, "canonicalChunk": 511, "planTransform": 515},
     "NativePair": {"pairDispatch": 513, "pairVector": 543},
@@ -508,6 +509,8 @@ def check_signature(c, decl, accessor):
 def helper(c, name, ident):
     decl = c.functions[ident]
     external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
+    external |= prime.BODIES.get(name) == ident and path(decl).startswith(
+        ("concrete_ntt::", "pulp::x86::v3::"))
     external |= FFT.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
     external |= NATIVE_BODIES.get(name) == ident and path(decl).startswith("algebra::")
@@ -532,7 +535,9 @@ def render_helpers(c, group):
             "set_option maxRecDepth 24000", "set_option maxHeartbeats 8000000", ""]
     for name, ident in group.items():
         f, decl = helper(c, name, ident)
-        if name == "goldAsm":
+        if prime.BODIES.get(name) == ident:
+            f = prime.lower(c, f)
+        elif name == "goldAsm":
             f = gold.lower(c, f)
         elif VECTORS.get(name) == ident or name == "pairVector":
             f = packed.lower(c, f)
@@ -698,6 +703,8 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if c.mod["options"]["include"] == PRIME_PATHS:
+        return prime.fingerprint(c, d, rust)
     if c.mod["options"]["include"] == COMPARE_PATHS and d["def_id"] in COMPARE.values():
         # Derived and sysroot declarations have no Rust body span.
         key = next(k for k, i in COMPARE.items() if i == d["def_id"])
@@ -1174,6 +1181,20 @@ def check_root(c, setup, words, rust):
                           "algebra/src/goldilocks/goldilocks_ntt.rs",
                           f"static {name}: OnceLock<{ty}> = OnceLock::new();")
     return inventory
+
+
+def check_prime(c, native, rust):
+    """Check the concrete-ntt transform used after coefficient canonicalization."""
+    check_build(c, VERIFY, includes=PRIME_PATHS)
+    notes = []
+    for name, i in prime.BODIES.items():
+        prime.lower(c, helper(c, name, i)[0], notes)
+    defs, inventory = plan_inventory(c, rust, prime.BODIES,
+                                     "Scalar and AVX2 Goldilocks transforms.")
+    prime.check_constants(c, defs)
+    prime.check_vectorize(c, defs, resolve_call)
+    link_entry(native, 546, defs[prime.BODIES["fwdPlan"]], rust)
+    return inventory + "\n".join(notes) + "\n"
 
 
 def check_native(c, fft, words, vector, setup, rust):
@@ -1928,6 +1949,14 @@ def main():
         for name, group in NATIVE_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_native, group), args.write)
+        ntt = Path(folder) / "prime.ullbc"
+        extract(args.rust.resolve(), ntt, args.target_dir.resolve(), includes=PRIME_PATHS)
+        with_prime = projected_crate(ntt)
+        prime_calls = check_prime(with_prime, with_native, args.rust.resolve())
+        check_file(CALLS.with_name("projected-prime.txt"), prime_calls, args.write)
+        for name, group in prime.GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(with_prime, group), args.write)
         compare = Path(folder) / "compare.ullbc"
         extract(args.rust.resolve(), compare, args.target_dir.resolve(), includes=COMPARE_PATHS)
         with_compare = projected_crate(compare)
@@ -1944,7 +1973,7 @@ def main():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(reader, group), args.write)
         tables = {**roots, "gold": with_gold, "hash": with_hash, "plan": with_plans, "native": with_native,
-                  "compare": with_compare, "reader": reader}
+                  "compare": with_compare, "reader": reader, "prime": with_prime}
         check_file(CALLS.with_name("projected-types.txt"), type_inventory(tables), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
@@ -1953,7 +1982,8 @@ def main():
           f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies, "
           f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies, "
           f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies, "
-          f"{len(NATIVE_BODIES)} native FFT bodies, {len(COMPARE)} comparison bodies and "
+          f"{len(NATIVE_BODIES)} native FFT bodies, {len(prime.BODIES)} prime transforms, "
+          f"{len(COMPARE)} comparison bodies and "
           f"{len(READERS)} decoding bodies.")
 
 

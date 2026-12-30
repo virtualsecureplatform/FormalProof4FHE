@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.dont_write_bytecode = True
-from hayate_rust import block_depth, borrow_paths, return_needs, ullbc as ir
+from hayate_rust import block_depth, borrow_paths, prime, return_needs, ullbc as ir
 from hayate_rust.project import find_cons, rebase_types
 
 
@@ -19,6 +19,57 @@ def literal(n, width="Usize"):
 
 def projection(p):
     return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
+
+
+class PrimeViews(unittest.TestCase):
+    def test_register_bit_casts(self):
+        def view(a, b, types):
+            c = SimpleNamespace(resolve=lambda t: t)
+
+            def ty(name):
+                if name in ("u64", "u32"):
+                    return {"Literal": {"UInt": name.upper()}}
+                return {"Adt": {"id": {"Adt": 0 if name == a else 1},
+                                "generics": {"trait_refs": [], "types": [], "const_generics": []}}}
+
+            c.types = [{"item_meta": {"name": [{"Ident": [s, 0]} for s in name.split("::")]}}
+                       for name in (a, b)]
+            return prime.bit_view(c, {"ty": ty(b)}, {"Transmute": list(map(ty, types))},
+                                  {"Move": {"ty": ty(a)}})
+
+        pair = (prime.U4, prime.REGISTER)
+        self.assertEqual(view(*pair, list(pair)), pair)
+        self.assertRaises(ValueError, view, *pair, list(reversed(pair)))
+        self.assertRaises(ValueError, view, "u64", "u32", ["u64", "u32"])
+
+    def test_word_cast_keeps_every_bit(self):
+        c = SimpleNamespace(resolve=lambda t: t)
+        op = {"Scalar": [{"UInt": "U64"}, {"Int": "I64"}]}
+        dst = {"ty": {"Literal": {"Int": "I64"}}}
+        x = {"Const": {"ty": {"Literal": {"UInt": "U64"}}}}
+        self.assertEqual(prime.bit_view(c, dst, op, x), ("u64", "i64"))
+        op["Scalar"][1] = {"Int": "I32"}
+        self.assertRaises(ValueError, prime.bit_view, c, dst, op, x)
+
+    def test_wrong_modulus_shift(self):
+        def slot_number(i):
+            return {"kind": {"Local": i}}
+
+        shift = prime.constant("I32", 64)
+        cast = {"Cast": {"Scalar": [{"Int": "I32"}, {"UInt": "U32"}]}}
+        move = {"Move": slot_number(4)}
+        writes = [[slot_number(4), {"UnaryOp": [cast, shift]}],
+                  [slot_number(5), {"BinaryOp": ["Lt", move, prime.constant("U32", 128)]}]]
+        edge = {"target": 2, "assert": {"cond": {"Move": slot_number(5)}, "expected": True}}
+        block = {"statements": [{"kind": {"Assign": x}} for x in writes],
+                 "terminator": {"kind": {"Assert": edge}}}
+        # A valid block must reach the next guard. Changing just the shift
+        # must stop the check before that block.
+        with self.assertRaisesRegex(ValueError, "modulus assignments.*, 1"):
+            prime.check_modulus([block, {}, {"statements": []}])
+        shift["Const"]["kind"]["Literal"]["Scalar"]["Signed"][1] = "63"
+        with self.assertRaisesRegex(ValueError, "modulus assignments.*, 0"):
+            prime.check_modulus([block])
 
 
 class InternedTypes(unittest.TestCase):
