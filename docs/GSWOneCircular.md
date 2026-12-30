@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two regimes for the same relative hint record](#two-regimes-for-the-same-relative-hint-record)
+states the sufficient and proved bounds in a
+common missing-bit game.
+
 [Prediction with a record admitting polynomially many completions](#prediction-with-a-record-admitting-polynomially-many-completions)
 allows compression of the visible hints before
 predicting the target.
@@ -21834,6 +21838,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two regimes for the same relative hint record
+
+[RelativeHint.full_iff](../FormalProof4FHE/LWE/GSWOneCircularRelativeHintSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Fix any position for prediction and a block of u
+vertices. Keep the entire SingleHint affine input.
+For the other hints give the relative record of
+HintRecords. This keeps every exterior bit and
+all internal XORs within a group assigned to the
+same endpoint. Two theorems use this same record.
+
+* If u ≤ a floor(log₂(k+1)) eventually for a fixed a,
+  Full is equivalent to inverse-polynomial error for
+  the compiled predictors. Theorem family allows
+  that premise for all polynomial readers at fixed
+  record.
+* If OuterLWE.Secure FreeSet.index u holds, theorem
+  near gives negligible prediction bias from one
+  half for all such readers. This uses ordinary LWE
+  with u secret bits and the same outer parameter k.
+
+[RelativeHint.recovery](../FormalProof4FHE/LWE/GSWOneCircularRelativeHintRecord.lean)
+gives a completion code with 2ᵘ values. It supplies
+the polynomial list in the first statement. The
+second statement uses only the record and the
+conditional rank bound. Neither proves the missing
+prediction estimate at a logarithmic block size
+from the original assumption at FreeSet.aux.
 
 ### Prediction with a record admitting polynomially many completions
 

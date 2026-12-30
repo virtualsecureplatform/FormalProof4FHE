@@ -3433,6 +3433,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHintListsLaw
 import FormalProof4FHE.LWE.GSWOneCircularHintListsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintCompletionsCompare
 import FormalProof4FHE.LWE.GSWOneCircularHintCompletionsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRelativeHintRecord
+import FormalProof4FHE.LWE.GSWOneCircularRelativeHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25342,6 +25344,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCompletions.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCompletions.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCompletions.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.separates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.placement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.recovery
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.regular
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeHint.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

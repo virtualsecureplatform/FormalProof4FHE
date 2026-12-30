@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Two regimes for the same relative hint record](GSWOneCircular.md#two-regimes-for-the-same-relative-hint-record)
+identifies the remaining block size gap for
+the relative hint game.
+
 [Prediction with a record admitting polynomially many completions](GSWOneCircular.md#prediction-with-a-record-admitting-polynomially-many-completions)
 permits discarding any further information that
 a polynomial-sized code could restore.
