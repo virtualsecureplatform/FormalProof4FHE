@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Finite IND CPA and stored security from one LWE table](#finite-ind-cpa-and-stored-security-from-one-lwe-table)
+charges one ordinary LWE advantage in the chosen-plaintext
+game and twice that advantage in the stored comparison.
+
 [One hidden increment on a genuine stored key](#one-hidden-increment-on-a-genuine-stored-key)
 reduces all polynomial observers to one comparison
 with a uniform change whose position stays hidden.
@@ -22378,6 +22382,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Finite IND CPA and stored security from one LWE table
+
+[FiniteBlock.indCPA](../FormalProof4FHE/LWE/GSWOneCircularFiniteBlockSecurity.lean)
+uses the existing single-challenge operational game and
+includes the same-key public rows and all controls. Fix
+k, an error sampler χ, the native dimension N, width W,
+public row count p, and total sample count M. Put K = k+1.
+Use d ordinary secret bits, with 1 ≤ d ≤ K⁵. Suppose
+
+    b (2d) < K¹⁵,
+    work = b + 2 ((N+1) M W² (4W+2) + 1).
+
+Assume distinguishing advantage at most ε for every
+deterministic Boolean circuit of at most work gates on
+one ordinary binary LWE table of d rows and M samples
+at the same modulus q and noise χ. The hypothesis
+`Ordinary` supplies no key-dependent information.
+
+For the stored comparison, `stored` gives a bound of
+N² 2⁻ᵏ + 2ε for randomized circuits of at most b gates.
+For IND-CPA the first version counts the complete
+success test on the key, including public challenge
+generation, in b. It bounds the absolute deviation of
+success from 1/2 by
+
+    N² 2⁻ᵏ + ε + (N+1) W √(q^(N+1)/2^p) / 2.
+
+The fixed block argument averages the signed gap over
+the inner binary secret before taking the absolute
+value. It uses one LWE batch. Comparing the real key
+directly to the uniform view saves one LWE term in the
+IND-CPA bound. These are concrete reductions. A numeric
+security claim requires the stated finite LWE bound
+at the charged work and parameters.
 
 ### One hidden increment on a genuine stored key
 

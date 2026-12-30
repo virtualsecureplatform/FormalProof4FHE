@@ -3646,6 +3646,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSecretRegressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWeightVarianceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenStepBound
 import FormalProof4FHE.LWE.GSWOneCircularHiddenStepSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFiniteBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27679,6 +27680,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.tests_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenStep.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.blank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.to_ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.work_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
