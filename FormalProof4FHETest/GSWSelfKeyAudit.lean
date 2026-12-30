@@ -3721,6 +3721,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSelectiveWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularNoisyWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularBlockWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularProbeGatesBound
+import FormalProof4FHE.LWE.GSWOneCircularProbeCoverBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28384,6 +28385,12 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.pair_gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.quiet_move
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.quiet_cross
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.simple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.cross_omits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.game
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

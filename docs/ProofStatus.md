@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Local choices of circuits on the second control block](GSWOneCircular.md#local-choices-of-circuits-on-the-second-control-block)
+combines local agreement on one set
+of positions with insensitivity on a second set.
+
 [Circuits for the two translated evaluations](GSWOneCircular.md#circuits-for-the-two-translated-evaluations)
 counts the extra gates for the
 translated pairs on stored bits.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Local choices of circuits on the second control block](#local-choices-of-circuits-on-the-second-control-block)
+permits an input-dependent choice of
+circuit for each set of mask probes.
+
 [Circuits for the two translated evaluations](#circuits-for-the-two-translated-evaluations)
 implements both probes on the actual
 stored wires using a linear gate budget.
@@ -22662,6 +22666,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Local choices of circuits on the second control block
+
+[ProbeCover.game](../FormalProof4FHE/LWE/GSWOneCircularProbeCoverBound.lean)
+bounds the real-to-uniform gap at fixed k. Start with
+one block of at least `dimension (atRoot k)` secret positions.
+For each internal pair at gadget level d and each mask digit
+at or above d, pick at least (⌊log₂ k⌋+1)² mask rows. A local
+test must agree throughout the subcube obtained by toggling any
+subset of those bits. The choice of test can use the entire key.
+Sums of such representations are allowed, with the list sizes
+added together.
+
+Each local circuit has its own second block. At each required
+digit of that block it must be insensitive to a set of at least
+(⌊log₂ k⌋+1)² rows. These positions can differ between circuits.
+The original observer need not ignore any wire. Both the
+original observer and the local circuits pay a gate budget.
+The resulting bound uses the ordinary binary LWE comparison
+for two copies of a local circuit.
 
 ### Circuits for the two translated evaluations
 
