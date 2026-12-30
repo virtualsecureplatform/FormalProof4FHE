@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A weak signed parity signal on the ordinary table](#a-weak-signed-parity-signal-on-the-ordinary-table)
+uses integer calibration and averaging to convert
+a weak parity signal to an accurate product.
+
 [Fixing all coins for a sum of noisy rows](#fixing-all-coins-for-a-sum-of-noisy-rows)
 gives an integrated squared-error criterion
 for a sum of public row programs.
@@ -22110,6 +22114,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A weak signed parity signal on the ordinary table
+
+[LevelAmplitude.family](../FormalProof4FHE/LWE/GSWOneCircularLevelAmplitudeSecurity.lean)
+uses z = Query.depth c k, h = 2^(w−6z),
+L = 2^(5z) and H = Lh. Let σ equal +1 on
+unequal bits of the designated pair and −1 on
+equal bits. A public row program with public coins
+a has a lifted phase f. For some real t between
+h/4 and 2h the required bounds are
+
+    L E[(E_a f − σ t)²] ≤ h²
+    E[E_a f²] ≤ 5 h².
+
+The outer expectation uses one ordinary short
+table and its binary secret. Theorem calibrate
+chooses m at most L with |m t − H/4| ≤ 2h.
+Adding a constant row of phase H/4 − H(s_i+s_j)/2
+turns the signed signal into the desired product
+−H s_i s_j. LevelAverage fixes the coins and the
+integrated squared error is at most 15 L h².
+This suffices since eventually 128 times the
+number of pairs is at most 2^(3z).
+
+All programs may depend on c. No power of the
+short modulus is needed for the repetition count.
+This still requires a public source of the weak
+signed signal with small conditional bias.
 
 ### Fixing all coins for a sum of noisy rows
 

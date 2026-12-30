@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A weak signed parity signal on the ordinary table](GSWOneCircular.md#a-weak-signed-parity-signal-on-the-ordinary-table)
+bounds both the residual conditional bias and
+the total second moment for the same input table.
+
 [Fixing all coins for a sum of noisy rows](GSWOneCircular.md#fixing-all-coins-for-a-sum-of-noisy-rows)
 permits arbitrary integer lifts of the phase
 in the analysis of a randomized row program.

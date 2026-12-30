@@ -3571,6 +3571,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelAccuracySecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelRoundSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelPairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelAverageCriterion
+import FormalProof4FHE.LWE.GSWOneCircularLevelAmplitudeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26685,6 +26686,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAverage.tail
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAverage.risk
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAverage.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.quarter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.calibrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.phase_offset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.shift_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.moments
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAmplitude.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
