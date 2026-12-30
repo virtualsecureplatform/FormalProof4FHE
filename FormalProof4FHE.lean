@@ -7972,6 +7972,9 @@ import FormalProof4FHE.HasteBoots.HayateSwitchXofChance
 import FormalProof4FHE.HasteBoots.HayateSwitchXofBinding
 import FormalProof4FHE.HasteBoots.HayateSwitchXofExtraction
 import FormalProof4FHE.HasteBoots.HayateSwitchParameters
+import FormalProof4FHE.HasteBoots.HayateSwitchHonestAgain
+import FormalProof4FHE.HasteBoots.HayateSwitchXofAll
+import FormalProof4FHE.HasteBoots.HayateSwitchXofSecurity
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
