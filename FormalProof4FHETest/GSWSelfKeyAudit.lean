@@ -3705,6 +3705,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFormulaEstimateBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaDecayBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaGameSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOnePassExpansion
+import FormalProof4FHE.LWE.GSWOneCircularGateExpansionBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28217,6 +28218,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.expand
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Expansion.agree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Expansion.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.Transfer.series
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.Transfer.beside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.Transfer.parallel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.Transfer.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.needs_of_sensitive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateExpansion.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

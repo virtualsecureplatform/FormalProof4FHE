@@ -3761,6 +3761,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFormulaEstimateBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaDecayBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaGameSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOnePassExpansion
+import FormalProof4FHE.LWE.GSWOneCircularGateExpansionBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

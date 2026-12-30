@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Expanding arbitrary shared circuits by their input support](#expanding-arbitrary-shared-circuits-by-their-input-support)
+expands any single-output circuit into
+formulas with a common determining set.
+
 [Eliminating shared labels in a Boolean formula](#eliminating-shared-labels-in-a-boolean-formula)
 expands an overlapping substitution using
 one Boolean split per shared label.
@@ -22598,6 +22602,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Expanding arbitrary shared circuits by their input support
+
+[GateExpansion.circuit](../FormalProof4FHE/LWE/GSWOneCircularGateExpansionBound.lean)
+takes any derivation of `Builds S {f} g` and finds a determining
+set of s input signals and a pointwise expansion of depth at
+most g+1−s. Shared intermediate outputs, series and parallel
+composition are all permitted. `Needs S f t` states that every
+determining set inside S has at least t elements.
 
 ### Eliminating shared labels in a Boolean formula
 
