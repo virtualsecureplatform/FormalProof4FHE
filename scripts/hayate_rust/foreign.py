@@ -36,10 +36,22 @@ def length(c, x):
     return n
 
 
+def constant(c, x):
+    kind = c.resolve(x["ty"])
+    if kind in ({"Literal": {"UInt": "U32"}}, {"Literal": {"Int": "I32"}}):
+        signed = "Int" in kind["Literal"]
+        ty = "I32" if signed else "U32"
+        tag, n = x["kind"]["Literal"]["Scalar"]["Signed" if signed else "Unsigned"]
+        require(ty == tag and n.isdecimal() and int(n) < 2 ** (31 if signed else 32),
+                "constant argument", x)
+        return n + ty.lower()
+    return length(c, x)
+
+
 def generics(c, args):
     require(not args["trait_refs"], "unresolved trait reference")
     return (tuple(rust_type(c, t) for t in args["types"]) +
-            tuple(length(c, n) for n in args["const_generics"]))
+            tuple(constant(c, n) for n in args["const_generics"]))
 
 
 def parameters(c, d):
@@ -62,8 +74,14 @@ def rust_type(c, ty):
     if kind == "Literal":
         if x == "Bool":
             return "bool"
+        if x == {"Int": "I64"}:
+            return "i64"
         require(isinstance(x, dict) and set(x) == {"UInt"}, "literal type", x)
         return x["UInt"].lower()
+    if kind == "RawPtr":
+        t, mode = x
+        require(mode in ("Shared", "Mut"), "pointer mode", mode)
+        return ("*mut " if mode == "Mut" else "*const ") + rust_type(c, t)
     if kind == "Ref":
         _, t, mode = x
         require(mode in ("Shared", "Mut"), "reference mode", mode)

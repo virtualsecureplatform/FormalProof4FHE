@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import foreign, ullbc
+from hayate_rust import foreign, packed, ullbc
 from hayate_rust.concrete import EXT, GOLD, instance, source
 from hayate_rust.project import Crate, Function, path, reachable, require
 
@@ -237,13 +237,43 @@ ALGEBRA_GROUPS = {
     },
 }
 ALGEBRA = {name: ident for group in ALGEBRA_GROUPS.values() for name, ident in group.items()}
+VECTOR_PATHS = [*ALGEBRA_PATHS, "algebra::goldilocks::simd_avx512"]
+VECTOR_GROUPS = {
+    "VectorOps": {
+        "avxProduct": 556,
+        "avxMac": 512,
+        "avxAdd": 507,
+        "avxSub": 550,
+        "avxCanon": 508,
+        "avxReduce128": 548,
+        "avxMul": 506,
+        "avxReduce192": 504,
+    },
+    "VectorData": {
+        "avxGather": 444,
+        "avxSum": 505,
+        "avxZero": 439,
+    },
+    "VectorMac": {
+        "avxAccumulate": 445,
+    },
+    "VectorTile": {
+        "avxFinish": 442,
+        "avxDot": 327,
+    },
+    "VectorBase": {
+        "avxBase": 570,
+        "avxBaseFinish": 642,
+    },
+}
+VECTORS = {name: ident for group in VECTOR_GROUPS.values() for name, ident in group.items()}
 EXTRA = {
     "Weight": ("reduction::weights", WEIGHTS, "projected-weights.txt"),
     "Setup": ("reduction::setup", SETUP, "projected-setup.txt"),
 }
 
 
-def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False):
+def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False, vector=False):
     tools = runpy.run_path(str(ROOT / "scripts/check-hayate-source.py"))
     tools["check_tools"]()
     tools["check_rayon"](rust)
@@ -252,9 +282,10 @@ def extract(rust, dest, target, root=VERIFY, *, whir=False, algebra=False):
                "--start-from-if-exists", "crate::" + root, "--dest-file", dest,
                "--", "--release", "--locked", "--offline", "-p", "pcs",
                "--example", "hayate_codes"]
-    if algebra:
+    if algebra or vector:
+        names = VECTOR_PATHS if vector else ALGEBRA_PATHS
         k = command.index("--dest-file")
-        command[k:k] = [arg for name in ALGEBRA_PATHS for arg in ("--include", name)]
+        command[k:k] = [arg for name in names for arg in ("--include", name)]
     if whir or root == "reduction::setup":
         k = command.index("--dest-file")
         command[k:k] = ["--include", "pcs::whir"]
@@ -359,6 +390,7 @@ def helper(c, name, ident):
     external = DOMAINS.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= FFT.get(name) == ident and path(decl).startswith("pcs::whir::")
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
+    external |= VECTORS.get(name) == ident and path(decl).startswith(packed.PREFIX)
     require(decl["def_id"] == ident and (decl["item_meta"]["is_local"] or external),
             "unexpected helper body", name)
     body = decl["body"]["Unstructured"]
@@ -375,6 +407,8 @@ def render_helpers(c, group):
             "set_option maxRecDepth 24000", "set_option maxHeartbeats 8000000", ""]
     for name, ident in group.items():
         f, decl = helper(c, name, ident)
+        if VECTORS.get(name) == ident:
+            f = packed.lower(c, f)
         text += ["-- " + f.full_name, "def " + name + " : Body := " + ullbc.body(c, f, decl), ""]
     return "\n".join(text + ["end " + NAMESPACE + ".Code", ""])
 
@@ -535,6 +569,11 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if name == packed.PREFIX + "dot_base_ext6_avx512::impl::call_mut":
+        span = d["item_meta"]["span"]["data"]
+        file = c.mod["files"][span["file_id"]]["name"]["Local"]
+        require(file == "algebra/src/goldilocks/simd_avx512.rs", "review vector closure")
+        return (rust / file).read_text().splitlines()[span["beg"]["line"] - 1]
     if name.startswith("algebra::goldilocks::extension::") and name.endswith(
             ("::EXT_DOT_TILE", "::call_mut", "::impl::default")):
         span = d["item_meta"]["span"]["data"]
@@ -605,11 +644,11 @@ def call_inventory(c, defs):
     return "\n".join(lines) + "\n"
 
 
-def check_build(c, root, *, whir=False, algebra=False):
+def check_build(c, root, *, whir=False, algebra=False, vector=False):
     o = c.mod["options"]
     require(c.mod["crate_name"] == "hayate_codes" and o["precise_drops"]
             and o["mir"] == "Elaborated" and o["monomorphize"]
-            and o["include"] == (ALGEBRA_PATHS if algebra else
+            and o["include"] == (VECTOR_PATHS if vector else ALGEBRA_PATHS if algebra else
                                  ["pcs::whir"] if whir or root == "reduction::setup" else [])
             and o["start_from_if_exists"] == ["crate::" + root], "unexpected build")
     require(c.mod["target_information"] == [{
@@ -873,6 +912,78 @@ def check_algebra(c, primary, rust):
     return "\n".join(lines) + "\n"
 
 
+def check_vectors(c, algebra, rust):
+    """Link both SIMD entries and the scalar tail across independent extractions."""
+    check_build(c, VERIFY, vector=True)
+    calls, defs, notes = set(VECTORS.values()), {}, []
+    for name, i in VECTORS.items():
+        f, _ = helper(c, name, i)
+        packed.lower(c, f, notes)
+        for j in reachable(f):
+            end = f.blocks[j]["terminator"]["kind"]
+            if "Call" in end:
+                kind = end["Call"]["call"]["func"]["Regular"]["kind"]
+                require("Fun" in kind, "review vector dispatch", name, j)
+                calls.add(resolve_call(c, kind))
+    safe = {78, 79, 206, 209, 291, 318, 322, 323, 325, 440, 441, 551, 553, 554, 555,
+            608, 623, 642}
+    for i in sorted(calls):
+        d = c.functions[i]
+        defs[i] = foreign.declaration(c, rust, projected_source, d, path(d), unsafe=i not in safe)
+    for name, i in VECTORS.items():
+        f, _ = helper(c, name, i)
+        add_calls(c, rust, f, defs)
+    for i, j, unsafe in [(327, 327, True), (570, 535, True), (325, 325, False)]:
+        d = algebra.functions[j]
+        b = foreign.declaration(algebra, rust, projected_source, d, path(d), unsafe=unsafe)
+        a = defs[i]
+        require(a.definition == b.definition and a.inputs == b.inputs and a.output == b.output,
+                "SIMD entry mismatch", i, j)
+        if not unsafe:
+            require(a.digest == b.digest, "scalar tail mismatch")
+    check_options(c, (58, 213))
+    require(path(c.types[200]) == packed.X8, "vector register type")
+    reg = packed.X8
+    for i, name, fields, types in [
+        (31, "core::ops::range::Range", ["start", "end"], ["usize"] * 2),
+        (92, "core::ops::range::RangeFrom", ["start"], ["usize"]),
+        (201, packed.PREFIX + "Ext6Acc192x8", ["u0", "u1", "u2", "w0", "w1", "w2"],
+         [f"[{reg};6]"] * 3 + [f"[{reg};5]"] * 3),
+        (224, packed.PREFIX + "dot_base_ext6_avx512::closure", [None] * 5,
+         [f"&[{reg};6]"] * 3 + ["&" + reg] * 2),
+    ]:
+        d = c.types[i]
+        components = d["kind"]["Struct"]
+        require(path(d) == name and [f["name"] for f in components] == fields and
+                [foreign.rust_type(c, f["ty"]) for f in components] == types,
+                "review SIMD layout", i)
+    check_closures(c, defs, [(623, 0, 642)], set())
+    for ident, name, ty, filename, line in [
+        (134, packed.PREFIX + "EPSILON", "u64", "goldilocks/simd_avx512.rs",
+         "const EPSILON: u64 = 0xFFFF_FFFF;"),
+        (135, "algebra::modulus::goldilocks::P", "u64", "modulus/goldilocks/mod.rs",
+         "pub const P: u64 = 0xFFFF_FFFF_0000_0001;"),
+        (136, packed.PREFIX + "ext6_dot_avx512::TILE", "usize", "goldilocks/simd_avx512.rs",
+         "const TILE: usize = 1 << 20;"),
+    ]:
+        g = c.mod["global_decls"][ident]
+        fn, args = g["value"]["kind"]["Call"]
+        d = c.functions[fn["kind"]["Fun"]["Regular"]]
+        span = d["item_meta"]["span"]["data"]
+        file = c.mod["files"][span["file_id"]]["name"]["Local"]
+        require(not args and path(g) == path(d) == name and foreign.rust_type(c, g["ty"]) == ty
+                and file == "algebra/src/" + filename and
+                (rust / file).read_text().splitlines()[span["beg"]["line"]-1].strip() == line,
+                "review vector constant", name)
+    lines = ["# Generated by scripts/check-hayate-projected-source.py.",
+             "# AVX-512 and pointer operations with their target features assumed.", *notes]
+    for i, d in sorted(defs.items()):
+        unsafe = "unsafe " if i not in safe else ""
+        signature = f"{i} {unsafe}{d.definition}({', '.join(d.inputs)}) -> {d.output}"
+        lines.append(signature + (f" sha256={d.digest}" if d.digest else ""))
+    return "\n".join(lines) + "\n"
+
+
 def independent(c, rust, root, group, validate):
     """Each additional root has its own Charon type, function and global IDs."""
     check_build(c, root)
@@ -1122,11 +1233,19 @@ def main():
         for name, group in ALGEBRA_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_algebra, group), args.write)
+        vector = Path(folder) / "vector.ullbc"
+        extract(args.rust.resolve(), vector, args.target_dir.resolve(), vector=True)
+        with_vector = Crate(vector)
+        vector_calls = check_vectors(with_vector, with_algebra, args.rust.resolve())
+        check_file(CALLS.with_name("projected-vector.txt"), vector_calls, args.write)
+        for name, group in VECTOR_GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(with_vector, group), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
           f"{helpers} verifier helpers, {extra_count} weight and setup bodies, "
-          f"{len(FFT)} FFT bodies and {len(ALGEBRA)} algebra bodies.")
+          f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies and {len(VECTORS)} SIMD bodies.")
 
 
 if __name__ == "__main__":
