@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Simulating the public challenge from a smaller modulus](GSWOneCircular.md#simulating-the-public-challenge-from-a-smaller-modulus)
+simulates the key and public subset sums from a single
+smaller-modulus batch for the same secret.
+
 [Splitting and lifting an ordinary binary LWE table](GSWOneCircular.md#splitting-and-lifting-an-ordinary-binary-lwe-table)
 checks the digit split and the laws of two groups of
 columns from a single table sharing the same secret.

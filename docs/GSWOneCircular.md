@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Simulating the public challenge from a smaller modulus](#simulating-the-public-challenge-from-a-smaller-modulus)
+uses the second group of samples for public encryption
+and retains the original correlation through auxiliary tickets.
+
 [Splitting and lifting an ordinary binary LWE table](#splitting-and-lifting-an-ordinary-binary-lwe-table)
 factors a uniform mask into low and high digits and
 bounds the resulting change to the response.
@@ -22434,6 +22438,20 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Simulating the public challenge from a smaller modulus
+
+[FreshLift.real](../FormalProof4FHE/LWE/GSWOneCircularFreshLiftSecurity.lean)
+compares the original key table and its subset sums with a simulator
+that takes a single smaller-modulus LWE table for the same fixed
+secret. The original law uses bounded retries. The input to the
+simulator has exact uniform interval errors and m+c columns, where
+m is the key length and c is the challenge length. The simulator
+samples its own low digits, full-width error tickets and selectors.
+
+Theorem `ideal` gives two independent uniform tables exactly whenever
+the input table is uniform. This is a distributional result at a
+fixed secret, before the circuit and block costs.
 
 ### Splitting and lifting an ordinary binary LWE table
 

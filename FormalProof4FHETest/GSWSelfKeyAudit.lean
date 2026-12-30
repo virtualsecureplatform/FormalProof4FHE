@@ -3663,6 +3663,7 @@ import FormalProof4FHE.LWE.GSWOneCircularTicketShiftCollision
 import FormalProof4FHE.LWE.GSWOneCircularSubsetShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularPublicSubsetBound
 import FormalProof4FHE.LWE.GSWOneCircularSplitLiftBatch
+import FormalProof4FHE.LWE.GSWOneCircularFreshLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27843,6 +27844,11 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.append_mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.blocks
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.uniform_blocks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLift.toss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLift.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLift.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLift.raised
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLift.real
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
