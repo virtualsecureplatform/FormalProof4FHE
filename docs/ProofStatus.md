@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Changing responses on a selected set of LWE columns](GSWOneCircular.md#changing-responses-on-a-selected-set-of-lwe-columns)
+gives a finite comparison for selected
+columns and arbitrary exterior computation.
+
 [A short cycle for each response digit](GSWOneCircular.md#a-short-cycle-for-each-response-digit)
 bounds a whole response change by testing
 cycles of length at least twice the block size.

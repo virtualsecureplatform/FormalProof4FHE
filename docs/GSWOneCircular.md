@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing responses on a selected set of LWE columns](#changing-responses-on-a-selected-set-of-lwe-columns)
+applies the short cycles to all mask rows
+or to a different set of rows at each digit.
+
 [A short cycle for each response digit](#a-short-cycle-for-each-response-digit)
 compares response shifts with a factor linear
 in the number of digits at fixed cycle length.
@@ -22174,6 +22178,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing responses on a selected set of LWE columns
+
+[WindowBatch.selected](../FormalProof4FHE/LWE/GSWOneCircularWindowBatchComparison.lean)
+uses a uniform binary secret of length n, a uniform
+mask, a columns and independent interval errors with
+radius r and l retries, modulo 2^w. Compare any two
+translations of the batch with the same test. For
+each secret s choose a set J of columns. Outside J
+require the change of the decrypted phase to have
+centered magnitude at most 2^L.
+
+At each s of weight at least t(2m+1), each column in J,
+each digit from L to w−1 and each cyclic shift, select
+t(2m+1) distinct active rows. Hold the responses fixed.
+The decision as a function of the bits choosing which
+of those mask entries to shift must be a binary
+polynomial of degree d. All other inputs can be used
+arbitrarily. This is the condition Local.
+
+For b ≤ L ≤ w, 2m+1 ≤ 2^b, (48d)² ≤ m+1 and
+3(t(2m+1)+k) ≤ n, the mean absolute acceptance
+gap over s is at most
+
+    Reduction.loss a r l (2^L) + a w 2^(b+1) (35/36)^t + 2^(−k).
+
+The first term accounts for the bounded remainder
+in each column. The second adds the digit estimates.
+The last bounds the chance of insufficient ones
+in the secret using NativeWord.penalty_le.
+
+Theorems between and uniform allow any translations,
+including secret-dependent ones, when the test is a
+binary polynomial of degree d in predicates of one
+mask row and the full response vector.
 
 ### A short cycle for each response digit
 
