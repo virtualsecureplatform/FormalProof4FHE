@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stored one-circular security against binary polynomials](GSWOneCircular.md#stored-one-circular-security-against-binary-polynomials)
+handles all stored wires and arbitrary mixtures
+of bounded-degree binary polynomials.
+
 [Negligible polynomial-test bounds at the existing parameters](GSWOneCircular.md#negligible-polynomial-test-bounds-at-the-existing-parameters)
 gives negligible loss for the two existing noise
 families with a growing binary degree budget.

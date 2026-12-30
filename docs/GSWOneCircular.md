@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stored one-circular security against binary polynomials](#stored-one-circular-security-against-binary-polynomials)
+proves reusable correctness and full stored-key
+security against randomized low-degree tests.
+
 [Negligible polynomial-test bounds at the existing parameters](#negligible-polynomial-test-bounds-at-the-existing-parameters)
 specializes the finite estimate to both noise
 families without changing the modulus or dimension.
@@ -22070,6 +22074,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stored one-circular security against binary polynomials
+
+[PolynomialStored.family](../FormalProof4FHE/LWE/GSWOneCircularPolynomialStoredSecurity.lean)
+proves Operational.Reusable and DigitSlice.Secure
+for IntervalCover.noise and every Allowed observer.
+Theorem original does the same for fresh. Here
+fresh uses wideRadius. The proof uses the smaller
+radius 2^(k+1) as a common lower bound.
+
+An Allowed observer eventually has a distribution
+over deterministic binary polynomials in the actual
+stored wires, of degree d satisfying
+
+    (1024 d²)² ≤ floor((k+1)/128) + 1.
+
+Its acceptance probability must agree with that
+mixture at each input. All columns, including the
+same-key public samples and every control, remain
+in the stored game. Its two branches use the true
+self-encryption shift and the zero shift. No LWE
+assumption is needed for this class.
+
+The stronger conditional theorem informed allows
+the observer to be selected separately for each
+secret and compares arbitrary key-dependent
+translations with the ideal stored transcript.
+The polynomial degree bound still applies.
+Unrestricted polynomial-size observers remain
+outside this result.
 
 ### Negligible polynomial-test bounds at the existing parameters
 
