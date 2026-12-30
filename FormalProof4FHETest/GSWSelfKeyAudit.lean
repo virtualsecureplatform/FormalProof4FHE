@@ -3649,6 +3649,7 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenStepSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiniteBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeCircuit
 import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTwoStageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27706,6 +27707,10 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.average
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.indCPA
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.route
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TwoStage.indCPA
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

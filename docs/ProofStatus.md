@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Two stages with a single supplied ciphertext](GSWOneCircular.md#two-stages-with-a-single-supplied-ciphertext)
+bounds the operational IND-CPA game for an adversary
+choosing messages before receiving one ciphertext.
+
 [Separate costs for public challenge encryption](GSWOneCircular.md#separate-costs-for-public-challenge-encryption)
 moves the encryption circuit out of the restriction on
 control reads in the operational IND-CPA game.

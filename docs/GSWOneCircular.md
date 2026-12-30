@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two stages with a single supplied ciphertext](#two-stages-with-a-single-supplied-ciphertext)
+counts the circuit for a fixed choice of the adversary’s
+two random tapes on the key and one ciphertext.
+
 [Separate costs for public challenge encryption](#separate-costs-for-public-challenge-encryption)
 charges public encryption to the ordinary LWE reduction
 and counts control reads in the test circuit alone.
@@ -22386,6 +22390,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two stages with a single supplied ciphertext
+
+[TwoStage.indCPA](../FormalProof4FHE/LWE/GSWOneCircularTwoStageSecurity.lean)
+uses the adversary in `GSWMasking.operationalGame`.
+Its first stage sees the public rows and all stored
+controls, chooses the two messages and saves a state.
+The second stage takes that state and one ciphertext.
+Each stage has its own independent finite random tape.
+At fixed tapes a Boolean circuit of b gates on the key
+and one ciphertext outputs both messages and the guess.
+The messages are functions of the key and first tape.
+
+The reduction evaluates the circuit on each of the
+two possible ciphertexts, selects the appropriate guess
+and checks it with three extra binary gates. It uses the
+bound of PublicChallenge with 2b+3 in place of b.
+This gives a finite IND-CPA reduction with no separate
+circular-security hypothesis for (2b+3) 2d < (k+1)¹⁵.
+The binary LWE assumption is charged for the circuits
+and all public preprocessing.
 
 ### Separate costs for public challenge encryption
 
