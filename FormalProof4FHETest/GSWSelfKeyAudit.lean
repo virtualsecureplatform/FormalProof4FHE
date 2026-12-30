@@ -3626,6 +3626,7 @@ import FormalProof4FHE.LWE.GSWOneCircularRandomCircuitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCoarseQueryComparison
 import FormalProof4FHE.LWE.GSWOneCircularCoarseRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
+import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27389,6 +27390,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.compress
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.fit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshSample.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.member
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.sample_dimension
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.growth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.nonnegative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.local_map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.ask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshShatter.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

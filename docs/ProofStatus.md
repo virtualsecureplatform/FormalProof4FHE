@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Adaptive threshold comparisons of bounded total dimension](GSWOneCircular.md#adaptive-threshold-comparisons-of-bounded-total-dimension)
+allows arbitrary real weights and unrestricted
+functions of the mask and earlier answers.
+
 [Sampling masks to bound the Walsh energy](GSWOneCircular.md#sampling-masks-to-bound-the-walsh-energy)
 uses one common sample to approximate the chosen
 rows and bounds the discarded variation.

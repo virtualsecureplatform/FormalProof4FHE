@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive threshold comparisons of bounded total dimension](#adaptive-threshold-comparisons-of-bounded-total-dimension)
+applies the Sauer–Shelah lemma and composes
+comparisons on one mask input.
+
 [Sampling masks to bound the Walsh energy](#sampling-masks-to-bound-the-walsh-energy)
 limits Walsh energy by counting distinct response
 patterns on a small set of mask values.
@@ -22286,6 +22290,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive threshold comparisons of bounded total dimension
+
+[WalshShatter.bound](../FormalProof4FHE/LWE/GSWOneCircularWalshShatterGrowth.lean)
+allows an initial label of b bits and a sequence of
+binary tests. Each test is a family indexed by the
+response. Its input consists of the mask and the
+state retained from earlier tests. The state may be
+updated arbitrarily using that input and the answer.
+Let d be the sum of the VC dimensions of the tests.
+For masks of n bits, the Walsh energy bound is
+2^(n−2h) when
+
+    b + (⌊log₂ n⌋+h+4)d + 2(h+1) ≤ n.
+
+Theorem threshold includes the sign of a real inner
+product, with one vector depending on the response
+and the other on the mask and state. The dimension
+cost is at most the number of entries of either
+vector. No separation from zero is required.
+Theorem growth uses the Sauer–Shelah bound on the
+sample, and step counts the next decisions for each
+possible pattern of preceding states.
 
 ### Sampling masks to bound the Walsh energy
 
