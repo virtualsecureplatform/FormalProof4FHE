@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Ordinary binary LWE with short words](#ordinary-binary-lwe-with-short-words)
+takes one ordinary binary LWE assumption with an
+explicit gate count and no auxiliary information.
+
 [Gate cost of the simulated GSW view](#gate-cost-of-the-simulated-gsw-view)
 compiles a test of the key and challenge into a
 test of the short LWE table.
@@ -22450,6 +22454,19 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Ordinary binary LWE with short words
+
+[LiftBlock.Ordinary and translate](../FormalProof4FHE/LWE/GSWOneCircularLiftBlockSecurity.lean)
+use one table of dimension d with `m+c` columns. The secret is
+uniform binary, the modulus is `2^w` and the errors are uniform
+on the signed interval of radius ρ. The observer receives only
+the table. `Fits` checks the modulus split and two interval bounds.
+
+Fixing the exterior secret and the independent coins produces one
+ordinary test. The proof averages over the hidden secret before
+applying the absolute value. The cost `slack` includes the bounded
+retries of the real scheme and the joint statistical comparison.
 
 ### Gate cost of the simulated GSW view
 

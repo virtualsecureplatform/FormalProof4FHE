@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Ordinary binary LWE with short words](GSWOneCircular.md#ordinary-binary-lwe-with-short-words)
+gives the translated-view bound for a short binary
+LWE batch.
+
 [Gate cost of the simulated GSW view](GSWOneCircular.md#gate-cost-of-the-simulated-gsw-view)
 gives a gate cost independent of the number of
 public encryption selectors.
