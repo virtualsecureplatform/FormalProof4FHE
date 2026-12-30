@@ -1551,7 +1551,7 @@ def check_lean(folder):
         "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored",
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
-        "CodePrimeDivide")]
+        "CodePrimeDivide", "BuildDivider", "BuildProduct")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1929,7 +1929,13 @@ def check_lean(folder):
         "Dif.Serial.odd", "Dif.Serial.lookup", "Dif.Serial.short",
         "Dif.Serial.split_result", "Dif.Serial.divide", "Dif.Serial.add_sub",
         "Dif.Serial.odd_path", "Dif.Serial.increment", "Dif.Serial.to_base",
-        "Dif.Serial.copied", "Dif.Serial.tail", "Dif.Serial.from_copy")]
+        "Dif.Serial.copied", "Dif.Serial.tail", "Dif.Serial.from_copy",
+        "Build.adc_eq", "Build.mulCarry_eq", "Build.fullPlus_eq",
+        "Build.wideTimes_eq", "Build.maximum_eq", "Build.join_eq",
+        "Build.window_eq", "Build.join_prior", "Build.divideWide_eq",
+        "Build.wrapPlus_eq", "Build.top_eq", "Build.wrapTimes_eq",
+        "Build.rem_eq", "Build.readDivisor_eq", "Build.build_eq",
+        "Build.rem_product", "Build.times_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
