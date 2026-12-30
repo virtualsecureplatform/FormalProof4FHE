@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchNativeForward
 public import FormalProof4FHE.HasteBoots.HayateSwitchDifVisitor
 
 @[expose] public section
@@ -29,14 +30,31 @@ open Sweep (capture)
 
 namespace Base
 
-
 def zeros : Row := fun _ => 0
 
 def bound (v : V) (k : ℕ) : Option V := do
   let .custom (.slice i n) := v | none
   if k ≤ n then some (slice i k) else none
 
-def vectorWith (op : Words.FieldOps) : Calls Data Row := fun id xs m =>
+abbrev Clean := ℕ → ℕ → Row → Option Row
+
+def clean (start size : ℕ) (v : Row) :=
+  (Native.canonicalize size (dropAt v start)).map (writeAt v start size)
+
+def same : Clean := fun _ _ v => some v
+
+theorem clean_eq : clean = same := by
+  funext start size v
+  rw [clean,Native.canonicalize_eq,Option.map_some]
+  apply congrArg some
+  funext i
+  rw [writeAt]
+  split
+  · rename_i h
+    rw [dropAt,Nat.add_sub_of_le h.1]
+  · rfl
+
+def vectorWith (op : Words.FieldOps) (normalize : Clean) : Calls Data Row := fun id xs m =>
   match id,xs with
   | 274,[] => some (base op.zero,m)
   | 276,[.custom (.base x),.word n] =>
@@ -48,10 +66,11 @@ def vectorWith (op : Words.FieldOps) : Calls Data Row := fun id xs m =>
   | 457,[.custom (.slice start n),.vector k f] =>
     if n = k then some (.absent,{m with state := writeAt m.state start n (read f)}) else none
   | 458,[.ptr p] => some (m.slots p,m)
-  | 497,[.custom (.slice _ _)] => some (.absent,m)
+  | 497,[.custom (.slice p n)] =>
+    (normalize p n m.state).map (fun v => (.absent,{m with state := v}))
   | _,_ => none
 
-def vector := vectorWith Words.fieldModel
+def vector := vectorWith Words.fieldModel same
 
 theorem write_zero (v u : Row) (n : ℕ) : writeAt v 0 n u = patch n v u := by
   funext i
@@ -60,7 +79,7 @@ theorem write_zero (v u : Row) (n : ℕ) : writeAt v 0 n u = patch n v u := by
 abbrev Make := F → ℕ → Option V
 abbrev Visit := ℕ → V → Row → Option (V × Row)
 
-def engine (op : Words.FieldOps) (make : Make) (visit : Visit) : Machine Data Row :=
+def engine (op : Words.FieldOps) (normalize : Clean) (make : Make) (visit : Visit) : Machine Data Row :=
   ⟨globals,fun id xs m =>
     match id,xs with
     | 495,[.word n,.custom (.base w)] => (make w n).map (·,m)
@@ -72,9 +91,9 @@ def engine (op : Words.FieldOps) (make : Make) (visit : Visit) : Machine Data Ro
       let cap := capture k (m.slots u) (v.field 2) .absent
       let (x,a) ← visit n cap m.state
       some (x,{m with state := a})
-    | _,_ => vectorWith op id xs m⟩
+    | _,_ => vectorWith op normalize id xs m⟩
 
-abbrev vm := engine Words.fieldModel
+abbrev vm := engine Words.fieldModel same
 
 def powers : Make := fun w => Powers.pre w Powers.compute
 
@@ -120,7 +139,6 @@ theorem finish (z : Row) :
       (fun x a => x = slice 0 32 ∧ a = z) :=
   Code.Total.returned (v := slice 0 32) (s := z) (fun _ => rfl) ⟨rfl,rfl⟩
 
-
 theorem run {z : Row} (hm : make w 32 = some (Powers.partialVec w 16))
     (hv : visit 32 (Sweep.Visitor.env w) (padded v) = some (.absent,z)) :
     Code.eval (vm make visit) Code.fftBase 13 (args v w) zeros = some (slice 0 32,z) := by
@@ -131,12 +149,12 @@ theorem run {z : Row} (hm : make w 32 = some (Powers.partialVec w 16))
   rw [Code.invoke_add _ _ 7 6,e,hx,ht]
 
 def fallback (n : ℕ) (w : F) (v : Row) :=
-  Code.eval (engine Words.fieldSource powers Sweep.Visitor.run) Code.fftBase 13 [vec n v,.word n,base w] zeros
+  Code.eval (engine Words.fieldSource clean powers Sweep.Visitor.run) Code.fftBase 13 [vec n v,.word n,base w] zeros
 
 theorem fallback_eq :
     ∃ z, fallback 32 w v = some (slice 0 32,z) ∧ Same 32 z (dif 5 w v) := by
   obtain ⟨z,h,done⟩ := Sweep.Visitor.run_eq (padded v) w
-  rw [fallback,Words.fieldSource_eq]
+  rw [fallback,Words.fieldSource_eq,clean_eq]
   refine ⟨z,run powers _ v w (Powers.twiddles w 32) h,done.trans ?_⟩
   have eq : Same (2^5) (padded v) v := by
     intro i hi

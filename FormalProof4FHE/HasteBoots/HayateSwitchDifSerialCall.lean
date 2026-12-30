@@ -32,8 +32,7 @@ namespace Serial
 abbrev LookupFn := ℕ → F → Option V
 abbrev BaseFn := ℕ → F → Row → Option (V × Row)
 
-
-def dispatch (op : Words.FieldOps) (cache : LookupFn) (small : BaseFn) : Calls Data Row := fun id xs m =>
+def dispatch (op : Words.FieldOps) (normalize : Base.Clean) (cache : LookupFn) (small : BaseFn) : Calls Data Row := fun id xs m =>
   match id,xs with
   | 498,[.word n,.custom (.base w)] => (cache n w).map (·,m)
   | 467,[.custom (.slice p n),.word h] => (Sweep.split p n h).map (·,m)
@@ -41,7 +40,8 @@ def dispatch (op : Words.FieldOps) (cache : LookupFn) (small : BaseFn) : Calls D
     if h = k then some (.absent,{m with state := butterfly p q h m.state}) else none
   | 500,[v] | 101,[v] => some (v,m)
   | 501,[.custom (.table d w),.custom (.slice p h)] =>
-    if h = 2^d then some (.absent,{m with state := transform d w p h m.state}) else none
+    if h = 2^d then (executeTransform d w p h m.state).map
+      (fun v => (.absent,{m with state := v})) else none
   | 161,[.ptr p,.custom (.base x)] => do
     let .custom (.base y) := m.slots p | none
     some (.absent,m.write p (base (op.write .times y x)))
@@ -50,15 +50,15 @@ def dispatch (op : Words.FieldOps) (cache : LookupFn) (small : BaseFn) : Calls D
       let (.custom (.slice start count),v) ← small n w (dropAt m.state p) | none
       some (vec count (dropAt v start),m)
     else none
-  | _,_ => Base.vectorWith op id xs m
+  | _,_ => Base.vectorWith op normalize id xs m
 
-def call := dispatch Words.fieldModel
+def call := dispatch Words.fieldModel Base.same
 def vm : Machine Data Row := ⟨globals,call cached Base.fallback⟩
 
-def sourceVM : Machine Data Row := ⟨globals,dispatch Words.fieldSource cached Base.fallback⟩
+def sourceVM : Machine Data Row := ⟨globals,dispatch Words.fieldSource Base.clean cached Base.fallback⟩
 
 theorem sourceVM_eq : sourceVM = vm := by
-  rw [sourceVM,Words.fieldSource_eq]
+  rw [sourceVM,Words.fieldSource_eq,Base.clean_eq]
   rfl
 
 abbrev Path := Code.Path vm Code.fftSerial

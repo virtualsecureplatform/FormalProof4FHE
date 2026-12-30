@@ -33,7 +33,6 @@ namespace Serial
 open NativeGoldSolinas (value add_value sub_value)
 variable {u v z : Row} {w : F}
 
-
 def plus (x y : F) := value (NativeGoldSolinas.add (reprWord x) (reprWord y))
 def minus (x y : F) := value (NativeGoldSolinas.sub (reprWord x) (reprWord y))
 
@@ -49,6 +48,15 @@ def butterfly (p q h : ℕ) (v : Row) :=
 
 def transform (d : ℕ) (w : F) (start size : ℕ) (v : Row) :=
   writeAt v start size (native d w (dropAt v start))
+
+def executeTransform (d : ℕ) (w : F) (start size : ℕ) (v : Row) :=
+  (Native.forward d (reprWord w) (Native.represent (dropAt v start))).map fun xs =>
+    writeAt v start size (fun i => ((xs.map NativeFieldRepresentation.goldValue)[i]?).getD 0)
+
+theorem executeTransform_eq (d : ℕ) (w : F) (start size : ℕ) (v : Row) (hd : d < 64) :
+    executeTransform d w start size v = some (transform d w start size v) := by
+  rw [executeTransform,Native.forward_eq _ _ _ hd]
+  rfl
 
 def sumDiff (d : ℕ) (v : Row) := butterfly 0 (2^d) (2^d) v
 def updated (d : ℕ) (w : F) (v : Row) := transform d w (2^d) (2^d) (sumDiff d v)

@@ -31,7 +31,6 @@ open Parallel (Padded Zeros Limits bulk dense sparse serial tiles)
 
 namespace Top
 
-
 structure Ops where
   finish : ℕ → ℕ → F → Row → Option Row
   low : ℕ → ℕ → ℕ → ℕ → F → Row → Option Row
@@ -81,7 +80,7 @@ def desc (c n : ℕ) := Cell.pair (X := Data) (.word c) (.word n)
 def group (n k : ℕ) : Option V :=
   if k = 0 then none else some (desc (n/k) k)
 
-def engine (op : Words.FieldOps) (f : Ops) : Machine Data Row :=
+def engine (op : Words.FieldOps) (normalize : Base.Clean) (f : Ops) : Machine Data Row :=
   ⟨globals,fun id xs m =>
     match id,xs with
     | 461,[v,cap] | 463,[v,cap] | 465,[v,cap] | 477,[v,cap] =>
@@ -105,9 +104,9 @@ def engine (op : Words.FieldOps) (f : Ops) : Machine Data Row :=
       if n = 0 then none else some (.pair v (.word n),m)
     | 474,[x,y] => some (.pair x y,m)
     | 476,[v] => some (.present v,m)
-    | _,_ => Base.vectorWith op id xs m⟩
+    | _,_ => Base.vectorWith op normalize id xs m⟩
 
-abbrev vm := engine Words.fieldModel
+abbrev vm := engine Words.fieldModel Base.same
 
 abbrev body := Code.fftStaged
 abbrev Path := Code.Path (vm ops) body
