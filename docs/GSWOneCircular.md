@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A correlation condition with doubly logarithmic query modulus](#a-correlation-condition-with-doubly-logarithmic-query-modulus)
+uses two short queries with one common mask and
+an explicit first harmonic correlation condition.
+
 [A common rounded mask for two uniform responses](#a-common-rounded-mask-for-two-uniform-responses)
 gives the exact first harmonic transfer through
 randomized rounding with a shared query mask.
@@ -22330,6 +22334,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A correlation condition with doubly logarithmic query modulus
+
+[QueryTransfer.family](../FormalProof4FHE/LWE/GSWOneCircularQueryTransferSecurity.lean)
+uses the same binary LWE hypothesis as IntervalFifteen.
+At z = Query.depth c k write h = 2^(w−6z) and
+v = QueryCharacter.small k. Give a circuit the n−1
+ordinary zero helpers of LevelUniform at modulus p.
+Run it twice under the same secret and with the same
+helpers. The short query row is (A,y) and then (A,y′)
+with independent uniform A,y,y′ modulo v, embedded
+in the high digits at p. Write f for the centered
+difference of the two output phases. For some
+complex direction b of modulus at most one put
+
+    x = (y − ⟨s,A⟩) mod v
+    C = E[Re(b exp(2πix/v)) f].
+
+A sufficient gain condition is
+
+    p² ≤ Q(k) (h C / (2(k+1)) − E[f²]).
+
+For each c the circuit size and Q may have their
+own polynomial bounds. Theorem align compensates
+for the phase of the complex rounding factor.
+Theorem sufficient fixes one vector of rounding
+offsets by averaging over all inputs and both
+calls. The resulting circuit has polynomial cost.
+Theorem family gives the full stored comparison
+and reusable correctness if the required gain is
+achieved. No such circuit has been constructed.
 
 ### A common rounded mask for two uniform responses
 

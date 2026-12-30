@@ -3633,6 +3633,7 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformMomentBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQueryCharacterBound
 import FormalProof4FHE.LWE.GSWOneCircularQueryKernelComparison
+import FormalProof4FHE.LWE.GSWOneCircularQueryTransferSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27483,6 +27484,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.weighted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.fee
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryKernel.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.fix_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.align
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryTransfer.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A correlation condition with doubly logarithmic query modulus](GSWOneCircular.md#a-correlation-condition-with-doubly-logarithmic-query-modulus)
+requires a weighted correlation on two queries
+at modulus of order log log k.
+
 [A common rounded mask for two uniform responses](GSWOneCircular.md#a-common-rounded-mask-for-two-uniform-responses)
 proves a joint identity for the first harmonic
 and quadratic cost when two queries share a mask.
