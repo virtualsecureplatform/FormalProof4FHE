@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Gate cost of the simulated GSW view](#gate-cost-of-the-simulated-gsw-view)
+compiles a test of the key and challenge into a
+test of the short LWE table.
+
 [Recovering the original challenge from the pair of tables](#recovering-the-original-challenge-from-the-pair-of-tables)
 identifies both the original public encryption with
 the same coins and a uniform core with exact win probability one half.
@@ -22446,6 +22450,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Gate cost of the simulated GSW view
+
+[LiftGates.compile](../FormalProof4FHE/LWE/GSWOneCircularLiftGatesBound.lean)
+compiles a single-output test of the stored key and both candidate
+ciphertexts. With the simulator coins fixed, the required gate count
+is at most `(n+1)*w+n` for an n-gate test and an input word width w.
+The cost includes the exterior embedding, lift and translations.
 
 ### Recovering the original challenge from the pair of tables
 

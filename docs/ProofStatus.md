@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Gate cost of the simulated GSW view](GSWOneCircular.md#gate-cost-of-the-simulated-gsw-view)
+gives a gate cost independent of the number of
+public encryption selectors.
+
 [Recovering the original challenge from the pair of tables](GSWOneCircular.md#recovering-the-original-challenge-from-the-pair-of-tables)
 relates the two-table experiment to the existing game
 on real and ideal data.
