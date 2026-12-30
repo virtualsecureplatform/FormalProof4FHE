@@ -1078,7 +1078,7 @@ def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
-        "MixedDot", "CheckedDot")]
+        "MixedDot", "CheckedDot", "BaseSelect")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1222,7 +1222,17 @@ def check_lean(folder):
         "Model.dotRows_run", "Model.dotWeights_run", "Model.targets_run",
         "Model.point_run", "Model.weight_run", "Linked.coefficient_fit",
         "Chunk.sourceVM_eq", "Expansion.sourceVM_eq", "Finish.sourceVM_eq",
-        "Accum.Update.sourceVM_eq", "Shrink.sourceVM_eq")]
+        "Accum.Update.sourceVM_eq", "Shrink.sourceVM_eq", "Arithmetic.BaseDot.add_run",
+        "Arithmetic.BaseDot.done_run", "Arithmetic.BaseDot.Task.read_weight", "Arithmetic.BaseDot.Task.step_total",
+        "Arithmetic.BaseDot.Task.step_run", "Arithmetic.BaseDot.Exact.left", "Arithmetic.BaseDot.Exact.right",
+        "Arithmetic.BaseDot.Exact.finish", "Arithmetic.BaseDot.Task.sum_lt", "Arithmetic.BaseDot.Task.advance_exact",
+        "Arithmetic.BaseDot.store", "Arithmetic.BaseDot.Task.apply_step", "Arithmetic.BaseDot.Task.store_step",
+        "Arithmetic.BaseDot.Task.column_run", "Arithmetic.BaseDot.Task.six", "Arithmetic.BaseDot.Task.iteration",
+        "Arithmetic.BaseDot.Task.all", "Arithmetic.BaseDot.Task.rows_run", "Arithmetic.BaseDot.lane",
+        "Arithmetic.BaseDot.view", "Arithmetic.BaseDot.finish_run", "Arithmetic.BaseDot.view_run",
+        "Arithmetic.BaseDot.Task.result_value", "Arithmetic.BaseDot.Task.vector_eq", "Arithmetic.BaseDot.Task.bound",
+        "Arithmetic.BaseDot.Task.choose", "Arithmetic.BaseDot.Task.sextic", "Arithmetic.BaseDot.Task.short",
+        "Arithmetic.BaseDot.Task.packed", "Arithmetic.BaseDot.Task.select_run")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
