@@ -8566,6 +8566,7 @@ import FormalProof4FHE.HasteBoots.HayateSwitchPrimeFeature
 import FormalProof4FHE.HasteBoots.HayateSwitchPrimePlan
 import FormalProof4FHE.HasteBoots.HayateSwitchPrimeDispatch
 import FormalProof4FHE.HasteBoots.HayateSwitchPrimeForward
+import FormalProof4FHE.HasteBoots.HayateSwitchPrimeStored
 import FormalProof4FHE.HasteBoots.HayateSwitchWordColumn
 import FormalProof4FHE.HasteBoots.HayateSwitchWordBytes
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainRoots

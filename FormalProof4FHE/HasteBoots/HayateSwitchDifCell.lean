@@ -1,12 +1,13 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateSwitchWordsField
+public import FormalProof4FHE.HasteBoots.HayateSwitchPrimeStored
 public import FormalProof4FHE.HasteBoots.HayateSwitchDifNative
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeDifCache
 
 @[expose] public section
 /-! Cells for the Goldilocks FFT extraction. A slice is an offset and
 length in the current mutable buffer. Table handles retain their log
-size and root, the two inputs of the scalar kernel. -/
+size, root and the exact raw twiddle array returned by the cache. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
 open scoped Classical
@@ -27,10 +28,9 @@ open ConcreteNTTBitReverse (word)
 open HayateKeyTransform (low highPart dif evaluation)
 open WhirBooleanRows (join)
 
-
 inductive Data where
   | base (x : F)
-  | table (d : ℕ) (w : F)
+  | table (d : ℕ) (w : F) (tw : List NativeFieldRepresentation.GoldWord)
   | slice (start count : ℕ)
 
 abbrev V := Cell Data
@@ -38,7 +38,10 @@ abbrev Frame (α : Type) := Code.Entry Data α
 abbrev Ops := ℕ → List V → Option V
 
 def base (x : F) : V := .custom (.base x)
-def table (d : ℕ) (w : F) : V := .custom (.table d w)
+/-- Expected value in the loop invariant. The loader below passes
+the stored array directly. -/
+def twiddles (d : ℕ) (w : F) := (NativeGoldNtt.twiddles d (reprWord w)).map NativeGoldSolinas.raw
+def table (d : ℕ) (w : F) : V := .custom (.table d w (twiddles d w))
 def slice (start count : ℕ) : V := .custom (.slice start count)
 def ok (v : V) : V := .data 0 fun j => if j = 0 then v else .empty
 def triple (a b c : V) : V := .data 0 fun
@@ -94,7 +97,7 @@ theorem sourceFields_eq : sourceFields = fields :=
   congrArg fieldCalls Words.fieldSource_eq
 
 def loadTable (d : ℕ) : Option V :=
-  (fetch {} d).map fun t => ok (table d t.root.val)
+  (fetch {} d).map fun t => ok (.custom (.table d t.root.val t.plan.twiddle.toList))
 
 def tableView (x : F) :=
   Code.evaluate (Code.plain fun _ _ => none) Code.planRoot 1 [.pair (base x) .empty]
@@ -106,7 +109,7 @@ def toLookup (load : ℕ → Option V) : Ops
   | 561,[.data 0 f] => some (.present (f 0))
   | 562,[.data 1 f] => some (ok (f 0))
   | 500,[v] => some v
-  | 564,[.custom (.table _ x)] => tableView x
+  | 564,[.custom (.table _ x _)] => tableView x
   | _,_ => none
 
 def query (load : ℕ → Option V) (cap args : V) : Option V := do
@@ -128,8 +131,11 @@ theorem query_live (lo : 4 ≤ d) (hi : d ≤ 19) (cap : V) :
     query loadTable cap (ok (.word d)) =
       some (.present (.pair (table d (generator (d+1))) (base (generator (d+1))))) := by
   apply query_eq
-  obtain ⟨t,hit,_,w⟩ := fetched lo hi _ ConcreteNTTGoldCache.empty_valid
-  rw [loadTable,hit,Option.map_some,w]
+  obtain ⟨t,hit,built,w⟩ := fetched lo hi _ ConcreteNTTGoldCache.empty_valid
+  have eq : WhirVirtualNTT.rootWord t built = reprWord (t.root.val : F) := by
+    apply Fin.ext
+    exact (ZMod.val_natCast_of_lt (ConcreteNTTGoldTable.root_canonical _ _ built)).symm
+  rw [loadTable,hit,Option.map_some,Prime.forward_table built,eq,w]
   rfl
 
 end Dif

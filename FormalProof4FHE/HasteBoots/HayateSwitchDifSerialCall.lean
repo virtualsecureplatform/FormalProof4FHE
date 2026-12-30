@@ -41,8 +41,8 @@ def dispatch (op : Words.FieldOps) (normalize : Base.Clean) (cache : LookupFn) (
     if h = k then (Butterfly.run p q h m.state).map
       (fun v => (.absent,{m with state := v})) else none
   | 500,[v] | 101,[v] => some (v,m)
-  | 501,[.custom (.table d w),.custom (.slice p h)] =>
-    if h = 2^d then (executeTransform d w p h m.state).map
+  | 501,[.custom (.table d _ tw),.custom (.slice p h)] =>
+    if h = 2^d then (executeTransform d tw p h m.state).map
       (fun v => (.absent,{m with state := v})) else none
   | 161,[.ptr p,.custom (.base x)] => do
     let .custom (.base y) := m.slots p | none

@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchPrimeForward
+public import FormalProof4FHE.HasteBoots.HayateSwitchPrimeStored
 
 @[expose] public section
 /-! Execute ConcreteTable::transform_slice on the exact mutable
@@ -29,20 +29,33 @@ theorem words_list (xs : List GoldWord) : words (ofList xs) = some xs := by
   rw [List.getElem?_eq_getElem i.isLt,Option.getD_some]
   rfl
 
-def integer (wide : Bool) (d : ℕ) (w : Word) (v : V) : Option V := do
+theorem valid_raw (xs : List Word) : (xs.map raw).mapM asWord = some xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.map_cons,List.mapM_cons,asWord_raw,ih]
+    rfl
+
+def integer (wide : Bool) (d : ℕ) (tw v : V) : Option V := do
   let xs ← words v
   if xs.length = 2^d then
     let ys ← xs.mapM asWord
-    let out ← Prime.forward wide d w ys
+    let ts ← words tw
+    let ws ← ts.mapM asWord
+    let out ← Prime.withTable wide d ws ys
     pure (ofList (out.map raw))
   else none
 
 theorem integer_eq (wide : Bool) (d : ℕ) (w : Word) (x : Seq) (lo : 5 ≤ d) (hi : d ≤ 19) :
-    integer wide d w (array (2^d) (partialRow x (2^d))) =
+    integer wide d (ofList ((NativeGoldNtt.twiddles d w).map raw)) (array (2^d) (partialRow x (2^d))) =
       some (ofList (NativeGoldNtt.forwardData d w (toList (2^d) x))) := by
   rw [integer,words_array,prefix_eq,Option.bind_eq_bind,Option.bind_some]
   have size : (toList (2^d) x).length = 2^d := List.length_ofFn
   rw [List.length_map,size,ite_eq_left rfl,valid,Option.bind_eq_bind,Option.bind_some]
+  rw [words_list,Option.bind_some,valid_raw,Option.bind_some]
+  change (do
+    let out ← Prime.forward wide d w ((toList (2^d) x).map canonical)
+    pure (ofList (out.map raw))) = _
   rw [Prime.forward_eq _ _ _ _ lo hi (by rw [List.length_map,size])]
   rfl
 
@@ -56,23 +69,22 @@ def planVM (wide : Bool) : VM :=
     | 545,[.ptr p] => some (.ptr p,m)
     | 546,[v,.ptr p] => do
       let .word d := v.field 0 | none
-      let .custom w := v.field 1 | none
-      setSlice m p (integer wide d w)
+      setSlice m p (integer wide d (v.field 1))
     | _,_ => none⟩
 
-def descriptor (d : ℕ) (w : Word) : V :=
-  .pair .empty (.pair (.word d) (.custom w))
+def descriptor (d : ℕ) (tw : List GoldWord) : V :=
+  .pair .empty (.pair (.word d) (ofList tw))
 
-def input (d : ℕ) (w : Word) := [descriptor d w,Code.borrow Code.planTransform]
+def input (d : ℕ) (tw : List GoldWord) := [descriptor d tw,Code.borrow Code.planTransform]
 
-def execute (wide : Bool) (d : ℕ) (w : Word) (v : V) :=
-  Code.mutate (planVM wide) Code.planTransform 3 (input d w) v ()
+def execute (wide : Bool) (d : ℕ) (tw : List GoldWord) (v : V) :=
+  Code.mutate (planVM wide) Code.planTransform 3 (input d tw) v ()
 
 theorem execute_eq (wide : Bool) (d : ℕ) (w : Word) (x : Seq) (lo : 5 ≤ d) (hi : d ≤ 19) :
-    execute wide d w (array (2^d) x) =
+    execute wide d ((NativeGoldNtt.twiddles d w).map raw) (array (2^d) x) =
       some (.absent,ofList (NativeGoldNtt.forwardData d w (toList (2^d) x)),()) := by
   let p := Code.planTransform
-  let xs := Code.external p (input d w) (array (2^d) x)
+  let xs := Code.external p (input d ((NativeGoldNtt.twiddles d w).map raw)) (array (2^d) x)
   let m := Code.before (planVM wide) p 0 xs ()
   have first : Code.invoke (planVM wide) p 1 xs () =
       Code.resume 3 2 ((normalized (array (2^d) x)).map
@@ -84,24 +96,27 @@ theorem execute_eq (wide : Bool) (d : ℕ) (w : Word) (x : Seq) (lo : 5 ≤ d) (
   let b := ((m.write 10 y).write 3 .absent).slots
   let k := e.before (planVM wide) p b 1
   change Code.observe (planVM wide) p (Code.resume 5 6
-    ((integer wide d w y).map (fun v => (.absent,k.write 10 v)))) = _
+    ((integer wide d (ofList ((NativeGoldNtt.twiddles d w).map raw)) y).map
+      (fun v => (.absent,k.write 10 v)))) = _
   rw [integer_eq _ _ _ _ lo hi]
   rfl
 
 /-- The release route chooses one representative feature answer.
 The theorem below is parametric in that answer. -/
-def forward (d : ℕ) (w : Word) (x : Seq) (wide : Bool := true) : Option (List GoldWord) := do
-  let (_,v,_) ← execute wide d w (array (2^d) x)
+def forward (d : ℕ) (tw : List GoldWord) (x : Seq) (wide : Bool := true) : Option (List GoldWord) := do
+  let (_,v,_) ← execute wide d tw (array (2^d) x)
   words v
 
 theorem forward_eq (d : ℕ) (w : Word) (x : Seq) (lo : 5 ≤ d) (hi : d ≤ 19)
     (wide : Bool := true) :
-    forward d w x wide = some (NativeGoldNtt.forwardData d w (toList (2^d) x)) := by
+    forward d ((NativeGoldNtt.twiddles d w).map raw) x wide =
+      some (NativeGoldNtt.forwardData d w (toList (2^d) x)) := by
   rw [forward,execute_eq wide d w x lo hi,Option.bind_eq_bind,Option.bind_some]
   exact words_list _
 
 theorem feature_independent (d : ℕ) (w : Word) (x : Seq) (lo : 5 ≤ d) (hi : d ≤ 19) :
-    forward d w x true = forward d w x false := by
+    forward d ((NativeGoldNtt.twiddles d w).map raw) x true =
+      forward d ((NativeGoldNtt.twiddles d w).map raw) x false := by
   rw [forward_eq _ _ _ lo hi true,forward_eq _ _ _ lo hi false]
 
 end Native

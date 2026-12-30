@@ -60,21 +60,24 @@ theorem root_valid (d : ℕ) (w : Word) (lo : 5 ≤ d) (hi : d ≤ 19) :
   refine ⟨lo,hi,by change 0 < 2^0; decide,rfl,?_,NativeGoldNtt.twiddles_length ..⟩
   simp [Node.cap,Node.n,root]
 
-def forward (wide : Bool) (d : ℕ) (w : Word) (xs : List Word) : Option (List Word) := do
-  let s := root d w
+def withTable (wide : Bool) (d : ℕ) (tw xs : List Word) : Option (List Word) := do
+  let s : Node := ⟨d,0,0,0,tw⟩
   let (_,v) ← Plan.run wide (Plan.args s) (s.buffer (wordAt xs) wide)
   collect wide s.n v
+
+def forward (wide : Bool) (d : ℕ) (w : Word) (xs : List Word) :=
+  withTable wide d (NativeGoldNtt.twiddles d w) xs
 
 theorem forward_eq (wide : Bool) (d : ℕ) (w : Word) (xs : List Word)
     (lo : 5 ≤ d) (hi : d ≤ 19) (len : xs.length = 2^d) :
     forward wide d w xs = some
       (NativeGoldNtt.depthFirst d 0 0 (NativeGoldNtt.twiddles d w) xs) := by
-  let s := root d w
+  let s : Node := ⟨d,0,0,0,NativeGoldNtt.twiddles d w⟩
   have h : s.Valid := root_valid d w lo hi
   have e : s.data (wordAt xs) = xs := by
     change window 0 (2^d) _ = _
     rw [← len,window_words]
-  rw [forward,Plan.run_eq s _ wide h rfl rfl,Option.bind_eq_bind,Option.bind_some]
+  rw [forward,withTable,Plan.run_eq s _ wide h rfl rfl,Option.bind_eq_bind,Option.bind_some]
   change collect wide s.cap ((Node.kind wide).mem s.cap (s.depthRow (wordAt xs))) = _
   rw [collect_eq _ _ _ (s.full h),Node.depthRow,e]
   exact congrArg some (window_patch (NativeGoldNtt.depthFirst_length _ _ _ _ _ len))

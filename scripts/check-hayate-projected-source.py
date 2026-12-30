@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1913,7 +1913,15 @@ def check_lean(folder):
         "Prime.collect_eq", "Prime.root_valid", "Prime.forward_eq",
         "Prime.feature_independent", "Native.feature_independent", "Prime.Fast.store_eq",
         "Prime.Fast.restore_eq", "Prime.Fast.ignores_tail", "Prime.Fast.fast_call",
-        "Prime.Fast.direct_call", "Prime.Fast.vectorize_eq")]
+        "Prime.Fast.direct_call", "Prime.Fast.vectorize_eq", "Prime.forward_table",
+        "Prime.stored_eq", "Native.valid_raw", "Dif.read_cells",
+        "Dif.Serial.plus_eq", "Dif.Serial.minus_eq", "Dif.Serial.hit",
+        "Dif.Serial.prior", "Dif.Serial.later", "Dif.Serial.sum",
+        "Dif.Serial.sub", "Dif.Serial.congr_native", "Dif.Serial.prepare",
+        "Dif.Serial.odd", "Dif.Serial.lookup", "Dif.Serial.short",
+        "Dif.Serial.split_result", "Dif.Serial.divide", "Dif.Serial.add_sub",
+        "Dif.Serial.odd_path", "Dif.Serial.increment", "Dif.Serial.to_base",
+        "Dif.Serial.copied", "Dif.Serial.tail", "Dif.Serial.from_copy")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
