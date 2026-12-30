@@ -36,6 +36,7 @@ GROUPS = {
     "PrimeBreadth": {
         "fourBreadth": 925, "fourBreadthEntry": 856
     },
+    "PrimeFeature": {"v3Try": 614, "makeV3": 616},
     "PrimeEntry": {
         "fwdCount": 581, "fwdPlan": 546, "simdTry": 582, "fwdFour": 589, "fwdOne": 590,
         "readSimd": 680, "primeThreshold": 732

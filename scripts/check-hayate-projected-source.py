@@ -1189,8 +1189,9 @@ def check_prime(c, native, rust):
     notes = []
     for name, i in prime.BODIES.items():
         prime.lower(c, helper(c, name, i)[0], notes)
+    tokens = set(range(646, 660))
     defs, inventory = plan_inventory(c, rust, prime.BODIES,
-                                     "Scalar and AVX2 Goldilocks transforms.")
+                                     "Scalar and AVX2 Goldilocks transforms.", tokens)
     prime.check_constants(c, defs)
     prime.check_vectorize(c, defs, resolve_call)
     link_entry(native, 546, defs[prime.BODIES["fwdPlan"]], rust)

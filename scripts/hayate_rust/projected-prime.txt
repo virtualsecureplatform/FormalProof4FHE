@@ -15,8 +15,24 @@
 590 concrete_ntt::prime64::generic_solinas::fwd_scalar<concrete_ntt::prime64::generic_solinas::Solinas>(&mut [u64], concrete_ntt::prime64::generic_solinas::Solinas, (), &[u64]) -> () sha256=92796d5b2b26f8b37a6857795970f5f0a9a903bbb5801c9958532969b86c1bb6
 614 pulp::x86::v3::impl::try_new() -> core::option::Option<pulp::x86::v3::V3> sha256=c03553e2be6771053e0793e92a5438a055f5f92e51f8f40f24d96a5804b8d477
 615 core::option::impl::map<pulp::x86::v3::V3,concrete_ntt::V3,fn concrete_ntt::V3>(core::option::Option<pulp::x86::v3::V3>, fn concrete_ntt::V3) -> core::option::Option<concrete_ntt::V3>
+616 concrete_ntt::V3(pulp::x86::v3::V3) -> concrete_ntt::V3 sha256=a3af39f85138a2ea1e0ef0e30f0d9602d3edc7d553d4f40bf03e180761d1ee94
 623 concrete_ntt::prime64::generic_solinas::fwd_depth_first_avx2<concrete_ntt::prime64::generic_solinas::Solinas>(concrete_ntt::V3, &mut [u64], concrete_ntt::prime64::generic_solinas::Solinas, (), &[u64], usize, usize) -> () sha256=bc6d2213c9673b9dad5f96bb3abef55d1f8ad9dd6b3ae26a5314aacc15f80f43
 624 concrete_ntt::prime64::generic_solinas::fwd_depth_first_scalar<concrete_ntt::prime64::generic_solinas::Solinas>(&mut [u64], concrete_ntt::prime64::generic_solinas::Solinas, (), &[u64], usize, usize) -> () sha256=3cb40a3a3fd131422e569a235ea10f34ab1d7950cc51e750f2b65471cc889e5f
+645 pulp::x86::v3::impl::is_available() -> bool sha256=7b3830b66a68849ac4493e9441732ac9f637d463f8d071af2e93ffdc34c21666
+646 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Sse
+647 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Sse2
+648 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Fxsr
+649 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Sse3
+650 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Ssse3
+651 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Sse4_1
+652 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Sse4_2
+653 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Popcnt
+654 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Avx
+655 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Avx2
+656 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Bmi1
+657 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Bmi2
+658 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Fma
+659 unsafe pulp::core_arch::x86::impl::new_unchecked() -> pulp::core_arch::x86::Lzcnt
 662 core::slice::index::impl::index<u64,core::ops::range::RangeFrom<usize>>(&[u64], core::ops::range::RangeFrom<usize>) -> &[u64]
 663 core::slice::impl::chunks_exact_mut<u64>(&mut [u64], usize) -> core::slice::iter::ChunksExactMut<u64>
 664 core::iter::adapters::zip::zip<core::slice::iter::ChunksExactMut<u64>,&[u64]>(core::slice::iter::ChunksExactMut<u64>, &[u64]) -> core::iter::adapters::zip::Zip<core::slice::iter::ChunksExactMut<u64>,core::slice::iter::Iter<u64>>

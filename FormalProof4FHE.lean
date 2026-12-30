@@ -8558,6 +8558,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchPrimeJoin
 import FormalProof4FHE.HasteBoots.HayateSwitchPrimeParent
 import FormalProof4FHE.HasteBoots.HayateSwitchPrimeCalls
 import FormalProof4FHE.HasteBoots.HayateSwitchPrimeDepth
+import FormalProof4FHE.HasteBoots.HayateSwitchCodePrimeFeature
+import FormalProof4FHE.HasteBoots.HayateSwitchPrimeFeature
 import FormalProof4FHE.HasteBoots.HayateSwitchWordColumn
 import FormalProof4FHE.HasteBoots.HayateSwitchWordBytes
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainRoots
