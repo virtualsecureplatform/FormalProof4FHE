@@ -3720,6 +3720,7 @@ import FormalProof4FHE.LWE.GSWOneCircularExteriorBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSelectiveWaveComparison
 import FormalProof4FHE.LWE.GSWOneCircularNoisyWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularBlockWaveBound
+import FormalProof4FHE.LWE.GSWOneCircularProbeGatesBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28373,6 +28374,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockWave.baseline
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockWave.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockWave.game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.wire_act
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.wiring
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.rewire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.implements
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.pair_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.pair_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.quiet_move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeGates.quiet_cross
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

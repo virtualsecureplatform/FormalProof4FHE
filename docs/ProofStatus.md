@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Circuits for the two translated evaluations](GSWOneCircular.md#circuits-for-the-two-translated-evaluations)
+counts the extra gates for the
+translated pairs on stored bits.
+
 [Conditional binary LWE outside the internal product columns](GSWOneCircular.md#conditional-binary-lwe-outside-the-internal-product-columns)
 charges probe estimates only on
 internal products of a free block.

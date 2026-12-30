@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Circuits for the two translated evaluations](#circuits-for-the-two-translated-evaluations)
+implements both probes on the actual
+stored wires using a linear gate budget.
+
 [Conditional binary LWE outside the internal product columns](#conditional-binary-lwe-outside-the-internal-product-columns)
 connects the local coefficient bound to
 the stored challenge with every public row present.
@@ -22658,6 +22662,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Circuits for the two translated evaluations
+
+[ProbeGates.pair_gates](../FormalProof4FHE/LWE/GSWOneCircularProbeGatesBound.lean)
+implements the product test on two versions of the same input.
+Flipping a chosen set of bits costs at most one gate per
+encoded bit. Two copies of a b-gate circuit and a final AND
+therefore cost at most 2(|BK|+b)+1 gates. The flips commute even
+when the sets overlap. Invariance on any additional selected
+mask positions is preserved by the product.
 
 ### Conditional binary LWE outside the internal product columns
 
