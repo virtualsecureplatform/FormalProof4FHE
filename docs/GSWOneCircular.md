@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A shared parity circuit with a single exceptional set](#a-shared-parity-circuit-with-a-single-exceptional-set)
+bounds the weighted error for a shared circuit with
+free parity and the output degree of its approximation.
+
 [A fractional cover by blocks with a mask degree bound](#a-fractional-cover-by-blocks-with-a-mask-degree-bound)
 combines ordinary binary LWE and local mask restrictions
 on a secret-dependent block of high internal products.
@@ -22190,6 +22194,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A shared parity circuit with a single exceptional set
+
+[ParityCircuit.common](../FormalProof4FHE/LWE/GSWOneCircularParityCircuitApproximation.lean)
+compiles a circuit under any nonnegative weights w
+on its finite input space. Input bits have degree
+one. Sums use the maximum degree, products add
+degrees and a NOR of wires of degree at most b has
+budget r b. Each gate can reuse every earlier
+wire. There is a common good set where all wires
+have simultaneous binary polynomial representations
+within their budgets. Its complement has weight
+at most n · 2^(−r) · ∑ w, for n NOR gates in total.
+The bound is independent of fan-in.
+
+For each new gate choose r fixed linear checks on
+its true inputs. On the old good set the same checks
+work on the polynomial representatives. Intersect
+with the success set for the new checks, charging
+their error only once.
+
+Theorem reduce compares randomized mixtures on any
+two probability laws using their sum as weights.
+The additive cost is at most 2 n · 2^(−r). Theorem
+reader gives degree e r^d at d shared layers of
+NOR with unrestricted affine functions between
+layers and final binary polynomial degree e.
 
 ### A fractional cover by blocks with a mask degree bound
 

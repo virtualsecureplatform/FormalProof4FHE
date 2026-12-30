@@ -3602,6 +3602,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWindowBatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularWindowGapParameters
 import FormalProof4FHE.LWE.GSWOneCircularWindowStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWindowBlockSecurity
+import FormalProof4FHE.LWE.GSWOneCircularParityCircuitApproximation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27061,6 +27062,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowBlock.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.expr
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.weaken
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.off_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.off_meet
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.meet
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.boolean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.input_affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.upgrade
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.substitute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityCircuit.reader
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

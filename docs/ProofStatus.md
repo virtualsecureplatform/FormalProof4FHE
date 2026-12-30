@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A shared parity circuit with a single exceptional set](GSWOneCircular.md#a-shared-parity-circuit-with-a-single-exceptional-set)
+counts the error once for each shared NOR gate
+in a circuit with free binary arithmetic.
+
 [A fractional cover by blocks with a mask degree bound](GSWOneCircular.md#a-fractional-cover-by-blocks-with-a-mask-degree-bound)
 uses ordinary binary LWE to restrict the remaining
 mask condition to high internal products of a small block.
