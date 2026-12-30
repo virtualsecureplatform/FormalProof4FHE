@@ -3647,6 +3647,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWeightVarianceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenStepBound
 import FormalProof4FHE.LWE.GSWOneCircularHiddenStepSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiniteBlockSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeCircuit
+import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27690,6 +27692,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.to_ideal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.indCPA
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiniteBlock.work_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.table_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.core
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.word_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.parallel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.prepare_all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.composed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.public_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicChallenge.indCPA
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

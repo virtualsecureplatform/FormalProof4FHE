@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Separate costs for public challenge encryption](GSWOneCircular.md#separate-costs-for-public-challenge-encryption)
+moves the encryption circuit out of the restriction on
+control reads in the operational IND-CPA game.
+
 [Finite IND CPA and stored security from one LWE table](GSWOneCircular.md#finite-ind-cpa-and-stored-security-from-one-lwe-table)
 uses a finite ordinary binary LWE bound for both games
 and makes the gate and statistical losses explicit.

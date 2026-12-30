@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Separate costs for public challenge encryption](#separate-costs-for-public-challenge-encryption)
+charges public encryption to the ordinary LWE reduction
+and counts control reads in the test circuit alone.
+
 [Finite IND CPA and stored security from one LWE table](#finite-ind-cpa-and-stored-security-from-one-lwe-table)
 charges one ordinary LWE advantage in the chosen-plaintext
 game and twice that advantage in the stored comparison.
@@ -22382,6 +22386,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Separate costs for public challenge encryption
+
+[PublicChallenge.indCPA](../FormalProof4FHE/LWE/GSWOneCircularPublicChallengeSecurity.lean)
+keeps the statistical losses and the condition b (2d) < K¹⁵
+from FiniteBlock. The b gates now cover the test on the key
+and the two possible public ciphertext inputs, including
+selection and checking the guess. The LWE circuit receives
+the budget `FiniteBlock.work k (PublicChallenge.extra k + b)`.
+
+[The challenge circuit](../FormalProof4FHE/LWE/GSWOneCircularPublicChallengeCircuit.lean)
+uses the same independent selector tape to prepare both
+possible ciphertexts. The adversary still receives just one.
+Theorem `law` identifies the distribution with the original
+challenge for any choice of messages and state. With p public
+rows the additional cost is
+
+    extra = 2 (N+1)² W (p+1) W (4W+2).
+
+The subset sums and gadget additions use only the public
+rows. Thus fixing any input bit of a prepared ciphertext
+requires zero control mask entries. Each fixed test with b
+gates still uses at most b+1 such entries, independently of
+the size of public encryption. The ordinary LWE bound must
+include the extra cost.
 
 ### Finite IND CPA and stored security from one LWE table
 
