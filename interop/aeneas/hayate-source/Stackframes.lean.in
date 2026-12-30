@@ -262,7 +262,7 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
   let packet :=
     if ctx.method = tablePaths.id ∨ ctx.method = tableCallback.id ∨
         ctx.method = tableWorker.id ∨ ctx.method = tableLeaves.id ∨
-        ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family then some (blank α)
+        ctx.method = internalNode.id ∨ ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family then some (blank α)
     else api.marshal ctx heap op
   let normal := packet.map (stamp enc ctx heap op)
   match op with
@@ -331,6 +331,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = tableLeaves.id then observeLeaves seen
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
+      else if i = internalNode.id then observeShake seen mem req
       else api.library i j seen mem req
 
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=

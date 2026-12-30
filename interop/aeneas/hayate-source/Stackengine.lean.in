@@ -345,6 +345,21 @@ theorem fixed_output {gas : Nat}
   Tables.fixed_returned (orders := system.orders) (env := system.other w id)
     (read := system.readHash w) (p := system.nodeHelpers)
     (fuel := fuel) (depth := depth) system.safe sel input run
+
+theorem node_output (input : NodeRun.Arguments a heap values)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth)
+      system.cleanup internalNode.id gas (some 0)
+      (HayateRustUllbcMirror.enter internalNode.id heap values)
+      state = some (post,state')) :
+    ∃ q digest, NodeRun.NodeInput q a heap ∧
+      (nodes.reader (fun bs => ok (HayateOracleSetup.hash w bs))).hash_internal_node
+        q.level q.index q.first q.second = ok digest ∧
+      post (.localSlot 0) = ProofMemory.digest digest := by
+  obtain ⟨q,rfl,ctx⟩ := input
+  obtain ⟨d,read,out⟩ := NodeRun.node_result (orders := system.orders)
+    (env := system.other w id) (read := system.readHash w) (p := system.auxiliary)
+    (fuel := fuel) (depth := depth) system.safe ctx run
+  exact ⟨q,d,ctx,read,out⟩
 end StackRun
 end Native
 
@@ -361,5 +376,7 @@ end Native
 #print axioms Native.StackRun.slice_reply
 
 #print axioms Native.StackRun.fixed_output
+
+#print axioms Native.StackRun.node_output
 end
 end RustMachine
