@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Binary polynomial expansion on odd blocks](GSWOneCircular.md#binary-polynomial-expansion-on-odd-blocks)
+proves the majority expansion and degree
+accounting used to bound polynomial agreement.
+
 [Halving the error of a fresh uniform bit](GSWOneCircular.md#halving-the-error-of-a-fresh-uniform-bit)
 reduces full security to halving the phase error
 bound of an ordinary fresh bit ciphertext.

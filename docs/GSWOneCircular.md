@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Binary polynomial expansion on odd blocks](#binary-polynomial-expansion-on-odd-blocks)
+develops the polynomial basis for a new
+comparison allowing parity gates.
+
 [Halving the error of a fresh uniform bit](#halving-the-error-of-a-fresh-uniform-bit)
 gives a sufficient average test with only a
 factor-two contraction at each radius.
@@ -22038,6 +22042,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Binary polynomial expansion on odd blocks
+
+[MajorityBasis.boundary](../FormalProof4FHE/LWE/GSWOneCircularMajorityBasisAlgebra.lean)
+works over the binary field on blocks of 2m+1
+bits. Products of at most m distinct bits and
+the same products multiplied by the majority
+bit suffice to span each block. At degree m+1,
+expand the product of the complemented bits.
+When the majority is one each (m+1)-set meets
+the set of ones, so this product vanishes.
+
+[MajorityBasis.polynomial_into and spans](../FormalProof4FHE/LWE/GSWOneCircularMajorityBasisSpan.lean)
+track multiplication by binary polynomials across
+many blocks and prove spanning on every subset of
+the cube. For a degree bound d, a block is low
+when its monomial has at most m−2d variables.
+The weight is twice the total number of variables
+plus 2d+1 per low block. Multiplication by a
+degree-d polynomial increases weight by at most
+2d. Any change in the set of low blocks strictly
+decreases weight. This specializes the argument
+of [Chattopadhyay et al., Section 3](https://arxiv.org/abs/2609.28839v2)
+to characteristic two.
 
 ### Halving the error of a fresh uniform bit
 

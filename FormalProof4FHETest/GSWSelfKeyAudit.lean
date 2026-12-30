@@ -3548,6 +3548,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBitContractionRisk
 import FormalProof4FHE.LWE.GSWOneCircularBitContractionWires
 import FormalProof4FHE.LWE.GSWOneCircularHalfErrorChain
 import FormalProof4FHE.LWE.GSWOneCircularHalfErrorSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMajorityBasisAlgebra
+import FormalProof4FHE.LWE.GSWOneCircularMajorityBasisSpan
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26399,6 +26401,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.range
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.enough
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfError.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.bit_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.maj_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.mono_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.mul_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.cross
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.boundary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.tag_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.term_tag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.multiply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.mem_low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.stay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.trans
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.score_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.adjust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.small_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.large_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.subst
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.variable_into
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.polynomial_into
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.every
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.equal_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityBasis.spans
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
