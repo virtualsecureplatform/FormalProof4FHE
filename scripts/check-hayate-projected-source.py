@@ -1522,7 +1522,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderPair")]
+        "ShakeReturn", "WordsOps", "ReaderListResult")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1782,7 +1782,15 @@ def check_lean(folder):
         "Reader.Field.failed", "Reader.Field.leave", "Reader.Field.result",
         "Reader.Field.loop", "Reader.Field.decoded", "Reader.field_eq",
         "Reader.read_pair", "Reader.Pair.enter", "Reader.Pair.right",
-        "Reader.Pair.result", "Reader.Pair.missing", "Reader.pair_eq")]
+        "Reader.Pair.result", "Reader.Pair.missing", "Reader.pair_eq",
+        "Reader.hash_agrees", "Reader.word_agrees", "Reader.field_agrees",
+        "Reader.pair_agrees", "Reader.grow", "Reader.Lists.count_call",
+        "Reader.Lists.enter", "Reader.Lists.miss", "Reader.Lists.rejected",
+        "Reader.Lists.start", "Reader.Lists.step", "Reader.Lists.advance",
+        "Reader.Lists.call", "Reader.Lists.prepare", "Reader.Lists.save",
+        "Reader.Lists.failed", "Reader.Lists.leave", "Reader.Lists.result",
+        "Reader.Lists.loop", "Reader.Lists.codec", "Reader.vector_eq",
+        "Reader.vector_agrees")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
