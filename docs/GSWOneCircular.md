@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusing a gate with variable noise](#reusing-a-gate-with-variable-noise)
+permits unequal input and output tolerances and
+a separate helper radius in the fresh gate test.
+
 [Logarithmic depth for the encrypted carry decision](#logarithmic-depth-for-the-encrypted-carry-decision)
 bounds the Boolean work involving the secret
 by 40 d² gates and depth 9 (⌊log₂ d⌋ + 1) + 4.
@@ -22230,6 +22234,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusing a gate with variable noise
+
+[GateResample.fixedGate](../FormalProof4FHE/LWE/GSWOneCircularGateResampleEstimate.lean)
+starts on any common success event G with two rows
+that encode arbitrary bits to tolerance m. Take a
+public gate V with average failure risk on two fresh
+independent bits and a uniform secret. In this test
+the two live columns have noise radius 2m and the
+other columns encrypt zero with radius h. The output
+is checked under the same secret to tolerance e.
+
+Theorem average bounds resampling distance for any
+choice of independent interval radii bounded below
+by j. For j ≤ m and j ≤ h, some fixed tape gives an
+output on an event H ⊆ G with additional failure at
+most 16 · risk + 2 · price, where price is
+
+    n² B / (2j+1) + n · 2^(−w).
+
+Here B bounds each original ordinary error. Theorem
+overlay pays a factor of four for shifting the two
+live errors. The second factor of four covers the
+choice of bits. The tape and the public circuit use
+no secret. The statement permits e > 2m and h = 2m.
 
 ### Logarithmic depth for the encrypted carry decision
 

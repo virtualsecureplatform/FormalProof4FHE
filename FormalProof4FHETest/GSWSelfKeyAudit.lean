@@ -3612,6 +3612,7 @@ import FormalProof4FHE.LWE.GSWOneCircularOrdinaryNandSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShallowDecision
 import FormalProof4FHE.LWE.GSWOneCircularCarrySaveReduction
 import FormalProof4FHE.LWE.GSWOneCircularShallowPhaseDecision
+import FormalProof4FHE.LWE.GSWOneCircularGateResampleEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27216,6 +27217,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShallowPhase.size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShallowPhase.decision
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShallowPhase.prepare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.add_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.spread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.overlay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.risk_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.per_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.per_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.allowance_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.four
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GateResample.fixedGate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

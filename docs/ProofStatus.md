@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reusing a gate with variable noise](GSWOneCircular.md#reusing-a-gate-with-variable-noise)
+bounds one more encrypted NAND call with a
+new output tolerance and independent helper errors.
+
 [Logarithmic depth for the encrypted carry decision](GSWOneCircular.md#logarithmic-depth-for-the-encrypted-carry-decision)
 separates public arithmetic from the logarithmic
 depth needed to evaluate the encrypted carry.
