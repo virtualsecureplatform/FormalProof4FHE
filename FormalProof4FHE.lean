@@ -7966,6 +7966,11 @@ import FormalProof4FHE.HasteBoots.HayateSwitchPackLaw
 import FormalProof4FHE.HasteBoots.HayateSwitchXofLaw
 import FormalProof4FHE.HasteBoots.HayateSwitchXofFields
 import FormalProof4FHE.HasteBoots.HayateSwitchXofBytes
+import FormalProof4FHE.HasteBoots.HayateSwitchXofQuery
+import FormalProof4FHE.HasteBoots.HayateSwitchXofMean
+import FormalProof4FHE.HasteBoots.HayateSwitchXofChance
+import FormalProof4FHE.HasteBoots.HayateSwitchXofBinding
+import FormalProof4FHE.HasteBoots.HayateSwitchXofExtraction
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
