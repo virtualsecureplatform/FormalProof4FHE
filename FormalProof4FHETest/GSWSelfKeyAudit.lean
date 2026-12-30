@@ -3662,6 +3662,7 @@ import FormalProof4FHE.LWE.GSWOneCircularTicketShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularTicketShiftCollision
 import FormalProof4FHE.LWE.GSWOneCircularSubsetShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularPublicSubsetBound
+import FormalProof4FHE.LWE.GSWOneCircularSplitLiftBatch
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27833,6 +27834,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSubset.draw
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSubset.sampled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSubset.simulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.offset_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.widen_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.tickets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.take_encode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.append_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.blocks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitLift.uniform_blocks
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

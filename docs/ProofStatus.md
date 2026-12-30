@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Splitting and lifting an ordinary binary LWE table](GSWOneCircular.md#splitting-and-lifting-an-ordinary-binary-lwe-table)
+checks the digit split and the laws of two groups of
+columns from a single table sharing the same secret.
+
 [Fresh masks in the public challenge with its original errors](GSWOneCircular.md#fresh-masks-in-the-public-challenge-with-its-original-errors)
 combines conditional mask extraction, the joint error
 estimate and the actual retry sampler in one experiment.

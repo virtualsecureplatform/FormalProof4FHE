@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Splitting and lifting an ordinary binary LWE table](#splitting-and-lifting-an-ordinary-binary-lwe-table)
+factors a uniform mask into low and high digits and
+bounds the resulting change to the response.
+
 [Fresh masks in the public challenge with its original errors](#fresh-masks-in-the-public-challenge-with-its-original-errors)
 replaces the subset-sum masks by independent uniform
 masks while retaining all public error sums.
@@ -22430,6 +22434,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Splitting and lifting an ordinary binary LWE table
+
+[SplitLift.mean](../FormalProof4FHE/LWE/GSWOneCircularSplitLiftBatch.lean)
+expresses the modulus conversion in terms of a uniform mask at the
+larger modulus and an explicit offset. With q = uv, small-modulus
+error radius ρ and binary dimension n, `offset_le` bounds the offset
+by u + uρ + nu. Theorem `blocks` splits an ordinary table with uniform
+interval errors into two groups for a fixed secret. The corresponding
+uniform input is handled by `uniform_blocks`.
 
 ### Fresh masks in the public challenge with its original errors
 
