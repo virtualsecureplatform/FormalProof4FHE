@@ -7924,6 +7924,11 @@ import FormalProof4FHE.HasteBoots.HayateSwitchHonestRoot
 import FormalProof4FHE.HasteBoots.HayateSwitchHonestCase
 import FormalProof4FHE.HasteBoots.HayateSwitchHonestReceipt
 import FormalProof4FHE.HasteBoots.HayateSwitchHonestSound
+import FormalProof4FHE.HasteBoots.HayateWideSplit
+import FormalProof4FHE.HasteBoots.HayateWideQuery
+import FormalProof4FHE.HasteBoots.HayateWideProgram
+import FormalProof4FHE.HasteBoots.HayateWideClean
+import FormalProof4FHE.HasteBoots.HayateWideReversible
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
