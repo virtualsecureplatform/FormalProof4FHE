@@ -56,12 +56,14 @@ variable {S : Type} {i j k d n t u l fuel gas depth : Nat}
 variable {codec : Codec} {buf : Buffers} {len : Option Nat}
 variable {used : Nat} {reply : Reply} {cap : Nat} {xs₀ : List Datum}
 variable {changes : List Change} {path : Path} {root : Root} {form : HayateRustUllbc.Field}
-/-- The two length results and the owned byte vector contain no
-    reference. Projections of their fields never yield a write target. -/
+/-- An owned aggregate contains no references. This covers length
+    results and vectors of bytes or pairs of indices and digests. -/
 inductive Owned : Datum → Prop
   | bits (n : Nat) : Owned (.bits n)
   | data {xs : List Datum} (d : Nat) (tag : Option Nat)
       (contents : ∀ x ∈ xs, Owned x) : Owned (.data d tag xs)
+  | tuple {xs : List Datum} (contents : ∀ x ∈ xs, Owned x) : Owned (.tuple xs)
+  | array {xs : List Datum} (contents : ∀ x ∈ xs, Owned x) : Owned (.array xs)
   | vector {xs : List Datum} (contents : ∀ x ∈ xs, Owned x) : Owned (.vector xs)
 
 theorem result_owned (len : Option Nat) : Owned (lengthResult len) := by
@@ -81,14 +83,14 @@ theorem Owned.no_target (h : Owned v) : v.target = none := by cases h <;> rfl
 theorem Owned.fields (h : Owned v) (got : v.fields form = some xs) :
     ∀ x ∈ xs, Owned x := by
   cases h <;> cases form <;> try contradiction
-  rw [Datum.fields] at got
-  split at got <;> first | contradiction | cases got; assumption
+  all_goals
+    rw [Datum.fields] at got
+    split at got <;> first | contradiction | cases got; assumption
 
 theorem Owned.elements (h : Owned v) (got : v.elements = some xs) :
     ∀ x ∈ xs, Owned x := by
   cases h <;> try contradiction
-  cases got
-  assumption
+  all_goals cases got; assumption
 
 theorem Owned.followed (h : Owned v) (got : follow mem [v] path = some y) : Owned y := by
   induction path generalizing y with
