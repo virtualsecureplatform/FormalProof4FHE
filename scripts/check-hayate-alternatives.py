@@ -11,7 +11,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["FormalProof4FHE.HasteBoots." + name
-           for name in ("HayateLateMinimum", "HayateProjectionLists", "HayateDesignOrbit")]
+           for name in ("HayateLateMinimum", "HayateSwitchRoots",
+                        "HayateSwitchGoldWire", "HayateSwitchReads")]
 
 
 def run(cwd, *args):
@@ -72,17 +73,34 @@ def statements(query_csv, projection_csv, openings, recursive):
     for offset, count, report in [(0, 2, recursive["switching"]), (2, 4, recursive["rotation"])]:
         summary, *stages = report.strip().splitlines()
         require(summary.startswith("recursive ") and len(stages) == count, report)
+        summary = {name: int(value) for name, value in
+                   (f.split("=") for f in summary.split()[1:])}
+        require(summary["stages"] == count, "Wrong number of proof rounds")
+        previous = None
         for j, line in enumerate(stages, offset):
             label, *fields = line.split()
             require(label == "stage", line)
             values = {name: int(value) for name, value in (f.split("=") for f in fields)}
             width, rows_in = values["width"], values["rows"]
             require(rows_in > 0 and rows_in.bit_count() == 1, line)
-            folds = max(1, rows_in.bit_length() - 1)
+            depth = rows_in.bit_length() - 1
+            root = values["root"]
+            require(0 < root < 2**64 - 2**32 + 1, "Noncanonical Goldilocks root")
+            terms.append(f"example : HayateSwitch.liveRoots {j} = ({root} : "
+                         f"NativeFields.Goldilocks) := by rfl")
+            if previous is None:
+                require((summary["k"], summary["rows"]) == (values["k"], rows_in), line)
+            else:
+                require(previous == values["k"] * rows_in, "Invalid row-major split")
+            previous = values["k"]
             terms.append(f"example : let s := HayateDesign.stage {j}; "
                          f"s.K = {values['k']} ∧ s.N = {values['n']} ∧ s.w = {width} ∧ "
-                         f"s.folds = {folds} ∧ s.draws = {values['draws']} ∧ "
+                         f"HayateSwitch.depth {j} = {depth} ∧ s.folds = {max(1, depth)} ∧ "
+                         f"s.draws = {values['draws']} ∧ "
                          f"s.samples = {values['samples']} := by decide +kernel")
+        require(summary["final_elements"] == previous, "Wrong terminal table length")
+    terms += ["example : HayateDesign.setupBound (HayateSwitch.Guaranteed HayateSwitch.liveRoots) :=",
+              "  HayateSwitch.live_interactive"]
     return "\n".join(terms) + "\n"
 
 
@@ -110,7 +128,8 @@ def main():
         path = Path(d) / "CheckAlternatives.lean"
         path.write_text(statements(queries, search, openings, recursive))
         subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT, check=True)
-    print("Checked 24 WHIR schedule vectors, two interactive profiles and six recursive stages.")
+    print("Checked 24 WHIR schedule vectors, two interactive profiles, six recursive stages "
+          "and the interactive guarantee at the six live Rust roots.")
 
 
 if __name__ == "__main__":

@@ -7845,6 +7845,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchSparse
 import FormalProof4FHE.HasteBoots.HayateSwitchLeaves
 import FormalProof4FHE.HasteBoots.HayateSwitchBuffer
 import FormalProof4FHE.HasteBoots.HayateSwitchReads
+import FormalProof4FHE.HasteBoots.HayateSwitchRoots
+import FormalProof4FHE.HasteBoots.HayateSwitchGoldWire
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
