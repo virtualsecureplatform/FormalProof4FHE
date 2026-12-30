@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A weak parity signal on two independently encrypted bits](GSWOneCircular.md#a-weak-parity-signal-on-two-independently-encrypted-bits)
+uses their parity coefficient in the average
+phase of a public output row.
+
 [Polynomially many independent encryptions from one marked row](GSWOneCircular.md#polynomially-many-independent-encryptions-from-one-marked-row)
 copies the input message using a reserved row
 and independent subset sums of the zero rows.

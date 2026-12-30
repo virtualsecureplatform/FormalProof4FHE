@@ -3583,6 +3583,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelRegressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesComparison
 import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesMixing
 import FormalProof4FHE.LWE.GSWOneCircularLevelCopiesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLevelGateDistribution
+import FormalProof4FHE.LWE.GSWOneCircularLevelGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26800,6 +26802,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.single
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelCopies.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.draw_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.fresh_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.orient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.signal_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelGate.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

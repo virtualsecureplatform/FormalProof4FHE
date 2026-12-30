@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A weak parity signal on two independently encrypted bits](#a-weak-parity-signal-on-two-independently-encrypted-bits)
+allows arbitrary affine combinations of two
+independent bits in the fresh input rows.
+
 [Polynomially many independent encryptions from one marked row](#polynomially-many-independent-encryptions-from-one-marked-row)
 allows the benchmark to use polynomially many
 independent rows with a larger interval noise radius.
@@ -22138,6 +22142,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A weak parity signal on two independently encrypted bits
+
+[LevelGate.family](../FormalProof4FHE/LWE/GSWOneCircularLevelGateSecurity.lean)
+uses the same outer binary LWE assumption as
+LevelGain. The small fresh experiment now takes
+two independent uniform bits x,y. At each position
+add any public affine function of x,y to the
+response modulo p. Zero coefficients allow
+ordinary helpers. Use independent uniform errors
+of radius WideCenter.radius k.
+
+For a public circuit returning one row, let f be
+a lift of its phase with magnitude at most p.
+Let t be the mean of f times the sign that is
+positive on unequal bits and negative on equal
+bits. Write v for the mean of f². For each
+requested precision, the sufficient condition is
+
+    p² ≤ Q(k) (2 h t − v)
+
+for some polynomial Q and polynomial circuit size.
+For example the two bits can occupy disjoint
+sets of positions with independently chosen
+weights. Only the proof uses the lift.
+
+[The distribution proof](../FormalProof4FHE/LWE/GSWOneCircularLevelGateDistribution.lean)
+makes both bits independent of the complemented
+secret. Undo the complement and negate the row
+when exactly one input bit was flipped. After
+averaging, all terms except the parity coefficient
+cancel. The second moment is unchanged. This
+gives the two conditional moments for LevelGain.row.
+An efficient circuit attaining the indicated gain
+is still needed for unrestricted security.
 
 ### Polynomially many independent encryptions from one marked row
 
