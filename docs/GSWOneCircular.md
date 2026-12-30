@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fixing one guess for an input-dependent set of vertices](#fixing-one-guess-for-an-input-dependent-set-of-vertices)
+proves a repair may guess a logarithmic
+number of values at input-dependent locations.
+
 [A transformation of one ordinary binary LWE table](#a-transformation-of-one-ordinary-binary-lwe-table)
 gives a sufficient target for a public map
 of one short ordinary LWE table.
@@ -21914,6 +21918,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fixing one guess for an input-dependent set of vertices
+
+[SeedRepair.family](../FormalProof4FHE/LWE/GSWOneCircularSeedRepairAverage.lean)
+extends the ordinary-table reduction to a
+family of repairs with finite advice. Each
+repair has a common polynomial gate bound and
+agrees on the low bits with a single admissible
+map. On an inverse polynomial fraction of the
+ordinary inputs, an inverse polynomial fraction
+of the advice choices must yield valid tables.
+The two losses multiply. Commuting the averages
+and taking the best fixed choice at each parameter
+requires no circuit for recognizing validity.
+
+[SeedRepair.vertices](../FormalProof4FHE/LWE/GSWOneCircularSeedRepairSecurity.lean)
+uses all d-bit strings as advice. For each
+successful input X it suffices to exhibit any
+set U and any assignment on U such that every
+extension works. The exact mass is 2^(-|U|),
+so |U| ≤ z floor(log₂(k+1)) costs at most
+(k+1)^z. Neither U nor its assignment needs
+to be computable. This is a sufficient condition
+under the same outer binary LWE assumption.
+An efficient repair with this success guarantee
+is still required.
 
 ### A transformation of one ordinary binary LWE table
 

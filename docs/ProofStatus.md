@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Fixing one guess for an input-dependent set of vertices](GSWOneCircular.md#fixing-one-guess-for-an-input-dependent-set-of-vertices)
+shows how to pay for a variable subset of
+coordinates without disclosing its locations.
+
 [A transformation of one ordinary binary LWE table](GSWOneCircular.md#a-transformation-of-one-ordinary-binary-lwe-table)
 reduces the auxiliary pair condition to one
 polynomial map with prescribed low residues.

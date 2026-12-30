@@ -3473,6 +3473,8 @@ import FormalProof4FHE.LWE.GSWOneCircularUniversalShuffleFixed
 import FormalProof4FHE.LWE.GSWOneCircularUniversalShuffleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSeedTransformLow
 import FormalProof4FHE.LWE.GSWOneCircularSeedTransformSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSeedRepairAverage
+import FormalProof4FHE.LWE.GSWOneCircularSeedRepairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25699,6 +25701,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedTransform.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedTransform.pair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedTransform.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.best
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.gain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.frequent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.equal_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedRepair.vertices
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
