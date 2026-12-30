@@ -3463,6 +3463,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPackedRangeOrder
 import FormalProof4FHE.LWE.GSWOneCircularPackedRangeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPackedWitnessGrid
 import FormalProof4FHE.LWE.GSWOneCircularPackedWitnessSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRecycleVarianceBound
+import FormalProof4FHE.LWE.GSWOneCircularRecycleVarianceChoice
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25620,6 +25622,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.flagged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.collision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.variance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.tv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.moved
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

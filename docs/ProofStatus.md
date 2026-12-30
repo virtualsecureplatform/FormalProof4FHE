@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Mean squared error for reused subset sums](GSWOneCircular.md#mean-squared-error-for-reused-subset-sums)
+gives an adaptive squared variation bound
+for the subset sums in the short table.
+
 [Checking exceptions on a uniform stored input](GSWOneCircular.md#checking-exceptions-on-a-uniform-stored-input)
 tests for exceptional transcripts on the
 uniform distribution with one block hidden.

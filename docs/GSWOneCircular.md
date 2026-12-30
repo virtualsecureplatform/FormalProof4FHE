@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mean squared error for reused subset sums](#mean-squared-error-for-reused-subset-sums)
+bounds the squared variation at a fixed seed
+and the cost of choosing a seed after sampling.
+
 [Checking exceptions on a uniform stored input](#checking-exceptions-on-a-uniform-stored-input)
 allows transcript-specific expansions and a
 separate circuit flagging exceptional inputs.
@@ -21894,6 +21898,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mean squared error for reused subset sums
+
+[RecycleVariance.apply and estimate](../FormalProof4FHE/LWE/GSWOneCircularRecycleVarianceBound.lean)
+fix r entries A of a finite abelian group G.
+For each of m output columns take an independent
+uniform binary subset sum of A. Write e(A) for
+m times the total variation distance of one
+column from uniform. Conditional on A, the error
+of every randomized test of all m columns is
+bounded by e(A). For uniform A the bound satisfies
+
+    4 E e(A)² ≤ m² |G| / 2ʳ.
+
+This follows from the collision count of the
+two-universal hash, followed by the product
+bound at the fixed seed.
+
+[RecycleVariance.rate](../FormalProof4FHE/LWE/GSWOneCircularRecycleVarianceChoice.lean)
+lets an arbitrary function of the entire sample
+choose among l such seeds. Each seed must have
+the required second moment bound marginally.
+No independence between them is needed.
+If l |G| 2^(2w) ≤ 2ʳ the selected error has mean
+at most m 2^(−w).
 
 ### Checking exceptions on a uniform stored input
 
