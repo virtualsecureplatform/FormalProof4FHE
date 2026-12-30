@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The frequency of a fixed balanced mask](#the-frequency-of-a-fixed-balanced-mask)
+bounds the probability of drawing a permutation
+of one predetermined short mask.
+
 [One phase prediction at a short uniform mask](#one-phase-prediction-at-a-short-uniform-mask)
 uses a single phase prediction on the helpers
 and a short mask with zero response.
@@ -22338,6 +22342,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The frequency of a fixed balanced mask
+
+[QueryOrbit.density](../FormalProof4FHE/LWE/GSWOneCircularQueryOrbitBalanced.lean)
+applies to every mask whose symbol counts differ by
+at most one. The fixed mask B with Bᵢ = i mod v
+is an example. For a uniform mask A of length d,
+whenever FreeSet.rounds k ≥ 16,
+
+    Pr[A is a coordinate permutation of B] ≥ 1/(k+1).
+
+The proof counts words with the same histogram by
+marking one occurrence, then moving it to a less
+frequent symbol. Balanced histograms maximize that
+count, and (d+1)^v ≤ k+1 bounds the number of
+histograms. Theorem permute matches occurrences in
+order. Theorem recover transfers a nonnegative
+average on that class to a uniform mask if all
+other classes contribute zero. These combinatorial
+bounds are independent of any circuit assumption.
 
 ### One phase prediction at a short uniform mask
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The frequency of a fixed balanced mask](GSWOneCircular.md#the-frequency-of-a-fixed-balanced-mask)
+gives a lower bound of 1/(k+1) for the probability
+of the permutations of the cyclic mask.
+
 [One phase prediction at a short uniform mask](GSWOneCircular.md#one-phase-prediction-at-a-short-uniform-mask)
 uses one prediction with the public response set to zero.
 

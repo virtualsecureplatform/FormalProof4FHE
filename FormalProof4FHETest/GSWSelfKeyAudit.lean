@@ -3635,6 +3635,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryCharacterBound
 import FormalProof4FHE.LWE.GSWOneCircularQueryKernelComparison
 import FormalProof4FHE.LWE.GSWOneCircularQueryTransferSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQuerySingleSecurity
+import FormalProof4FHE.LWE.GSWOneCircularQueryOrbitBalanced
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27511,6 +27512,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuerySingle.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.count_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.count_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.member
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.update
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.marks_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.marked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.surplus
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.decrease
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.maximal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.earlier
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.rank_lt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.unique
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.exists_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.permute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.frequency
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.balanced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.canonical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.density
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.recover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
