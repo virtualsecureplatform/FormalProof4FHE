@@ -7879,6 +7879,7 @@ import FormalProof4FHE.HasteBoots.HayateQuery
 import FormalProof4FHE.HasteBoots.HayateQueryOptimum
 import FormalProof4FHE.HasteBoots.HayateQueryRefinementBounds
 import FormalProof4FHE.HasteBoots.HayateLateMinimum
+import FormalProof4FHE.HasteBoots.HayateAlternativeQueries
 import FormalProof4FHE.HasteBoots.HayateQueryCosts
 import FormalProof4FHE.HasteBoots.HayateQueryEvents
 import FormalProof4FHE.HasteBoots.HayateQueryLog
