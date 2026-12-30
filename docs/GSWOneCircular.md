@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Polynomials on full rows of the LWE batch](#polynomials-on-full-rows-of-the-lwe-batch)
+extends the character comparison to all columns
+at fixed secret and additive error.
+
 [Comparing responses by Fourier inversion](#comparing-responses-by-fourier-inversion)
 bounds response shifts divisible by a power of two
 when mask restrictions have bounded binary degree.
@@ -22058,6 +22062,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Polynomials on full rows of the LWE batch
+
+[MaskCharacter.change_all](../FormalProof4FHE/LWE/GSWOneCircularMaskCharacterResponses.lean)
+fixes the secret and an arbitrary error vector.
+Choose t(2m+1) distinct coordinates where the
+binary secret is one. In a single column, add z
+on the subset of these rows selected by X. The
+corresponding response increases by z times the
+Hamming weight of X. All other responses are
+unchanged.
+
+In the character expansion the selected response
+is held fixed. Hence a bit computed from any one
+complete mask row and the entire vector of
+responses is constant or a unary function of
+one Boolean input. Its degree over the binary
+field is at most one. Substitution preserves the
+degree bound d for a polynomial in these bits.
+
+For a batch of a columns the change in expected
+sign under adding (2^L) · v to the responses,
+for arbitrary v, is at most
+
+    2 a q (1 − 1/(4(8m+5)))^t.
+
+The bound requires q = 2^w, 2m+1 ≤ L and
+Fits d m. It uses the same selected rows in
+every column.
 
 ### Comparing responses by Fourier inversion
 

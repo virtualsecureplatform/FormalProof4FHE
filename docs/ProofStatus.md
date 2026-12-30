@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Polynomials on full rows of the LWE batch](GSWOneCircular.md#polynomials-on-full-rows-of-the-lwe-batch)
+permits binary polynomial tests of arbitrary
+single-row functions that see the whole response.
+
 [Comparing responses by Fourier inversion](GSWOneCircular.md#comparing-responses-by-fourier-inversion)
 cancels the low-order characters exactly and
 bounds the others using the selected shift.
