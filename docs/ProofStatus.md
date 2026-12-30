@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Logarithmically many levels for each precision](GSWOneCircular.md#logarithmically-many-levels-for-each-precision)
+permits different programs and inverse-polynomial
+success probabilities for each desired accuracy.
+
 [Charging only successful product translations](GSWOneCircular.md#charging-only-successful-product-translations)
 keeps the loss from limited precision outside
 the multiplier for the reciprocal success rate.

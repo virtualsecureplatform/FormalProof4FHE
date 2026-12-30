@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Logarithmically many levels for each precision](#logarithmically-many-levels-for-each-precision)
+proves full stored security from a family of
+polynomial-accuracy phase corrections.
+
 [Charging only successful product translations](#charging-only-successful-product-translations)
 bounds the squared stored gap with a program
 whose phase accuracy can depend on the level.
@@ -22094,6 +22098,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Logarithmically many levels for each precision
+
+[LevelAccuracy.family](../FormalProof4FHE/LWE/GSWOneCircularLevelAccuracySecurity.lean)
+uses the phase experiment from LevelMoment at
+z = Query.depth c k for each fixed c. In particular,
+2^z is polynomially bounded in k and z eventually
+fits below a third of the short modulus width.
+The program size and reciprocal success bound may
+be different polynomials for each c.
+
+The squared stored gap is bounded for each c by
+a negligible term plus one fixed polynomial times
+2^(-z). Choosing c for each requested decay rate
+proves negligibility of the same stored gap for all
+polynomial observers. Operational.interval_correct
+supplies reusable correctness independently.
+
+Theorem programs needs circuits only for sufficiently
+large indices. It uses identity wires below the
+cutoff. The existence of the accurate maps remains
+an explicit hypothesis of the reduction.
 
 ### Charging only successful product translations
 

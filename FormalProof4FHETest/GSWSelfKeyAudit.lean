@@ -3567,6 +3567,7 @@ import FormalProof4FHE.LWE.GSWOneCircularParityStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularVariableLevelBounds
 import FormalProof4FHE.LWE.GSWOneCircularVariableLevelReader
 import FormalProof4FHE.LWE.GSWOneCircularLevelMomentBound
+import FormalProof4FHE.LWE.GSWOneCircularLevelAccuracySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26643,6 +26644,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.fair_moment
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.difference
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelMoment.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.width_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.cutoff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelAccuracy.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
