@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A sufficient phase identity using an independent LWE batch](#a-sufficient-phase-identity-using-an-independent-lwe-batch)
+reduces the sufficient condition on a simulation to
+its phases on an ordinary batch.
+
 [Fresh GSW encryption of almost all secret coordinates](#fresh-gsw-encryption-of-almost-all-secret-coordinates)
 covers arbitrary sets of retained coordinates and
 adaptive bit and pairwise XOR questions.
@@ -21990,6 +21994,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A sufficient phase identity using an independent LWE batch
+
+[PhaseBatch.family](../FormalProof4FHE/LWE/GSWOneCircularPhaseBatchSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Take d = FreeSet.aux k, n = d choose 2,
+w = width (FreeSet.index k) and H = 2^(w−⌊w/3⌋).
+Use one batch X of n ordinary samples under the
+uniform d-bit secret s, modulus 2^w and narrow errors.
+A polynomial circuit U on X produces an arbitrary
+matrix A and row y of the same shape. Suppose that
+with inverse polynomial probability, for all i < j
+simultaneously, the centered absolute value of
+
+    yᵢⱼ − ⟨s,Aᵢⱼ⟩ + H sᵢ sⱼ   mod 2^w
+
+plus narrowPrecision (FreeSet.index k) is at most
+WideCenter.room k = (2^⌊w/9⌋)². These conditions
+are sufficient for Full and reusable correctness.
+There is no uniformity or permutation requirement on
+the circuit outputs. This result does not construct
+a circuit meeting the phase condition.
+
+[PhaseBatch.law and finite](../FormalProof4FHE/LWE/GSWOneCircularPhaseBatchTranslation.lean)
+use an independent ordinary table Y under the same
+secret and give the shuffled reader Y + U(X).
+A uniform Y leaves the sum exactly uniform. Both
+tables fit in the ordinary sample budget.
+
+[PhaseBatch.total and estimate](../FormalProof4FHE/LWE/GSWOneCircularPhaseBatchSecurity.lean)
+compare the squared stored gap with the second moment
+of the shuffled reader. The bound charges the larger
+noise allowance only on successful inputs. In
+particular the compiler cost is independent of the
+inverse success probability. Theorem second_small
+bounds the second moment for every polynomial U,
+without a success condition.
 
 ### Fresh GSW encryption of almost all secret coordinates
 

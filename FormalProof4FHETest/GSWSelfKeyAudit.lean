@@ -3523,6 +3523,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGroupPadPlan
 import FormalProof4FHE.LWE.GSWOneCircularGroupPadPrice
 import FormalProof4FHE.LWE.GSWOneCircularGroupPadQueries
 import FormalProof4FHE.LWE.GSWOneCircularGroupPadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPhaseBatchSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPhaseBatchTranslation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26142,6 +26144,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupPad.messages
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupPad.coordinates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupPad.remainder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.charged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.second_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.reduction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.bias
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBatch.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
