@@ -3725,6 +3725,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLiftViewSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLiftGatesBound
 import FormalProof4FHE.LWE.GSWOneCircularLiftBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLiftGameSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLiftBudgetBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

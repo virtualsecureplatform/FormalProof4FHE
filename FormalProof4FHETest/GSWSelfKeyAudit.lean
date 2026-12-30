@@ -3669,6 +3669,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLiftViewSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLiftGatesBound
 import FormalProof4FHE.LWE.GSWOneCircularLiftBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLiftGameSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLiftBudgetBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27883,6 +27884,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftGame.forget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftGame.stored_test
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftGame.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.retry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.rescale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.rescale_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.limit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.collisions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.selectors
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.masking_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LiftBudget.extra
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

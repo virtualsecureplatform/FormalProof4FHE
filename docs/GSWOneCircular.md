@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Checking the joint error with integers](#checking-the-joint-error-with-integers)
+converts the statistical error to integer checks
+at the smaller modulus.
+
 [The two GSW games from one short LWE assumption](#the-two-gsw-games-from-one-short-lwe-assumption)
 bounds both the real operational challenge and the
 comparison with zero controls.
@@ -22458,6 +22462,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Checking the joint error with integers
+
+[LiftBudget.Short and extra](../FormalProof4FHE/LWE/GSWOneCircularLiftBudgetBound.lean)
+reduce the interval conditions, the statistical shift costs and the
+retry tail to checks on parameters. The common power of two cancels
+from the large-modulus inequalities. The selector count is handled by
+comparing exponents. With margin δ the extra cost above the public
+masking term is at most `4 / 2^δ`.
 
 ### The two GSW games from one short LWE assumption
 

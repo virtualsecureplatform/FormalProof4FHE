@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Checking the joint error with integers](GSWOneCircular.md#checking-the-joint-error-with-integers)
+reduces the new statistical costs to explicit
+inequalities on the parameters.
+
 [The two GSW games from one short LWE assumption](GSWOneCircular.md#the-two-gsw-games-from-one-short-lwe-assumption)
 provides separate bounds for the operational game
 and the real-versus-zero stored game.
