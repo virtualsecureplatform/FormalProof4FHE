@@ -3682,6 +3682,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFixedInputsBound
 import FormalProof4FHE.LWE.GSWOneCircularFixedInputsGates
 import FormalProof4FHE.LWE.GSWOneCircularLiveColumnsBound
 import FormalProof4FHE.LWE.GSWOneCircularMaskRefreshBound
+import FormalProof4FHE.LWE.GSWOneCircularColumnInsertBatch
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27984,6 +27985,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskRefresh.adjust
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskRefresh.stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskRefresh.free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.back
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.fair_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnInsert.advantage
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shortening the ordinary LWE input table](#shortening-the-ordinary-lwe-input-table)
+keeps the original advantage with a smaller
+number of ordinary samples for stable tests.
+
 [Changing a response with an unread mask entry](#changing-a-response-with-an-unread-mask-entry)
 identifies a sufficient condition for arbitrary
 changes to a column response after averaging over exterior masks.
@@ -22506,6 +22510,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shortening the ordinary LWE input table
+
+[ColumnInsert.advantage](../FormalProof4FHE/LWE/GSWOneCircularColumnInsertBatch.lean)
+replaces the unneeded mask columns with independent coins and sets
+their responses to zero. An injection assigns distinct input columns
+to the remaining positions. The score on real LWE is preserved for
+every fixed binary secret. The score on uniform data is also exact.
 
 ### Changing a response with an unread mask entry
 

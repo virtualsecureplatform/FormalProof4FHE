@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Shortening the ordinary LWE input table](GSWOneCircular.md#shortening-the-ordinary-lwe-input-table)
+proves exact score identities for an injection
+of the required columns into a shorter batch.
+
 [Changing a response with an unread mask entry](GSWOneCircular.md#changing-a-response-with-an-unread-mask-entry)
 proves the exact equality behind removing
 unneeded responses.
