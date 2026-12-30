@@ -341,6 +341,10 @@ ROOT_GROUPS = {
     "PlanRoot": {"getRoot": 158},
 }
 ROOT_BODIES = {name: i for group in ROOT_GROUPS.values() for name, i in group.items()}
+COMPARE_PATHS = ["algebra::extension::binomial_extension", "core::cmp::PartialEq::ne",
+                 "core::array::equality", "core::slice::cmp"]
+COMPARE = {"extensionNe": 40, "extensionEq": 153, "arrayEq": 278, "arraySpec": 385,
+           "sliceEq": 447, "limbNe": 488}
 GOLD_GROUPS = {
     "GoldCarry": {"goldAsm": 510, "goldSplit": 509, "goldReduce": 445, "goldLong": 438},
     "GoldOps": {"wordAdd": 327, "wordSub": 283, "wordMul": 326,
@@ -473,6 +477,7 @@ def helper(c, name, ident):
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
     external |= NATIVE_BODIES.get(name) == ident and path(decl).startswith("algebra::")
     external |= ROOT_BODIES.get(name) == ident and path(decl).startswith("algebra::")
+    external |= COMPARE.get(name) == ident and path(decl).startswith(("core::", "algebra::"))
     external |= GOLD_BODIES.get(name) == ident and path(decl).startswith("algebra::")
     external |= HASHES.get(name) == ident and path(decl).startswith("pcs::utils::hash::")
     external |= VECTORS.get(name) == ident and path(decl).startswith(packed.PREFIX)
@@ -658,6 +663,10 @@ def projected_source(c, d, rust):
     # rustc reports a signature span for the two Fn closures and a
     # declaration span for the constants. Their MIR is checked separately.
     name = path(d)
+    if c.mod["options"]["include"] == COMPARE_PATHS and d["def_id"] in COMPARE.values():
+        # Derived and sysroot declarations have no Rust body span.
+        key = next(k for k, i in COMPARE.items() if i == d["def_id"])
+        return ullbc.body(c, helper(c, key, d["def_id"])[0], d)
     if name.startswith("algebra::goldilocks::goldilocks_ntt::impl::") and name.endswith(
             ("::call_once", "::call_mut")):
         span = d["item_meta"]["span"]["data"]
@@ -1168,6 +1177,36 @@ def check_native(c, fft, words, vector, setup, rust):
     return inventory + "\n".join(notes) + "\n"
 
 
+def check_compare(c, primary, words, rust):
+    """Follow the release PartialEq::ne down to the lazy Goldilocks comparison."""
+    check_build(c, VERIFY, includes=COMPARE_PATHS)
+    defs, report = plan_inventory(c, rust, COMPARE,
+                                  "Sextic comparisons. The fingerprints cover normalized ULLBC.",
+                                  unsafe={447})
+    link_entry(primary, 40, defs[40], rust)
+    link_entry(words, GOLD_BODIES["goldEqual"], defs[398], rust)
+    require(set(defs) == set(COMPARE.values()) | {398}, "unexpected comparison calls")
+    ext = c.types[3]
+    fields = [(v["name"], foreign.rust_type(c, v["ty"])) for v in ext["kind"]["Struct"]]
+    require(path(ext) == EXT.split("<")[0] and fields == [("value", f"[{GOLD};6]")],
+            "review sextic comparison layout")
+    for name in ["extensionNe", "limbNe"]:
+        ident = COMPARE[name]
+        f, _ = helper(c, name, ident)
+        require(all(foreign.rust_type(c, f.locals[i]["ty"]) == "bool" for i in (0, 3)),
+                "expected Boolean negation", ident)
+    for name, ident, slots, expected in [
+        ("arraySpec", 385, [7, 8], "*const [" + GOLD + "]"),
+        ("arraySpec", 385, [5, 6], "*const " + GOLD),
+        ("sliceEq", 447, [1, 2, 9, 12], "*const " + GOLD),
+        ("sliceEq", 447, [3, 4, 10, 13], "usize"),
+    ]:
+        f, _ = helper(c, name, ident)
+        require(all(foreign.rust_type(c, f.locals[k]["ty"]) == expected for k in slots),
+                "review comparison pointer geometry", name, slots)
+    return report
+
+
 def check_gold(c, roots, rust):
     """Link the word-level bodies to all six arithmetic callers."""
     check_build(c, VERIFY, includes=GOLD_PATHS)
@@ -1659,7 +1698,12 @@ def check_lean(folder):
         "Butterfly.Task.no_tail", "Butterfly.Task.done", "Butterfly.Task.vector_eq",
         "Butterfly.Task.choose", "Butterfly.Task.selected", "Butterfly.Task.execute_eq",
         "Butterfly.onWords_eq", "Butterfly.write_eq", "Butterfly.run_eq",
-        "Butterfly.serial")]
+        "Butterfly.serial", "Compare.limb_eq", "Compare.same_step",
+        "Compare.value_eq", "Compare.enter", "Compare.bound",
+        "Compare.call", "Compare.increment", "Compare.match_step",
+        "Compare.mismatch", "Compare.loop", "Compare.slice_eq",
+        "Compare.spec_eq", "Compare.arrayEq_eq", "Compare.extensionEq_eq",
+        "Compare.extensionNe_eq", "Compare.different_eq", "Linked.compare_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
@@ -1784,14 +1828,21 @@ def main():
         for name, group in NATIVE_GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(with_native, group), args.write)
+        compare = Path(folder) / "compare.ullbc"
+        extract(args.rust.resolve(), compare, args.target_dir.resolve(), includes=COMPARE_PATHS)
+        with_compare = Crate(compare)
+        compare_calls = check_compare(with_compare, Crate(file), with_gold, args.rust.resolve())
+        check_file(CALLS.with_name("projected-compare.txt"), compare_calls, args.write)
+        check_file(SOURCE.with_name("HayateSwitchCodeCompare.lean"),
+                   render_helpers(with_compare, COMPARE), args.write)
         check_lean(Path(folder))
     helpers = sum(map(len, HELPERS.values()))
     print(f"Checked {count} normal verifier blocks, 53 direct callees, the weight accessor, "
           f"{helpers} verifier helpers, {extra_count} weight and setup bodies, "
           f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies, "
           f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies, "
-          f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies and "
-          f"{len(NATIVE_BODIES)} native FFT bodies.")
+          f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies, "
+          f"{len(NATIVE_BODIES)} native FFT bodies and {len(COMPARE)} comparison bodies.")
 
 
 if __name__ == "__main__":
