@@ -7781,9 +7781,8 @@ import FormalProof4FHE.HasteBoots.HayateDesignRandom
 import FormalProof4FHE.HasteBoots.HayateDesignMoment
 import FormalProof4FHE.HasteBoots.HayateDesignGold
 import FormalProof4FHE.HasteBoots.HayateDesignLines
-import FormalProof4FHE.HasteBoots.HayateDesignOrbit
+import FormalProof4FHE.HasteBoots.HayateDesignCyclic
 import FormalProof4FHE.HasteBoots.HayateDesignSampling
-import FormalProof4FHE.HasteBoots.HayateDesignSetup
 import FormalProof4FHE.HasteBoots.HayateDesignDeterminant
 import FormalProof4FHE.HasteBoots.HayateDesignBasis
 import FormalProof4FHE.HasteBoots.HayateDesignWronskian
@@ -7800,6 +7799,11 @@ import FormalProof4FHE.HasteBoots.HayateDesignAlgebraicDegree
 import FormalProof4FHE.HasteBoots.HayateDesignForms
 import FormalProof4FHE.HasteBoots.HayateDesignSpecialize
 import FormalProof4FHE.HasteBoots.HayateDesignFiber
+import FormalProof4FHE.HasteBoots.HayateDesignRecovery
+import FormalProof4FHE.HasteBoots.HayateDesignCount
+import FormalProof4FHE.HasteBoots.HayateDesignIncidence
+import FormalProof4FHE.HasteBoots.HayateDesignOrbit
+import FormalProof4FHE.HasteBoots.HayateDesignSetup
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts

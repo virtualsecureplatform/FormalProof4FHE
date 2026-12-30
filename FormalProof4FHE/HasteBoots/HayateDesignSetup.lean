@@ -9,8 +9,6 @@ open Finset Module
 open scoped Classical
 noncomputable section
 
-
-
 theorem joint {I : Type} [Fintype I] [DecidableEq I] (T : I → Type) [∀ i, Fintype (T i)]
     (P : ∀ i, T i → Prop) (B : ℕ)
     (bound : ∀ i, ∃ bad : Finset (T i), bad.card * B ≤ Fintype.card (T i) ∧
@@ -42,8 +40,7 @@ abbrev Weights (F : Type) (i : Fin 6) :=
 
 theorem all_stages {F : Type} [Field F] [Fintype F]
     (field : Fintype.card F = goldilocksPrime) (g : Fin 6 → F)
-    (roots : ∀ i, IsPrimitiveRoot (g i) (stage i).N)
-    (higher : ∀ i, ∀ r ∈ Icc 2 (stage i).w, countOrbit (g i) (stage i) r) :
+    (roots : ∀ i, IsPrimitiveRoot (g i) (stage i).N) :
     ∃ bad : Finset (∀ i, Weights F i),
       bad.card * 2^268 ≤ 6 * Fintype.card (∀ i, Weights F i) ∧
       ∀ a ∉ bad, ∀ i,
@@ -54,7 +51,7 @@ theorem all_stages {F : Type} [Field F] [Fintype F]
     let s := stage i
     let C := fun j v => projected (k := s.K) (g i) a j v
     (∀ y, design F (agreeing C y) s.t s.w) ∧ lists univ C s.A s.w)
-    _ (fun i => projected_design i field (roots i) (higher i))
+    _ (fun i => projected_design i field (roots i))
 
 end
 end FormalProof4FHE.HasteBoots.HayateDesign

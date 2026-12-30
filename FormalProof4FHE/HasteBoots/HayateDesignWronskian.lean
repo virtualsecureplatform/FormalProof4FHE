@@ -1,6 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateDesignBasis
-public import FormalProof4FHE.HasteBoots.HayateDesignOrbit
+public import FormalProof4FHE.HasteBoots.HayateDesignCyclic
 
 @[expose] public section
 /-! The folded Wronskian of a basis of coefficient vectors on a multiplicative orbit. -/
