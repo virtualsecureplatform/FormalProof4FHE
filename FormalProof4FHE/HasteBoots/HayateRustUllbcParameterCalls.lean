@@ -60,7 +60,8 @@ def sites : List (Nat × Nat) :=
     (142,12),(142,15),(142,17),(142,18),(142,19),(142,22),
     (147,5),(160,3),(160,5),(126,2),(126,22),(126,25),
     (159,4),(159,8),(159,12),(159,14),(159,16),(159,19),(159,22),(159,26),
-    (159,30),(159,34),(159,42),(159,49),(159,51),(159,52),(159,54),(159,57)]
+    (159,30),(159,34),(159,42),(159,49),(159,51),(159,52),(159,54),(159,57),
+    (131,11),(131,19),(131,28),(131,29),(131,35)]
 
 def decl (i j : Nat) : Nat :=
   match (site i j).func with
@@ -80,7 +81,8 @@ def response (codec : Codec) (p : Local) (read : Read) (s : S)
   | 702 => (HayateRustUllbcVectors.eval mem .withCapacity vs).map fun x => (x,s)
   | 3061 => (HayateRustUllbcVectors.eval mem .reserve vs).map fun x => (x,s)
   | 706 => (HayateRustUllbcVectors.eval mem .push vs).map fun x => (x,s)
-  | 60 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
+  | 1410 => (HayateRustUllbcVectors.eval mem .index vs).map fun x => (x,s)
+  | 1344 | 512 | 60 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
   | _ => (service codec p i j mem (request i j vs)).map fun x => (x,s)
 
 set_option maxHeartbeats 14000000 in
@@ -98,6 +100,7 @@ theorem answering (loc : (i,j) ∈ sites) :
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
-    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls
