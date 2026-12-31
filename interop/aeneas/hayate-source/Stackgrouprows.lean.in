@@ -1,0 +1,111 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafSlots (result)
+open ProofMemory (digest digest_inj)
+open RustPack (sizes)
+open HayateRustUllbcRelocate (push value)
+variable {after : Heap} {ds es : List Digest}
+open HayateRustUllbcRelocate (map_eq)
+
+theorem returned_leaves
+    (e : value push (HayateRustUllbcLeafSlots.result ds) =
+      HayateRustUllbcLeafSlots.result es) : ds = es := by
+  have fix : value push (HayateRustUllbcLeafSlots.result ds) =
+      HayateRustUllbcLeafSlots.result ds := by
+    simp only [HayateRustUllbcLeafSlots.result,HayateRustUllbcLeafSlots.vector,
+      value,map_eq,List.map_cons,List.map_nil,List.map_map,Function.comp_def,show ∀ d, value push (HayateRustUllbcHashState.digest d) =
+        HayateRustUllbcHashState.digest d from Tables.fixed_digest]
+  rw [fix] at e
+  have slots := (List.cons.inj (Datum.data.inj e).2.2).1
+  have injective : Function.Injective ProofMemory.digest := fun _ _ => ProofMemory.digest_inj
+  exact List.map_injective_iff.mpr injective (Datum.vector.inj slots)
+
+theorem group_leaf_run (chosen : Tables.Chosen u data₀ ix root ms proof)
+    (frames : Frames (system.library w id) system.cleanup fuel depth state u) :
+    tablescan.check_table_counts data₀.table.columns data₀.table.lifted
+        (Vec.deref ms) data₀.ids.len = ok (core.result.Result.Ok ()) ∧
+    Tables.RowsReady data₀.table.columns data₀.table.heights data₀.table.lifted
+        data₀.ids data₀.width (Vec.deref ms) ∧
+    tablescan.Leaves (hashes w) data₀.table.context data₀.table.columns data₀.table.heights
+      data₀.table.lifted data₀.width.val ms.val 0 (branches.keys data₀.ids) u.outputs := by
+  obtain ⟨n,post,mem,_,im,frame⟩ := frames.hashes
+  obtain ⟨args,a,loaded⟩ := leaf_view chosen im
+  rw [args] at frame
+  obtain ⟨check,rows,ready,out,live⟩ := HayateRustUllbcLeafExecution.trace
+    (p := system.std) (orders := system.orders) (read := system.readHash w)
+    (env := system.other w id) (eval := Tables.eval) (fuel := fuel) (depth := n)
+    (gas := fuel) system.safe Tables.operations loaded.valid frame.executed
+    ((HayateRustUllbcStackReturn.good_iff frame).mpr (fun _ => rfl))
+  have agree := returned_leaves ((HayateRustUllbcStackReturn.result frame).symm.trans out)
+  rw [agree]
+  refine ⟨loaded.counted check,(loaded.ready ready).2,?_⟩
+  exact rows_checked loaded ready (child_frames (system := system) (w := w)
+    (id := id) (fuel := fuel) (depth := n) live)
+
+theorem group_rows (chosen : Tables.Chosen u data₀ ix root ms proof)
+    (frames : Frames (system.library w id) system.cleanup fuel depth state u) :
+    tablescan.Counted data₀.table.columns (branches.keys data₀.ids).length ms.val ∧
+    tablescan.Leaves (hashes w) data₀.table.context data₀.table.columns data₀.table.heights
+      data₀.table.lifted data₀.width.val ms.val 0 (branches.keys data₀.ids) u.outputs := by
+  obtain ⟨check,_,leaves⟩ := group_leaf_run chosen frames
+  have counted : tablescan.Counted data₀.table.columns data₀.ids.len.val (Vec.deref ms).val :=
+    tablescan.counts (j := 0#usize) check
+  exact ⟨by rw [branches.keys,List.length_map]; exact counted,leaves⟩
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.returned_leaves
+#print axioms Native.StackRun.TableRun.group_leaf_run
+#print axioms Native.StackRun.TableRun.group_rows
+end
+end RustMachine

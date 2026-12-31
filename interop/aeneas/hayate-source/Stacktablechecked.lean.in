@@ -1,0 +1,102 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafSlots (result)
+open ProofMemory (digest digest_inj)
+open RustPack (sizes)
+open HayateRustUllbcRelocate (push value)
+variable {after : Heap} {ds es : List Digest}
+
+def CheckedAt (w : World) (d : Tables.Data) (k : Nat) :=
+  ∃ root ms proof outputs, tablescan.Checked (hashes w) d.table (branches.keys d.ids)
+    d.depth.val d.width.val k root ms proof outputs
+
+theorem selected_checked (width : ReleaseWidth)
+    (sel : Selected system w id fuel depth state data₀ k) : CheckedAt w data₀ k := by
+  obtain ⟨n,u,ix,r,m,p,_,rfl,c,frames⟩ := sel
+  obtain ⟨count,leaves⟩ := group_rows c frames
+  let ds : Vec Digest := ⟨u.outputs,by rw [c.count]; exact data₀.ids.property⟩
+  refine ⟨r,m,p,ds,?_,?_,count,leaves,group_path width frames c.stored c.selected c.count⟩
+  · rw [← c.selected.pos]
+    exact HayateExtract.indexed c.selected.group
+  rw [← c.selected.pos]
+  exact HayateExtract.indexed c.selected.path
+
+/-- A successful table call checks the leaves assembled from the caller's
+    columns and the matching Merkle path at every in-range group index. -/
+theorem every_group (width : ReleaseWidth) (stored : Tables.Stored host l data₀)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id gas (some 0) (enter tablePaths.id host l.params) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    t = state ∧ ∀ k, k < data₀.table.groups.val.length → CheckedAt w data₀ k := by
+  obtain ⟨eq,all⟩ := all_groups stored run yes
+  exact ⟨eq,fun k bound => selected_checked width (all k bound)⟩
+
+theorem verified_table (width : ReleaseWidth) (batch : Tables.Batch a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id fuel (some 0) (enter tablePaths.id host vals) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    Recorded system enc w id fuel depth tablePaths.id a host vals (.fields []) ∧
+    t = state ∧ ∃ d, Tables.Params a d ∧
+      ∀ k, k < d.table.groups.val.length → CheckedAt w d k := by
+  have trace := table (enc := enc) width batch run yes
+  obtain ⟨layout,d,rfl,stored,params⟩ := batch
+  obtain ⟨eq,all⟩ := every_group width stored run yes
+  exact ⟨trace,eq,d,params,all⟩
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.selected_checked
+#print axioms Native.StackRun.TableRun.every_group
+#print axioms Native.StackRun.TableRun.verified_table
+end
+end RustMachine

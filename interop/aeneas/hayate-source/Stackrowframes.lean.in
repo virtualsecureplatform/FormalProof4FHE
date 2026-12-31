@@ -1,0 +1,112 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafRoute (Row Ready Follows observed remaining)
+open HayateRustUllbcLeafHashArgs (request ReceiptOf)
+open HayateRustUllbcRelocate (address push)
+open ProofMemory (digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+local notation "BodyFrame" => HayateRustUllbcStack.Frame
+local notation "LeafLayout" => HayateRustUllbcLeafLayout.Layout
+local notation "LeafRow" => HayateRustUllbcLeafRoute.Row
+variable {l : LeafLayout} {x : LeafRow} {rows : List LeafRow} {pc : Option Nat}
+    {k : Nat} {b : Tables.LeafData}
+
+def HasFrame (system : System G) (w : World) (id : Block) (fuel depth : Nat)
+    (base : Heap) (l : LeafLayout) (x : LeafRow) :=
+  ∃ n mem post s t, depth = n+1 ∧ Mirror base mem ∧
+    (Address.slice HayateRustUllbcLeafLayout.Layout.buffer x.values.length).load mem =
+      some (.array x.values) ∧
+    BodyFrame (system.library w id) system.cleanup fuel n tableBlock.id s mem
+      (l.hashArgs x.index x.values.length) post ⟨digest x.output,[]⟩ t
+
+theorem child_frames
+    (walk : HayateRustUllbcLeafRoute.Follows (system.engine.handler w id fuel depth)
+      system.cleanup host l rows pc heap state) :
+    ∀ x ∈ rows, HasFrame system w id fuel depth host l x := by
+  induction walk with
+  | stop => simp
+  | @cons j rs bb mem s r hit _ ran _ seen _ ih =>
+    by_cases h : bb.number = 40
+    · rw [h,HayateRustUllbcLeafRoute.observed] at seen
+      obtain ⟨x,xs,rfl,after,im,load,rec⟩ := seen
+      rw [HayateRustUllbcLeafRoute.remaining,ite_eq_left h,List.tail_cons] at ih
+      intro y member
+      rcases List.mem_cons.mp member with rfl|later
+      · obtain ⟨_,_,_,_,_,_,called⟩ := HayateRustUllbcLocalReceipt.entered ran rec
+        have target : HayateRustUllbcTargets.implementation tableLeaves.id bb.number
+            (HayateRustUllbcLeafHashArgs.request l y.index y.values.length).func =
+            some tableBlock.id :=
+          HayateRustUllbcTargets.of_body (i := tableBlock.id) (by decide +kernel)
+        obtain ⟨n,last,lower,frame⟩ := (HayateRustUllbcStack.internal_iff
+          (lib := system.library w id) (cleanup := system.cleanup)
+          (fuel := fuel) (depth := depth) (req := HayateRustUllbcLeafHashArgs.request l y.index
+            y.values.length) target).mp called
+        exact ⟨n,after,last,s,r.state,lower,im,load,frame⟩
+      exact ih y later
+    rw [HayateRustUllbcLeafRoute.remaining,ite_eq_right h] at ih
+    exact ih
+
+
+theorem row_hash (loaded : Tables.LeafStored a host b)
+    (ran : HasFrame system w id fuel depth host b.layout x)
+    (ix : Usize) (blk : Vec Raw) (idx : x.index = ix.val)
+    (data : x.values = blk.val.map Tables.field) :
+    PathCheck.hashes w (tablescan.address b.lifted b.ctx b.ms.val.length ix.val blk.val) =
+      some x.output := by
+  obtain ⟨n,mem,last,s,t,_,im,read,frame⟩ := ran
+  rw [data,List.length_map] at read
+  rw [idx,data,List.length_map] at frame
+  let v : Slice Raw := ⟨blk.val,blk.property⟩
+  have refs : Tables.BlockRefs Tables.field mem b.ctx v (address push b.context)
+      HayateRustUllbcLeafLayout.Layout.buffer :=
+    ⟨Tables.shifted Tables.fixed_digest im loaded.context,read⟩
+  exact block_result (system := system) (idx := ix) (lifted := b.lifted) refs (fits b.ms) frame
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.child_frames
+#print axioms Native.StackRun.TableRun.row_hash
+end
+end RustMachine

@@ -1,0 +1,94 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafRoute (Row Ready Follows observed remaining)
+open HayateRustUllbcLeafHashArgs (request ReceiptOf)
+open HayateRustUllbcRelocate (address push)
+open ProofMemory (digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+local notation "BodyFrame" => HayateRustUllbcStack.Frame
+local notation "LeafLayout" => HayateRustUllbcLeafLayout.Layout
+local notation "LeafRow" => HayateRustUllbcLeafRoute.Row
+variable {l : LeafLayout} {x : LeafRow} {rows : List LeafRow} {pc : Option Nat}
+    {k : Nat} {b : Tables.LeafData}
+
+
+theorem rows_checked (loaded : Tables.LeafStored a host b)
+    (ready : Ready Tables.eval host b.layout k rows)
+    (ran : ∀ x ∈ rows, HasFrame system w id fuel depth host b.layout x) :
+    tablescan.Leaves (PathCheck.hashes w) b.ctx b.cs b.hs b.lifted b.width.val b.ms.val k
+      ((branches.keys b.ids).drop k) (rows.map HayateRustUllbcLeafRoute.Row.output) := by
+  induction rows generalizing k with
+  | nil =>
+    have len : (branches.keys b.ids).length ≤ k := ready.1.ge
+    rw [List.drop_eq_nil_of_le len]
+    exact .nil
+  | cons x xs ih =>
+    have hit := ready.2 0 x rfl
+    rw [Nat.add_zero] at hit
+    have item : (branches.keys b.ids)[k]? = some x.index := hit.1
+    obtain ⟨lt,eq⟩ := List.getElem?_eq_some_iff.mp item
+    rw [List.drop_eq_getElem_cons lt,eq,List.map_cons]
+    rw [branches.keys,List.getElem?_map] at item
+    obtain ⟨ix,_,val⟩ := Option.map_eq_some_iff.mp item
+    obtain ⟨pos,blk,pos_eq,joined,data⟩ := loaded.joined hit.2
+    have block := tablescan.joined joined
+    rw [pos_eq] at block
+    have hash := row_hash loaded (ran x List.mem_cons_self) ix blk val.symm data
+    have vals : blk.val = tablescan.row b.cs k b.ms.val := block.data
+    rw [vals,val] at hash
+    refine .cons block.size hash (ih (k := k+1) ?_ (fun y hy => ran y (List.mem_cons_of_mem _ hy)))
+    refine ⟨?_,?_⟩
+    · have h := ready.1
+      rw [List.length_cons] at h
+      omega
+    intro j y hy
+    rw [show k+1+j = k+(j+1) by omega]
+    exact ready.2 (j+1) y hy
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.rows_checked
+end
+end RustMachine

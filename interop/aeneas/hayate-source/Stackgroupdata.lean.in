@@ -1,0 +1,99 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafSlots (result)
+open ProofMemory (digest digest_inj)
+open RustPack (sizes)
+open HayateRustUllbcRelocate (push value)
+variable {after : Heap} {ds es : List Digest}
+
+def leafData (u : Witness) (d : Tables.Data) (ms : Vec Usize) : Tables.LeafData :=
+  let v := u.layout.shift
+  ⟨d.table.context,d.table.columns,d.table.heights,d.table.lifted,d.ids,d.width,Vec.deref ms,
+    v.context,v.columns,v.heights,v.queries,v.members u.index⟩
+
+theorem leaf_view (ok : Tables.Chosen u data₀ ix root ms proof) (im : Mirror u.base after) :
+    u.layout.shift.leaves u.index u.members.length = (leafData u data₀ ms).layout.args ∧
+    ∃ a : C Unit, Tables.LeafStored a after (leafData u data₀ ms) := by
+  let b := leafData u data₀ ms
+  let a : C Unit := {blank Unit with arg := fun
+    | 0 => dig b.ctx
+    | 1 => RustMachine.columns b.cs
+    | 2 => indicesOf b.hs
+    | 3 => .flag b.lifted
+    | 4 => indicesOf b.ids
+    | 5 => sizes b.width
+    | _ => indicesOf b.ms}
+  have moved := ok.stored.shift im
+  have members := Tables.as_slice (moved.elements ok.selected).2.1
+  constructor
+  · rw [Layout.leaves,ok.membersEq,List.length_map]
+    rw [← Tables.length moved.columns,← Tables.length moved.heights,← Tables.length moved.queries]
+    simp only [Layout.shift,ok.stored.lifted,ok.stored.size,Tables.LeafData.layout,
+      leafData,HayateRustUllbcLeafLayout.Layout.args,branches.keys,List.length_map]
+    rfl
+  refine ⟨a,⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,moved.context,?_,?_,?_,members,ok.queries⟩
+  · have seen := moved.columns
+    rw [← Tables.length moved.columns] at seen
+    exact seen
+  · have seen := moved.heights
+    rw [← Tables.length moved.heights] at seen
+    exact seen
+  have seen := moved.queries
+  rw [← Tables.length moved.queries] at seen
+  exact seen
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.leaf_view
+end
+end RustMachine
