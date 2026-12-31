@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceObservedPQ"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceObserver"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -577,6 +577,10 @@ THEOREMS = [
     "Caller.CallLog.Tracked.complete", "Caller.CallLog.Indexed.charge_eq", "Caller.CallLog.Indexed.replay", "Caller.CallLog.Indexed.cost",
     "Caller.CallLog.Indexed.exposes", "Caller.CallLog.addresses", "Caller.CallLog.Tracked.exposes",
     "Caller.Game.Observed.result", "Caller.Game.Observed.compile", "Caller.Game.Observed.envelope", "Caller.Game.Observed.sound",
+    "Caller.MachineCode.Erasure.Compatible.invocation", "Caller.MachineCode.Erasure.Compatible.operation", "Caller.MachineCode.Erasure.Compatible.step", "Caller.MachineCode.Erasure.Compatible.loop",
+    "Caller.MachineCode.Erasure.Silent.route", "Caller.MachineCode.Erasure.Silent.recursive", "Caller.MachineCode.Erasure.Silent.success", "Caller.MachineCode.Erasure.Silent.failed",
+    "Caller.MachineCode.Erasure.counted", "Caller.MachineCode.Erasure.silent", "Caller.MachineCode.Erasure.preserves", "Caller.MachineCode.Erasure.lift_response",
+    "Caller.MachineCode.Erasure.Realizes.implements", "Caller.MachineCode.Erasure.Realizes.run",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
