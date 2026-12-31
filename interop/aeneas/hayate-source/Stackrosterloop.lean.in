@@ -1,0 +1,142 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.core.slice.iter (Iter)
+variable {q : Batch}
+/-- A slice iterator followed by a fallible vector push visits every element in order. -/
+theorem ordered {P O E : Type} {src : Slice P} {j : Nat} {v : Vec O}
+    (op : P → O)
+    (body : Iter P × Vec O → Result (ControlFlow (Iter P × Vec O) (core.result.Result (Vec O) E)))
+    (step : ∀ (j : Nat) (h : j < src.val.length) (v next : Vec O),
+      Vec.push v (op src.val[j]) = ok next →
+      body (⟨src,j⟩,v) = ok (.cont (⟨src,j+1⟩,next)))
+    (stop : ∀ v, body (⟨src,src.val.length⟩,v) = ok (.done (Ok v)))
+    (le : j ≤ src.val.length) (prev : v.val = (src.val.take j).map op) :
+    ∃ dest, loop body (⟨src,j⟩,v) = ok (Ok dest) ∧ dest.val = src.val.map op := by
+  induction dist : src.val.length - j using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [loop.eq_1]
+    by_cases lt : j < src.val.length
+    · have room : v.val.length < Usize.max := by
+        have limit : src.val.length ≤ Usize.max := src.property
+        rw [prev,List.length_map,List.length_take]
+        omega
+      obtain ⟨next,pushed,added⟩ := WP.spec_imp_exists (Vec.push_spec v (op src.val[j]) room)
+      rw [step j lt v next pushed]
+      have got : next.val = (src.val.take (j+1)).map op := by
+        rw [added,prev,List.take_succ_eq_append_getElem lt,List.map_append]
+        rfl
+      exact ih (src.val.length - (j+1)) (by omega) (j := j+1) (v := next) (by omega) got rfl
+    have eq : j = src.val.length := by omega
+    rw [eq,stop]
+    rw [eq,List.take_length] at prev
+    exact ⟨v,rfl,prev⟩
+
+theorem manifest_loop {P O : Type} {src : Slice P} {reader : tuples.HasContext P O}
+    (op : P → O) (ok₀ : ∀ v ∈ src.val, reader.context v = ok (Ok (op v))) :
+    ∃ dest, tuples.parameter_contexts (tuples.shared O) reader src = ok (Ok dest) ∧
+      dest.val = src.val.map op := by
+  apply ordered (src := src) (j := 0) (v := Vec.with_capacity O src.len) op
+    (fun p => tuples.parameter_contexts_loop.body reader p.1 p.2) _ _ (Nat.zero_le _) rfl
+  · intro j lt v next pushed
+    have h : j < src.len := lt
+    dsimp only [tuples.parameter_contexts_loop.body,core.slice.iter.IteratorSliceIter.next]
+    rw [dite_eq_left h,bind_tc_ok]
+    dsimp only
+    have good := ok₀ _ (List.getElem_mem lt)
+    erw [good,bind_tc_ok]
+    simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok,pushed]
+  intro v
+  have h : ¬ src.val.length < src.len := Nat.lt_irrefl _
+  dsimp only [tuples.parameter_contexts_loop.body,core.slice.iter.IteratorSliceIter.next]
+  rw [dite_eq_right h,bind_tc_ok]
+
+theorem selection_loop {P O : Type} {src : Slice (tuples.Oracle O P)} {reader : tuples.HasContext P O}
+    (op : P → O) (ok₀ : ∀ v ∈ src.val, reader.context v.«parameters» = ok (Ok (op v.«parameters»))) :
+    ∃ dest, tuples.oracle_contexts (tuples.shared O) reader src = ok (Ok dest) ∧
+      dest.val = src.val.map (tuples.descriptor op) := by
+  apply ordered (src := src) (j := 0) (v := Vec.with_capacity (O × O) src.len)
+    (tuples.descriptor op)
+    (fun p => tuples.oracle_contexts_loop.body reader p.1 p.2) _ _ (Nat.zero_le _) rfl
+  · intro j lt v next pushed
+    have h : j < src.len := lt
+    dsimp only [tuples.oracle_contexts_loop.body,core.slice.iter.IteratorSliceIter.next]
+    rw [dite_eq_left h,bind_tc_ok]
+    dsimp only
+    have good := ok₀ _ (List.getElem_mem lt)
+    erw [good,bind_tc_ok]
+    unfold tuples.descriptor at pushed
+    simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok]
+    erw [pushed,bind_tc_ok]
+  intro v
+  have h : ¬ src.val.length < src.len := Nat.lt_irrefl _
+  dsimp only [tuples.oracle_contexts_loop.body,core.slice.iter.IteratorSliceIter.next]
+  rw [dite_eq_right h,bind_tc_ok]
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.ordered
+#print axioms Native.StackRun.RosterRun.manifest_loop
+#print axioms Native.StackRun.RosterRun.selection_loop
+end
+end RustMachine

@@ -1,0 +1,120 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.core.slice.iter (Iter)
+variable {q : Batch}
+def Batch.params (f : Kind) (q : Batch) : Slice (V α) :=
+  ⟨q.rows.val.map (Row.arg f), by rw [List.length_map]; exact q.rows.property⟩
+
+def Row.oracle (f : Kind) (r : Row) : tuples.Oracle Digest (V α) :=
+  ⟨r.arg f,r.commitment⟩
+
+def Batch.oracles (f : Kind) (q : Batch) : Slice (tuples.Oracle Digest (V α)) :=
+  ⟨q.rows.val.map (Row.oracle f),by rw [List.length_map]; exact q.rows.property⟩
+
+def wire (f : Kind) (w : World) (v : V α) : V α := dig (hashValue f w v)
+
+def history (f : Kind) (w : World) (q : Batch) (n : Nat) : List (V α) :=
+  (((q.params f).val.take n).map (wire f w))
+
+theorem params (h : Represented f q a host) :
+    parametersFor (method f) a = (q.params f).val := by
+  rw [parametersFor,h.source]
+  cases f
+  · rfl
+  · rw [ite_eq_right (by decide),ite_eq_right (by decide)]
+    simp only [Batch.values,fieldsOf,List.map_map]
+    rfl
+  rw [ite_eq_right (by decide),ite_eq_right (by decide)]
+  simp only [Batch.values,fieldsOf,List.map_map]
+  rfl
+
+theorem lookup_zip (xs : List (V α)) (mem : v ∈ xs) :
+    (xs.zip (xs.map (wire f w))).find? (fun p => decide (p.1 = v)) =
+      some (v,wire f w v) := by
+  induction xs with
+  | nil => contradiction
+  | cons x xs ih =>
+    simp only [List.map_cons,List.zip_cons_cons,List.find?_cons]
+    by_cases eq : x = v
+    · subst x
+      simp
+    simp only [eq,decide_false]
+    exact ih ((List.mem_cons.mp mem).resolve_left (Ne.symm eq))
+
+theorem lookup_context (h : Represented f q a host) (marker : V α)
+    (mem : v ∈ (q.params f).val) :
+    (contextReader (method f) a (history f w q q.rows.val.length ++ [marker])).context v =
+      ok (Ok (hashValue f w v)) := by
+  have len : (q.params (α := α) f).val.length = q.rows.val.length := List.length_map _
+  unfold contextReader
+  simp only [contextResult,params h,history,List.dropLast_concat,List.take_of_length_le len.le,
+    lookup_zip _ mem,Option.bind_eq_bind,Option.bind_some,wire,read_image digest_injective]
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.params
+#print axioms Native.StackRun.RosterRun.lookup_zip
+#print axioms Native.StackRun.RosterRun.lookup_context
+end
+end RustMachine

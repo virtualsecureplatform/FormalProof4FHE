@@ -1,0 +1,163 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α : Type} {c : C α} {host post : Heap} {v : V α}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+abbrev uses (i : Nat) := i = paramContexts.id ∨ i = helper21.id ∨ i = helper98.id
+
+def kindOf (i : Nat) : Kind :=
+  if i = paramContexts.id then .manifest else if i = helper21.id then .direct else .stacked
+
+theorem which {i : Nat} (h : uses i) : ∃ f, i = method f := by
+  rcases h with rfl | rfl | rfl
+  · exact ⟨.manifest,rfl⟩
+  · exact ⟨.direct,rfl⟩
+  exact ⟨.stacked,rfl⟩
+
+def part (f : Kind) (d : Digest) (src : V α) : V α :=
+  match f with
+  | .manifest => dig d
+  | _ => .fields [dig d,src.get 1]
+
+def assemble (f : Kind) : List Digest → List (V α) → List (V α)
+  | [],_ => []
+  | d :: ds,xs => part f d (xs.headD (.fields [])) :: assemble f ds xs.tail
+
+def presented (f : Kind) (c : C α) (ds : List Digest) : V α :=
+  .fields (assemble f ds (fieldsOf (c.arg 0)))
+
+def Collected (f : Kind) (c : C α) (post : Heap) (v : V α) :=
+  ∃ ds : List Entry, post (.localSlot 0) = packRows f (ds.map (Entry.pushed f)) ∧
+    v = presented f c (ds.map Entry.result)
+
+theorem result_eq (h : ds.map (Entry.pushed f) = es.map (Entry.pushed f)) :
+    ds.map Entry.result = es.map Entry.result := by
+  induction ds generalizing es with
+  | nil => cases es <;> first | rfl | contradiction
+  | cons d ds ih =>
+    cases es with
+    | nil => contradiction
+    | cons e es =>
+      obtain ⟨head,tail⟩ := List.cons.inj h
+      have eq : d.result = e.result := by
+        apply ProofMemory.digest_inj
+        cases f
+        · exact head
+        · exact (List.cons.inj (Datum.tuple.inj head)).1
+        exact (List.cons.inj (Datum.tuple.inj head)).1
+      rw [List.map_cons,List.map_cons,eq,ih tail]
+
+theorem exact_value (h : Collected f c post v)
+    (zero : post (.localSlot 0) = packRows f (ds.map (Entry.pushed f))) :
+    v = presented f c (ds.map Entry.result) := by
+  obtain ⟨rows,slot,rfl⟩ := h
+  have same := (List.cons.inj (Datum.data.inj (slot.symm.trans zero)).2.2).1
+  rw [result_eq (Datum.vector.inj same)]
+
+def extract (f : Kind) (v : V α) :=
+  Runtime.Packets.read dig (if f = .manifest then v else v.get 0)
+
+theorem read_back (f : Kind) (xs : List (V α)) (zs : List Digest) :
+    (assemble f zs xs).mapM (extract f) = some zs := by
+  induction zs generalizing xs with
+  | nil => rfl
+  | cons d zs ih =>
+    have hit : extract f (part f d (xs.headD (.fields []))) = some d := by
+      change Runtime.Packets.read dig _ = _
+      exact (show (if f = .manifest then part f d (xs.headD (.fields [])) else
+          (part f d (xs.headD (.fields []))).get 0) = dig d by cases f <;> rfl) ▸
+        read_image digest_injective d
+    rw [assemble,List.mapM_cons,hit,ih]
+    rfl
+
+def rebuild (f : Kind) (v : Digest × Datum) :=
+  match f with
+  | .manifest => digest v.1
+  | _ => .tuple [digest v.1,((v.2.fields (.adt (HayateRustUllbcRosterFrame.ownerId f)
+      none)).getD [])[1]?.getD .vacant]
+
+theorem rebuild_all (f : Kind) (ds : List Entry) :
+    ((ds.map Entry.result).zip (ds.map (Entry.input f))).map (rebuild f) = ds.map (Entry.output f) := by
+  induction ds with
+  | nil => rfl
+  | cons d ds ih =>
+    simp only [List.map_cons,List.zip_cons_cons,ih]
+    cases f <;> rfl
+
+def observe (f : Kind) (seen : List (V α)) (mem : Heap) (vs : List Datum) : Option Reply := do
+  let [.pointer a (some size)] := vs | none
+  let .array rows ← (Address.slice a size).load mem | none
+  let ds ← (fieldsOf (← seen.getLast?)).mapM (extract f)
+  return ⟨packRows f ((ds.zip rows).map (rebuild f)),[]⟩
+
+theorem replay {x : RawBatch} (seen : List (V α)) (st : Stored f x host)
+    (h : Collected f c post v) (zero : post (.localSlot 0) = output f x) :
+    observe f (seen ++ [v]) host x.args =
+      HayateRustUllbcWriteback.reply (method f) host x.args post := by
+  have last : (seen ++ [v]).getLast? = some v := by simp
+  unfold observe
+  rw [last,exact_value (ds := x.rows) h zero]
+  simp only [HayateRustUllbcRosterFrame.Batch.args,st.rows,presented,fieldsOf,
+    Option.bind_eq_bind,Option.bind_some,read_back,rebuild_all]
+  exact (HayateRustUllbcRosterFrame.exported (f := f) (ds := x.rows) zero).symm
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.which
+#print axioms Native.StackRun.RosterRun.result_eq
+#print axioms Native.StackRun.RosterRun.exact_value
+#print axioms Native.StackRun.RosterRun.read_back
+#print axioms Native.StackRun.RosterRun.rebuild_all
+#print axioms Native.StackRun.RosterRun.replay
+end
+end RustMachine

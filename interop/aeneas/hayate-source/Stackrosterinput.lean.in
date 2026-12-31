@@ -1,0 +1,141 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+structure Row where
+  pc : StackedRun.Parameters
+  root : Address
+  commitment : Digest
+
+def Row.addr (f : Kind) (r : Row) :=
+  if f = .stacked then r.pc.holder else r.pc.param
+
+def Row.arg (f : Kind) (r : Row) : V α :=
+  if f = .stacked then stackedParams (r.pc.model α) else Rates.asMatrix r.pc.matrix
+
+def hashValue (f : Kind) (w : World) (v : V α) : Digest :=
+  if f = .stacked then
+    hash w (HayateRustUllbcStackedFrame.tag ++ List.ofFn (hash w (matrixHash (v.get 0))) ++
+      littleEndian 8 (v.get 1).num ++ littleEndian 8 (v.get 2).num)
+  else hash w (matrixHash v)
+
+def Row.raw (f : Kind) (w : World) (α : Type) (r : Row) : Entry :=
+  ⟨r.addr f,r.root,hashValue (α := α) f w (r.arg f)⟩
+
+def Row.item (f : Kind) (r : Row) : V α :=
+  if f = .manifest then r.arg f else .fields [r.arg f,RustPack.commitment r.commitment]
+
+def Row.input (f : Kind) (r : Row) :=
+  Entry.input f ⟨r.addr f,r.root,r.commitment⟩
+
+structure Batch where
+  src : Address
+  rows : Slice Row
+
+def Batch.raw (f : Kind) (w : World) (α : Type) (q : Batch) : RawBatch :=
+  ⟨q.src,q.rows.val.map (Row.raw f w α)⟩
+
+def Batch.args (q : Batch) := [Datum.pointer q.src (some q.rows.val.length)]
+
+def Batch.values (f : Kind) (q : Batch) : V α := .fields (q.rows.val.map (Row.item f))
+
+structure Ready (f : Kind) (r : Row) (host : Heap) : Prop where
+  matrix : r.pc.param.load host = some (KeyMemory.matrix r.pc.matrix)
+  dims : f = .stacked → HayateRustUllbcStackedFrame.Stored r.pc.raw host
+  root : f ≠ .manifest → r.root.load host = some (HayateRustUllbcSlotFrame.wrap r.commitment)
+
+structure Represented (f : Kind) (q : Batch) (a : C α) (host : Heap) : Prop where
+  source : a.arg 0 = q.values f
+  stored : (Address.slice q.src q.rows.val.length).load host =
+    some (.array (q.rows.val.map (Row.input f)))
+  items : ∀ r ∈ q.rows.val, Ready f r host
+
+def Arguments (f : Kind) (a : C α) (host : Heap) (vals : List Datum) :=
+  ∃ q : Batch, vals = q.args ∧ Represented f q a host
+
+variable {q : Batch} {r : Row}
+
+theorem args_eq (q : Batch) (f : Kind) (w : World) (α : Type) :
+    (q.raw f w α).args = q.args := by
+  simp only [Batch.raw,HayateRustUllbcRosterFrame.Batch.args,List.length_map,Batch.args]
+
+theorem captured (h : Represented f q a host) (w : World) :
+    Stored f (q.raw f w α) host := by
+  constructor
+  · simp only [Batch.raw,List.length_map,List.map_map]
+    cases f <;> exact h.stored
+  simp only [Batch.raw,List.length_map]
+  apply Nat.lt_of_le_of_lt q.rows.property
+  rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+  rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+
+theorem words (f : Kind) (q : Batch) (a : C α) : Words (method f) a q.args := by
+  intro k bound live
+  have one : k < 1 := by cases f <;> exact bound
+  have eq : k = 0 := by omega
+  subst k
+  cases f <;> contradiction
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.args_eq
+#print axioms Native.StackRun.RosterRun.captured
+#print axioms Native.StackRun.RosterRun.words
+end
+end RustMachine
