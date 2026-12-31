@@ -8231,6 +8231,9 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceMarkerRoles
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceChildren
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceEncoding
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceRefinement
+import FormalProof4FHE.HasteBoots.HayateJointSurfacePort
+import FormalProof4FHE.HasteBoots.HayateJointSurfacePortCalls
+import FormalProof4FHE.HasteBoots.HayateJointSurfacePortReturn
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceRefinement"]
+MODULES = ["JointPackedReadPQ", "JointSurfacePortReturn"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -555,6 +555,11 @@ THEOREMS = [
     "Caller.MachineCode.on_return", "Caller.MachineCode.on_exit", "Caller.MachineCode.Passage.Valid.real", "Caller.MachineCode.Passage.Valid.nested",
     "Caller.MachineCode.Passage.Valid.entered", "Caller.MachineCode.extend", "Caller.MachineCode.transfer", "Caller.MachineCode.View.nested",
     "Caller.MachineCode.View.along", "Caller.MachineCode.View.Local.frames", "Caller.MachineCode.View.Local.normal", "Caller.MachineCode.View.Local.run",
+    "Caller.MachineCode.Port.rebased", "Caller.MachineCode.Port.arity", "Caller.MachineCode.Port.address", "Caller.MachineCode.Port.restored",
+    "Caller.MachineCode.Port.reborrow", "Caller.MachineCode.Port.stage", "Caller.MachineCode.Port.prepared", "Caller.MachineCode.Port.layout",
+    "Caller.MachineCode.Port.finished", "Caller.MachineCode.Port.ordinary", "Caller.MachineCode.Port.start", "Caller.MachineCode.Port.top",
+    "Caller.MachineCode.Port.returned", "Caller.MachineCode.Port.ran", "Caller.MachineCode.Port.accepted", "Caller.MachineCode.Port.frame",
+    "Caller.MachineCode.Port.run_root", "Caller.MachineCode.Port.run_inner",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
