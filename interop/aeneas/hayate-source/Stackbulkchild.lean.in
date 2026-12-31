@@ -1,0 +1,194 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+local notation "AtNext" => HayateRustUllbcBulkStage.Advanced
+
+theorem selected (stage : HayateRustUllbcBulkStage.Reached x cb host read f heap n (some 6))
+    (stored : Stored x cb host) (called : AtCall method 6 heap req after) :
+    ∃ row, x.rows = [row] ∧ req.values = HayateRustUllbcBulkSingle.values x row ∧ Mirror host after := by
+  have one : x.rows.length = 1 := stage.1
+  obtain ⟨row,h⟩ := List.length_eq_one_iff.mp one
+  cases stage.2 with
+  | child fr =>
+    exact ⟨row,h,HayateRustUllbcBulkSingle.sent stored fr (by rw [h]; rfl) called⟩
+
+theorem child_args (width : PathCheck.ReleaseWidth) (stored : Stored x cb host)
+    (args : BulkArguments x a) (one : x.rows = [row]) (im : Mirror host after)
+    (vals : req.values = HayateRustUllbcBulkSingle.values x row)
+    (ctxArg : c.arg 0 = a.arg 0) (zero : c.arg 1 = .word 0)
+    (ixArg : c.arg 2 = a.arg 1) (blkArg : c.arg 3 = (a.arg 2).get 0) :
+    Inputs meaning helper111.id c after req.values := by
+  let idx := Usize.ofNatCore x.idx (by
+    rw [show UScalarTy.Usize.numBits = 64 from width]
+    exact stored.index)
+  have ix : idx.val = x.idx := Usize.ofNatCore_val_eq _
+  have hx : row ∈ x.rows := by rw [one]; simp
+  have h := TableRun.release_size width (stored.sizes row hx)
+  let blk : Slice Raw := ⟨row.vals,h⟩
+  have refs := TableRun.bulk_refs stored one im h
+  have typed : Tables.RoundInput Tables.field residues c after req.values := by
+    refine ⟨x.ctx,0#usize,idx,blk,_,_,?_,refs,ctxArg.trans args.context,zero,?_,?_⟩
+    · rw [ix,vals]; rfl
+    · rw [ixArg,args.index]
+      change (.word x.idx : V α) = .word idx.val
+      rw [ix]
+    rw [blkArg,args.rows,one]
+    rfl
+  exact ⟨Tables.base_words typed,typed⟩
+
+theorem row_source (a : C α) (x : Group) (n : Nat) (cursor : Locals α) :
+    args₀ env method a (localAt a x n cursor 6 2).bank childSite =
+      [.plain (a.arg 0),.plain (.word 0),.plain (a.arg 1),.hole] := by
+  rfl
+
+theorem child_operands (width : PathCheck.ReleaseWidth) (stored : Stored x cb host)
+    (args : BulkArguments x a) (one : x.rows = [row]) (im : Mirror host after)
+    (vals : req.values = HayateRustUllbcBulkSingle.values x row)
+    (key : free.arg 3 = (a.arg 2).get 0) (n : Nat) (cursor : Locals α) :
+    ∃ c, Runtime.operands method a (localAt a x n cursor 6 2).bank childSite free
+      (localAt a x n cursor 6 2).memory = some (c,[]) ∧ Inputs meaning helper111.id c after req.values := by
+  have skip : Runtime.Packets.write method a childSite free = some free := by
+    unfold Runtime.Packets.write
+    rw [show target method childSite = .body helper111.id from rfl,
+      ite_eq_right (fun h => by cases h.2),ite_eq_right (fun h => (show method ≠ extensionHash.id by decide +kernel) h.1)]
+    rfl
+  have no : ¬privateInput (target method childSite) := by
+    change ¬(helper111.id = variablePoint.id ∨ helper111.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,row_source,no,false_implies,ite_true]
+  exact ⟨_,rfl,child_args (req := req) width stored args one im vals rfl rfl rfl key⟩
+
+theorem lower_free (prog : Program α) :
+    (prog.source.lower.operands method a j k s).free =
+      (prog.direct.erased.operands method a j k s).free := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).free = _
+  rw [Procedures.operand,show procedureTable fixed method = none from rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h =>
+      (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1)]
+  simp only [visitInputs,supplyContext,ite_eq_right (show method ≠ slotDigests.id by decide +kernel),
+    ite_eq_right (show ¬gateDriver method by unfold gateDriver; decide +kernel),
+    show method ≠ stackDigest.id by decide +kernel,false_and,ite_false]
+  rfl
+
+theorem packet (here : x₀.raw.number = 6)
+    (step : Inside system w id fuel depth method helper111.id x₀ heap ph
+      oper after req inv gas lastHeap changed answer) :
+    ∃ ans, marshal (platform system enc api) (site method a x₀.raw.number 2 s)
+      oper after .args = some ans ∧
+      (((Ullbc.constant ans).source.lower.operands method a x₀.raw.number 2 s).free []).arg 3 =
+        (a.arg 2).get 0 := by
+  have head := step.selected
+  rw [here] at head
+  rw [step.read,here]
+  simp only [marshal,site,platform,argumentsFor,head,Option.bind_eq_bind]
+  refine ⟨_,rfl,?_⟩
+  simp only [stamp,head,lower_free,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [show Direct.demand method 6 2 = .args by decide +kernel]
+  rfl
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.selected
+#print axioms Native.StackRun.BulkRun.child_args
+#print axioms Native.StackRun.BulkRun.row_source
+#print axioms Native.StackRun.BulkRun.child_operands
+#print axioms Native.StackRun.BulkRun.lower_free
+#print axioms Native.StackRun.BulkRun.packet
+end
+end RustMachine

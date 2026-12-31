@@ -312,6 +312,7 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = matrixContext.id then Tables.MatrixInput c mem values
   else if j ∈ HayateRustUllbcBindSites.family then RootInput j c mem values
   else if j = commitRoots.id then TableRun.RootsInput c mem values
+  else if j = helper104.id then TableRun.BulkInput c mem values
   else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)

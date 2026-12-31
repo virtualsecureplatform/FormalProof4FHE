@@ -1,0 +1,215 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+local notation "AtNext" => HayateRustUllbcBulkStage.Advanced
+
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcFixedReplay (from_receipt)
+open HayateRustUllbcReport (Reports)
+local notation "ParamReceipt" => HayateRustUllbcParameterFrame.Recorded
+local notation "requestAt" => HayateRustUllbcParameterCalls.request
+variable {seen₀ : List (V α)}
+local notation "shakePtr" => HayateRustUllbcFixedFrame.ptr
+local notation "shakeView" => HayateRustUllbcFixedFrame.view
+local notation "ownerAt" => HayateRustUllbcHashState.owner
+local notation "changedAt" => HayateRustUllbcHashState.update
+local notation "answerAt" => HayateRustUllbcHashState.digest
+
+open FixedRun (argument)
+def VisitStep (system : System G) (enc : Encoding α) (api : Platform α)
+    (children : BodyCall α) (w : World) (id : Block) (fuel depth : Nat) (a : C α)
+    (x : Group) (u : StepData G) (k : Nat) (s : Locals α) (ref : SiteRef)
+    (oper : Operands) (after : Heap) (left : Session) (acc : List (V α)) :=
+  ∃ v mem c vs, Matched system enc api w id fuel depth method a u k s oper after v ∧
+    Apply w id children method a s.bank ref (argument method a u.raw.number k s)
+      left s.memory v left mem c vs ∧
+    Owner x (system.readHash w) (plainHash w x)
+      (receive method u.raw.number k a s ref v mem vs) (acc ++ vs) (during u.raw.number (k+1)) ∧
+    ¬track u.raw.number (k+1)
+
+theorem fits (here : x₀.raw.number = 49)
+    (next : AtNext x cb host read f n x₀.raw.number x₀.step) :
+    (bytesOf x).length < 2^64 := by
+  have at₀ := next.2.1.2
+  rw [next.1,here] at at₀
+  cases at₀ with
+  | new₀ _ _ lt => exact lt
+
+theorem at_return
+    (ev : Event (x₀.service (system.engine.handler w id fuel depth) method)
+      heap post ph (.visit ref) oper after)
+    (owner : Owner x (system.readHash w) (plainHash w x) s acc (during x₀.raw.number 0))
+    (here : x₀.raw.number = 10 ∨ x₀.raw.number = 60)
+    (which : ref = singleSite ∨ ref = returnSite)
+    (emit : ph.action = .emit) :
+    VisitStep system enc api children w id fuel depth a x x₀ 0 s ref oper after left acc := by
+  cases ev with
+  | visit shape => rw [emit] at shape; contradiction
+  | result =>
+    let c := argument method a x₀.raw.number 0 s
+    refine ⟨c.out,s.memory,c,_,⟨?_,?_⟩,returned which,?_,?_⟩
+    · rcases here with h|h <;> rw [h] <;> rfl
+    · intro _ impossible
+      contradiction
+    · rw [List.append_nil]
+      rcases here with h|h <;> rw [h] at owner ⊢ <;> exact owner
+    rcases here with h|h <;> rw [h] <;> simp [track]
+
+theorem visit (width : PathCheck.ReleaseWidth) (stored : Stored x cb host)
+    (args : BulkArguments x a)
+    (outside : ∃ fn, target method ref = .foreign fn)
+    (action : Monitor system w id fuel depth method
+      (During meaning a x cb host (system.readHash w) (plainHash w x)) x₀ k heap ph (.visit ref)
+      post s left acc)
+    (ev : Event (x₀.service (system.engine.handler w id fuel depth) method)
+      heap post ph (.visit ref) oper after) :
+    VisitStep system enc api children w id fuel depth a x x₀ k s ref oper after left acc := by
+  obtain ⟨n,cursor,h⟩ := action.reached
+  have owner := h.owner
+  have receipt := h.next.2.2
+  have pos := action.pos
+  rw [HeapRun.commands_eq] at pos
+  have hit := action.valid.ran.source
+  have sites := HayateRustUllbcBulkSites.visits hit (live h.stage.2) pos
+  rcases sites with ⟨_,_,rfl⟩|⟨loc,rfl,rfl⟩|⟨loc,rfl,rfl⟩|⟨loc,rfl,rfl⟩|⟨loc,rfl,rfl⟩|⟨loc,rfl,rfl⟩
+  · obtain ⟨_,impossible⟩ := outside
+    contradiction
+  · rw [loc] at owner receipt
+    have empty : acc = [] := owner
+    refine ⟨octets [],_,_,[],?_,create,?_,?_⟩
+    · apply matched (j := 49) (.inl rfl) loc action ev
+        (show ParamReceipt x₀.step method 49 [] ⟨ownerAt .shake [],[]⟩ from receipt)
+      intro _
+      rfl
+    · rw [loc,empty]
+      exact ⟨rfl,rfl,fits loc h.next⟩
+    rw [loc]; simp [track]
+  · rw [loc] at owner receipt
+    obtain ⟨empty,slot,fit⟩ : acc = [] ∧ s.memory 55 = some ⟨[]⟩ ∧
+        (bytesOf x).length < 2^64 := owner
+    refine ⟨_,_,_,[],?_,absorb width stored args fit slot,?_,?_⟩
+    · apply matched (j := 54) (.inr (.inl rfl)) loc action ev
+        (show ParamReceipt x₀.step method 54 [shakePtr 55,shakeView 24 (bytesOf x).length]
+          (changedAt .shake (bytesOf x) (.tuple [])) from receipt)
+      exact update_view
+    · rw [loc,empty]
+      exact ⟨rfl,rfl⟩
+    rw [loc]; simp [track]
+  · have many := h.stage.1
+    rw [loc] at owner receipt many
+    obtain ⟨empty,slot⟩ : acc = [] ∧ s.memory 55 = some ⟨bytesOf x⟩ := owner
+    refine ⟨_,_,_,_,?_,reset slot,?_,?_⟩
+    · apply matched (j := 57) (.inr (.inr rfl)) loc action ev
+        (show ParamReceipt x₀.step method 57 [shakePtr 55]
+          (changedAt .shake [] (answerAt (hash w (bytesOf x)))) from receipt)
+      intro _
+      exact reset_view _ _ _
+    · rw [loc,empty]
+      change [dig (hash w (bytesOf x))] = [dig (output (system.readHash w) (plainHash w x) x)]
+      rw [output,ite_eq_right (show x.rows.length ≠ 1 from many)]
+      rfl
+    rw [loc]; simp [track]
+  · exact at_return ev owner (.inl loc) (.inl rfl)
+      (HayateRustUllbcBulkSites.marker10 hit loc action.phase)
+  exact at_return ev owner (.inr loc) (.inr rfl)
+    (HayateRustUllbcBulkSites.marker60 hit loc action.phase)
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.fits
+#print axioms Native.StackRun.BulkRun.at_return
+#print axioms Native.StackRun.BulkRun.visit
+end
+end RustMachine

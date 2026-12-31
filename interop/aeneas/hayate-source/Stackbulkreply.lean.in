@@ -1,0 +1,184 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+local notation "AtNext" => HayateRustUllbcBulkStage.Advanced
+
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcFixedReplay (from_receipt)
+open HayateRustUllbcReport (Reports)
+local notation "ParamReceipt" => HayateRustUllbcParameterFrame.Recorded
+local notation "requestAt" => HayateRustUllbcParameterCalls.request
+variable {seen₀ : List (V α)}
+local notation "shakePtr" => HayateRustUllbcFixedFrame.ptr
+local notation "shakeView" => HayateRustUllbcFixedFrame.view
+local notation "ownerAt" => HayateRustUllbcHashState.owner
+local notation "changedAt" => HayateRustUllbcHashState.update
+local notation "answerAt" => HayateRustUllbcHashState.digest
+
+def CallsShake (j : Nat) := j = 49 ∨ j = 54 ∨ j = 57
+
+def Matched (system : System G) (enc : Encoding α) (api : Platform α) (w : World)
+    (id : Block) (fuel depth i : Nat) (a : C α) (x : StepData G) (k : Nat)
+    (s : Locals α) (oper : Operands) (after : Heap) (v : V α) :=
+  marshal (platform system enc api) (site i a x.raw.number k s) oper after .args =
+      some (Ullbc.decode a .args (blank α)) ∧
+    Reports (x.service (system.engine.handler w id fuel depth) i)
+      ((platform system enc api).library i x.raw.number (s.returns ++ [v])) oper after
+
+theorem packet_ok (loc : CallsShake j) :
+    marshal (platform system enc api) (site method a j k s) (.call (requestAt method j vals))
+      after .args = some (Ullbc.decode a .args (blank α)) := by
+  rcases loc with rfl|rfl|rfl <;> rfl
+
+theorem observe (loc : CallsShake j) :
+    (platform system enc api).library method j seen₀ after (requestAt method j vals) =
+      observeShake seen₀ after (requestAt method j vals) := by
+  rcases loc with rfl|rfl|rfl <;> rfl
+
+theorem matched (loc : CallsShake j)
+    (here : x₀.raw.number = j)
+    (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method mark x₀
+      k heap ph (.visit ref) post s left acc)
+    (ev : Event (x₀.service (system.engine.handler w id fuel depth) method)
+      heap post ph (.visit ref) oper after)
+    (received : ParamReceipt x₀.step method j vals answer)
+    (replay : atState (system.engine.handler w id fuel depth) method j x₀.state after
+        (requestAt method j vals) = some answer →
+      observeShake (s.returns ++ [val]) after (requestAt method j vals) = some answer) :
+    Matched system enc api w id fuel depth method a x₀ k s oper after val := by
+  obtain ⟨_,rc⟩ := received
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨h,_,got⟩ := from_receipt spot.valid.ran.source spot.valid.ran.run spot.phase
+    pos spot.prior ev rc
+  change oper = .call (requestAt method j vals) at h
+  subst oper
+  rw [here] at got
+  refine ⟨by rw [here]; exact packet_ok loc,?_⟩
+  intro req eq r given
+  cases eq
+  rw [StepData.service,here] at given
+  cases Option.some.inj (given.symm.trans got)
+  rw [here,observe loc]
+  exact replay got
+
+theorem update_view
+    (got : atState (system.engine.handler w id fuel depth) method 54 state after
+        (requestAt method 54 [shakePtr 55,shakeView 24 n]) = some answer) :
+    observeShake seen₀ after (requestAt method 54 [shakePtr 55,shakeView 24 n]) =
+      some answer := by
+  let value := HayateRustUllbcHashState.eval (fun _ _ _ => 0) after .shake .update
+    [shakePtr 55,shakeView 24 n]
+  have result : (value.map (fun ans => (ans,state))).map Prod.fst = some answer := got
+  change value = some answer
+  rw [Option.map_map] at result
+  simpa only [show (Prod.fst ∘ fun ans : Reply => (ans,state)) = _root_.id from rfl,Option.map_id,_root_.id] using result
+
+theorem reset_view (d : Digest) (after : Heap) (seen : List (V α)) :
+    observeShake (seen ++ [dig d]) after (requestAt method 57 [shakePtr 55]) =
+      some (changedAt .shake [] (answerAt d)) := by
+  have last : (seen ++ [dig d]).getLast? = some (dig d) := by simp
+  rw [observeShake,last]
+  rfl
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.packet_ok
+#print axioms Native.StackRun.BulkRun.observe
+#print axioms Native.StackRun.BulkRun.matched
+#print axioms Native.StackRun.BulkRun.update_view
+#print axioms Native.StackRun.BulkRun.reset_view
+end
+end RustMachine
