@@ -8000,6 +8000,12 @@ import FormalProof4FHE.HasteBoots.HayateJointQueryBytes
 import FormalProof4FHE.HasteBoots.HayateJointQueryTree
 import FormalProof4FHE.HasteBoots.HayateJointQueryBank
 import FormalProof4FHE.HasteBoots.HayateJointQueryPrepare
+import FormalProof4FHE.HasteBoots.HayateJointLimitInf
+import FormalProof4FHE.HasteBoots.HayateJointLimitIntegral
+import FormalProof4FHE.HasteBoots.HayateJointLimitMean
+import FormalProof4FHE.HasteBoots.HayateJointPackedAfterExtra
+import FormalProof4FHE.HasteBoots.HayateJointPackedAfterAverage
+import FormalProof4FHE.HasteBoots.HayateJointPackedAfterLimit
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

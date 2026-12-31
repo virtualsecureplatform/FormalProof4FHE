@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointQueryPrepare"]
+MODULES = ["JointPackedAfterLimit"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -285,6 +285,13 @@ THEOREMS = [
     "Vectors.checkTree_again", "Vectors.readBytes_eq",
     "PublicRows.input_again", "PublicRows.tree_again", "PublicRows.readTree_ok", "PublicRows.Bank.read",
     "PublicRows.Bank.again", "PublicRows.prepare_ok", "PublicRows.prepare_again",
+    "PrefixLimit.Estimates.lower_le", "PrefixLimit.Estimates.pos", "PrefixLimit.Estimates.mono", "PrefixLimit.Estimates.dom",
+    "PrefixLimit.Estimates.bounded", "PrefixLimit.Estimates.eventually", "PrefixLimit.Estimates.lower_meas", "PrefixLimit.Estimates.value_meas",
+    "PrefixLimit.Estimates.lower_norm", "PrefixLimit.Estimates.value_integrable", "PrefixLimit.Estimates.lower_integrable", "PrefixLimit.Estimates.tendsto",
+    "PrefixLimit.Estimates.test_integrable", "PrefixLimit.Estimates.average", "PrefixLimit.Estimates.bound", "ByteOracle.Xof.Deferred.Packed.After.measurable_both",
+    "ByteOracle.Xof.Deferred.Packed.After.both_eq", "ByteOracle.Xof.Deferred.Packed.After.conditioned", "ByteOracle.Xof.Deferred.Packed.After.joint_measurable", "ByteOracle.Xof.Deferred.Packed.After.measured",
+    "ByteOracle.Xof.Deferred.Packed.After.integrate", "ByteOracle.Xof.Deferred.Packed.After.prefix_bound", "ByteOracle.Xof.Deferred.Packed.After.point", "ByteOracle.Xof.Deferred.Packed.After.unbounded_envelope",
+    "ByteOracle.Xof.Deferred.Packed.After.unbounded",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
