@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointEngineMachine"]
+MODULES = ["JointEngineEntry"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -194,6 +194,17 @@ THEOREMS = [
     "NativeBatch.Engine.Context.sparse_eq", "NativeBatch.Engine.Context.authentication_eq", "NativeBatch.Engine.Context.authentication_unique", "NativeBatch.Engine.Context.run_iff",
     "NativeBatch.Engine.checked_eq", "NativeBatch.Engine.collect_eq", "NativeBatch.Engine.rawVec_eq", "NativeBatch.Engine.Context.resume_eq",
     "NativeBatch.Engine.Context.authenticate_eq", "NativeBatch.Engine.Context.close_eq",
+    "NativeBatch.Engine.Context.pre", "NativeBatch.Engine.Context.passed_guard", "NativeBatch.Engine.Context.start_step", "NativeBatch.Engine.Context.loaded",
+    "NativeBatch.Engine.Context.begin_guard", "NativeBatch.Engine.Context.sizes_guard", "NativeBatch.Engine.Context.resolve_step", "NativeBatch.Engine.Context.resolve_guard",
+    "NativeBatch.Engine.Context.plain_guard", "NativeBatch.Engine.Context.lift_step", "NativeBatch.Engine.Context.lift_guard", "NativeBatch.Engine.Context.gate_guard",
+    "NativeBatch.Engine.Context.invoke", "NativeBatch.Engine.Context.use_call", "NativeBatch.Engine.Context.gamma_step", "NativeBatch.Engine.Context.second_step",
+    "NativeBatch.Engine.Context.rho_step", "NativeBatch.Engine.Context.plain_sum", "NativeBatch.Engine.Context.lift_sum", "NativeBatch.Engine.Context.from_plain",
+    "NativeBatch.Engine.Context.from_lift", "NativeBatch.Engine.Context.statement_step", "NativeBatch.Engine.Context.draw_step", "NativeBatch.Engine.Context.weights_call",
+    "NativeBatch.Engine.Context.weight_step", "NativeBatch.Engine.Context.evaluate", "NativeBatch.Engine.Context.plain_path", "NativeBatch.Engine.Context.lift_path",
+    "NativeBatch.Engine.Context.terminal_path", "NativeBatch.Engine.Context.terminal_guard", "NativeBatch.Engine.Context.dir_owned", "NativeBatch.Engine.Context.seed_step",
+    "NativeBatch.Engine.Context.verify_step", "NativeBatch.Engine.Context.finish_step", "NativeBatch.Engine.Context.verified_step", "NativeBatch.Engine.Context.checked",
+    "NativeBatch.Engine.Context.use_dependent", "NativeBatch.Engine.Context.rebuilt", "NativeBatch.Engine.Context.chained", "NativeBatch.Engine.Context.gamma_run",
+    "NativeBatch.Engine.Context.all_guards", "NativeBatch.Engine.Context.entry_iff", "NativeBatch.Engine.Context.accepts_iff", "NativeBatch.Engine.Context.validated",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
