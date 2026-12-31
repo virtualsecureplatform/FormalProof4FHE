@@ -7697,6 +7697,12 @@ import FormalProof4FHE.HasteBoots.HayateJointRetention
 import FormalProof4FHE.HasteBoots.HayateJointLocal
 import FormalProof4FHE.HasteBoots.HayateJointProbe
 import FormalProof4FHE.HasteBoots.HayateJointLedger
+import FormalProof4FHE.HasteBoots.HayateJointView
+import FormalProof4FHE.HasteBoots.HayateJointPacket
+import FormalProof4FHE.HasteBoots.HayateJointTransition
+import FormalProof4FHE.HasteBoots.HayateJointCertified
+import FormalProof4FHE.HasteBoots.HayateJointDecoded
+import FormalProof4FHE.HasteBoots.HayateJointExtraction
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
