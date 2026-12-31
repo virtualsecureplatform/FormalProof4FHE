@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointRealBound", "JointSeedLimit"]
+MODULES = ["JointSerialized"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -90,6 +90,9 @@ THEOREMS = [
     "Vectors.verifyAt_eq", "Vectors.verify_eq", "Vectors.accepts", "Vectors.Dimensions.serialized",
     "Vectors.Dimensions.assemble", "Vectors.Dimensions.sent", "Vectors.vector_size", "Vectors.Dimensions.table_count",
     "Vectors.Dimensions.size", "Vectors.Dimensions.frames",
+    "Vectors.encoded_iff", "Vectors.check_iff", "Vectors.issue", "Vectors.accepted",
+    "ByteOracle.Xof.Submitted.accepted_bytes", "ByteOracle.Xof.Submitted.included", "ByteOracle.Xof.Submitted.envelope", "ByteOracle.Xof.Submitted.sound",
+    "ByteOracle.Xof.Submitted.protocol16", "ByteOracle.Xof.Submitted.protocol17", "ByteOracle.Xof.Submitted.one16", "ByteOracle.Xof.Submitted.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

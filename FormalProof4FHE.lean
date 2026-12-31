@@ -7765,6 +7765,9 @@ import FormalProof4FHE.HasteBoots.HayateJointVecStep
 import FormalProof4FHE.HasteBoots.HayateJointVecEntry
 import FormalProof4FHE.HasteBoots.HayateJointVecDirectory
 import FormalProof4FHE.HasteBoots.HayateJointSeedLimit
+import FormalProof4FHE.HasteBoots.HayateJointVecCheck
+import FormalProof4FHE.HasteBoots.HayateJointSubmission
+import FormalProof4FHE.HasteBoots.HayateJointSerialized
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
