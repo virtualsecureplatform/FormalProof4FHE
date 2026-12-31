@@ -84,6 +84,19 @@ def unequal (mem : Heap) (vs : List Datum) : Option Reply := do
   let .bits x ← HayateRustUllbcDigestAdapters.equal mem vs | none
   return ⟨.bits (x == 0).toNat,[]⟩
 
+/-- A by-value array iterator owns the suffix which has not been emitted. -/
+def remaining (xs : List Datum) : Datum := .tuple [.array xs]
+
+def takeOne : List Datum → Reply
+  | [] => ⟨.data 302 (some 0) [],[]⟩
+  | x :: xs => ⟨.data 302 (some 1) [x],[.update (.arg 0) (remaining xs)]⟩
+
+def iterStep (mem : Heap) : List Datum → Option Reply
+  | [.pointer a none] => do
+    let .tuple [.array xs] ← a.load mem | none
+    return takeOne xs
+  | _ => none
+
 /-- The two WHIR parameter formats take different encoder configurations.
     Only the ordinary format and the matrix context use these standard calls. -/
 def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
@@ -91,6 +104,9 @@ def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
   | 65,_,_,_ | 76,_,_,_ | 153,_,_,_ => HayateRustUllbcRosterServices.service p i j mem req
   | 81,_,_,_ | 82,_,_,_ => HayateRustUllbcStackedServices.service p i j mem req
   | 159,_,_,_ => HayateRustUllbcBulkServices.service p j mem req
+  | 58,21,.direct 305,[.array xs] | 77,9,.direct 300,[.array xs] => some ⟨remaining xs,[]⟩
+  | 58,24,.direct 306,vs | 77,15,.direct 301,vs => iterStep mem vs
+  | 58,34,.direct 23,vs | 77,26,.direct 23,vs
   | 126,22,.direct 23,vs => unequal mem vs
   | 147,5,.direct 2873,vs => arrayView 35 vs
   | 160,3,.direct 3097,vs => arrayView 33 vs
