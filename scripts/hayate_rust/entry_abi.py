@@ -41,18 +41,18 @@ def reference(c, ty):
     return declaration(c, ref[1])
 
 
-def check_signature(c, f, name, args):
+def check_signature(c, f, name, args, *, result=10):
     sig = f["signature"]
     require(tuple(reference(c, x) for x in sig["inputs"]) == args, "entry arguments", name)
-    require(declaration(c, sig["output"]) == 10, "entry return", name)
+    require(declaration(c, sig["output"]) == result, "entry return", name)
 
 
-def check_result(c):
-    result = c.types[10]
-    require(path(result) == "core::result::Result" and result["def_id"] == 10, "result type")
+def check_result(c, *, record=10, error=11):
+    result = c.types[record]
+    require(path(result) == "core::result::Result" and result["def_id"] == record, "result type")
     variants = result["kind"]["Enum"]
     require(len(variants) == 2, "result variants")
-    for i, (name, payload) in enumerate((("Ok", ()), ("Err", 11))):
+    for i, (name, payload) in enumerate((("Ok", ()), ("Err", error))):
         variant = variants[i]
         tag = int(next(iter(variant["discriminant"]["Scalar"].values()))[1])
         require(variant["id"] == i == tag and variant["name"] == name, "result tag", name)
@@ -138,25 +138,25 @@ def pair(c, ty):
     return adt["generics"]["types"]
 
 
-def check_statements(c):
-    fields = c.types[6]["kind"]["Struct"]
+def check_statements(c, *, statement=6, program=16, gold=2, wire=60):
+    fields = c.types[statement]["kind"]["Struct"]
     for i, field in enumerate(fields):
         ty = field["ty"]
         if i % 2 == 0:
-            require(reference(c, ty) == ("slice", 2), "coefficient slice", i)
+            require(reference(c, ty) == ("slice", gold), "coefficient slice", i)
         else:
-            require(declaration(c, ty) == 2, "scalar coefficient", i)
+            require(declaration(c, ty) == gold, "scalar coefficient", i)
     inputs, gates, indices, outputs = [
-        vector_item(c, f["ty"]) for f in c.types[16]["kind"]["Struct"]]
+        vector_item(c, f["ty"]) for f in c.types[program]["kind"]["Struct"]]
     for ty in (inputs, outputs):
         xs, scalar = pair(c, ty)
-        require(declaration(c, vector_item(c, xs)) == declaration(c, scalar) == 2,
+        require(declaration(c, vector_item(c, xs)) == declaration(c, scalar) == gold,
                 "ciphertext coefficients")
-    require([declaration(c, x) for x in pair(c, gates)] == [60, 60], "wire pair")
+    require([declaration(c, x) for x in pair(c, gates)] == [wire, wire], "wire pair")
     usize = {"Literal": {"UInt": "Usize"}}
     require(c.resolve(indices) == usize, "output gate index")
-    decl = c.types[60]
-    require(decl["def_id"] == 60 and path(decl) == PUBLIC + "WireRef", "reference type")
+    decl = c.types[wire]
+    require(decl["def_id"] == wire and path(decl) == PUBLIC + "WireRef", "reference type")
     variants = decl["kind"]["Enum"]
     require(len(variants) == 2, "reference variants")
     for i, (v, name) in enumerate(zip(variants, ("ProgramInput", "GateOutput"), strict=True)):
@@ -185,13 +185,13 @@ def setup_kind(c, ty):
     return idx
 
 
-def check_setup(c):
-    for idx, (name, fields) in SETUP.items():
+def check_setup(c, *, records=SETUP, enums=SETUP_ENUMS, owned=18):
+    for idx, (name, fields) in records.items():
         decl = c.types[idx]
         require(decl["def_id"] == idx and path(decl) == name, "setup record", name)
         actual = tuple((f["name"], setup_kind(c, f["ty"])) for f in decl["kind"]["Struct"])
         require(actual == fields, "setup fields", name, actual)
-    for idx, (name, expected) in SETUP_ENUMS.items():
+    for idx, (name, expected) in enums.items():
         decl = c.types[idx]
         require(decl["def_id"] == idx and path(decl) == name, "setup enum", name)
         variants = decl["kind"]["Enum"]
@@ -204,17 +204,21 @@ def check_setup(c):
             require(len(fields) == int(payload is not None) and
                     (not fields or setup_kind(c, fields[0]["ty"]) == payload),
                     "setup payload", name, tag)
-    string = c.types[18]
-    require(string["def_id"] == 18 and path(string) == "alloc::string::String" and
+    string = c.types[owned]
+    require(string["def_id"] == owned and path(string) == "alloc::string::String" and
             string["kind"] == "Opaque", "owned string")
 
 
-def check(c, functions):
-    for idx, (title, fields) in RECORDS.items():
+def check_records(c, records):
+    for idx, (title, fields) in records.items():
         decl = c.types[idx]
         require(decl["def_id"] == idx and path(decl) == title, "public type", title)
         require(tuple(f["name"] for f in decl["kind"]["Struct"]) == fields,
                 "public field order", title)
+
+
+def check(c, functions):
+    check_records(c, RECORDS)
     ready = c.types[13]["kind"]["Struct"]
     require(reference(c, ready[0]["ty"]) == 0 and declaration(c, ready[1]["ty"]) == 50,
             "prepared fields")

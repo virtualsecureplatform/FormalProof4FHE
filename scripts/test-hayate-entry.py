@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.dont_write_bytecode = True
-from hayate_rust import entry_abi, proof_memory
+from hayate_rust import entry_abi, joint_abi, proof_memory
 
 
 def record(i):
@@ -37,9 +37,9 @@ def vector(i, ty):
     return d
 
 
-def setup_types(types):
-    types[2] = declaration(2, "algebra::goldilocks::Goldilocks", "Opaque")
-    types[18] = declaration(18, "alloc::string::String", "Opaque")
+def setup_types(types, records=entry_abi.SETUP, enums=entry_abi.SETUP_ENUMS, *, gold=2, owned=18):
+    types[gold] = declaration(gold, "algebra::goldilocks::Goldilocks", "Opaque")
+    types[owned] = declaration(owned, "alloc::string::String", "Opaque")
 
     def field(x):
         if isinstance(x, int):
@@ -57,10 +57,10 @@ def setup_types(types):
         types[idx] = vector(idx, field(x[1]))
         return record(idx)
 
-    for i, (name, fields) in entry_abi.SETUP.items():
+    for i, (name, fields) in records.items():
         fields = [{"name": n, "ty": field(t)} for n, t in fields]
         types[i] = declaration(i, name, {"Struct": fields})
-    for i, (name, specs) in entry_abi.SETUP_ENUMS.items():
+    for i, (name, specs) in enums.items():
         variants = []
         for j, (tag, payload) in enumerate(specs):
             v = variant(j, tag, field(payload) if payload is not None else None)
@@ -68,6 +68,78 @@ def setup_types(types):
                 v["fields"] = []
             variants.append(v)
         types[i] = declaration(i, name, {"Enum": variants})
+
+
+class ProjectedEntryTest(unittest.TestCase):
+    def setUp(self):
+        unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+        variants = [variant(0, "Ok", unit), variant(1, "Err", record(10))]
+        self.types = {9: declaration(9, "core::result::Result", {"Enum": variants}),
+                      17: declaration(17, "alloc::sync::Arc", "Opaque"),
+                      61: declaration(61, entry_abi.WHIR + "InnerParams", {}),
+                      62: declaration(62, "core::option::Option", {})}
+        for i, (name, fields) in joint_abi.RECORDS.items():
+            self.types[i] = declaration(i, name, {"Struct": [{"name": n} for n in fields]})
+        setup_types(self.types, joint_abi.SETUP, joint_abi.ENUMS, gold=5, owned=32)
+        for i, f in enumerate(self.types[4]["kind"]["Struct"]):
+            f["ty"] = record(5) if i % 2 else borrow({"Slice": record(5)})
+        usize = {"Literal": {"UInt": "Usize"}}
+        self.types[51] = vector(51, record(5))
+        self.types[52] = vector(52, pair(record(51), record(5)))
+        self.types[53] = vector(53, pair(record(54), record(54)))
+        self.types[55] = vector(55, usize)
+        wires = [variant(0, "ProgramInput", usize), variant(1, "GateOutput", usize)]
+        self.types[54] = declaration(54, entry_abi.PUBLIC + "WireRef", {"Enum": wires})
+        for f, i in zip(self.types[14]["kind"]["Struct"], (52, 53, 55, 52), strict=True):
+            f["ty"] = record(i)
+        self.functions = {}
+        for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
+            arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
+            for i in (j, j + 4):
+                inputs = [borrow(record(0)), borrow(record(2)), borrow(arg), borrow(record(proof))]
+                self.functions[i] = dict(declaration(i, "entry", {}), signature={
+                    "is_unsafe": False, "inputs": inputs, "output": record(9)})
+        self.c = SimpleNamespace(resolve=lambda ty: ty, types=self.types, ty_name=lambda x: x,
+                                 functions=self.functions)
+
+    def test_supported(self):
+        joint_abi.check(self.c)
+
+    def test_missing_projection(self):
+        self.types[20]["kind"]["Struct"].pop()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_dropped_digest(self):
+        array = self.types[66]["kind"]["Enum"][1]["fields"][0]["ty"]["Array"]
+        array[1]["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "1"
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_changed_ok_tag(self):
+        self.types[9]["kind"]["Enum"][0]["discriminant"]["Scalar"]["Signed"][1] = "1"
+        with self.assertRaisesRegex(ValueError, "result tag"):
+            joint_abi.check(self.c)
+
+    def test_wired_alias(self):
+        self.functions[7]["signature"]["inputs"][3] = borrow(record(13))
+        with self.assertRaisesRegex(ValueError, "entry arguments"):
+            joint_abi.check(self.c)
+
+    def test_slice_as_record(self):
+        self.functions[2]["signature"]["inputs"][2] = borrow(record(4))
+        with self.assertRaisesRegex(ValueError, "entry arguments"):
+            joint_abi.check(self.c)
+
+    def test_illegal_mutable_statement(self):
+        self.types[4]["kind"]["Struct"][4]["ty"]["Ref"][2] = "Mut"
+        with self.assertRaisesRegex(ValueError, "shared reference"):
+            joint_abi.check(self.c)
+
+    def test_bad_wire(self):
+        self.types[54]["kind"]["Enum"][1]["name"] = "GateInput"
+        with self.assertRaisesRegex(ValueError, "reference tag"):
+            joint_abi.check(self.c)
 
 
 class EntryTest(unittest.TestCase):

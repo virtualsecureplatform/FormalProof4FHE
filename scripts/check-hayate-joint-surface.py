@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import joint_link, joint_surface as surface, proof_memory, proofs
+from hayate_rust import entry_abi, joint_abi, joint_link, joint_surface as surface, proof_memory, proofs
 from hayate_rust.project import Crate, path, reachable, rebase_types, require
 
 
@@ -44,6 +44,7 @@ def check_layout(c):
             and opts["start_from_if_exists"] == ROOTS and opts["include"] == INCLUDE
             and not opts["opaque"] and not opts["exclude"], "wrong caller extraction")
     surface.check(c)
+    joint_abi.check(c)
     for j, i in [(1, 0), (16, 1), (8, 13), (22, 43), (238, 48)]:
         t = c.types[j]
         name, *fields = PCS["FIELDS"][i].split()
@@ -86,6 +87,7 @@ def helpers(c, *, group=False):
 
 def render(pcs, c, rust):
     check_layout(c)
+    entry_abi.sources(rust)
     rebase_types(c, 0)
     symbols = joint_link.link(pcs, c, PCS["BODIES"])
     _, entry = symbols["function", 0]
