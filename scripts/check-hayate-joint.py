@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointEngineResolveReturn"]
+MODULES = ["JointPackedReadPQ", "JointEngineResolveTrace"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -352,6 +352,11 @@ THEOREMS = [
     "NativeBatch.Engine.Resolution.Outer.advance", "NativeBatch.Engine.Resolution.Outer.piece", "NativeBatch.Engine.Resolution.Outer.scanned", "NativeBatch.Engine.Resolution.Outer.offsets",
     "NativeBatch.Engine.Resolution.Outer.closure_env", "NativeBatch.Engine.Resolution.Outer.map", "NativeBatch.Engine.Resolution.Outer.collect", "NativeBatch.Engine.Resolution.Outer.result",
     "NativeBatch.Engine.Resolution.Outer.by_trace",
+    "NativeBatch.Engine.Context.packing", "NativeBatch.Engine.Context.packed_dimensions", "NativeBatch.Engine.Context.trace_indices", "NativeBatch.Engine.Context.loaded_groups",
+    "NativeBatch.Engine.Context.resolved_none", "NativeBatch.Engine.Context.resolved_eq", "NativeBatch.Engine.Context.resolveRead_eq", "NativeBatch.Engine.Context.source_eq",
+    "NativeBatch.Engine.Context.source_init", "NativeBatch.Engine.Context.source_sizes", "NativeBatch.Engine.Context.executed_lengths", "NativeBatch.Engine.Context.error_from",
+    "NativeBatch.Engine.Context.error_reject", "NativeBatch.Engine.Context.executed_trees", "NativeBatch.Engine.Context.execute_iff", "NativeBatch.Engine.Context.reply_none",
+    "NativeBatch.Engine.Context.returned_indices", "NativeBatch.Engine.Context.accepted", "NativeBatch.Engine.Context.source_iff", "NativeBatch.Engine.Context.accepted_source",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
