@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointEngineInitCalls"]
+MODULES = ["JointPackedReadPQ", "JointEngineHashReturn"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -325,6 +325,11 @@ THEOREMS = [
     "NativeBatch.Engine.Context.fork_eq", "NativeBatch.Engine.Context.opening", "NativeBatch.Engine.Context.initial_shape", "NativeBatch.Engine.Context.data",
     "NativeBatch.Engine.Context.init_return", "NativeBatch.Engine.Context.begin_eq", "NativeBatch.Engine.Context.modify_eq", "NativeBatch.Engine.Context.sourceBegin_eq",
     "NativeBatch.Engine.Context.via_iff", "NativeBatch.Engine.Context.begin_iff",
+    "NativeBatch.Engine.DirectoryHash.bytes", "NativeBatch.Engine.DirectoryHash.two_parts", "NativeBatch.Engine.DirectoryHash.three_parts", "NativeBatch.Engine.DirectoryHash.raw_parts",
+    "NativeBatch.Engine.DirectoryHash.slot_parts", "NativeBatch.Engine.DirectoryHash.slot_tag", "NativeBatch.Engine.DirectoryHash.slot_array", "NativeBatch.Engine.DirectoryHash.slot_return",
+    "NativeBatch.Engine.DirectoryHash.length_written", "NativeBatch.Engine.DirectoryHash.read", "NativeBatch.Engine.DirectoryHash.next_word", "NativeBatch.Engine.DirectoryHash.done",
+    "NativeBatch.Engine.DirectoryHash.all_words", "NativeBatch.Engine.DirectoryHash.written", "NativeBatch.Engine.DirectoryHash.group_tag", "NativeBatch.Engine.DirectoryHash.group_array",
+    "NativeBatch.Engine.DirectoryHash.final_call", "NativeBatch.Engine.DirectoryHash.group_done", "NativeBatch.Engine.DirectoryHash.group_return", "NativeBatch.Engine.DirectoryHash.commitment_eq",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
