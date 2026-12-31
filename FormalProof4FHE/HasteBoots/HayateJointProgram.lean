@@ -25,19 +25,30 @@ structure Family (Y : Type) [Fintype Y] (a : Setup) (bound : ℕ) where
 
 variable {Y : Type} [Fintype Y] {a : Setup} {bound : ℕ} [NeZero bound]
 
-def program (f : Family Y a bound) : Script Y :=
-  .send fun rotate : Bool =>
-  .send fun w : Fin bound =>
-    if rotate then opening f.main (f.draw w) else opening f.key (f.draw w)
+abbrev Selected (i : Fin 6) (bound : ℕ) := Σ w : Fin bound, Claim i (w.val+1)
+
+def selected {i : Fin 6} {s : Route (plan (E := Ext) liveRoots a i)}
+    (f : Family Y a bound) (src : Source Y s) : Script Y :=
+  .send fun u : Selected i bound => atClaim src (f.draw u.1) u.2
+
+def branch (f : Family Y a bound) (role : Bool) : Script Y :=
+  if role then selected f f.main else selected f f.key
+
+def program (f : Family Y a bound) : Script Y := .send (branch f)
+
+theorem selected_bound {i : Fin 6} {s : Route (plan (E := Ext) liveRoots a i)}
+    (f : Family Y a bound) (src : Source Y s) (ok : Good liveRoots a)
+    (legal : s.Legal (2^268)) : Dialogue.Protected (s.cost + 2) (selected f src) := by
+  rintro ⟨⟨w,c⟩,play⟩
+  exact opening_bound src (f.draw w) ok legal (w.isLt.trans_le f.cap) ⟨c,play⟩
 
 theorem protected_program (f : Family Y a bound) (ok : Good liveRoots a) :
     Dialogue.Protected 23 (program f) := by
   have laws := both_legal liveRoots a order HayateGoldSix.basis ok
-  rintro ⟨role,w,play⟩
-  have width : w.val + 1 ≤ 1024 := w.isLt.trans_le f.cap
+  rintro ⟨role,play⟩
   cases role with
-  | false => exact extend_bound (opening_bound f.key (f.draw w) ok laws.1 width play) (show 9 ≤ 23 by decide)
-  | true => exact opening_bound f.main (f.draw w) ok laws.2 width play
+  | false => exact extend_bound (selected_bound f f.key ok laws.1 play) (show 9 ≤ 23 by decide)
+  | true => exact selected_bound f f.main ok laws.2 play
 
 theorem random_setup (f : ∀ a : Setup, Family Y a bound) :
     setupBound (fun a => Dialogue.Protected 23 (program (f a))) :=

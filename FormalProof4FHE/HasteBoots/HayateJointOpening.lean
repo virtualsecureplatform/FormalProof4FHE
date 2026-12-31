@@ -32,13 +32,16 @@ def state (g : Fin 6 → Goldilocks) (a : Setup) (i : Fin 6) (c : Claim i n)
 
 def afterAnswers (src : Source Y s) (draw : Sampler Y (Scales n Ext))
     (c : Claim i n) (z : Samples i Ext) (r : Answers i n) : Script Y :=
-  if success g a i c.1 (weights i c.2.1) c.2.2 z r then .finish False
-  else .draw draw.one fun b => script src.coin s src.steps (state g a i c z r b)
+  @ite _ (¬success g a i c.1 (weights i c.2.1) c.2.2 z r) (Classical.propDecidable _)
+    (.draw draw.one fun b => script src.coin s src.steps (state g a i c z r b))
+    (.finish False)
 
-def opening (src : Source Y s) (draw : Sampler Y (Scales n Ext)) : Script Y :=
-  .send fun c : Claim i n =>
+def atClaim (src : Source Y s) (draw : Sampler Y (Scales n Ext)) (c : Claim i n) : Script Y :=
   .draw (first (s := s) src.steps).points.one fun z =>
   .send fun r : Answers i n => afterAnswers src draw c z r
+
+def opening (src : Source Y s) (draw : Sampler Y (Scales n Ext)) : Script Y :=
+  .send (atClaim src draw)
 
 theorem answers_bound (src : Source Y s) (draw : Sampler Y (Scales n Ext))
     (ok : Good g a) (legal : s.Legal (2^268)) (width : n ≤ 1024)
@@ -48,7 +51,7 @@ theorem answers_bound (src : Source Y s) (draw : Sampler Y (Scales n Ext))
     Dialogue.Protected (s.cost+1) (afterAnswers src draw c z r) := by
   unfold afterAnswers
   split
-  · exact fun _ => .reject id
+  case isFalse => exact fun _ => .reject id
   rename_i fail
   have no := fun h => fail (success_of_recovered ok (recover ok hz h))
   have bound := scales width hz r c.2.2 no
