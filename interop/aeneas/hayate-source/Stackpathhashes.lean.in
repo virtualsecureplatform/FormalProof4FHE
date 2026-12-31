@@ -1,0 +1,120 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open HayateRustUllbcDriver (block Next)
+open HayateRustUllbcCall (prepare prepared)
+open HayateRustUllbcPathOperands (nodeRequest)
+open HayateRustUllbcPathCalls (moves)
+open HayateRustUllbcHashState (Read)
+local notation "blockAt" => HayateRustUllbcMerkleEntry.raw
+local notation "nodeArgs" => HayateRustUllbcNodeFields.Args
+variable {q : nodeArgs} {r : Next G} {read : Read}
+
+/-- The only inspected call in the path has a direct target. Recover its
+    actual function, arguments and caller heap from the raw call receipt. -/
+theorem moved
+    (ran : block handler dis method (blockAt 103) heap state = some r)
+    (record : r.receipt = some ⟨after,req,answer⟩)
+    (args : req.values = q.values) :
+    moves 103 heap = some (nodeRequest q,after) := by
+  obtain ⟨mem,out,body,called,_⟩ := HayateRustUllbcReplay.completed ran
+  rw [record] at called
+  obtain ⟨inv,j,u,term,moved₀,_⟩ := HayateRustUllbcLocalReceipt.called called
+  have exit₀ : (blockAt 103).exit =
+      .call (HayateRustUllbcPathOperands.nodeRequest q).invocation 105 58 := rfl
+  rw [exit₀] at term
+  cases term
+  change prepare mem (nodeRequest q).invocation = some (req,after) at moved₀
+  obtain ⟨eq,_,cur,resolved,_⟩ := prepared moved₀
+  change some (.direct 2677,mem) = some (req.func,cur) at resolved
+  have f := (Prod.mk.inj (Option.some.inj resolved)).1
+  have request : req = nodeRequest q := by
+    cases req
+    simp only at eq args f
+    rw [eq,← f,args]
+    rfl
+  rw [moves,body,Option.bind_eq_bind,Option.bind_some]
+  rw [request] at moved₀
+  exact moved₀
+
+def hashReader (read : Read) : Probe.Reader ParentInput Digest := fun arg =>
+  (nodes.reader (fun bs => ok (read .shake bs))).hash_internal_node
+    arg.1 arg.2.1 arg.2.2.1 arg.2.2.2
+
+theorem node_answer
+    (ran : block (system.engine.handler w id fuel depth) system.cleanup method
+      (blockAt 103) heap state = some r)
+    (logged : HayateRustUllbcPathWalk.Recorded r ev) :
+    hashReader (system.readHash w) (key ev) = ok ev.result := by
+  obtain ⟨mem,req,q,eq,fields,refs,l,i,first,second⟩ := logged
+  have params₀ := release l i first second
+  rw [params₀] at refs fields
+  have args := moved ran eq fields
+  obtain ⟨_,_,record⟩ := HayateRustUllbcPathNested.invoke_node
+    (codec := Tables.fixedCodec) (eval := Tables.eval) (p := system.auxiliary)
+    (orders := system.orders) (read := system.readHash w) (env := system.other w id)
+    (fuel := fuel) (depth := depth) system.safe _ args refs ran
+  have reply := (HayateRustUllbcDriver.Receipt.mk.inj
+    (Option.some.inj (record.symm.trans eq))).2.2
+  have bytes := (HayateRustUllbcCall.Reply.mk.inj reply).1
+  have value := ProofMemory.digest_inj bytes
+  exact (NodeRun.reader (params q ev) (system.readHash w)).trans (congrArg ok value)
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.moved
+#print axioms Native.StackRun.PathCheck.node_answer
+end
+end RustMachine

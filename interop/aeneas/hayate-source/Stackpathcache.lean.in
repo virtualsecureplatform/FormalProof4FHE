@@ -1,0 +1,91 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+variable {ret : G}
+
+/-- Total view of the SHAKE world used by the hand-written checker. -/
+def hashes (w : World) : WhirMultiProof.Cache :=
+  fun msg => some (HayateOracleSetup.hash w msg)
+
+theorem accepted (width : ReleaseWidth) (stored : HayateRustUllbcPathData.Valid view.tree host)
+    (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth)
+      system.cleanup method gas (some 0)
+      (HayateRustUllbcMirror.enter method host view.tree.layout.args)
+      state = some (post,ret))
+    (yes : post (.localSlot 0) = .bits 1) :
+    WhirMultiProof.check (hashes w) view.root view.height.val (branches.keys view.ids)
+      view.leaves.val view.proof.aux_hashes.val = true := by
+  refine nodes.sound ?_ (verify (system := system) width stored exec yes)
+  intro msg d hit
+  exact congrArg some (Result.ok.inj hit)
+
+theorem checked (width : ReleaseWidth) (input : Tables.PathInput a host vals)
+    (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth)
+      system.cleanup method gas (some 0) (HayateRustUllbcMirror.enter method host vals)
+      state = some (post,ret))
+    (yes : post (.localSlot 0) = .bits 1) :
+    ∃ v : View, v.matchesCall a ∧ vals = v.tree.layout.args ∧
+      HayateRustUllbcPathData.Valid v.tree host ∧
+      WhirMultiProof.check (hashes w) v.root v.height.val (branches.keys v.ids)
+        v.leaves.val v.proof.aux_hashes.val = true := by
+  obtain ⟨v,fields,rfl,stored⟩ := decode input
+  exact ⟨v,fields,rfl,stored,accepted (system := system) width stored exec yes⟩
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.accepted
+#print axioms Native.StackRun.PathCheck.checked
+end
+end RustMachine

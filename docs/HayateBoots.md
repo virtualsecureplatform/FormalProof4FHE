@@ -1470,6 +1470,13 @@ origin of the depth argument and the nonempty query test.
 from the unique next query. It matches them to the Rust operands and
 the two borrowed digests. The emitted return adds one final marker.
 
+`PathCheck.verified` recovers the borrowed tree and proves that
+Aeneas `branches.check_multi` returns true for it. The proof reads
+each parent receipt and executes the node reader with the same
+SHAKE world. `PathCheck.checked` carries the result to
+`WhirMultiProof.check`. Its cache is the total oracle function,
+so the theorem does not assume a separately prepared cache of answers.
+
 `PathCheck.ReleaseWidth` states that Aeneas uses a 64-bit `usize`
 as in the pinned release. The validation bound permits depth 32.
 The proof uses the target width when shifting by that depth.
