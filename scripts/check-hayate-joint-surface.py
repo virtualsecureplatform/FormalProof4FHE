@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import joint_link, joint_surface as surface
+from hayate_rust import joint_link, joint_surface as surface, proof_memory, proofs
 from hayate_rust.project import Crate, path, reachable, rebase_types, require
 
 
@@ -93,6 +93,10 @@ def render(pcs, c, rust):
     groups, bodies, keys, trace = surface.inventory(c, rust)
     text = surface.sections(c, groups, bodies, keys, trace, entry)
     files = {LEAN / f"HayateJointSurface{suffix(group)}.lean": data for group, data in text.items()}
+    instances = {key: c.functions[i] for i, key in keys.items() if key in proofs.ROOTS}
+    require(instances.keys() == proofs.ROOTS.keys(), "projected proof arguments")
+    files[LEAN / "HayateJointSurfaceRecords.lean"] = proofs.generate(c, instances, proofs.PROJECTED)
+    files[LEAN / "HayateJointSurfaceStorage.lean"] = proof_memory.generate(c, instances, proofs.PROJECTED)
     files[LEAN / "HayateJointSurfaceTable.lean"] = table(groups)
     files[LEAN / "HayateJointSurfaceBodies.lean"] = helpers(c)
     files[LEAN / "HayateJointSurfaceGroupBody.lean"] = helpers(c, group=True)
@@ -131,6 +135,7 @@ def main():
     for name, data in files.items():
         check(name, data, args.write)
     print(f"Checked {count} projected caller methods ({blocks} normal blocks), "
+          f"{len(proofs.ROOTS)} typed proof encoders and memory writers, "
           f"linked {sum(map(len, PCS['BODIES'].values()))} PCS bodies across {symbols} symbols.")
 
 

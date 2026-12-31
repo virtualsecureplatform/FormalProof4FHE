@@ -3,6 +3,8 @@
 Fields are numbered in Rust declaration order. Rust memory layout, ownership,
 and byte deserialization are deliberately outside this extensional projection.
 """
+from dataclasses import dataclass
+
 from .project import path, require
 
 ROOTS = {
@@ -12,6 +14,25 @@ ROOTS = {
     "callWired": "WiredPrefixVirtualGkrProof",
 }
 NAMESPACE = "FormalProof4FHE.HasteBoots.HayateRustSource.Proofs"
+
+
+@dataclass(frozen=True)
+class Schema:
+    """Declaration numbers are local to the monomorphized extraction."""
+    namespace: str
+    module: str
+    generator: str
+    gold: int
+    extension: int
+    digest: int
+    roots: tuple[int, int, int, int]
+
+
+WHIR = Schema(NAMESPACE, "HayateRustSource.Proofs", "check-hayate-source.py",
+              2, 3, 5, (7, 14, 15, 17))
+PROJECTED = Schema("FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller.Records",
+                   "HayateJointSurfaceRecords", "check-hayate-joint-surface.py",
+                   5, 7, 3, (6, 12, 13, 15))
 
 
 def constant(v):
@@ -138,7 +159,7 @@ class Proofs:
         return f"{name} c", f"{name}.encode e"
 
 
-def generate(c, functions):
+def generate(c, functions, schema=WHIR):
     emit = Proofs(c)
     for key, name in ROOTS.items():
         f = functions[key]
@@ -155,12 +176,12 @@ def generate(c, functions):
         "/-!",
         "# Monomorphized verifier proof types",
         "",
-        "Generated from the four Rust proof arguments by scripts/check-hayate-source.py.",
+        f"Generated from the four Rust proof arguments by scripts/{schema.generator}.",
         "Fields follow declaration order. The carrier is instantiated with the",
         "concrete Goldilocks, sextic, digest, integer, array and vector types.",
         "Every encoder includes a kernel-checked proof of injectivity.",
         "-/",
-        "namespace " + NAMESPACE,
+        "namespace " + schema.namespace,
         "open HayateRustRepresentation HayateRustCalls",
         "noncomputable section",
         "set_option maxHeartbeats 2400000",
@@ -168,6 +189,6 @@ def generate(c, functions):
         "",
         *emit.rows,
         "end",
-        "end " + NAMESPACE,
+        "end " + schema.namespace,
         "",
     ])

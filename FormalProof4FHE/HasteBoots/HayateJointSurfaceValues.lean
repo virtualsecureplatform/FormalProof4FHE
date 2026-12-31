@@ -50,10 +50,11 @@ theorem vec_length (f : β → Value α) (x : Vec β) : (vec f x).len = x.val.le
 def directory (x : Descriptors) : Value α :=
   .fields [vec digest x.trees,vec word x.slots,vec word x.sizes]
 
-def base (x : Opening) : Value α := .fields [vec word x.symbols,vec digest x.siblings]
+/-- `Opening.path` is a one-field `MerkleMultiProof` struct. -/
+def base (x : Opening) : Value α := .fields [vec word x.symbols,.fields [vec digest x.siblings]]
 
 def extension (x : Rust.Round) : Value α :=
-  .fields [vec scalar x.answers,vec pair x.polys,vec word x.symbols,vec digest x.siblings]
+  .fields [vec scalar x.answers,vec pair x.polys,base ⟨x.symbols,x.siblings⟩]
 
 def authentication (x : Authentication) : Value α :=
   .fields [vec scalar x.answers,vec base x.base,vec digest x.roots,vec extension x.extensions,
@@ -77,7 +78,7 @@ theorem base_injective : Function.Injective (base (α := α)) := by
 
 theorem extension_injective : Function.Injective (extension (α := α)) := by
   rintro ⟨a,b,c,d⟩ ⟨x,y,z,t⟩ h
-  simpa [extension,(vec_injective digest_injective).eq_iff,(vec_injective word_injective).eq_iff,
+  simpa [extension,base,(vec_injective digest_injective).eq_iff,(vec_injective word_injective).eq_iff,
     (vec_injective scalar_injective).eq_iff,(vec_injective pair_injective).eq_iff] using h
 
 theorem authentication_injective : Function.Injective (authentication (α := α)) := by
