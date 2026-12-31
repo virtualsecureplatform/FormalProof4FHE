@@ -7710,6 +7710,11 @@ import FormalProof4FHE.HasteBoots.HayateJointBatchRows
 import FormalProof4FHE.HasteBoots.HayateJointBatch
 import FormalProof4FHE.HasteBoots.HayateJointParent
 import FormalProof4FHE.HasteBoots.HayateJointBatchPrefix
+import FormalProof4FHE.HasteBoots.HayateJointPool
+import FormalProof4FHE.HasteBoots.HayateJointParts
+import FormalProof4FHE.HasteBoots.HayateJointLookup
+import FormalProof4FHE.HasteBoots.HayateJointRole
+import FormalProof4FHE.HasteBoots.HayateJointReceipt
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
