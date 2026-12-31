@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointDeferredPQ", "JointEngineObserved"]
+MODULES = ["JointCallLog"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -228,6 +228,10 @@ THEOREMS = [
     "NativeBatch.Engine.Context.alignment", "NativeBatch.Engine.Context.ordered", "NativeBatch.Engine.Context.resize_self", "NativeBatch.Engine.Context.viewed",
     "NativeBatch.Engine.Context.later", "NativeBatch.Engine.Context.parsed_last", "NativeBatch.Engine.Context.earlier", "NativeBatch.Engine.Context.prefixLength",
     "NativeBatch.Engine.Context.in_suffix", "NativeBatch.Engine.Context.scanned",
+    "NativeBatch.Engine.Context.unique", "NativeBatch.Engine.Context.depth_of_mode", "NativeBatch.Engine.Context.registered_defaults", "NativeBatch.Engine.Context.same_report",
+    "NativeBatch.write_size", "NativeBatch.before_fork", "NativeBatch.Path.fits", "NativeBatch.Path.fits_logged",
+    "ByteOracle.Xof.Deferred.reported.stored", "ByteOracle.Xof.Deferred.CircuitLog.recorded", "ByteOracle.Xof.Deferred.CircuitLog.fits", "ByteOracle.Xof.Deferred.CircuitLog.registration",
+    "ByteOracle.Xof.Deferred.acceptedCall.run", "ByteOracle.Xof.Deferred.acceptedCall.exit",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

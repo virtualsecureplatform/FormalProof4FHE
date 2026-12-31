@@ -7920,6 +7920,10 @@ import FormalProof4FHE.HasteBoots.HayateJointEngineAddresses
 import FormalProof4FHE.HasteBoots.HayateJointEngineDecoder
 import FormalProof4FHE.HasteBoots.HayateJointEngineFront
 import FormalProof4FHE.HasteBoots.HayateJointEngineObserved
+import FormalProof4FHE.HasteBoots.HayateJointEngineUnique
+import FormalProof4FHE.HasteBoots.HayateJointNativeFit
+import FormalProof4FHE.HasteBoots.HayateJointCircuitLog
+import FormalProof4FHE.HasteBoots.HayateJointCallLog
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
