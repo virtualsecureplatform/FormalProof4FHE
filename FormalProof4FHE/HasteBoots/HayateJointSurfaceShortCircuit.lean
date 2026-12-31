@@ -59,6 +59,38 @@ theorem Span.Valid.keys {f : Span α S} (ok : f.Valid m fx b .direct16) :
   obtain ⟨c,⟨r,_,args⟩,p⟩ := h.one 11 12 rfl
   exact ⟨c,p.primitive_call,args.1,args.2.1,r⟩
 
+abbrev keyColumns := "snarks::packed_oracle::key_columns"
+def oracleId (b : Bool) := if b then mainOracles.id else switchOracles.id
+
+theorem column_source (pass : Returns library m (.body (oracleId b)) a) :
+    ∃ c, m.primitive keyColumns c ∧ c.arg 0 = a.arg 0 ∧
+      c.arg 1 = (a.arg 1).get (if b then 0 else 2) ∧ a.out = c.out := by
+  obtain ⟨r,t,rec'⟩ := pass.record
+  have plan : Follows (path [1,2,3]) t := by
+    cases b
+    · exact switchOracles.order (active rec')
+    exact mainOracles.order (active rec')
+  obtain ⟨l,mem,c,hit⟩ := present plan ⟨[],[2]⟩ (by simp [path])
+  cases List.mem_singleton.mp mem
+  obtain ⟨u,keep,v,here⟩ := present plan ⟨[],[3]⟩ (by simp [path])
+  cases List.mem_singleton.mp keep
+  obtain ⟨_,⟨ret,_,args⟩,run⟩ := invoked rec' (l := 2) ⟨_,hit,rfl⟩
+  obtain ⟨_,⟨_,_,out⟩,_⟩ := invoked rec' (l := 3) ⟨_,here,rfl⟩
+  cases b <;> exact ⟨_,run.primitive_call,args.1,args.2.1,out.1.trans ret⟩
+
+theorem Span.Valid.column_call {f : Span α S} (ok : f.Valid m fx b .direct16) :
+    ∃ c, m.primitive keyColumns c ∧ c.arg 0 = (params b f.call).get 2 ∧
+      c.arg 1 = (if b then (setup b f.call).get 1 else setup b f.call).get (if b then 0 else 2) ∧
+      f.values (keyOracles b) = c.out := by
+  have h := required ok.caller
+  cases b
+  · obtain ⟨c,⟨r,_,args⟩,p⟩ := h.one 6 8 rfl
+    obtain ⟨d,call,ps,key,out⟩ := column_source (m := m) (a := c) (b := false) p
+    exact ⟨d,call,ps.trans args.1,key.trans (congrArg (·.get 2) args.2.1),Eq.trans r out⟩
+  obtain ⟨c,⟨r,_,args⟩,p⟩ := h.one 11 12 rfl
+  obtain ⟨d,call,ps,key,out⟩ := column_source (m := m) (a := c) (b := true) p
+  exact ⟨d,call,ps.trans args.1,key.trans (congrArg (·.get 0) args.2.1),Eq.trans r out⟩
+
 def Group (model : Model α) (params opening : Value α) (e keys late : ℕ) :=
   ∃ c, model.primitive groupMethod c ∧ c.out.tag = 1 ∧
     c.arg 0 = params ∧ c.arg 1 = opening ∧ c.arg 2 = .word e ∧

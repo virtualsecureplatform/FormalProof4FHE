@@ -442,7 +442,7 @@ THEOREMS = [
     "Caller.invoked", "Caller.borrow_test", "Caller.borrow_checked", "Caller.Span.Valid.borrowed",
     "Caller.Columns.counted_digits", "Caller.Columns.checked_length", "Caller.Columns.digit_result", "Caller.Columns.count_result",
     "Caller.Columns.borrow_length", "Caller.rotation_empty", "Caller.switching_empty", "Caller.group_empty",
-    "Caller.Span.Valid.keys", "Caller.group_called", "Caller.early_count", "Caller.later_ne_zero",
+    "Caller.Span.Valid.keys", "Caller.column_source", "Caller.Span.Valid.column_call", "Caller.group_called", "Caller.early_count", "Caller.later_ne_zero",
     "Caller.Span.Valid.digit_count", "Caller.Span.Valid.loaded_count", "Caller.Span.Valid.late_count", "Caller.Span.Valid.group",
     "Caller.direct.shortCircuit", "Caller.key.shortCircuit",
     "Caller.Values.word_injective", "Caller.Values.digest_injective", "Caller.Values.scalar_injective", "Caller.Values.pair_injective",

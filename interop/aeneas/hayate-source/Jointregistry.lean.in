@@ -1,0 +1,143 @@
+
+namespace ProjectedSchedule
+open Aeneas Aeneas.Std Result
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls
+open HayateLocations (Version)
+open NativeRootMessage (Digest)
+open RustKernels (C V)
+open RustPack (arrayOf claims sizes stageList layout layouts)
+open support (Commitment Registry Layouts)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 28000
+
+variable {α : Type} {ver : Version} {k : Nat} {b : Bool} {c : C α}
+  {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+
+/-- The projected surface exposes the bytes of each root. In particular
+the repeated-root comparison uses all 64 bytes. -/
+def roots (rs : Slice (Commitment Digest)) : V α :=
+  Caller.Values.roots (rs.val.map Commitment.root)
+
+theorem actual {i : Nat} {x : Commitment Digest} (picked : rs.val[i]? = some x) :
+    (roots (α := α) rs).get i = Caller.Values.item x.root := by
+  simp only [roots,Caller.Values.roots,Value.get,List.getElem?_map,picked,Option.map_some,
+    Option.getD_some]
+
+theorem count (rs : Slice (Commitment Digest)) :
+    (roots (α := α) rs).len = rs.val.length := by
+  simp [roots,Caller.Values.roots,Value.len]
+
+theorem same (rs : Slice (Commitment Digest)) :
+    support.Agrees group.digestEq rs (Caller.Values.equal (roots (α := α) rs)) := by
+  intro j i x y left right
+  have hj := (List.getElem?_eq_some_iff.mp left).choose
+  have hi := (List.getElem?_eq_some_iff.mp right).choose
+  simp only [group.digestEq,Caller.Values.equal,count,hj,hi,↓reduceIte,actual left,actual right,
+    Caller.Values.item_injective.eq_iff]
+
+def label (d : List Nat × Nat × Option Nat) : HayateStageOrder.Request :=
+  ⟨d.1,d.2.1,d.2.2.isSome⟩
+
+theorem label_of (q : HayateStageOrder.Request) : label (support.shapeOf q) = q := by
+  rcases q with ⟨_,_,_|_⟩ <;> rfl
+
+theorem stage_of (s : support.DeferredStageClaim WhirMultiProof.Raw) :
+    Caller.Values.request (claims (α := α) s) = label (support.requestData s) := by
+  simp [Caller.Values.request,Caller.Values.elements,Value.get,Value.len,claims,RustPack.arrayVec,
+    arrayOf,label,support.requestData,support.numbers,List.map_map,Function.comp_def,sizes,Value.num]
+  cases s.ntt_poly_size <;> rfl
+
+theorem stage_labels (reg : Registry) :
+    Caller.Values.registry (stageList (α := α) reg) = (reg.val.map support.requestData).map label := by
+  simp only [Caller.Values.registry,Caller.Values.elements,stageList,arrayOf,List.map_map,
+    Function.comp_def,stage_of]
+
+theorem layout_of (l : support.LiftRowLayout) :
+    layout (α := α) l = Caller.Values.row (support.liftEntry l) := by
+  simp only [layout,Caller.Values.row,Caller.Values.word,Caller.Values.vec,support.liftEntry,
+    support.vecMap,arrayOf,RustPack.arrayVec,sizes,support.usizeWord,List.map_map]
+  congr 4
+  apply List.map_congr_left
+  intro q _
+  cases q <;> rfl
+
+theorem census (pass : support.Census group.digestEq rs reg ls b ver k) :
+    Caller.Census b ver k (roots (α := α) rs) (stageList reg) (layouts ls) := by
+  constructor
+  · rw [count]
+    exact pass.count
+  · intro main
+    rw [count]
+    simp only [layouts,arrayOf,Value.len,List.length_map]
+    exact (pass.rows main).1
+  · intro main i hi
+    rw [count] at hi
+    have lt := hi.trans_eq (pass.rows main).1.symm
+    have h := List.getElem?_eq_getElem lt
+    have ordered := ((pass.rows main).2 _ _ h).1
+    simp only [layouts,arrayOf,Value.get,List.getElem?_map,h,Option.map_some,Option.getD_some,
+      layout_of,ordered]
+  · rw [stage_labels,pass.labels _ (same (α := α) rs)]
+    change ((Caller.requested b ver k _).map support.shapeOf).map label = _
+    simp [List.map_map,Function.comp_def,label_of]
+
+/-- A successful call to the translated schedule checker on these argument values. -/
+def CallResult (c : C α) :=
+  ∃ (n lwe count degree gates : Usize) (lifted direct prefixed : Bool)
+      (rows : Usize) (rs : Slice (Commitment Digest)) (reg : Registry)
+      (ls : Layouts) (cs : Slice (Commitment Digest)) (stages : Registry) (out : Layouts),
+    c.arg 0 = sizes n ∧ c.arg 1 = sizes lwe ∧ c.arg 2 = sizes count ∧ c.arg 3 = sizes degree ∧
+    c.arg 4 = sizes gates ∧ c.arg 5 = .flag lifted ∧ c.arg 6 = .flag direct ∧
+    c.arg 7 = .flag prefixed ∧ c.arg 8 = sizes rows ∧ c.arg 9 = roots rs ∧
+    c.arg 10 = stageList reg ∧ c.arg 11 = layouts ls ∧
+    c.out = .fields [roots cs,stageList stages,layouts out] ∧
+    support.checked support.gold.PrimeFieldInst group.digestEq n lwe count degree gates lifted direct
+      prefixed rows rs reg ls = ok (Ok (cs,stages,out))
+
+theorem returns (h : CallResult c) (check : Caller.Active b ver k c) :
+    c.out = .fields [c.arg 9,c.arg 10,c.arg 11] ∧
+      Caller.Census b ver k (c.arg 9) (c.arg 10) (c.arg 11) := by
+  obtain ⟨n,lwe,nd,degree,num,mode,solo,pre,rows,cs,reg,ls,cs',reg',ls',
+    ring,lweEq,ct,deg,gates,mb,db,pb,rb,input,src,layout,ret,run⟩ := h
+  have nr : n = 1024#usize := RustPack.sizes_inj (ring.symm.trans check.ring)
+  have nl : lwe = 728#usize := RustPack.sizes_inj (lweEq.symm.trans check.lwe)
+  have nc : nd = (if b then 8#usize else 13#usize) := by
+    apply RustPack.sizes_inj (α := α)
+    rw [ct.symm.trans check.digits]
+    cases b <;> rfl
+  have six : degree = 6#usize := RustPack.sizes_inj (deg.symm.trans check.extension)
+  have nk : num.val = k := Value.word.inj (gates.symm.trans check.gates)
+  have nm := Value.flag.inj (mb.symm.trans check.mode)
+  have ns := Value.flag.inj (db.symm.trans check.directArg)
+  have np := Value.flag.inj (pb.symm.trans check.prefixFlag)
+  have slot : b = true → rows.val = 8 := fun lift =>
+    Value.word.inj (rb.symm.trans (check.cap lift))
+  rw [nr,nl,nc,six,nm,ns,np,← nk] at run
+  obtain ⟨rfl,rfl,rfl,measured⟩ := support.accepted_schedule (ver := ver) (b := b) (n := num)
+    (nk.trans_le check.small) slot run
+  rw [nk] at measured
+  rw [input,src,layout]
+  exact ⟨ret,census measured⟩
+
+theorem schedule {m : RustKernels.M α}
+    (steps : ∀ c, m.primitive HayateRustSchedule.checker c → CallResult c) :
+    Caller.Schedule m := fun c p _ _ _ => returns (steps c p)
+
+#print axioms actual
+#print axioms count
+#print axioms same
+#print axioms label_of
+#print axioms stage_of
+#print axioms stage_labels
+#print axioms layout_of
+#print axioms census
+#print axioms returns
+#print axioms schedule
+
+end
+end ProjectedSchedule

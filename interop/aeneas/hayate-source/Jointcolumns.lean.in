@@ -1,0 +1,94 @@
+
+namespace ProjectedColumns
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustCalls
+open NativeRootMessage (Digest)
+open RustKernels (C V M Item number)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 28000
+
+variable {α : Type} {b : Bool} {c : C α} {m : M α}
+
+def oracle (o : CanonicalVerifierOracle Digest (V α)) : V α :=
+  .fields [o.«parameters»,Caller.Values.item o.commitment]
+
+def KeyColumns (c : C α) :=
+  ∃ (ds : Slice Digest) (out : Aeneas.Std.alloc.vec.Vec (CanonicalVerifierOracle Digest (V α))),
+    c.arg 1 = Caller.Values.roots ds.val ∧ c.out = RustPack.arrayVec oracle out ∧
+    support.key_columns (plainCopy _) (plainCopy _) (c.arg 0) ds = ok out
+
+theorem KeyColumns.length (h : KeyColumns c) :
+    c.out.len = (c.arg 1).len := by
+  obtain ⟨ds,os,arg,out,test⟩ := h
+  rw [arg,out]
+  simp only [RustPack.arrayVec,RustPack.arrayOf,Caller.Values.roots,Value.len,List.length_map,
+    support.columns_list test]
+
+theorem borrow_result {d n : Nat} {u v : Bool}
+    (raw : RustMachine.Frames.borrow c)
+    (dd : c.arg 0 = .word d) (bit : c.arg 1 = .flag u) (pair : c.arg 2 = .flag v)
+    (last : c.arg 3 = .word n) (yes : c.out.tag = 1) : Caller.Columns.accepts d n u v := by
+  obtain ⟨count,mode,paired,actual,flag,cd,cb,cp,ca,run,ret⟩ := raw
+  rw [show c.out = .flag flag from ret] at yes
+  have pass : flag = true := by cases flag <;> first | rfl | contradiction
+  rw [pass] at run
+  rw [← Value.word.inj (cd.symm.trans dd),← Value.flag.inj (cb.symm.trans bit),
+    ← Value.flag.inj (cp.symm.trans pair),← Value.word.inj (ca.symm.trans last),group.count run]
+  cases paired <;> cases mode <;> simp [Caller.Columns.accepts]
+  omega
+
+/-- The same translated configuration and digit methods used by the original
+verifier also supply both projected roles. The group method runs in the raw
+machine and its returned tag is checked by the projected control flow. -/
+structure Calls (m : M α) : Prop where
+  decomposition : ∀ b c, m.primitive (decomp b) c → RustMachine.Frames.decompose b c
+  columns : ∀ c, m.primitive Caller.keyColumns c → KeyColumns c
+  digit : ∀ c, m.primitive digits c → RustMachine.Frames.digitsCall c
+  switch : ∀ c, m.primitive keyDigits c → RustMachine.Frames.switchCall c
+  radix : ∀ c, m.primitive special c → RustMachine.Frames.modeCall c
+  borrow : ∀ c, m.primitive borrowCount c → RustMachine.Frames.borrow c
+  group : ∀ c, m.primitive Caller.groupMethod c → Caller.GroupReturn c
+  degree : m.named HayateRustSchedule.extension = .word 6
+  schedule : ∀ c, m.primitive HayateRustSchedule.checker c → ProjectedSchedule.CallResult c
+
+theorem Calls.methods (h : Calls m) : Caller.Columns.Methods m where
+  basis := by
+    rintro b cfg out ⟨c,call,rfl,rfl⟩
+    rw [RustMachine.Frames.configuration (h.decomposition b c call)]
+    rfl
+  keys := fun c pass => (h.columns c pass).length
+  digit := by
+    rintro b cfg out basis ⟨c,call,rfl,rfl⟩
+    rw [basis,Value.num,Caller.Columns.counted_digits]
+    exact number (RustMachine.Frames.digit_count (b := b) (h.digit c call) basis).1
+  key := by
+    rintro cfg out basis ⟨c,call,rfl,rfl⟩
+    rw [basis,Value.num,Caller.Columns.counted_digits]
+    exact number (RustMachine.Frames.key_count (h.switch c call) basis)
+  radix := by
+    rintro b cfg d flag basis ⟨u,count,arg,rfl⟩ ⟨c,call,rfl,rfl⟩
+    have width := (congrArg (fun v => v.get 0) arg).trans basis
+    obtain ⟨n,valid⟩ := RustMachine.Frames.digit_count (b := b) (h.digit u count) width
+    rw [arg] at valid
+    obtain ⟨_,same,ret⟩ := RustMachine.Frames.special_mode (b := b) (h.radix c call) basis valid
+    rw [basis,number n,ret,number same]
+    cases b <;> rfl
+  count := fun c _ _ _ _ pass => borrow_result (h.borrow c pass)
+
+theorem Calls.settings (h : Calls m) : Caller.Settings m :=
+  ⟨h.methods,h.group,h.degree,ProjectedSchedule.schedule h.schedule⟩
+
+#print axioms KeyColumns.length
+#print axioms borrow_result
+#print axioms Calls.methods
+#print axioms Calls.settings
+end
+end ProjectedColumns

@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointSurfaceBorrowed
+public import FormalProof4FHE.HasteBoots.HayateJointSurfaceShortCircuit
 public import FormalProof4FHE.HasteBoots.HayateDelayed
 
 @[expose] public section
@@ -19,7 +19,7 @@ variable {α S : Type} {m : Model α} {fx : Effects α S} {a : Call α} {r : Loc
     {t : List (Event (Call α))} {b : Bool} {k : Entry} {s : Surface} {x y z : S}
 
 open HayateRustChecks (digits special borrowCount)
-open HayateRustDirect (decomp publicOracles keyDigits)
+open HayateRustDirect (decomp keyDigits)
 open HayateRustSchedule (Digits)
 
 namespace Columns
@@ -49,13 +49,13 @@ theorem checked_length {n : ℕ} (h : accepts (number b) n b b) : n = later b :=
 The radix predicate only needs to be interpreted after successful configuration validation. -/
 structure Methods (m : Model α) : Prop where
   basis : ∀ b cfg out, Applied m (decomp b) cfg out → out.get 0 = cfg.get 2
-  keys : ∀ b c, m.primitive (publicOracles b) c →
-    c.out.len = ((c.arg 1).get (if b then 0 else 2)).len
-  digit : ∀ cfg out, Applied m digits cfg out →
+  keys : ∀ c, m.primitive keyColumns c → c.out.len = (c.arg 1).len
+  digit : ∀ b cfg out, cfg.get 0 = .word (bits b) → Applied m digits cfg out →
     out = .word (loop (2 ^ (cfg.get 0).num) top)
-  key : ∀ cfg out, Applied m keyDigits cfg out →
+  key : ∀ cfg out, cfg.get 2 = .word (bits false) → Applied m keyDigits cfg out →
     out = .word (loop (2 ^ (cfg.get 2).num) top)
-  radix : ∀ cfg d flag, Applied m digits cfg d → Applied m special cfg flag →
+  radix : ∀ b cfg d flag, cfg.get 0 = .word (bits b) →
+    Applied m digits cfg d → Applied m special cfg flag →
     flag = .flag (2 ^ (cfg.get 0).num == (256 : ℕ) && d.num == 8)
   count : ∀ c d n u v, m.primitive borrowCount c → c.arg 0 = .word d →
     c.arg 1 = .flag u → c.arg 2 = .flag v → c.arg 3 = .word n →
@@ -72,12 +72,12 @@ include src
 
 theorem digit_result (h : (cfg.get 0) = .word (bits b))
     (get : Applied m digits cfg out) : out = .word (number b) := by
-  rw [src.digit _ _ get,h,Value.num,counted_digits]
+  rw [src.digit b _ _ h get,h,Value.num,counted_digits]
 
 theorem count_result (bound : Public b setup) (h : Digits m b (setup.get 0) out) :
     out = .word (number b) := by
   cases b
-  · rw [src.key _ _ h,bound.basis,Value.num,counted_digits]
+  · rw [src.key _ _ bound.basis h,bound.basis,Value.num,counted_digits]
   obtain ⟨d,constructed,read⟩ := h
   exact digit_result src ((src.basis true _ _ constructed).trans bound.basis) read
 
@@ -86,7 +86,7 @@ theorem borrow_length (bound : Public b setup) (new : Applied m (decomp b) (setu
   obtain ⟨c,call,d,q,pair,actual,result⟩ := good
   have base := (src.basis b _ _ new).trans bound.basis
   have num := digit_result src base d
-  have special := src.radix _ _ _ d q
+  have special := src.radix b _ _ _ base d q
   rw [base,num] at special
   have flag : c.arg 1 = .flag b := by cases b <;> exact special
   exact checked_length (src.count _ _ _ _ _ call num flag pair actual result)

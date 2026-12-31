@@ -36,8 +36,8 @@ theorem Span.Valid.digit_count (ok : f.Valid m fx b k) :
 
 theorem Span.Valid.loaded_count (ok : f.Valid m fx b .direct16) :
     (f.values (keyOracles b)).len = (plan b).keys := by
-  obtain ⟨c,call,_,key,arg⟩ := ok.keys
-  rw [arg,src.keys b c call,key]
+  obtain ⟨c,call,_,key,arg⟩ := ok.column_call
+  rw [arg,src.keys c call,key]
   exact cfg.roots
 
 theorem Span.Valid.late_count (ok : f.Valid m fx b .direct16) :
