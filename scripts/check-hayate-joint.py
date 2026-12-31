@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ"]
+MODULES = ["JointPackedReadPQ", "JointDeferredInitResult"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -311,6 +311,13 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.estimate_tokens", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.exposed", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.covered", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.envelope",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.sound", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.full_limit", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.full_domain", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.complete",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.protocol16", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.protocol17", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.one16", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.one17",
+    "Library.Deferred.Init.physical_project", "Library.Deferred.Init.root_project", "Library.Deferred.Init.array_ofList", "Library.Deferred.Init.mask_some",
+    "Library.Deferred.Init.initial", "Library.Deferred.Init.queries", "Library.Deferred.Init.advance_eq", "Library.Deferred.Init.take",
+    "Library.Deferred.Init.exhausted", "Library.Deferred.Init.positions_call", "Library.Deferred.Init.position_error", "Library.Deferred.Init.checked_one",
+    "Library.Deferred.Init.checked_all", "Library.Deferred.Init.values", "Library.Deferred.Init.preflight", "Library.Deferred.Init.restore",
+    "Library.Deferred.Init.plain", "Library.Deferred.Init.lifted_call", "Library.Deferred.Init.counted", "Library.Deferred.Init.lifted_counts",
+    "Library.Deferred.Init.started", "Library.Deferred.Init.flag", "Library.Deferred.Init.pending", "Library.Deferred.Init.constructed",
+    "Library.Deferred.Init.output", "Library.Deferred.Init.normal", "Library.Deferred.Init.returns_iff",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
