@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadDriver"]
+MODULES = ["JointPackedReadPQ"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -305,6 +305,12 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.within", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.resumed", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.verify_eq", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.finish_ok",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.accepted", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.price", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.read_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.execute_ok",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.call_price", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.draw_lengths",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.all", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.projected", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.rekey", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.recorded",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.same_check", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.captured", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.prepare", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.pair",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.result", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.price_eq", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.fits", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.estimate",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.estimate_tokens", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.Ran.exposed", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.covered", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.envelope",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.sound", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.full_limit", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.full_domain", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.complete",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.protocol16", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.protocol17", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.one16", "ByteOracle.Xof.Deferred.Packed.Adaptive.Submission.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
