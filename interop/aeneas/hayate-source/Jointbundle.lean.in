@@ -61,7 +61,7 @@ structure Material where
   switching : Role
   last : Role
 
-/-- Arc is opaque in this crate. Use one handle for each allocation.
+/-- The caller uses one Arc handle for each allocation.
 The helper of each source borrows the same code. -/
 def handle (rotation : Bool) := Datum.data 17 none [.bits (if rotation then 0 else 1)]
 
