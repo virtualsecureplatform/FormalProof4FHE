@@ -1,0 +1,107 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Tables
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push value map_eq)
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured rootAt view)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open HayateRustUllbcMatrixFrame (tag pair)
+open NativeTranscript (utf8)
+open Rates (Spec Matrix)
+open ProofMemory (digest gold)
+open Runtime.Packets (complete packet)
+variable {α G : Type} {a : C α} {mem base : Heap} {ptr addr : Address} {buf : Buffers}
+    {vals : List Datum} {z : Spec} {m : Matrix} {msg : Input}
+
+def plainTag := HayateRustUllbcHashState.encode (utf8 "HasteBoots WHIR parameters v1")
+
+def plainArgs (label p : Address) : List Datum :=
+  [.pointer label (some 29),KeyMemory.owned modulusText,.bits 6,.pointer p none]
+
+def StandardInput (a : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (z : Spec) (ptr label p : Address),
+    vals = [.pointer ptr none] ∧
+    a.arg 0 = HayateRustParameters.ordinaryTuple (Rates.plain z) ∧
+    ptr.load mem = some (.tuple (plainArgs label p)) ∧
+    (Address.slice label 29).load mem = some (.array plainTag) ∧
+    p.load mem = some (KeyMemory.schedule z)
+
+def MatrixInput (a : C α) (mem : Heap) (vals : List Datum) :=
+  ∃ (m : Matrix) (ptr : Address), vals = [.pointer ptr none] ∧
+    a.arg 0 = Rates.asMatrix m ∧ ptr.load mem = some (KeyMemory.matrix m)
+
+theorem standard_tuple {label p : Address}
+    (seen : ptr.load base = some (.tuple (plainArgs label p)))
+    (lab : (Address.slice label 29).load base = some (.array plainTag))
+    (loaded : p.load base = some (KeyMemory.schedule z)) :
+    HayateRustUllbcFixedVisible.Encoded standardCodec plainDigest.id base ptr (serialize (standardFields z)) := by
+  intro mem vis
+  have get := vis.load seen
+  have lab₀ : (Address.slice (address push label) 29).load mem = some (.array plainTag) :=
+    vis.load lab
+  have read := visible_value vis fixed_standard loaded
+  have decode₀ := (decode_iff KeyMemory.schedule_inj).mpr (rfl : KeyMemory.schedule z = _)
+  rw [standardCodec,get]
+  change (do
+    let parts ← ordinaryParts mem (plainArgs (address push label) (address push p))
+    pure (serialize parts)) = _
+  rw [plainArgs,ordinaryParts,ite_eq_left ⟨lab₀,rfl⟩,read,Option.bind_some,decode₀]
+  rfl
+
+theorem matrix_tuple (loaded : ptr.load base = some (KeyMemory.matrix m)) :
+    HayateRustUllbcMatrixAvailable.Available standardCodec base ptr (serialize (matrixFields m)) := by
+  intro mem vis t fields
+  have lab : (Address.slice (rootAt 21) 34).load mem = some tag := by
+    rw [rootAt,Address.load,Address.load,t]
+    rfl
+  have read := visible_value vis fixed_matrix loaded
+  have decode₀ := (decode_iff KeyMemory.matrix_inj).mpr (rfl : KeyMemory.matrix m = _)
+  have input : (rootAt 5).load mem = some (pair ptr) := by rw [rootAt,Address.load,fields]; rfl
+  rw [standardCodec,input]
+  change (do
+    let parts ← matrixParts mem [view 21 34,.pointer (address push ptr) none]
+    pure (serialize parts)) = _
+  rw [view,matrixParts,ite_eq_left lab,read,Option.bind_some,decode₀]
+  rfl
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.standard_tuple
+#print axioms Native.StackRun.Tables.matrix_tuple
+end
+end RustMachine

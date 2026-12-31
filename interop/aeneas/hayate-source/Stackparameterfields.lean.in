@@ -1,0 +1,96 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Tables
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push value map_eq)
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured rootAt view)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open HayateRustUllbcMatrixFrame (tag pair)
+open NativeTranscript (utf8)
+open Rates (Spec Matrix)
+open ProofMemory (digest gold)
+open Runtime.Packets (complete packet)
+variable {α G : Type} {a : C α} {mem base : Heap} {ptr addr : Address} {buf : Buffers}
+    {vals : List Datum} {z : Spec} {m : Matrix} {msg : Input}
+
+theorem fixed_standard : Fixed KeyMemory.schedule := by
+  intro p
+  simp only [KeyMemory.schedule,KeyMemory.sizes,KeyMemory.number,KeyMemory.scalar,gold,
+    value,map_eq,List.map_cons,List.map_nil,List.map_map]
+  rfl
+
+theorem fixed_matrix : Fixed KeyMemory.matrix := by
+  intro p
+  have inner : value push (KeyMemory.inner p.inner) = KeyMemory.inner p.inner := by
+    cases p.inner <;> simp only [KeyMemory.inner,value,map_eq,List.map_cons,List.map_nil,
+      fixed_standard _,fixed_schedule _]
+  have fold : value push (KeyMemory.fold p.batchfold) = KeyMemory.fold p.batchfold := by
+    cases p.batchfold with
+    | none => rfl
+    | some u => cases u; rfl
+  simp only [KeyMemory.matrix,value,map_eq,List.map_cons,List.map_nil,
+    inner,fold,fixed_owned _,List.map_map]
+  rfl
+
+theorem matrix_fields (p : Matrix) :
+    matrixFields p = Binary.matrix (Rates.asMatrix (α := α) p) := by
+  have h : Binary.emitInner (Rates.encodedInner (α := Unit) p.inner) =
+      Binary.emitInner (Rates.encodedInner (α := α) p.inner) := by
+    cases p.inner <;>
+      simp only [Rates.encodedInner,Binary.emitInner,Binary.emitLift,Binary.emitWhir,
+        Rates.raised,Rates.plain,HayateRustLayout.words,Value.tag,Value.get,
+        List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD_some,
+        Binary.cells,Binary.sequence,List.length_map,List.map_map,Function.comp_def] <;> rfl
+  have f : Binary.marked (Rates.sparse (α := Unit) p.batchfold) =
+      Binary.marked (Rates.sparse (α := α) p.batchfold) := by
+    cases p.batchfold with
+    | none => rfl
+    | some u => cases u; rfl
+  simp only [matrixFields,Binary.matrix,Binary.emitMatrix,Rates.asMatrix,
+    HayateRustLayout.words,Value.get,List.getElem?_cons_zero,
+    List.getElem?_cons_succ,Option.getD_some,Binary.cells,Binary.sequence,List.length_map,
+    List.map_map,Function.comp_def,h,f]
+  rfl
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.fixed_standard
+#print axioms Native.StackRun.Tables.fixed_matrix
+#print axioms Native.StackRun.Tables.matrix_fields
+end
+end RustMachine

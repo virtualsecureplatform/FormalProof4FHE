@@ -1,0 +1,105 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Tables
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push value map_eq)
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured rootAt view)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open HayateRustUllbcMatrixFrame (tag pair)
+open NativeTranscript (utf8)
+open Rates (Spec Matrix)
+open ProofMemory (digest gold)
+open Runtime.Packets (complete packet)
+variable {α G : Type} {a : C α} {mem base : Heap} {ptr addr : Address} {buf : Buffers}
+    {vals : List Datum} {z : Spec} {m : Matrix} {msg : Input}
+open HayateRustUllbcParameterServices (libraryAt)
+open HayateRustUllbcHashState (Read)
+open HayateRustUllbcGuardTail (SafeDrop)
+open HayateRustUllbcStack (handler)
+open HayateRustUllbcDriver (run)
+variable {p : HayateRustUllbcLocalLibrary.Local} {read : Read}
+    {orders : HayateRustUllbcParallel.Order G} {env : Handler G}
+    {cleanup : Dispose} {post : Heap} {s t : G} {fuel depth gas k : Nat}
+
+theorem matrix_used {A : Type} {ser : fixed.Serialize A} {x : A}
+    (got : (buffers ser x).vector = some msg) :
+    complete (fixed.matrix_digest Borrowed.buffer ser x) = some msg := by
+  obtain ⟨v,allocated,rfl⟩ := Option.map_eq_some_iff.mp got
+  simp only [fixed.matrix_digest,Runtime.Packets.success allocated,bind_tc_ok,
+    Borrowed.buffer,fixed.channel,List.nil_append]
+  rfl
+
+theorem ordinary_result (safe : SafeDrop cleanup) (input : StandardInput a base vals)
+    (ok : run (handler (libraryAt standardCodec fixedCodec eval p orders read env)
+      cleanup fuel depth) cleanup plainDigest.id gas (some 0)
+      (enter plainDigest.id base vals) s = some (post,t)) :
+    ∃ msg, (∀ k, packet plainDigest.id a k = some msg) ∧
+      post (.localSlot 0) = digest (read .shake msg) := by
+  obtain ⟨z,ptr,label,addr,rfl,call,seen,lab,loaded⟩ := input
+  obtain ⟨msg,got,out⟩ := HayateRustUllbcPlainExecution.returned safe
+    (standard_tuple seen lab loaded) ok
+  refine ⟨msg,?_,out⟩
+  intro k
+  rw [standard_fields (α := α),parts_eq] at got
+  change complete (fixed.hash_value_fixed Borrowed.buffer (Binary.serde Binary.ordinary)
+    (a.arg 0)) = _
+  rw [call]
+  exact used got
+
+theorem matrix_result (safe : SafeDrop cleanup) (input : MatrixInput a base vals)
+    (ok : run (handler (libraryAt standardCodec fixedCodec eval p orders read env)
+      cleanup fuel depth) cleanup matrixDigest.id gas (some 0)
+      (enter matrixDigest.id base vals) s = some (post,t)) :
+    ∃ msg, (∀ k, packet matrixDigest.id a k = some msg) ∧
+      post (.localSlot 0) = digest (read .shake msg) := by
+  obtain ⟨m,ptr,rfl,call,loaded⟩ := input
+  obtain ⟨msg,got,out⟩ := HayateRustUllbcMatrixAvailable.returned safe (matrix_tuple loaded) ok
+  refine ⟨msg,?_,out⟩
+  intro k
+  rw [matrix_fields (α := α),parts_eq] at got
+  change complete (fixed.matrix_digest Borrowed.buffer (Binary.serde Binary.matrix) (a.arg 0)) = _
+  rw [call]
+  exact matrix_used got
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.matrix_used
+#print axioms Native.StackRun.Tables.ordinary_result
+#print axioms Native.StackRun.Tables.matrix_result
+end
+end RustMachine

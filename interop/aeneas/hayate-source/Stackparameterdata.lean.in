@@ -1,0 +1,91 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Tables
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push value map_eq)
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured rootAt view)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open HayateRustUllbcMatrixFrame (tag pair)
+open NativeTranscript (utf8)
+open Rates (Spec Matrix)
+open ProofMemory (digest gold)
+open Runtime.Packets (complete packet)
+variable {α G : Type} {a : C α} {mem base : Heap} {ptr addr : Address} {buf : Buffers}
+    {vals : List Datum} {z : Spec} {m : Matrix} {msg : Input}
+
+def standardFields (z : Spec) :=
+  Binary.ordinary (HayateRustParameters.ordinaryTuple (Rates.plain (α := Unit) z))
+
+def matrixFields (m : Matrix) := Binary.matrix (Rates.asMatrix (α := Unit) m)
+
+def ordinaryParts (mem : Heap) : List Datum → Option Binary.Parts
+  | [.pointer label (some 29),s,.bits 6,.pointer p none] =>
+    if (Address.slice label 29).load mem = some (.array
+        (HayateRustUllbcHashState.encode (utf8 "HasteBoots WHIR parameters v1"))) ∧
+        s = KeyMemory.owned modulusText then
+      ((p.load mem).bind (decode KeyMemory.schedule)).map standardFields
+    else none
+  | _ => none
+
+def matrixParts (mem : Heap) : List Datum → Option Binary.Parts
+  | [.pointer label (some 34),.pointer p none] =>
+    if (Address.slice label 34).load mem = some tag then
+      ((p.load mem).bind (decode KeyMemory.matrix)).map matrixFields
+    else none
+  | _ => none
+
+def standardCodec : HayateRustUllbcFixedServices.Codec := fun i mem addr => do
+  let .tuple vals ← addr.load mem | none
+  if i = plainDigest.id then return serialize (← ordinaryParts mem vals)
+  else if i = matrixDigest.id then return serialize (← matrixParts mem vals)
+  else none
+
+theorem standard_fields (p : Spec) :
+    standardFields p = Binary.ordinary (HayateRustParameters.ordinaryTuple
+      (Rates.plain (α := α) p)) := by
+  simp only [standardFields,Binary.ordinary,HayateRustParameters.ordinaryTuple,
+    Binary.emitWhir,Rates.plain,HayateRustLayout.words,
+    Value.get,List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD_some,
+    Binary.cells,Binary.sequence,List.length_map,List.map_map,Function.comp_def]
+  rfl
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.standard_fields
+end
+end RustMachine
