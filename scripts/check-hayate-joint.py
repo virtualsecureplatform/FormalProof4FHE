@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointSerialized", "JointReturn", "JointDeferredBodies"]
+MODULES = ["JointLibraryCombined", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -115,6 +115,17 @@ THEOREMS = [
     "Library.JointVM.false_claim", "Library.JointVM.points_start", "Library.JointVM.take_point", "Library.JointVM.end_points",
     "Library.JointVM.point_expand", "Library.JointVM.point_dot", "Library.JointVM.point_ne", "Library.JointVM.wrong_point",
     "Library.JointVM.point_loop", "Library.JointVM.coordinates", "Library.JointVM.final_return",
+    "Library.Release.tables", "Library.Release.one", "Library.Release.all", "Library.Release.shape_iff",
+    "Library.Release.entry", "Library.Release.valid", "Library.Release.Valid.length", "Library.Release.start_eq",
+    "Library.Release.positive", "Library.Release.trace_eq", "Library.Release.pairs", "Library.Release.item",
+    "Library.Release.parallel_eq", "Library.Release.record_eq", "Library.Release.Accumulate.get_eq", "Library.Release.Accumulate.selected",
+    "Library.Release.Accumulate.score_eq", "Library.Release.Accumulate.empty", "Library.Release.Accumulate.add", "Library.Release.Accumulate.all",
+    "Library.Release.Accumulate.vec_eq", "Library.Release.Accumulate.ordered", "Library.Release.Accumulate.replace", "Library.Release.Accumulate.store",
+    "Library.Release.Accumulate.iterate", "Library.Release.Accumulate.at_cell", "Library.Release.Accumulate.write_cell", "Library.Release.Accumulate.cells",
+    "Library.Release.Accumulate.start_zip", "Library.Release.Accumulate.full", "Library.Release.Accumulate.cleanup", "Library.Release.Accumulate.added",
+    "Library.Release.Accumulate.begin_outer", "Library.Release.Accumulate.next", "Library.Release.Accumulate.pick", "Library.Release.Accumulate.group_row",
+    "Library.Release.Accumulate.one", "Library.Release.Accumulate.through", "Library.Code.unique", "Library.Code.normal_iff",
+    "Library.Code.reached", "Library.Release.Accumulate.exit", "Library.Release.Accumulate.run", "Library.Release.Accumulate.authenticated",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
