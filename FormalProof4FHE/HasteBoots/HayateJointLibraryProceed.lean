@@ -48,14 +48,15 @@ theorem proceed {z : (P a k).Points} {cont : View (P a k) → Cursor → Outcome
     (size : (P a j).k = 2^(P a k).d * (P a k).k)
     (len : (P a j).m = (P a k).m + (P a k).d)
     (here : b.round i = Model.round x) (count : x.polys.val.length = (P a k).d)
-    (more : ∀ v t, realizes cfg (phase b (i+1) v t) (cont v t)) :
+    (more : ∀ (v : View (P a k)) t, v.answers = x.response (P a k) →
+      realizes cfg (phase b (i+1) v t) (cont v t)) :
     realizes cfg (assembled b i v y ids h (Model.points z).cell (.present (b.stage (i+1)).cell))
       (advance cfg v y ids h x z size len cont) := by
   refine reduce_claims stage ?_
   intro β t
   refine run_polys step here count ?_
   intro γ e s
-  exact leads (shrink layer child size len x z γ) (more _ _)
+  exact leads (shrink layer child size len x z γ) (more _ _ rfl)
 
 end Library.Release
 

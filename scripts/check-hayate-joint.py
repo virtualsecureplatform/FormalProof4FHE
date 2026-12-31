@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointLibraryChild", "JointDeferredBodies"]
+MODULES = ["JointLibraryEquivalence", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -135,6 +135,12 @@ THEOREMS = [
     "Library.Release.observations", "Library.Release.inspect", "Library.Release.assemble_head", "Library.Release.combined",
     "Library.Release.inspect_head", "Library.Release.point_offer", "Library.Release.index_offer", "Library.Release.pick",
     "Library.Release.last_table", "Library.Release.borrow", "Library.Release.child_entry",
+    "Library.Release.Tail.here", "Library.Release.Tail.key", "Library.Release.Tail.more", "Library.Release.whole",
+    "Library.Release.Tail.split", "Library.Release.Valid.counts", "Library.Release.Follows.here", "Library.Release.Follows.channel_eq",
+    "Library.Release.end_route", "Library.Release.step_route", "Library.Release.loop", "Library.Release.transition",
+    "Library.Release.draw_head", "Library.Release.initial_value", "Library.Release.launch", "Library.Release.run",
+    "Library.Release.verifyAt", "Library.Release.key_route", "Library.Release.main_route", "Library.Release.verifier",
+    "Library.Release.runs_iff", "Library.Release.success",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
