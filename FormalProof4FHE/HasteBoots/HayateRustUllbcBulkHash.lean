@@ -94,16 +94,19 @@ variable {state : S}
 
 open HayateRustUllbcFixedBorrows (sliceRef cleared)
 
+open HayateRustUllbcParameterFrame (Recorded)
+
 theorem new_hash (vec : mem (.localSlot 24) = .vector (encode msg))
     (ran : Ran codec full eval p orders read env cleanup fuel depth method 49 mem s r) :
     r.pc = some 51 ∧ r.heap (.localSlot 24) = .vector (encode msg) ∧
-      r.heap (.localSlot 55) = owner .shake [] := by
+      r.heap (.localSlot 55) = owner .shake [] ∧
+      Recorded r method 49 [] ⟨owner .shake [],[]⟩ := by
   let m := afterMoves method 49 mem
   have moved : moves method 49 mem = some (request method 49 [],m) := rfl
   have got : response codec p read s method 49 m [] = some (⟨owner .shake [],[]⟩,s) := rfl
-  obtain ⟨heap,pos,_⟩ := assigned_result (by decide +kernel) ran moved got (changed := m) rfl
+  obtain ⟨heap,pos,event⟩ := assigned_result (by decide +kernel) ran moved got (changed := m) rfl
   rw [heap,pos]
-  exact ⟨rfl,vec,rfl⟩
+  exact ⟨rfl,vec,rfl,m,event⟩
 
 theorem deref (vec : mem (.localSlot 24) = .vector (encode msg))
     (h : mem (.localSlot 55) = owner .shake []) (fit : msg.length < 2^64)
@@ -122,7 +125,7 @@ theorem deref (vec : mem (.localSlot 24) = .vector (encode msg))
   have got : response codec p read s method 51 m [ptr 24] = some (⟨view 24 msg.length,[]⟩,s) := by
     change (HayateRustUllbcVectors.borrowed m (rootAt 24)).map _ = _
     rw [data]; rfl
-  obtain ⟨heap,pos,_⟩ := assigned_result (by decide +kernel) ran moved got (changed := m) rfl
+  obtain ⟨heap,pos,event⟩ := assigned_result (by decide +kernel) ran moved got (changed := m) rfl
   rw [heap,pos]
   exact ⟨rfl,vec,h,rfl,rfl⟩
 
@@ -140,7 +143,8 @@ theorem absorb (vec : mem (.localSlot 24) = .vector (encode msg))
     (h : mem (.localSlot 55) = owner .shake []) (hash : mem (.localSlot 57) = ptr 55)
     (data : mem (.localSlot 59) = view 24 msg.length)
     (ran : Ran codec full eval p orders read env cleanup fuel depth method 54 mem s r) :
-    r.pc = some 57 ∧ r.heap (.localSlot 55) = owner .shake msg := by
+    r.pc = some 57 ∧ r.heap (.localSlot 55) = owner .shake msg ∧
+      Recorded r method 54 [ptr 55,view 24 msg.length] (update .shake msg (.tuple [])) := by
   let m := cleared (borrowed mem msg.length) 57 58
   let vs := [ptr 55,view 24 msg.length]
   have moved : moves method 54 mem = some (request method 54 vs,m) := by
@@ -164,14 +168,15 @@ theorem absorb (vec : mem (.localSlot 24) = .vector (encode msg))
     rfl
   have write : effects m vs ans.changes =
       some (replace m (.localSlot 55) (owner .shake msg)) := effect_iff.mpr rfl
-  obtain ⟨heap,pos,_⟩ := assigned_result (by decide +kernel) ran moved ok write
+  obtain ⟨heap,pos,event⟩ := assigned_result (by decide +kernel) ran moved ok write
   rw [pos,heap]
-  exact ⟨rfl,rfl⟩
+  exact ⟨rfl,rfl,m,event⟩
 
 theorem reset
     (receiver : mem (.localSlot 55) = owner .shake msg)
     (ran : Ran codec full eval p orders read env cleanup fuel depth method 57 mem s r) :
-    r.pc = some 58 ∧ r.heap (.localSlot 0) = digest (read .shake msg) := by
+    r.pc = some 58 ∧ r.heap (.localSlot 0) = digest (read .shake msg) ∧
+      Recorded r method 57 [ptr 55] (update .shake [] (digest (read .shake msg))) := by
   let m := afterMoves method 57 mem
   have moved : moves method 57 mem = some (request method 57 [ptr 55],m) := rfl
   let ans := update .shake [] (digest (read .shake msg))
@@ -186,9 +191,9 @@ theorem reset
     rfl
   have write : effects m [ptr 55] ans.changes =
       some (replace m (.localSlot 55) (owner .shake [])) := effect_iff.mpr rfl
-  obtain ⟨heap,pos,_⟩ := assigned_result (by decide +kernel) ran moved ok write
+  obtain ⟨heap,pos,event⟩ := assigned_result (by decide +kernel) ran moved ok write
   rw [pos,heap]
-  exact ⟨rfl,rfl⟩
+  exact ⟨rfl,rfl,m,event⟩
 
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcBulkHash

@@ -134,16 +134,16 @@ theorem finished (safe : SafeDrop cleanup) (fr : Done x mem)
       cleanup method gas (some 49) mem s = some (post,state)) :
     post (.localSlot 0) = digest (read .shake (x.buffer x.rows.length)) := by
   obtain ⟨_,r₄₉,b₄₉,run₄₉⟩ := proceed ran
-  obtain ⟨pos₄₉,vec,h⟩ := HayateRustUllbcBulkHash.new_hash (msg := x.buffer x.rows.length) fr.buf b₄₉
+  obtain ⟨pos₄₉,vec,h,_⟩ := HayateRustUllbcBulkHash.new_hash (msg := x.buffer x.rows.length) fr.buf b₄₉
   rw [pos₄₉] at run₄₉
   obtain ⟨_,r₅₁,b₅₁,run₅₁⟩ := proceed run₄₉
   obtain ⟨pos₅₁,v₀,h₀,p₀,d₀⟩ := HayateRustUllbcBulkHash.deref vec h fr.fits b₅₁
   rw [pos₅₁] at run₅₁
   obtain ⟨_,r₅₄,b₅₄,run₅₄⟩ := proceed run₅₁
-  obtain ⟨pos₅₄,owner₀⟩ := HayateRustUllbcBulkHash.absorb v₀ h₀ p₀ d₀ b₅₄
+  obtain ⟨pos₅₄,owner₀,_⟩ := HayateRustUllbcBulkHash.absorb v₀ h₀ p₀ d₀ b₅₄
   rw [pos₅₄] at run₅₄
   obtain ⟨_,r₅₇,b₅₇,run₅₇⟩ := proceed run₅₄
-  obtain ⟨pos₅₇,d₁⟩ := HayateRustUllbcBulkHash.reset owner₀ b₅₇
+  obtain ⟨pos₅₇,d₁,_⟩ := HayateRustUllbcBulkHash.reset owner₀ b₅₇
   rw [pos₅₇] at run₅₇
   obtain ⟨_,r₅₈,b₅₈,run₅₈⟩ := proceed run₅₇
   obtain ⟨pos₅₈,d₂⟩ := drop_hasher safe d₁ b₅₈
