@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointLibraryTerminal", "JointDeferredBodies"]
+MODULES = ["JointLibraryProceed", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -130,6 +130,8 @@ THEOREMS = [
     "Library.Release.wrap_eq", "Library.Release.field", "Library.Release.bind", "Library.Release.weigh",
     "Library.Release.one_point", "Library.Release.points_through", "Library.Release.check_points", "Library.Release.coordinates",
     "Library.Release.terminal",
+    "Library.Release.wrap_offer", "Library.Release.one_poly", "Library.Release.all_polys", "Library.Release.run_polys",
+    "Library.Release.shrink", "Library.Release.batch_draw", "Library.Release.reduce_claims", "Library.Release.proceed",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
