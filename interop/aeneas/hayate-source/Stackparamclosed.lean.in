@@ -42,6 +42,28 @@ open ProofMemory (digest)
 open Runtime.Packets (packet)
 open HayateRustUllbcParameterSites (cases_of)
 
+
+theorem recorded_digest {d : Digest} (width : PathCheck.ReleaseWidth)
+    (sel : i ∈ HayateRustUllbcDigestReturns.methods)
+    (len : vals.length = (sourceBody i).arity)
+    (input : Inputs (typed α G) i (bind enc a host vals) host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      i fuel (some 0) (enter i host vals) state = some (post,t))
+    (zero : post (.localSlot 0) = digest d) :
+    Recorded system enc w id fuel depth i a host vals (dig d) := by
+  apply project width
+  have top := (HayateRustUllbcDigestReturns.at_method sel).1
+  have unchecked : HayateRustUllbcDigestReturns.methods.all
+      (fun j => !HayateRustUllbcExit.checked j) = true := by decide +kernel
+  refine ⟨⟨_,state,post,t,⟨host,vals,top,len,rfl,rfl,input,rfl⟩,run,?_,
+    ((typed α G).digest sel).mpr ⟨_,zero,rfl⟩,rfl⟩,?_⟩
+  · intro _ h
+    have off := List.all_eq_true.mp unchecked i sel
+    rw [h] at off
+    contradiction
+  intro h
+  exact ((HayateRustUllbcDigestReturns.family sel).2.2 h).elim
+
 theorem standard_words (sel : HayateRustUllbcParameterSites.Selected i) : Words i a vals := by
   intro k lt scalar
   rcases cases_of sel with rfl|rfl <;> change k < 1 at lt <;>
@@ -78,21 +100,15 @@ theorem parameter_execution (width : PathCheck.ReleaseWidth)
       (read := system.readHash w) (env := system.other w id) (fuel := fuel) (depth := depth)
       system.safe (a := a) input run
   obtain ⟨msg,bytes,zero⟩ := computed
-  refine ⟨msg,bytes,zero,project width ?_⟩
   obtain ⟨len,data₀⟩ := parameter_input (enc := enc) sel input
-  have top : i < count := by rcases cases_of sel with rfl|rfl <;> decide +kernel
-  refine ⟨⟨_,state,post,t,⟨host,vals,top,len,rfl,rfl,
-    ⟨standard_words sel,data₀⟩,rfl⟩,run,?_,
-    ((typed α G).digest (ParameterRun.returns sel)).mpr ⟨_,zero,rfl⟩,rfl⟩,?_⟩
-  · intro _ h
-    rcases cases_of sel with rfl|rfl <;> contradiction
-  intro h
-  rcases cases_of sel with rfl|rfl <;> contradiction
+  exact ⟨msg,bytes,zero,recorded_digest width (ParameterRun.returns sel) len
+    ⟨standard_words sel,data₀⟩ run zero⟩
 
 end TableRun
 end StackRun
 end Native
 
+#print axioms Native.StackRun.TableRun.recorded_digest
 #print axioms Native.StackRun.TableRun.standard_words
 #print axioms Native.StackRun.TableRun.parameter_input
 #print axioms Native.StackRun.TableRun.parameter_execution

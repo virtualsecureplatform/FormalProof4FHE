@@ -1,0 +1,134 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open ProofMemory (digest)
+open Runtime.Packets (packet success)
+open HayateRustParameters (ordinaryHash ordinaryTuple liftedHash liftedTuple matrixHash)
+open HayateOracleSetup (hash)
+open HayateRustMarshal (store)
+open HayateRustUllbcContextFrame (Carry)
+variable {fmt : ParameterFormat} {msg : Input}
+
+
+def SerializerInput (fmt : ParameterFormat) (a : C α) (host : Heap) (vals : List Datum) :=
+  match fmt with
+  | .matrix => Tables.MatrixInput a host vals
+  | .standard => Tables.StandardInput a host vals
+  | .raised => Tables.ParametersTuple a host vals
+
+/-- A successful call fixes the protocol bytes as well as the result,
+    for all three parameter encoders and both bincode writer paths. -/
+theorem serialized_execution (width : PathCheck.ReleaseWidth) (fmt : ParameterFormat)
+    (input : SerializerInput fmt a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      (digestId fmt) fuel (some 0) (enter (digestId fmt) host vals) state = some (post,t)) :
+    let msg := parameterInput fmt (a.arg 0)
+    (∀ k, packet (digestId fmt) a k = some msg) ∧
+    post (.localSlot 0) = digest (hash w msg) ∧
+    Recorded system enc w id fuel depth (digestId fmt) a host vals (dig (hash w msg)) := by
+  suffices ∃ msg, (∀ k, packet (digestId fmt) a k = some msg) ∧
+      post (.localSlot 0) = digest (hash w msg) ∧
+      Recorded system enc w id fuel depth (digestId fmt) a host vals (dig (hash w msg)) by
+    obtain ⟨msg,got,result⟩ := this
+    cases encoded_packet (a := a) (j := 0) fmt (got 0)
+    exact ⟨got,result⟩
+  cases fmt
+  · exact parameter_execution width (i := matrixDigest.id)
+      (by unfold HayateRustUllbcParameterSites.Selected; decide +kernel) input run
+  · exact parameter_execution width (i := plainDigest.id)
+      (by unfold HayateRustUllbcParameterSites.Selected; decide +kernel) input run
+  obtain ⟨msg,got,zero⟩ := Tables.fixed_returned (i := liftDigest.id) (a := a)
+    (p := system.nodeHelpers) (orders := system.orders) (read := system.readHash w)
+    (env := system.other w id) (fuel := fuel) (depth := depth) system.safe
+    (by unfold HayateRustUllbcFixedServices.Selected; decide +kernel) input run
+  refine ⟨msg,got,zero,recorded_digest width (i := liftDigest.id) (by decide +kernel)
+    ?_ ⟨Tables.serializer_words (by decide +kernel),?_⟩ run zero⟩
+  · obtain ⟨_,_,_,⟨_,_,rfl,_⟩,_⟩ := (show Tables.ParametersTuple a host vals from input)
+    rfl
+  obtain ⟨z,p,arg,rest⟩ := (show Tables.ParametersTuple a host vals from input)
+  exact ⟨z,p,arg,rest⟩
+
+theorem plain_context_execution (width : PathCheck.ReleaseWidth)
+    (input : Tables.PlainContext a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      plainContext.id fuel (some 0) (enter plainContext.id host vals) state = some (post,t)) :
+    let msg := ordinaryHash (ordinaryTuple (a.arg 0))
+    post (.localSlot 0) = digest (hash w msg) ∧
+    Recorded system enc w id fuel depth plainContext.id a host vals (dig (hash w msg)) := by
+  have zero := plain_context_result input run
+  refine ⟨zero,recorded_digest width (by decide +kernel) ?_ ⟨?_,?_⟩ run zero⟩
+  · obtain ⟨_,_,_,rfl,_⟩ := input
+    rfl
+  · intro k lt word
+    change k < 1 at lt
+    have zero : k = 0 := by omega
+    subst k
+    contradiction
+  obtain ⟨g,p,addr,vals,arg,load⟩ := input
+  exact ⟨g,p,addr,vals,arg,load⟩
+
+theorem lift_context_execution (width : PathCheck.ReleaseWidth)
+    (input : Tables.LiftContext a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      liftContext.id fuel (some 0) (enter liftContext.id host vals) state = some (post,t)) :
+    let msg := liftedHash (liftedTuple (a.arg 0))
+    post (.localSlot 0) = digest (hash w msg) ∧
+    Recorded system enc w id fuel depth liftContext.id a host vals (dig (hash w msg)) := by
+  have zero := lift_context_result input run
+  refine ⟨zero,recorded_digest width (by decide +kernel) ?_ ⟨?_,?_⟩ run zero⟩
+  · obtain ⟨_,_,_,rfl,_⟩ := input
+    rfl
+  · intro k lt word
+    change k < 1 at lt
+    have zero : k = 0 := by omega
+    subst k
+    contradiction
+  obtain ⟨g,p,addr,vals,arg,load⟩ := input
+  exact ⟨g,p,addr,vals,arg,load⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.serialized_execution
+#print axioms Native.StackRun.TableRun.plain_context_execution
+#print axioms Native.StackRun.TableRun.lift_context_execution
+end
+end RustMachine
