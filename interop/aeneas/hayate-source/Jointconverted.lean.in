@@ -1,0 +1,144 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+open NativeTranscript (utf8)
+open HayateRustUllbcHeap (Address)
+open InputIndexedOracle (Input)
+open RustMachine.Rates (Matrix Spec InputBundle)
+open RustMachine
+open HayateRustParameters (matrixParams)
+
+def suite : Str := ⟨[104#u8,97#u8,121#u8,97#u8,116#u8,101#u8,45#u8,112#u8,114#u8,
+  115#u8,45#u8,98#u8,97#u8,116#u8,99#u8,104#u8,102#u8,111#u8,108#u8,100#u8,45#u8,118#u8,49#u8],
+  by rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+    (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide⟩
+
+theorem suite_bytes : stream.data suite = utf8 "hayate-prs-batchfold-v1" := by decide +kernel
+
+def draws (i : Nat) := if i = 0 ∨ i = 2 then 210#usize else 0#usize
+
+theorem main_count : (draws 0).val = (HayateDesign.stage 2).draws := rfl
+theorem switching_count : (draws 2).val = (HayateDesign.stage 0).draws := rfl
+
+def changeQueries (i : Nat) (r : profile.Role) : profile.Role :=
+  { r with queries := draws i }
+
+def projected (q : profile.ClassicalProfile) : profile.ClassicalProfile :=
+  let s := q.specification
+  let rs : Array profile.Role 4#usize :=
+    ⟨s.roles.val.mapIdx changeQueries,by rw [List.length_mapIdx,s.roles.property]⟩
+  { q with specification := { s with roles := rs }, transcript_suite := suite }
+
+/-- The four roles retained by into_projected, in Rust destructuring order. -/
+structure Original where
+  profile : inventory.ClassicalProfile
+  main : Matrix
+  helper : Matrix
+  switching : Matrix
+  last : Matrix
+
+def Original.input (g : Original) : InputBundle :=
+  ⟨g.profile,⟨[g.main,g.helper,g.switching,g.last],by rfl⟩⟩
+
+theorem destructure (b : InputBundle) : ∃ g : Original, g.input = b := by
+  obtain ⟨p,xs⟩ := b
+  obtain ⟨m,h,s,t,roles⟩ := List.length_eq_four.mp xs.property
+  exact ⟨⟨p,m,h,s,t⟩,congrArg (inventory.ProfileParameters.mk p) (Subtype.ext roles.symm)⟩
+
+structure Original.Checked (g : Original) : Prop where
+  rate : g.profile.specification.blowup.val = 4
+  inventory : Rates.Validated g.input
+
+def Original.convert (g : Original) (tags : Tags) (ctx : Fin 4 → Digest) : Material :=
+  ⟨projected (Rates.descriptorFields g.profile),tags,⟨g.main,ctx 0⟩,⟨g.helper,ctx 1⟩,
+    ⟨g.switching,ctx 2⟩,⟨g.last,ctx 3⟩⟩
+
+variable {g : Original} {tags : Tags} {ctx : Fin 4 → Digest}
+
+theorem selected (ok : g.Checked) :
+    RustMachine.Selected .b4_unitCol (Rates.asBundle (α := α) g.input) :=
+  Rates.selected ok.inventory ok.rate
+
+theorem geometries (ok : g.Checked) :
+    Rates.asMatrix (α := α) g.main = matrixParams .b4_unitCol true true ∧
+    Rates.asMatrix (α := α) g.helper = matrixParams .b4_unitCol true false ∧
+    Rates.asMatrix (α := α) g.switching = matrixParams .b4_unitCol false true ∧
+    Rates.asMatrix (α := α) g.last = matrixParams .b4_unitCol false false := by
+  have h := (selected (α := α) ok).roles
+  change [Rates.asMatrix g.main,Rates.asMatrix g.helper,Rates.asMatrix g.switching,
+    Rates.asMatrix g.last] = _ at h
+  simpa only [List.cons.injEq,and_true] using h
+
+theorem parameters {r : Role} {b : Bool} (code : V α) (i : Nat)
+    (shape : Rates.asMatrix (α := α) r.geometry = matrixParams .b4_unitCol b true) :
+    Caller.Parameters b (r.record code i) := by
+  rw [Role.record,shape]
+  cases b with
+  | false => exact ⟨rfl,rfl,rfl,by simp⟩
+  | true => exact ⟨rfl,rfl,rfl,fun _ => rfl⟩
+
+theorem configured (ok : g.Checked) (code : Bool → V α) :
+    Configured ((g.convert tags ctx).bundle code) := by
+  obtain ⟨first,_,third,_⟩ := geometries (α := α) ok
+  constructor
+  · intro p h
+    have eq : (g.convert tags ctx).main.record (code true) 0 = p := Option.some.inj h
+    rw [←eq]
+    exact parameters _ _ first
+  intro p h
+  have eq : (g.convert tags ctx).switching.record (code false) 2 = p := Option.some.inj h
+  rw [←eq]
+  exact parameters _ _ third
+
+#print axioms suite_bytes
+#print axioms main_count
+#print axioms switching_count
+#print axioms destructure
+#print axioms selected
+#print axioms geometries
+#print axioms parameters
+#print axioms configured
+end PublicMemory
+
+end
+end ProjectedTyped

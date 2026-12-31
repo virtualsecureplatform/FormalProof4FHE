@@ -1,0 +1,146 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+open NativeTranscript (utf8)
+open HayateRustUllbcHeap (Address)
+open InputIndexedOracle (Input)
+open RustMachine.Rates (Matrix Spec InputBundle)
+
+open RustMachine
+open HayateRustParameters (matrixParams)
+
+structure Role where
+  geometry : Matrix
+  context : Digest
+
+structure Material where
+  profile : profile.ClassicalProfile
+  tags : Tags
+  main : Role
+  helper : Role
+  switching : Role
+  last : Role
+
+/-- Arc is opaque in this crate. Use one handle for each allocation.
+The helper of each source borrows the same code. -/
+def handle (rotation : Bool) := Datum.data 17 none [.bits (if rotation then 0 else 1)]
+
+def Role.physical (r : Role) (b : Bool) (i : Nat) :=
+  Datum.data 1 none [matrix r.geometry,handle b,bytes r.context,.bits i]
+
+def Material.physical (m : Material) :=
+  Datum.data 0 none [descriptor m.tags m.profile,.array [
+    m.main.physical true 0,m.helper.physical true 1,
+    m.switching.physical false 2,m.last.physical false 3]]
+
+theorem role_eq {r t : Role} {b c : Bool} {i j : Nat}
+    (same : r.physical b i = t.physical c j) : r = t ∧ b = c ∧ i = j := by
+  cases r; cases t
+  simp only [Role.physical,Datum.data.injEq,List.cons.injEq,matrix_inj.eq_iff,
+    bytes_inj.eq_iff,Datum.bits.injEq,true_and,and_true] at same
+  obtain ⟨rfl,h,rfl,rfl⟩ := same
+  cases b <;> cases c <;> first | exact ⟨rfl,rfl,rfl⟩ | cases h
+
+theorem material_inj : Function.Injective Material.physical := by
+  rintro ⟨p,g,m,h,s,t⟩ ⟨p',g',m',h',s',t'⟩ same
+  obtain ⟨d,rs⟩ := List.cons.inj (Datum.data.inj same).2.2
+  obtain ⟨rfl,rfl⟩ := descriptor_eq d
+  obtain ⟨a,q⟩ := List.cons.inj (Datum.array.inj (List.cons.inj rs).1)
+  obtain ⟨b,q⟩ := List.cons.inj q
+  obtain ⟨c,q⟩ := List.cons.inj q
+  exact Material.mk.injEq .. |>.mpr
+    ⟨rfl,rfl,(role_eq a).1,(role_eq b).1,(role_eq c).1,(role_eq (List.cons.inj q).1).1⟩
+
+def Role.record (r : Role) (code : V α) (i : Nat) : V α :=
+  .fields [Rates.asMatrix r.geometry,code,Caller.Values.digest r.context,.word i]
+
+def Material.bundle (m : Material) (code : Bool → V α) : Bundle α :=
+  ⟨m.profile,⟨[m.main.record (code true) 0,m.helper.record (code true) 1,
+    m.switching.record (code false) 2,m.last.record (code false) 3],by rfl⟩⟩
+
+def putRole (b : Bool) (v : V α) :=
+  Datum.data 1 none [putMatrix (v.get 0),handle b,putDigest (v.get 2),.bits (v.get 3).num]
+
+theorem role_data (r : Role) (code : V α) (b : Bool) (i : Nat) :
+    putRole b (r.record code i) = r.physical b i ∧
+      (r.record code i).get 1 = code := by
+  refine ⟨?_,rfl⟩
+  change Datum.data 1 none [putMatrix (Rates.asMatrix (α := α) r.geometry),handle b,
+    putDigest (Caller.Values.digest (α := Item α) r.context),.bits i] = _
+  rw [stored_matrix,written]
+  rfl
+
+def putProfile (tags : Tags) : V α → Datum
+  | .fields [_,.atom (.profile p)] => descriptor tags p
+  | _ => .vacant
+
+def putBundle (tags : Tags) (v : V α) :=
+  let rs := v.get 1
+  Datum.data 0 none [putProfile tags (v.get 0),.array [
+    putRole true (rs.get 0),putRole true (rs.get 1),
+    putRole false (rs.get 2),putRole false (rs.get 3)]]
+
+theorem material_data (m : Material) (code : Bool → V α) :
+    putBundle m.tags (RustKernels.bundleValue (m.bundle code)) = m.physical := by
+  change Datum.data 0 none [descriptor m.tags m.profile,.array [
+    putRole true (m.main.record (code true) 0),putRole true (m.helper.record (code true) 1),
+    putRole false (m.switching.record (code false) 2),
+    putRole false (m.last.record (code false) 3)]] = _
+  rw [(role_data ..).1,(role_data ..).1,(role_data ..).1,(role_data ..).1]
+  rfl
+
+theorem receivers (m : Material) (code : Bool → V α) :
+    let rs := (RustKernels.bundleValue (m.bundle code)).get 1
+    (rs.get 0).get 1 = code true ∧ (rs.get 1).get 1 = code true ∧
+    (rs.get 2).get 1 = code false ∧ (rs.get 3).get 1 = code false :=
+  ⟨rfl,rfl,rfl,rfl⟩
+
+#print axioms role_eq
+#print axioms material_inj
+#print axioms role_data
+#print axioms material_data
+#print axioms receivers
+end PublicMemory
+
+end
+end ProjectedTyped
