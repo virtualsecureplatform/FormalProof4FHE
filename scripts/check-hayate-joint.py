@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointBytePQ"]
+MODULES = ["JointCapacity", "JointPrediction"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -58,6 +58,12 @@ THEOREMS = [
     "ByteOracle.on_outer", "ByteOracle.on_hash", "ByteOracle.frame_ne", "ByteOracle.seed",
     "ByteOracle.issued", "ByteOracle.pq128", "ByteOracle.protocol16", "ByteOracle.protocol17",
     "ByteOracle.one16", "ByteOracle.one17",
+    "ByteOracle.capacity", "ByteOracle.benchmarks", "logged.stored", "logged.present",
+    "logged.bound", "Directory.query_count", "Directory.resolve.bound", "PublicRows.pinned",
+    "PublicRows.registered", "PublicRows.from_sent", "Early.kept", "Early.Preview.determined",
+    "Early.Preview.unique", "Early.Preview.few", "Early.Preview.retain", "Early.Preview.recover",
+    "Early.Preview.reveal", "Early.Preview.entry", "Early.Preview.ready", "Early.Preview.group_anchor",
+    "Early.Preview.cover", "Early.Preview.visible",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

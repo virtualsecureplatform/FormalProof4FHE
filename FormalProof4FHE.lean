@@ -7733,6 +7733,13 @@ import FormalProof4FHE.HasteBoots.HayateJointPQ
 import FormalProof4FHE.HasteBoots.HayateJointReversible
 import FormalProof4FHE.HasteBoots.HayateJointAddresses
 import FormalProof4FHE.HasteBoots.HayateJointBytePQ
+import FormalProof4FHE.HasteBoots.HayateJointCapacity
+import FormalProof4FHE.HasteBoots.HayateJointResolve
+import FormalProof4FHE.HasteBoots.HayateJointKeys
+import FormalProof4FHE.HasteBoots.HayateJointPrepared
+import FormalProof4FHE.HasteBoots.HayateJointCommitScope
+import FormalProof4FHE.HasteBoots.HayateJointEarly
+import FormalProof4FHE.HasteBoots.HayateJointPrediction
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
