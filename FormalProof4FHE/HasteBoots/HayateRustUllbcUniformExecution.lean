@@ -88,7 +88,7 @@ open HayateRustUllbcUniformState
 open HayateRustUllbcUniformReject (Accept)
 
 theorem advance (safe : SafeDrop cleanup) (st : Stored f x base)
-    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel x base)
+    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel f x base)
     (start : Phase f x base mem n (some j))
     (ran : Ran codec full eval p orders read env cleanup fuel depth (method f) j mem s r)
     (ok : Agrees f x ∨ Accept (handler (libraryAt codec full eval p orders read env) cleanup fuel depth)
@@ -135,7 +135,7 @@ theorem advance (safe : SafeDrop cleanup) (st : Stored f x base)
   | back fr => exact HayateRustUllbcUniformCompare.repeat_loop fr ran
 
 theorem step_frame (safe : SafeDrop cleanup) (st : Stored f x base)
-    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel x base)
+    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel f x base)
     (all : Agrees f x)
     (start : Phase f x base mem n (some j))
     (hit : source (method f) j = some bb)
@@ -147,7 +147,7 @@ theorem step_frame (safe : SafeDrop cleanup) (st : Stored f x base)
   exact ran
 
 theorem finished (safe : SafeDrop cleanup) (st : Stored f x base)
-    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel x base)
+    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel f x base)
     (start : Phase f x base mem n pc)
     (ok : run (handler (libraryAt codec full eval p orders read env) cleanup fuel depth)
       cleanup (method f) gas pc mem s = some (post,s'))
@@ -175,7 +175,7 @@ theorem finished (safe : SafeDrop cleanup) (st : Stored f x base)
       exact ih adv.2 tail
 
 theorem uniform (safe : SafeDrop cleanup) (st : Stored f x base)
-    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel x base)
+    (fixed : Child (libraryAt codec full eval p orders read env) cleanup fuel f x base)
     (ok : run (handler (libraryAt codec full eval p orders read env) cleanup fuel depth)
       cleanup (method f) gas (some 0) (enter (method f) base x.args) s = some (post,s'))
     (good : success (post (.localSlot 0)) = true) :

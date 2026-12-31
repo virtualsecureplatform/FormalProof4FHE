@@ -129,8 +129,8 @@ def yielded (f : Side) (x : Test) (n : Nat) :=
   Datum.data 302 (some 1) [x.ref (index f n)]
 def exhausted := Datum.data 302 (some 0) []
 
-def Child (lib : Imports S) (cleanup : Dispose) (fuel : Nat) (x : Test) (base : Heap) :=
-  ∀ {after d last state t} (i : Fin 17), Mirror base after →
+def Child (lib : Imports S) (cleanup : Dispose) (fuel : Nat) (f : Side) (x : Test) (base : Heap) :=
+  ∀ {after d last state t} (i : Fin 17), (i = 0 ∨ i ∈ f.order) → Mirror base after →
     run (handler lib cleanup fuel d) cleanup child fuel (some 0)
       (enter child after [x.ref i]) state = some (last,t) →
     last (.localSlot 0) = wrapped (x.hashes i)

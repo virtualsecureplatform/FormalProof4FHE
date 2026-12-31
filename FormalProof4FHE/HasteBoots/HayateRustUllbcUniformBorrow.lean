@@ -125,14 +125,14 @@ theorem item_args (fr : Active f x base mem n)
     cases q <;> rfl
 
 theorem anchor (st : Stored f x base) (fr : LiveFrame x base mem)
-    (fixed : Child lib cleanup fuel x base)
+    (fixed : Child lib cleanup fuel f x base)
     (ran : block (handler lib cleanup fuel depth) cleanup (method f) (raw (method f) 0) mem s = some r) :
     Advanced f x base 0 0 r := by
   obtain ⟨⟨req,m,d,last,ans,_,call₀,frame,_,write⟩,pos⟩ :=
     HayateRustUllbcOpenChild.DirectCall.child (k := child) (l := 2)
       (by cases f <;> decide) (by cases f <;> rfl) (by cases f <;> rfl) ran
   obtain ⟨args,mid⟩ := first_args st fr call₀
-  have zero := fixed 0 mid.im (d := d) (args ▸ frame.executed)
+  have zero := fixed 0 (.inl rfl) mid.im (d := d) (args ▸ frame.executed)
   have same := Option.some.inj (frame.returned.symm.trans (HayateRustUllbcMatrixWrapper.exported zero))
   refine ⟨by cases f <;> exact pos,?_⟩
   rw [pos,write _ same]
@@ -144,7 +144,7 @@ theorem anchor (st : Stored f x base) (fr : LiveFrame x base mem)
 
 theorem item (fr : Active f x base mem n)
     (val : mem (.localSlot (f.pick 31 18)) = yielded f x n)
-    (fixed : Child lib cleanup fuel x base)
+    (fixed : Child lib cleanup fuel f x base)
     (ran : block (handler lib cleanup fuel depth) cleanup (method f)
       (raw (method f) (f.pick 29 21)) mem s = some r) :
     Advanced f x base n (f.pick 29 21) r := by
@@ -152,7 +152,10 @@ theorem item (fr : Active f x base mem n)
     HayateRustUllbcOpenChild.DirectCall.child (k := child) (l := f.pick 31 23)
       (by cases f <;> decide) (by cases f <;> rfl) (by cases f <;> rfl) ran
   obtain ⟨args,mid⟩ := item_args fr val call₀
-  have zero := fixed (index f n) mid.im (d := d) (args ▸ frame.executed)
+  have member : index f n ∈ f.order := by
+    rw [index,List.getElem?_eq_getElem fr.bound,Option.getD_some]
+    exact List.getElem_mem _
+  have zero := fixed (index f n) (.inr member) mid.im (d := d) (args ▸ frame.executed)
   have same := Option.some.inj (frame.returned.symm.trans (HayateRustUllbcMatrixWrapper.exported zero))
   refine ⟨by cases f <;> exact pos,?_⟩
   rw [pos,write _ same]
