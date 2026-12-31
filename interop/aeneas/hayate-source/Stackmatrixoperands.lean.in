@@ -1,0 +1,131 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace MatrixRun
+open HayateRustUllbcMatrixWrapper (method wrapped blocks started finish)
+open HayateRustUllbcMatrixEvents (instruction marker callee agreed no_trailer)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (localAt)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+theorem source (a : C α) :
+    args₀ env method a (localAt method a 0 4).bank ⟨1,0,0⟩ = [.plain (a.arg 0)] := by
+  have first : (localAt method a 0 3).bank 1 = some (.plain (a.arg 0)) := rfl
+  have borrow : (localAt method a 0 4).bank 3 = some (.plain (a.arg 0)) :=
+    ForwardRun.context_ref a (localAt method a 0 3).last first
+  change [((localAt method a 0 4).bank 3).getD .hole] = _
+  rw [borrow]
+  rfl
+
+theorem child_input (input : Tables.MatrixInput a host vals)
+    (moved : AtCall method 0 (enter method host vals) req after) (arg : c.arg 0 = a.arg 0) :
+    Tables.MatrixInput c after req.values := by
+  obtain ⟨matrix,p,rfl,slot,loaded⟩ := input
+  obtain ⟨args,im⟩ := HayateRustUllbcMatrixWrapper.operands moved
+  have got := (HayateRustUllbcFixedVisible.visible im).load loaded
+  rw [Tables.fixed_matrix matrix] at got
+  exact ⟨matrix,address push p,args,arg.trans slot,got⟩
+
+theorem operands (input : Tables.MatrixInput a host vals)
+    (moved : AtCall method 0 (enter method host vals) req after) (free : C α) :
+    ∃ c, Runtime.operands method a (localAt method a 0 4).bank ⟨1,0,0⟩ free
+      (localAt method a 0 4).memory = some (c,[]) ∧ Inputs meaning matrixDigest.id c after req.values := by
+  have skip : Runtime.Packets.write method a ⟨1,0,0⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target method ⟨1,0,0⟩) := by
+    change ¬(matrixDigest.id = variablePoint.id ∨ matrixDigest.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,source,no,false_implies,ite_true]
+  refine ⟨_,rfl,?_,child_input input moved rfl⟩
+  intro k lt word
+  change k < 1 at lt
+  have zero : k = 0 := by omega
+  subst k
+  contradiction
+
+theorem returned (seen : bank 0 = some (.plain v)) :
+    Apply w id children method a bank ⟨2,0,4⟩ free left mem free.out left mem
+      (store free 0 (free.arg 0)) [v] := by
+  have read : args₀ env method a bank ⟨2,0,4⟩ = [.result v] := by
+    change [Cell.unary ((bank 0).getD .hole) .result] = _
+    rw [seen]
+    rfl
+  refine ⟨⟨[v],?_,rfl⟩,.primitive (d := store free 0 (free.arg 0))
+    (n := "mir::return") rfl (Direct.return_marker _)⟩
+  rw [Runtime.operands,Runtime.Packets.write,ite_eq_right (by decide +kernel),
+    ite_eq_right (by decide +kernel)]
+  change HayateRustReturnValues.prepare powers env _ a bank _ free = _
+  simp only [HayateRustReturnValues.prepare,read]
+  split
+  · simp only [HayateRustReturnValues.fill,HayateRustMarshal.load,
+      Cell.value,ite_true,Option.bind_eq_bind,Option.bind_some]
+    rfl
+  rename_i h
+  exact (h (by rintro bad; contradiction)).elim
+
+end MatrixRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.MatrixRun.source
+#print axioms Native.StackRun.MatrixRun.child_input
+#print axioms Native.StackRun.MatrixRun.operands
+#print axioms Native.StackRun.MatrixRun.returned
+end
+end RustMachine

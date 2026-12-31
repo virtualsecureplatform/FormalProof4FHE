@@ -1,0 +1,90 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open ProofMemory (digest)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "asOkDigest" => HayateRustUllbcMatrixWrapper.wrapped
+
+theorem matrix_context_execution (width : PathCheck.ReleaseWidth)
+    (input : Tables.MatrixInput a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      matrixContext.id fuel (some 0) (enter matrixContext.id host vals) state = some (post,t)) :
+    let d := hash w (matrixHash (a.arg 0))
+    post (.localSlot 0) = asOkDigest d ∧
+    Recorded system enc w id fuel depth matrixContext.id a host vals (dig d) := by
+  have zero := matrix_context_result input run
+  refine ⟨zero,project width ?_⟩
+  obtain ⟨m,p,rfl,arg,loaded⟩ := input
+  refine ⟨⟨_,state,post,t,⟨host,_,by decide +kernel,rfl,rfl,rfl,
+    ⟨?_,?_⟩,rfl⟩,run,?_,((typed α G).matrix).mpr ⟨_,zero,rfl⟩,rfl⟩,fun h => by contradiction⟩
+  · intro k lt word
+    change k < 1 at lt
+    have eq : k = 0 := by omega
+    subst k
+    contradiction
+  · exact ⟨m,p,rfl,arg,loaded⟩
+  intro _ _
+  rw [zero]
+  rfl
+
+/-- All three context builders hash their protocol encoding in the
+    configured SHAKE world. Only the matrix wrapper returns a Rust Result.
+    No initial transcript or private method law is supplied by the caller. -/
+theorem context_execution (width : PathCheck.ReleaseWidth) (fmt : ParameterFormat)
+    (input : ContextInput fmt a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      (contextFn fmt) fuel (some 0) (enter (contextFn fmt) host vals) state = some (post,t)) :
+    let d := hash w (parameterInput fmt (digestArg fmt (a.arg 0)))
+    post (.localSlot 0) = contextPayload fmt d ∧
+    Recorded system enc w id fuel depth (contextFn fmt) a host vals (dig d) := by
+  cases fmt
+  · exact matrix_context_execution width input run
+  · exact plain_context_execution width input run
+  exact lift_context_execution width input run
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.matrix_context_execution
+#print axioms Native.StackRun.TableRun.context_execution
+end
+end RustMachine

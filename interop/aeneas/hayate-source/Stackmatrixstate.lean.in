@@ -1,0 +1,134 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace MatrixRun
+open HayateRustUllbcMatrixWrapper (method blocks started finish)
+local notation "asOkDigest" => HayateRustUllbcMatrixWrapper.wrapped
+open HayateRustUllbcMatrixEvents (instruction marker callee agreed no_trailer)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (localAt)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+/-- At the return block the moved digest must still have a copy in
+    the projected register that supplies the Result payload. -/
+def Pending (heap : Heap) (s : Locals α) (acc : List (V α)) :=
+  ∃ d, heap (.localSlot 2) = digest d ∧ s.bank 2 = some (.plain (dig d)) ∧ acc = []
+
+def Boundary (meaning : Interpretation α G) (a : C α) (host : Heap) (vals : List Datum)
+    (pc : Option Nat) (heap : Heap) (state : G) (s : Locals α) (left : Session)
+    (acc : List (V α)) :=
+  meaning.state state left ∧ match pc with
+  | some 0 => heap = enter method host vals ∧ s = PublicRun.initial method a ∧ acc = []
+  | some 2 => Pending heap s acc
+  | none => ∃ d : Digest, heap (.localSlot 0) = asOkDigest d ∧ acc = [dig d]
+  | _ => False
+
+def During (meaning : Interpretation α G) (a : C α) (host : Heap) (vals : List Datum)
+    (x : StepData G) (k : Nat) (_ : Heap) (s : Locals α) (left : Session)
+    (acc : List (V α)) :=
+  meaning.state x.state left ∧
+    if x.raw.number = 0 then
+      if k < 5 then x.before = enter method host vals ∧ s = localAt method a 0 k ∧ acc = []
+      else if k = 5 then
+        ∃ d, x.step.heap (.localSlot 2) = digest d ∧ s.last = dig d ∧ acc = []
+      else Pending x.step.heap s acc
+    else if k = 0 then Pending x.before s acc
+    else ∃ d, x.before (.localSlot 2) = digest d ∧ s.bank 0 = some (.plain (dig d)) ∧
+      verdict method s 0 = 0 ∧ acc = (if k = 1 then [] else [dig d])
+
+theorem recover (entering : (convention enc meaning).entering method a left heap state) :
+    ∃ host vals, Tables.MatrixInput a host vals ∧
+      Boundary meaning a host vals (some 0) heap state (PublicRun.initial method a) left [] := by
+  obtain ⟨host,vs,_,_,_,rfl,input,session⟩ := entering
+  exact ⟨host,vs,input.data,session,rfl,rfl,rfl⟩
+
+theorem done (out : meaning.output method a post v) (view : meaning.state state right)
+    (stop : Boundary meaning a host vals none post state s left acc) :
+    left = right ∧ Ordinary.readResult (Fallible.plain a).source method a s acc = some v := by
+  obtain ⟨start,d,slot,rfl⟩ := stop
+  have eq : some left = some right := Eq.trans (Eq.symm start) view
+  obtain ⟨z,read,rfl⟩ := meaning.matrix.mp out
+  have same : asOkDigest d = asOkDigest z := slot.symm.trans read
+  have digests : digest d = digest z := (List.cons.inj (Datum.data.inj same).2.2).1
+  cases ProofMemory.digest_inj digests
+  exact ⟨Option.some.inj eq,rfl⟩
+
+theorem same_receiver (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup method) :
+    x₀.step.state = x₀.state :=
+  HayateRustUllbcDigestReceiver.step_state (i := method)
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (by decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+theorem write_result (read : s.bank 2 = some (.plain v)) (n : Nat) :
+    let next := Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower
+      method 2 0 a s 0 rhs
+    next.bank 0 = some (.plain v) := by
+  change calculate env a s.bank s.last (.unary .ok (.reg 2)) = _
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,read]
+  rfl
+
+end MatrixRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.MatrixRun.recover
+#print axioms Native.StackRun.MatrixRun.done
+#print axioms Native.StackRun.MatrixRun.same_receiver
+#print axioms Native.StackRun.MatrixRun.write_result
+end
+end RustMachine

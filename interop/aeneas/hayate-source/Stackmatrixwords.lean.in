@@ -1,0 +1,118 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace MatrixRun
+open HayateRustUllbcMatrixWrapper (method blocks)
+local notation "asOkDigest" => HayateRustUllbcMatrixWrapper.wrapped
+open HayateRustUllbcMatrixEvents (agreed no_trailer)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (localAt)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+theorem positions (hit : lookup method raw.number = some raw)
+    (pos : (cmds method raw)[k]? = some (.put d rhs)) :
+    (raw = blockAt method 0 ∧ k < 4) ∨
+    (raw = blockAt method 0 ∧ k = 5 ∧ d = 2) ∨
+    (raw = blockAt method 2 ∧ k = 0 ∧ d = 0) := by
+  cases HayateRustUllbcMatrixEvents.instruction hit pos with
+  | setup lt => exact .inl ⟨rfl,lt⟩
+  | saved => exact .inr (.inl ⟨rfl,rfl,rfl⟩)
+  | result => exact .inr (.inr ⟨rfl,rfl,rfl⟩)
+
+theorem valid_op (hit : lookup method raw.number = some raw)
+    (pos : (commands method raw)[k]? = some op) :
+    (match op with | .put .. | .visit .. => True | _ => False) := by
+  rw [HeapRun.commands_eq] at pos
+  cases HayateRustUllbcMatrixEvents.instruction hit pos <;> trivial
+
+theorem parallel :
+    ParallelRules system enc api w id fuel depth method a (During meaning a host vals) := by
+  constructor
+  intro x k heap ph ref d how job post s left acc oper after req inv j plan spot _
+  exact (show False from valid_op spot.valid.ran.source spot.pos).elim
+
+theorem written (hit : lookup method raw.number = some raw)
+    (pos : (commands method raw)[k]? = some (.put d rhs)) : Written method raw.number k d post 0 := by
+  rw [HeapRun.commands_eq] at pos
+  have all : (sourceBody method).blocks.all (ForwardRun.automatic method) = true := by
+    decide +kernel
+  have ok := List.all_eq_true.mp all raw (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [Written]
+  split
+  · rename_i kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand method raw.number k = .word ∧
+        (Checked.formula method raw.number k).isSome = false := by
+      cases h : Direct.demand method raw.number k <;>
+        cases form : Checked.formula method raw.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    simp [(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rfl
+
+end MatrixRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.MatrixRun.positions
+#print axioms Native.StackRun.MatrixRun.valid_op
+#print axioms Native.StackRun.MatrixRun.parallel
+#print axioms Native.StackRun.MatrixRun.written
+end
+end RustMachine

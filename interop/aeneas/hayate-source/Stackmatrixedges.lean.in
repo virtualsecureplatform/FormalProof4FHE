@@ -1,0 +1,114 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace MatrixRun
+open HayateRustUllbcMatrixWrapper (method blocks)
+local notation "asOkDigest" => HayateRustUllbcMatrixWrapper.wrapped
+open HayateRustUllbcMatrixEvents (agreed no_trailer)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (localAt)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+theorem edges :
+    let h := system.engine.handler w id fuel depth
+    Edges (platform system enc api) w id children method a h
+      (Boundary meaning a host vals) (During meaning a host vals) := by
+  constructor
+  · intro x s left acc valid start
+    obtain ⟨session,init⟩ := start
+    refine ⟨session,?_⟩
+    rcases blocks valid.ran.source with first|second
+    · rw [first] at init ⊢
+      obtain ⟨entered,rfl,empty⟩ := init
+      exact ⟨entered,rfl,empty⟩
+    rw [second] at init ⊢
+    exact init
+  · intro x s left acc point
+    have held := point.reached
+    rcases blocks point.valid.ran.source with first|second
+    · rw [first]
+      trivial
+    rw [During,second] at held
+    obtain ⟨_,d,slot,_,flag,_⟩ := held
+    have reads := point.valid.ran.reads
+    rw [second] at reads ⊢
+    exact agreed slot flag reads
+  · intro x s left acc point _
+    have same := same_receiver (system := system) point.valid
+    have ran := point.valid.ran.run
+    have held := point.reached
+    rw [During] at held
+    refine ⟨same.symm ▸ held.1,?_⟩
+    rcases blocks point.valid.ran.source with first|second
+    · rw [first] at ran held
+      rw [HayateRustUllbcMatrixWrapper.started ran]
+      exact held.2
+    rw [second] at ran held
+    obtain ⟨_,d,slot,_,_,values⟩ := held
+    obtain ⟨done,zero⟩ := HayateRustUllbcMatrixWrapper.finish slot ran
+    rw [done]
+    exact ⟨d,zero,values⟩
+  intro x s left acc ref n point tr
+  exact (no_trailer point.valid.ran.source tr.label).elim
+
+end MatrixRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.MatrixRun.edges
+end
+end RustMachine

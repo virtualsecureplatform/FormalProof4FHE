@@ -1,0 +1,124 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace MatrixRun
+open HayateRustUllbcMatrixWrapper (method blocks)
+local notation "asOkDigest" => HayateRustUllbcMatrixWrapper.wrapped
+open HayateRustUllbcMatrixEvents (agreed no_trailer)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (localAt)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+theorem external :
+    ExternalRules (platform system enc api) w id children method a handler
+      (During meaning a host vals) := by
+  constructor
+  · intro x k heap ph d rhs post s left acc spot
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have reached := spot.reached
+    rw [During] at reached
+    refine ⟨0,written spot.valid.ran.source spot.pos,reached.1,?_⟩
+    rcases positions spot.valid.ran.source pos with ⟨first,lt⟩|⟨first,rfl,rfl⟩|⟨second,rfl,rfl⟩
+    · have prior := ForwardRun.increment (a := a) (s := s) spot.valid.ran.source spot.pos
+      rw [first] at prior reached ⊢
+      have now : k < 5 := by omega
+      have more : k+1 < 5 := by omega
+      simp only [ite_eq_left now,ite_eq_left more] at reached ⊢
+      exact ⟨reached.2.1,prior reached.2.2.1,reached.2.2.2⟩
+    · rw [first] at reached ⊢
+      obtain ⟨_,d,slot,prev,acc₀⟩ := reached
+      refine ⟨d,slot,?_,acc₀⟩
+      exact congrArg (fun z => some (Cell.plain z)) prev
+    rw [second] at reached pos ⊢
+    cases pos
+    obtain ⟨_,d,slot,reg,acc₀⟩ := reached
+    exact ⟨d,slot,write_result reg 0,rfl,acc₀⟩
+  · intro x k heap ph d post s left acc oper after spot _
+    exact (show False from valid_op spot.valid.ran.source spot.pos).elim
+  · intro x k heap ph ref post s left acc oper after fn target₀ spot ev
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    obtain ⟨second,rfl,rfl⟩ := HayateRustUllbcMatrixEvents.marker spot.valid.ran.source pos target₀
+    have phase := spot.phase
+    rw [second] at phase
+    have emitting := HayateRustUllbcMatrixEvents.emit phase
+    cases ev with
+    | visit shape => rw [emitting] at shape; contradiction
+    | result =>
+      have reached := spot.reached
+      rw [During,second] at reached
+      obtain ⟨session,d,slot,saved,flag,empty⟩ := reached
+      let ans := Ullbc.decode a .args (blank α)
+      let free := ((Ullbc.constant ans).source.lower.operands method a x.raw.number 1 s).free []
+      refine ⟨ans,free.out,left,s.memory,_,[dig d],?_,returned saved,?_,session,?_⟩
+      · simp only [marshal,site,platform,argumentsFor,method,true_or,or_true,ite_true]
+        rfl
+      · intro _ impossible
+        contradiction
+      rw [second,empty]
+      exact ⟨d,slot,saved,flag,rfl⟩
+  intro x k heap ph ref d how post s left acc oper after fn target₀ spot _
+  exact (show False from valid_op spot.valid.ran.source spot.pos).elim
+
+end MatrixRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.MatrixRun.external
+end
+end RustMachine

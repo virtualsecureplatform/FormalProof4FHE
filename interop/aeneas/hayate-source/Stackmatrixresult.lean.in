@@ -1,0 +1,82 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open ProofMemory (digest)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open HayateRustUllbcRelocate (address push)
+local notation "asOkDigest" => HayateRustUllbcMatrixWrapper.wrapped
+
+theorem matrix_context_result (input : Tables.MatrixInput a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      matrixContext.id fuel (some 0) (enter matrixContext.id host vals) state = some (post,t)) :
+    post (.localSlot 0) = asOkDigest (hash w (matrixHash (a.arg 0))) := by
+  obtain ⟨m,ptr,rfl,source,loaded⟩ := input
+  obtain ⟨after,n,last,_,_,im,child,wrap⟩ := HayateRustUllbcMatrixWrapper.route
+    (lib := system.library w id) (fuel := fuel) (depth := depth) run
+  have shifted := (HayateRustUllbcFixedVisible.visible im).load loaded
+  rw [Tables.fixed_matrix m] at shifted
+  have data₀ : Tables.MatrixInput a after [.pointer (address push ptr) none] :=
+    ⟨m,address push ptr,rfl,source,shifted⟩
+  obtain ⟨msg,packet₀,zero⟩ := Tables.matrix_result (p := system.extraLocal)
+    (orders := system.orders) (read := system.readHash w) (env := system.other w id)
+    (fuel := fuel) (depth := n) system.safe data₀ child
+  have same := encoded_packet (a := a) (j := 0) .matrix (packet₀ 0)
+  rw [← same] at zero
+  exact wrap _ zero
+
+/-- Each format starts from the caller's borrowed parameter object. -/
+def ContextInput (fmt : ParameterFormat) (a : C α) (host : Heap) (vals : List Datum) :=
+  match fmt with
+  | .matrix => Tables.MatrixInput a host vals
+  | .standard => Tables.PlainContext a host vals
+  | .raised => Tables.LiftContext a host vals
+
+def contextPayload : ParameterFormat → Digest → Datum
+  | .matrix => asOkDigest
+  | .standard | .raised => digest
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.matrix_context_result
+end
+end RustMachine
