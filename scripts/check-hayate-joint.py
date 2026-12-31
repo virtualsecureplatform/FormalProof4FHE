@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointSerialized"]
+MODULES = ["JointSerialized", "JointSites", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -93,6 +93,11 @@ THEOREMS = [
     "Vectors.encoded_iff", "Vectors.check_iff", "Vectors.issue", "Vectors.accepted",
     "ByteOracle.Xof.Submitted.accepted_bytes", "ByteOracle.Xof.Submitted.included", "ByteOracle.Xof.Submitted.envelope", "ByteOracle.Xof.Submitted.sound",
     "ByteOracle.Xof.Submitted.protocol16", "ByteOracle.Xof.Submitted.protocol17", "ByteOracle.Xof.Submitted.one16", "ByteOracle.Xof.Submitted.one17",
+    "Library.Code.path", "Library.Code.leads.trans", "Library.Code.leads.agree", "Library.Code.guard.trans",
+    "Library.Code.guard.agree", "Library.Code.comparison", "Library.Code.sends.agree_iff", "Library.JointVM.setup",
+    "Library.JointVM.width", "Library.JointVM.guard_mul", "Library.JointVM.headers", "Library.JointVM.scan_start",
+    "Library.JointVM.scan_one", "Library.JointVM.scan_body", "Library.JointVM.scan_all", "Library.JointVM.checked",
+    "Library.JointVM.reading", "Library.JointVM.writing",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
