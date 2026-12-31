@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointDeferredInitResult"]
+MODULES = ["JointPackedReadPQ", "JointEngineInitCalls"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -318,6 +318,13 @@ THEOREMS = [
     "Library.Deferred.Init.plain", "Library.Deferred.Init.lifted_call", "Library.Deferred.Init.counted", "Library.Deferred.Init.lifted_counts",
     "Library.Deferred.Init.started", "Library.Deferred.Init.flag", "Library.Deferred.Init.pending", "Library.Deferred.Init.constructed",
     "Library.Deferred.Init.output", "Library.Deferred.Init.normal", "Library.Deferred.Init.returns_iff",
+    "NativeBatch.Engine.Context.project_list", "NativeBatch.Engine.Context.index_sets", "NativeBatch.Engine.Context.canonical", "NativeBatch.Engine.Context.responses",
+    "NativeBatch.Engine.Context.root_ids", "NativeBatch.Engine.Context.ids_eq", "NativeBatch.Engine.Context.ids_fit", "NativeBatch.Engine.Context.stage_order",
+    "NativeBatch.Engine.Context.roots_length", "NativeBatch.Engine.Context.stages_length", "NativeBatch.Engine.Context.lift_count", "NativeBatch.Engine.Context.plain_count",
+    "NativeBatch.Engine.Context.explicit_mode", "NativeBatch.Engine.Context.regular_of", "NativeBatch.Engine.Context.prepared_of", "NativeBatch.Engine.Context.args_eq",
+    "NativeBatch.Engine.Context.fork_eq", "NativeBatch.Engine.Context.opening", "NativeBatch.Engine.Context.initial_shape", "NativeBatch.Engine.Context.data",
+    "NativeBatch.Engine.Context.init_return", "NativeBatch.Engine.Context.begin_eq", "NativeBatch.Engine.Context.modify_eq", "NativeBatch.Engine.Context.sourceBegin_eq",
+    "NativeBatch.Engine.Context.via_iff", "NativeBatch.Engine.Context.begin_iff",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
