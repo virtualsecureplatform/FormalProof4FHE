@@ -1,0 +1,166 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace StackedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcStackedFrame (method route successor Stored marked Seen mapped result
+  material messageOf dimensions tag viewDigest)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcStackedFrame.Phase
+local notation "Advanced" => HayateRustUllbcStackedFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcStackedSites (visits invokes no_trailer located)
+open HayateRustUllbcStackedGuards (Required)
+open HayateRustUllbcStackedFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+open ForwardRun (localAt)
+inductive Moment
+  | start (k : Nat)
+  | flag (d : Nat)
+  | tested
+  | idle
+  | feeding (n : Nat)
+  | reset
+  | saved
+  | wrapped
+  | done
+  deriving DecidableEq
+
+def atK : Nat → Nat → Moment
+  | 0,k => if k < 14 then .start k else .flag 5
+  | 2,k => if k = 0 then .flag 5 else .flag 4
+  | 4,k => if k = 0 then .flag 4 else .flag 3
+  | 5,k => if k = 0 then .flag 3 else .tested
+  | 6,k => if k < 4 then .flag 3 else .flag 41
+  | 9,k => if k ≤ 1 then .idle else .feeding 0
+  | 13,k => if k ≤ 13 then .feeding 0 else .feeding 1
+  | 16,_ => .feeding 1
+  | 18,k => if k ≤ 1 then .feeding 1 else .feeding 2
+  | 19,_ => .feeding 2
+  | 20,k => if k ≤ 3 then .feeding 2 else .feeding 3
+  | 21,_ => .feeding 3
+  | 22,k => if k ≤ 3 then .feeding 3 else .feeding 4
+  | 23,k => if k ≤ 3 then .feeding 4 else if k = 4 then .reset else .saved
+  | 24,k => if k = 0 then .saved else .wrapped
+  | 25,k => if k = 0 then .wrapped else .done
+  | _,_ => .done
+
+def arriving : Option Nat → Moment
+  | some j => atK j 0
+  | none => .done
+
+def bytesAt (z : Digest) (q : Parameters) : Nat → Input
+  | 0 => []
+  | 1 => tag
+  | 2 => material z
+  | 3 => HayateRustUllbcStackedFrame.dimensions z q.raw
+  | _ => messageOf z q.raw
+
+def Earlier (z : Digest) (vs : List (V α)) (n : Nat) :=
+  vs.head? = some (dig z) ∧ vs.length = n
+
+theorem Earlier.more {vs : List (V α)} (h : Earlier z vs n) (v : V α) :
+    Earlier z (vs ++ [v]) (n+1) := by
+  obtain ⟨h,len⟩ := h
+  refine ⟨?_,by simp [len]⟩
+  cases vs with
+  | nil => contradiction
+  | cons _ _ => exact h
+
+def Holds (a : C α) (q : Parameters) (w : World) (s : Locals α) (acc : List (V α)) :
+    Moment → Prop
+  | .start k => s = localAt method a 0 k ∧ acc = []
+  | .flag d => s.reg d = 0 ∧ Earlier (q.base α w) s.returns 1 ∧ acc = []
+  | .tested =>
+    s.reg 7 = 0 ∧ s.reg 3 = 0 ∧ Earlier (q.base α w) s.returns 1 ∧ acc = []
+  | .idle => Earlier (q.base α w) s.returns 1 ∧ acc = []
+  | .feeding n => Earlier (q.base α w) s.returns (n+2) ∧ acc = [] ∧
+    s.memory 11 = some ⟨bytesAt (q.base α w) q n⟩
+  | .reset => s.last = dig (hash w (messageOf (q.base α w) q.raw)) ∧ acc = []
+  | .saved => s.bank 38 = some (.plain (dig (hash w (messageOf (q.base α w) q.raw)))) ∧ acc = []
+  | .wrapped => s.reg 0 = 0 ∧
+    s.bank 0 = some (.plain (dig (hash w (messageOf (q.base α w) q.raw)))) ∧ acc = []
+  | .done => s.reg 0 = 0 ∧ acc = [dig (hash w (messageOf (q.base α w) q.raw))]
+
+theorem selected (hit : lookup method bb.number = some bb) (here : bb.number ∈ route)
+    (h : Holds a q w s acc (atK bb.number (commands method bb).length)) :
+    Required bb.number (verdict method s) := by
+  rw [separate]
+  rw [HeapRun.commands_eq] at h
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    first | trivial | exact h.1
+
+theorem next (hit : lookup method bb.number = some bb) (here : bb.number ∈ route)
+    (h : Holds a q w s acc (atK bb.number (commands method bb).length)) :
+    Holds a q w s.fresh acc (arriving (successor bb.number)) := by
+  rw [HeapRun.commands_eq] at h
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    first | exact h | exact h.2
+
+end StackedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.StackedRun.Earlier.more
+#print axioms Native.StackRun.StackedRun.selected
+#print axioms Native.StackRun.StackedRun.next
+end
+end RustMachine

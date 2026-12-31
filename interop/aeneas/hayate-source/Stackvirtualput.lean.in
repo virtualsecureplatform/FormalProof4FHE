@@ -1,0 +1,159 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace StackedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcStackedFrame (method route successor Stored marked Seen mapped result
+  material messageOf dimensions tag viewDigest)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcStackedFrame.Phase
+local notation "Advanced" => HayateRustUllbcStackedFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcStackedSites (visits invokes no_trailer located)
+open HayateRustUllbcStackedGuards (Required)
+open HayateRustUllbcStackedFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+theorem idle (h : Holds a q w s acc .idle) :
+    Holds a q w (assign j k a s d rhs 0) acc .idle := by
+  rw [Holds] at h ⊢
+  simpa only [assign,Release.put,Locals.update,List.append_nil] using h
+
+theorem feed (h : Holds a q w s acc (.feeding n)) :
+    Holds a q w (assign j k a s d rhs 0) acc (.feeding n) := by
+  rw [Holds] at h ⊢
+  simpa only [assign,Release.put,Locals.update,List.append_nil] using h
+
+theorem carry {e : Nat} (h : Earlier z s.returns e) :
+    Earlier z (assign j k a s d rhs 0).returns e := by
+  simpa only [assign,Release.put,Locals.update,List.append_nil] using h
+
+set_option maxHeartbeats 5600000 in
+theorem set_local (hit : lookup method bb.number = some bb) (here : bb.number ∈ route)
+    (pos : (commands method bb)[k]? = some (.put d rhs))
+    (h : Holds a q w s acc (atK bb.number k)) :
+    Holds a q w (assign bb.number k a s d rhs 0) acc (atK bb.number (k+1)) := by
+  have setup := ForwardRun.increment (a := a) (s := s) hit pos
+  rw [HeapRun.commands_eq] at pos
+  have lt := (List.getElem?_eq_some_iff.mp pos).choose
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · change k < 14 at lt
+    by_cases last : k = 13
+    · subst k; cases pos
+    have prior : k < 14 := lt
+    have more : k+1 < 14 := by omega
+    change Holds a q w s acc (atK 0 k) at h
+    change Holds a q w (assign 0 k a s d rhs 0) acc (atK 0 (k+1))
+    rw [atK,ite_eq_left prior] at h
+    rw [atK,ite_eq_left more]
+    exact ⟨setup h.1,h.2⟩
+  · change k < 1 at lt
+    interval_cases k
+    cases pos
+    exact ⟨h.1,carry h.2.1,h.2.2⟩
+  · change k < 1 at lt
+    interval_cases k
+    cases pos
+    exact ⟨h.1,carry h.2.1,h.2.2⟩
+  · change k < 1 at lt
+    interval_cases k
+    cases pos
+    exact ⟨h.1,h.1,carry h.2.1,h.2.2⟩
+  · change k < 4 at lt
+    interval_cases k <;> cases pos <;> exact ⟨h.1,carry h.2.1,h.2.2⟩
+  · change k < 3 at lt
+    interval_cases k <;> cases pos
+    · exact idle h
+    exact feed (n := 0) h
+  · change k < 15 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 0) h | exact feed (n := 1) h
+  · change k < 8 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 1) h
+  · change k < 3 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 1) h | exact feed (n := 2) h
+  · change k < 12 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 2) h
+  · change k < 5 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 2) h | exact feed (n := 3) h
+  · change k < 12 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 3) h
+  · change k < 5 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 3) h | exact feed (n := 4) h
+  · change k < 5 at lt
+    interval_cases k <;> cases pos <;> first | exact feed (n := 4) h |
+      exact ⟨reset_slot h.1,h.2⟩
+  · change k < 1 at lt
+    interval_cases k
+    cases pos
+    exact ⟨rfl,wrap_slot h.1,h.2⟩
+  change k < 1 at lt
+  interval_cases k
+  cases pos
+
+end StackedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.StackedRun.idle
+#print axioms Native.StackRun.StackedRun.feed
+#print axioms Native.StackRun.StackedRun.carry
+#print axioms Native.StackRun.StackedRun.set_local
+end
+end RustMachine

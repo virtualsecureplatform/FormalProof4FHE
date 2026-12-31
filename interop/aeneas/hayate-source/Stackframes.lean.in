@@ -265,7 +265,8 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
         ctx.method = internalNode.id ∨ ctx.method = commitRoots.id ∨ ctx.method = matrixContext.id ∨
         ctx.method ∈ HayateRustUllbcParameterSites.family ∨
         ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family ∨
-        ctx.method ∈ HayateRustUllbcBindSites.family ∨ ctx.method = extensionPath.id then some (blank α)
+        ctx.method ∈ HayateRustUllbcBindSites.family ∨ ctx.method = extensionPath.id ∨
+        ctx.method = stackDigest.id ∨ ctx.method = slotDigests.id then some (blank α)
     else if ctx.method = helper104.id then
       if ctx.block = 6 then some (HayateRustMarshal.store (blank α) 3 ((ctx.args.arg 2).get 0))
       else some (blank α)
@@ -317,6 +318,22 @@ theorem replay_matrix (seen : List (V α)) (ok : MatrixOutput post val) :
   have last : (seen ++ [dig d]).getLast? = some (dig d) := by simp
   rw [observeMatrix,last]
   exact (HayateRustUllbcMatrixWrapper.exported (z := d) read).symm
+
+def StackedOutput (post : Heap) (val : V α) :=
+  ∃ d : Digest, post (.localSlot 0) = HayateRustUllbcStackedFrame.mapped d ∧ val = dig d
+
+def observeStacked (seen : List (V α)) : Option Reply :=
+  match seen.getLast? with
+  | some (.atom (.digest d)) => some ⟨HayateRustUllbcStackedFrame.mapped d,[]⟩
+  | _ => none
+
+theorem replay_stacked (seen : List (V α)) (ok : StackedOutput post val) :
+    observeStacked (seen ++ [val]) =
+      HayateRustUllbcWriteback.reply stackDigest.id heap values post := by
+  obtain ⟨d,read,rfl⟩ := ok
+  have last : (seen ++ [dig d]).getLast? = some (dig d) := by simp
+  rw [observeStacked,last]
+  exact (HayateRustUllbcStackedExecution.exported (z := d) read).symm
 
 def LeafOutput (post : Heap) (val : V α) : Prop :=
   ∃ ds : List Digest, post (.localSlot 0) = HayateRustUllbcLeafSlots.result ds ∧
@@ -384,11 +401,13 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = helper92.id then observeDigest seen
       else if k = commitRoots.id then observeLeaves seen
       else if k = extensionPath.id then observeOpening req.values
+      else if k = stackDigest.id then observeStacked seen
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req
       else if i ∈ HayateRustUllbcParameterSites.family then observeShake seen mem req
       else if i = helper104.id then observeShake seen mem req
+      else if i = stackDigest.id ∨ i = slotDigests.id then observeShake seen mem req
       else api.library i j seen mem req
 
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=
@@ -433,6 +452,7 @@ end Native
 #print axioms Native.StackRun.replay_digest
 #print axioms Native.StackRun.replay_plain_root
 #print axioms Native.StackRun.replay_matrix
+#print axioms Native.StackRun.replay_stacked
 
 #print axioms Native.StackRun.replay_leaves
 #print axioms Native.StackRun.replay_roots

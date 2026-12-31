@@ -1,0 +1,157 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace StackedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcStackedFrame (method route successor Stored marked Seen mapped result
+  material messageOf dimensions tag viewDigest)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcStackedFrame.Phase
+local notation "Advanced" => HayateRustUllbcStackedFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcStackedSites (visits invokes no_trailer located)
+open HayateRustUllbcStackedGuards (Required)
+open HayateRustUllbcStackedFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+def automatic (b : BasicBlock) :=
+  (List.range (cmds method b).length).all fun k =>
+    !(decide (access method b.number k = .word) &&
+      !(Checked.formula method b.number k).isSome &&
+      !(HayateRustLiveWords.discard method b.number k))
+
+/-- Every scalar read has a source formula or is dead at this position. -/
+theorem verified : (sourceBody method).blocks.all automatic = true := by decide +kernel
+
+theorem unwatched (hit : lookup method bb.number = some bb)
+    (pos : (commands method bb)[k]? = some (.put d rhs)) :
+    Written method bb.number k d post 0 := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp verified bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [Written]
+  split
+  · rename_i kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand method bb.number k = .word ∧
+        (Checked.formula method bb.number k).isSome = false := by
+      cases h : Direct.demand method bb.number k <;>
+        cases form : Checked.formula method bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    simp [(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rfl
+
+theorem separate (s : Locals α) : verdict method s = s.reg := rfl
+
+abbrev assign (j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) (n : Nat) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower method j k a s d rhs
+
+theorem reset_slot (seen : s.last = dig z) :
+    (assign 23 4 a s 38 .any 0).bank 38 = some (.plain (dig z)) := by
+  change some (Cell.plain s.last) = _
+  rw [seen]
+
+theorem wrap_slot (seen : s.bank 38 = some (.plain v)) :
+    (assign 24 0 a s 0 (.tag 0) 0).bank 0 = some (.plain v) := by
+  change calculate env a s.bank s.last (.unary .ok (.reg 38)) = _
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem forwarded (seen : s.bank 1 = some (.plain (a.arg 0))) :
+    (assign 0 11 a s 40 .any 0).bank 40 = some (.plain ((a.arg 0).get 0)) := by
+  change calculate env a s.bank s.last (.field 0 (.unary .deref (.reg 1))) = _
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem shared (seen : s.bank 40 = some (.plain v)) :
+    (assign 0 12 a s 6 .any 0).bank 6 = some (.plain v) := by
+  change calculate env a s.bank s.last (.unary .shared (.unary .deref (.reg 40))) = _
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem child_source (seen : s.bank 6 = some (.plain v)) :
+    args₀ env method a s.bank ⟨1,0,0⟩ = [.plain v] := by
+  change [(s.bank 6).getD .hole] = _
+  rw [seen]
+  rfl
+
+theorem return_source (seen : s.bank 0 = some (.plain v)) :
+    args₀ env method a s.bank ⟨8,0,50⟩ = [.result v] := by
+  change [Cell.unary ((s.bank 0).getD .hole) .result] = _
+  rw [seen]
+  rfl
+
+end StackedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.StackedRun.verified
+#print axioms Native.StackRun.StackedRun.unwatched
+#print axioms Native.StackRun.StackedRun.separate
+#print axioms Native.StackRun.StackedRun.reset_slot
+#print axioms Native.StackRun.StackedRun.wrap_slot
+#print axioms Native.StackRun.StackedRun.forwarded
+#print axioms Native.StackRun.StackedRun.shared
+#print axioms Native.StackRun.StackedRun.child_source
+#print axioms Native.StackRun.StackedRun.return_source
+end
+end RustMachine

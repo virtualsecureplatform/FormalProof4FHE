@@ -1,0 +1,146 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace StackedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcStackedFrame (method route successor Stored marked Seen mapped result
+  material messageOf dimensions tag viewDigest)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcStackedFrame.Phase
+local notation "Advanced" => HayateRustUllbcStackedFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+structure Parameters where
+  matrix : Rates.Matrix
+  holder : Address
+  param : Address
+  vars : Usize
+  width : Usize
+
+def Parameters.raw (q : Parameters) : HayateRustUllbcStackedFrame.Input :=
+  ⟨q.holder,q.param,q.vars.val,q.width.val⟩
+
+def Parameters.model (q : Parameters) (α : Type) : stacklog.StackedVirtualPcs (V α) :=
+  ⟨Rates.asMatrix q.matrix,q.vars,q.width⟩
+
+def Parameters.base (q : Parameters) (α : Type) (w : World) :=
+  hash w (matrixHash (Rates.asMatrix (α := α) q.matrix))
+
+structure Represented (q : Parameters) (a : C α) (host : Heap) : Prop where
+  source : a.arg 0 = stackedParams (q.model α)
+  stored : Stored q.raw host
+  matrix : q.param.load host = some (KeyMemory.matrix q.matrix)
+
+def Arguments (a : C α) (host : Heap) (vals : List Datum) :=
+  ∃ q : Parameters, vals = q.raw.args ∧ Represented q a host
+
+variable {q : Parameters}
+
+theorem shifted (h : Represented q a host) (im : Mirror host post)
+    (arg : c.arg 0 = Rates.asMatrix q.matrix) :
+    Tables.MatrixInput c post [.pointer (address push q.param) none] := by
+  have val := (HayateRustUllbcFixedVisible.visible im).load h.matrix
+  rw [Tables.fixed_matrix q.matrix] at val
+  exact ⟨q.matrix,_,rfl,arg,val⟩
+
+theorem child (h : Represented q a host) :
+    HayateRustUllbcStackedFrame.Child (system.library w id) system.cleanup fuel
+      host q.raw (q.base α w) := by
+  intro after d last state t im ran
+  let frame : C α := {blank α with arg := fun _ => Rates.asMatrix q.matrix}
+  have ctx := shifted h im (c := frame) rfl
+  have eq := TableRun.matrix_context_result (system := system) (w := w) (id := id)
+    (depth := d) (fuel := fuel) (host := after) (state := state) (post := last) (t := t) ctx ran
+  exact eq
+
+theorem value (h : Represented q a host)
+    (ran : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method fuel (some 0) (enter method host q.raw.args) state = some (post,t)) :
+    post (.localSlot 0) = mapped (hash w (messageOf (q.base α w) q.raw)) :=
+  HayateRustUllbcStackedExecution.returned
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (depth := depth) (gas := fuel)
+    (z := q.base α w) (x := q.raw) (s := state) (s' := t) (post := post) (base := host)
+    (fuel := fuel) (cleanup := system.cleanup)
+    system.safe h.stored (child (system := system) (w := w) (id := id) (fuel := fuel) h) ran
+
+theorem params_unique : Function.Injective (stackedParams (α := α)) := by
+  rintro ⟨p,b,c⟩ ⟨p',b',c'⟩ eq
+  simp only [stackedParams,sizes,Value.fields.injEq,List.cons.injEq,Value.word.injEq] at eq
+  obtain ⟨rfl,hb,hc,_⟩ := eq
+  cases UScalar.eq_of_val_eq hb
+  cases UScalar.eq_of_val_eq hc
+  rfl
+
+theorem decoded (h : Represented q a host) {prior : List (V α)}
+    (head : prior.head? = some (dig z)) :
+    contextBytes a prior = (contextParts (q.model α) z)[prior.length-2]? := by
+  rw [contextBytes,h.source,read_image params_unique,head]
+  rfl
+
+theorem words (q : Parameters) (a : C α) : Words method a q.raw.args := by
+  intro k bound live
+  change k < 1 at bound
+  have eq : k = 0 := by omega
+  subst k
+  contradiction
+
+end StackedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.StackedRun.shifted
+#print axioms Native.StackRun.StackedRun.child
+#print axioms Native.StackRun.StackedRun.value
+#print axioms Native.StackRun.StackedRun.params_unique
+#print axioms Native.StackRun.StackedRun.decoded
+#print axioms Native.StackRun.StackedRun.words
+end
+end RustMachine
