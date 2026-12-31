@@ -1587,6 +1587,50 @@ def check_file(path, fresh, write):
         raise RuntimeError(f"stale projected verifier artifact: {path.name}")
 
 
+def check_shake(folder):
+    """Compare the proved scalar code with hashlib at input and output boundaries."""
+    # Exercise all lanes of the existing Rust 8-way test patterns, then
+    # squeeze past the last word of the 1,536-word verifier buffer.
+    rows = [(b"", 0), (b"abc", 1), (b"abc", 64)]
+    for size in (0, 1, 7, 8, 64, 128, 134, 135, 136, 137, 271, 272, 273, 1108, 2500):
+        for lane, take in enumerate((64, 127, 135, 136, 137, 271, 272, 273)):
+            rows.append((bytes((lane * 131 + i * 17 + 5) % 256 for i in range(size)), take))
+    rows.append((bytes(range(64)), 1536 * 8 + 17))
+    driver = folder / "CheckSHAKE.lean"
+    driver.write_text("""import FormalProof4FHE.HasteBoots.HayateSwitchSpongeKeccakReference
+open FormalProof4FHE.HasteBoots.HayateSwitch.Source.Sponge.Keccak.Reference
+
+def main (args : List String) : IO Unit := do
+  let input ← IO.FS.readBinFile args.head!
+  let mut start := 0
+  let mut result := ByteArray.empty
+  for pair in args.drop 1 do
+    let [size, take] := pair.splitOn "," | throw (IO.userError "invalid length pair")
+    let stop := start + size.toNat!
+    let data := (input.extract start stop).data.toList.map UInt8.toFin
+    for byte in squeeze data take.toNat! do
+      result := result.push byte.val.toUInt8
+    start := stop
+  if start != input.size then throw (IO.userError "unused input")
+  (← IO.getStdout).write result
+""")
+    inputs = folder / "shake-inputs.bin"
+    inputs.write_bytes(b"".join(msg for msg, _ in rows))
+    shapes = [f"{len(msg)},{take}" for msg, take in rows]
+    output = subprocess.run(["lake", "env", "lean", "--run", str(driver), str(inputs), *shapes],
+                            cwd=ROOT, stdout=subprocess.PIPE)
+    require(output.returncode == 0, "Lean SHAKE256 test failed", output.stdout.decode(errors="replace"))
+    actual = output.stdout
+    start = 0
+    for i, (msg, take) in enumerate(rows):
+        stop = start + take
+        require(actual[start:stop] == hashlib.shake_256(msg).digest(take),
+                "SHAKE256 reference mismatch", i, len(msg), take)
+        start = stop
+    require(start == len(actual), "unexpected output after last SHAKE256 test")
+    print(f"Compared {len(rows)} Lean SHAKE256 results with hashlib ({start} bytes).")
+
+
 def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
     modules = [base + name for name in (
@@ -1606,8 +1650,10 @@ def check_lean(folder):
         "CommitSecurity",
         "WeightSponge",
         "WeightKeccak",
+        "SpongeKeccakReference",
         "SpongeKeccakAccept")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
+    check_shake(folder)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
         "Model.refines", "Model.realizes", "Model.runs_iff", "Model.request_iff",
@@ -2209,6 +2255,16 @@ def check_lean(folder):
         "Weight.map_path", "Weight.flatten_path", "Weight.stream",
         "Weight.leave_stream", "Weight.prefix_path", "Sponge.Keccak.returns",
         "Sponge.Keccak.execute_iff", "Sponge.Keccak.accepts_iff", "Sponge.Keccak.parsed",
+        "Sponge.Keccak.Reference.round_eq",
+        "Sponge.Keccak.Reference.fold_eq",
+        "Sponge.Keccak.Reference.permute_eq",
+        "Sponge.Keccak.Reference.block_eq",
+        "Sponge.Keccak.Reference.absorb_eq",
+        "Sponge.Keccak.Reference.initial_eq",
+        "Sponge.Keccak.Reference.length",
+        "Sponge.Keccak.Reference.bytes",
+        "Sponge.Keccak.Reference.squeeze_eq",
+        "Sponge.Keccak.Reference.hash_eq",
         "Sponge.Keccak.unique", "Sponge.Keccak.committed")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
