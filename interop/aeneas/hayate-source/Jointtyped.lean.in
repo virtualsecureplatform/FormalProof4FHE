@@ -1,0 +1,95 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+def sextic (x : wide.Element) : HayateLeaves.Sextic := wide.sextic x.value
+
+def index (x : U32) : WhirProofBytes.Index := ⟨x.val,by simpa using x.hmax⟩
+
+/-- Raw field representatives and the entire digest are preserved in the caller. -/
+def fields : Encoding (Item α) types where
+  gold := ⟨fun x => word (raw x),fun eq => UScalar.eq_of_val_eq (Value.word.inj eq)⟩
+  uint32 := ⟨fun x => word (index x),fun eq => UScalar.eq_of_val_eq (Value.word.inj eq)⟩
+  uint64 := ⟨fun x => word (raw x),fun eq => UScalar.eq_of_val_eq (Value.word.inj eq)⟩
+  extension := ⟨fun x => scalar (sextic x),
+    fun eq => sextic_words (Caller.Values.scalar_injective eq)⟩
+  digest := ⟨fun x => digest (profileBytes x),
+    fun eq => digest_bytes (Caller.Values.digest_injective eq)⟩
+  vec := fun {X} => sequence (fun v : Vec X => v.val) (fun h => Subtype.ext h)
+  array2 := fun {X} => sequence (fun v : Array X 2#usize => v.val) (fun h => Subtype.ext h)
+  ciphertext := ⟨fun x => .atom (.gateOutput x),fun eq => Item.gateOutput.inj (Value.atom.inj eq)⟩
+
+abbrev Object := Caller.Records.Object types
+abbrev encoder := Caller.Records.encoder (fields (α := α))
+
+def argument : (s : Surface) → Object s → RustKernels.Proof α s
+  | .direct16, p => (encoder .direct16).emit p
+  | .batch16, p => (encoder .batch16).emit p
+  | .nand17, p => (encoder .nand17).emit p
+  | .wired17, p => (p.gate_outputs.deref,(encoder .nand17).emit p.v17_proof)
+
+theorem root (s : Surface) (p : Object s) :
+    RustKernels.proofArg s (argument (α := α) s p) = (encoder s).emit p := by
+  cases s <;> rfl
+
+theorem faithful (s : Surface) :
+    Function.Injective (argument (α := α) s) := by
+  intro x y h
+  have eq := congrArg (RustKernels.proofArg s) h
+  rw [root,root] at eq
+  exact (encoder s).unique eq
+
+def convert (f : X → Y) (xs : Vec X) : WhirProofBytes.Vec Y :=
+  ⟨xs.val.map f,by
+    rw [List.length_map]
+    apply Nat.lt_of_le_of_lt xs.property
+    simp only [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide⟩
+
+def line (p : Array wide.Element 2#usize) : HayateLeaves.Sextic × HayateLeaves.Sextic :=
+  (sextic (p.val[0]'(by rw [Array.length_eq]; decide)),
+    sextic (p.val[1]'(by rw [Array.length_eq]; decide)))
+
+def Projects (e : Encoder (Item α) X) (f : X → Y) (v : Y → V α) : Prop :=
+  ∀ x, e.emit x = v (f x)
+
+theorem Projects.vector {e : Encoder (Item α) X} {f : X → Y} {v : Y → V α}
+    (eq : Projects e f v) : Projects (fields.vec e) (convert f) (vec v) := by
+  intro xs
+  change Value.fields (xs.val.map e.emit) = .fields ((xs.val.map f).map v)
+  rw [List.map_map,show e.emit = v ∘ f from funext eq]
+
+theorem two : Projects (fields (α := α) |>.array2 fields.extension) line pair := by
+  rintro ⟨xs,h⟩
+  have size : xs.length = 2 := h
+  match xs with
+  | [] | [_] => simp at size
+  | x::y::ys => simp at size; subst ys; rfl
+
+#print axioms root
+#print axioms faithful
+#print axioms Projects.vector
+#print axioms two
+end
+end ProjectedTyped

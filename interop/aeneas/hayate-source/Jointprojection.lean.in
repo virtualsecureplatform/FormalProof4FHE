@@ -1,0 +1,98 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open Caller.Records (Directory Opening Round Authentication Proof)
+open Caller.Values (directory base extension authentication physical opening)
+
+theorem hashes : Projects (fields (α := α)).digest profileBytes digest := fun _ => rfl
+theorem limbs : Projects (fields (α := α)).gold raw word := fun _ => rfl
+theorem indices : Projects (fields (α := α)).uint32 index word := fun _ => rfl
+theorem extensions : Projects (fields (α := α)).extension sextic scalar := fun _ => rfl
+
+def descriptors (x : Directory types) : Vectors.Descriptors :=
+  ⟨convert profileBytes x.trees,convert index x.slots,convert index x.sizes⟩
+
+def leaf (x : Opening types) : Vectors.Opening :=
+  ⟨convert raw x.symbols,convert profileBytes x.path.aux_hashes⟩
+
+def recursive (x : Round types) : HayateSwitch.Wire.Replay.Rust.Round :=
+  ⟨convert sextic x.answers,convert line x.polys,(leaf x.opening).symbols,(leaf x.opening).siblings⟩
+
+def readings (x : Authentication types) : Vectors.Authentication :=
+  ⟨convert sextic x.answers,convert leaf x.base,convert profileBytes x.roots,
+    convert recursive x.extensions,convert sextic x.final_table⟩
+
+def project (x : Proof types) : Vectors.Proof :=
+  ⟨descriptors x.directory,convert (convert (convert (convert raw))) x.physical,
+    convert line x.rounds,convert sextic x.targets,readings x.authentication⟩
+
+theorem header :
+    Projects (Directory.encode (fields (α := α))) descriptors directory := by
+  intro x
+  simp only [Directory.encode,descriptors,directory,Value.fields.injEq,List.cons.injEq,and_true]
+  exact ⟨hashes.vector _,indices.vector _,indices.vector _⟩
+
+theorem tree :
+    Projects (Opening.encode (fields (α := α))) leaf base := by
+  intro x
+  simp only [Opening.encode,Caller.Records.MerkleMultiProof.encode,leaf,base,
+    Value.fields.injEq,List.cons.injEq,and_true]
+  exact ⟨limbs.vector _,hashes.vector _⟩
+
+theorem round :
+    Projects (Round.encode (fields (α := α))) recursive extension := by
+  intro x
+  simp only [Round.encode,recursive,extension,Value.fields.injEq,List.cons.injEq,and_true]
+  exact ⟨extensions.vector _,two.vector _,tree x.opening⟩
+
+theorem authenticated :
+    Projects (Authentication.encode (fields (α := α))) readings authentication := by
+  intro x
+  simp only [Authentication.encode,readings,authentication,Value.fields.injEq,List.cons.injEq,and_true]
+  exact ⟨extensions.vector _,tree.vector _,hashes.vector _,round.vector _,extensions.vector _⟩
+
+theorem projected :
+    Projects (Proof.encode (fields (α := α))) project opening := by
+  intro x
+  simp only [Proof.encode,project,Caller.Values.opening,Value.fields.injEq,List.cons.injEq,and_true]
+  exact ⟨header _,limbs.vector.vector.vector.vector _,two.vector _,extensions.vector _,authenticated _⟩
+
+theorem project_injective : Function.Injective project := by
+  intro x y eq
+  apply (Proof.encode (fields (α := Unit))).unique
+  rw [projected x,projected y,eq]
+
+#print axioms hashes
+#print axioms limbs
+#print axioms indices
+#print axioms extensions
+#print axioms header
+#print axioms tree
+#print axioms round
+#print axioms authenticated
+#print axioms projected
+#print axioms project_injective
+end
+end ProjectedTyped
