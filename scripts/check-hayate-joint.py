@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointTranscript"]
+MODULES = ["JointRetention"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -19,6 +19,8 @@ THEOREMS = [
     "Bound.unique", "Directory.bound_table", "Directory.unique", "Directory.checks_iff",
     "registered.unique", "header_eq", "flat_at", "flat_inj",
     "one_draw", "registered_quantum",
+    "grove_read", "registered.restrict", "watched.capture", "capture",
+    "retained_inner", "retained_selected", "retained_branch",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
