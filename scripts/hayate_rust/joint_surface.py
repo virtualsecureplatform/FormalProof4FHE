@@ -1,17 +1,28 @@
 """Monomorphized projected PBS callers down to the projected PCS verifier."""
 from collections import defaultdict
 
-from . import generate, mir, ullbc
+from . import borrow_paths, dispatch, foreign, generate, literals, mir, static_data, ullbc
 from .arguments import Operands
 from .concrete import GOLD, EXT, SHAKE, STACKED, source, instance, regular, visitor
 from .effects import ALT_DIGEST, HASH_OPS, extend, hash_instance, monitor
 from .plans import PLANS, ROOTS, stages
-from .project import Function, graph, local, path, pick, require, variable
+from .project import Function, graph, local, path, pick, reachable, require, variable
 
 EXAMPLE = "hayate_projected_verifiers"
 PROJECTION = "pcs::matrix_weighted::whir::batchfold::projected::"
 IMPL = PROJECTION + "impl::"
 ENTRY = IMPL + "verify_deferred"
+
+GLOBALS = {
+    4: static_data.MODULUS,
+    5: literals.BASIS,
+    7: literals.V16,
+    17: literals.SUITE,
+    41: literals.V17,
+    96: IMPL + "ACCUMULATOR_DOMAIN",
+    160: IMPL + "RELATION_DOMAIN",
+    279: "core::num::impl::MAX",
+}
 
 
 FORWARD = {"plainEntry": 140, "liftEntry": 148}
@@ -139,7 +150,7 @@ class ProjectedOperands(Operands):
         return super().call(i, call)
 
 
-def sections(c, groups, bodies, keys, trace, entry):
+def sections(c, groups, bodies, keys, trace, entry, rust):
     index = {bodies[k].full_name: (i, bodies[k].arity)
              for i, k in enumerate(k for group in groups.values() for k in group)}
     require(len(index) == len(bodies), "duplicate name")
@@ -209,13 +220,31 @@ def sections(c, groups, bodies, keys, trace, entry):
             seen.add(key)
             todo.extend(targets[key])
     require(seen == set(bodies), "disconnected functions", sorted(set(bodies) - seen))
+    modules.external = foreign.inventory(c, rust, modules, source)
+    calls = dispatch.projected(c, modules, instances)
+    modules.calls = calls
+    for key, fn in bodies.items():
+        for j in reachable(fn):
+            if "Drop" in fn.blocks[j]["terminator"]["kind"]:
+                dispatch.cleanup(c, instances[key], j)
+    modules.support = {
+        "UllbcGlobals": static_data.generate(c, rust, modules, names=GLOBALS, opaque={4, 5, 279},
+                                              usize_max=279, gold_id=5),
+        "UllbcCoercions": ullbc.layouts(c, modules),
+        "UllbcBorrow": borrow_paths.generate(c, modules, instances),
+        "UllbcTraits": ullbc.implementations(c, modules, instances, calls),
+        "UllbcResults": ullbc.results(c, modules, instances, calls),
+        "UllbcVectors": ullbc.vectors(c, modules, instances, calls),
+        "UllbcHashes": ullbc.hashes(c, modules, instances, calls, digest_id=3),
+    }
     return outputs, modules
 
 
 def sources(modules, prefix, namespace):
     """Share the ordinary verifier's syntax, projection and control certificates."""
     parts = [item for group in modules.values() for item in group]
-    files = {**mir.generate(modules, parts), **ullbc.programs(modules, parts)}
+    files = {**mir.generate(modules, parts), **ullbc.programs(modules, parts), **modules.support,
+             "External": foreign.generate(modules.external, parts, calls=modules.calls)}
     for name, text in files.items():
         yield name, (text.replace("import " + mir.NS + ".Library", "import " + prefix + "Table")
                      .replace("import " + mir.NS + ".Surface", "import " + prefix + "Roots")

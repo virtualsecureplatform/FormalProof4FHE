@@ -32,30 +32,30 @@ def references(obj):
             yield from references(x)
 
 
-def declaration(c, idx):
+def declaration(c, idx, names=NAMES, opaque=EXTERNAL):
     g = c.mod["global_decls"][idx]
     require(g["def_id"] == idx and g["global_kind"] == "NamedConst" and
-            path(g) == NAMES[idx], "static declaration", idx)
+            path(g) == names[idx], "static declaration", idx)
     f, arg = g["value"]["kind"]["Call"]
     n = f["kind"]["Fun"]["Regular"]
     fn = c.mod["fun_decls"][n]
     require(fn["def_id"] == n and fn["is_global_initializer"] == idx and not arg and
-            (fn["body"] == "Opaque") == (idx in EXTERNAL), "static initializer", idx)
+            (fn["body"] == "Opaque") == (idx in opaque), "static initializer", idx)
     return g
 
 
-def external(c, rust, table):
+def external(c, rust, table, usize_max=250, gold_id=2):
     # literals.generate checks the source and trait for the extension
     # dimension and the callback. Check the additional constants here.
     usize = {"Literal": {"UInt": "Usize"}}
-    require(c.resolve(table[5]["ty"]) == c.resolve(table[250]["ty"]) == usize and
-            c.resolve(table[250]["item_meta"]["name"][-2]["Impl"]["Ty"]["skip_binder"]) == usize,
+    require(c.resolve(table[5]["ty"]) == c.resolve(table[usize_max]["ty"]) == usize and
+            c.resolve(table[usize_max]["item_meta"]["name"][-2]["Impl"]["Ty"]["skip_binder"]) == usize,
             "usize constants")
     extent, = args(table[5])["const_generics"]
     require(constant(extent) == 6, "extension dimension")
     require(c.resolve(table[4]["ty"]) == {"Literal": {"UInt": "U64"}}, "modulus type")
     gold, = args(table[5])["types"]
-    require(ullbc.adt_id(c, gold) == 2, "extension base")
+    require(ullbc.adt_id(c, gold) == gold_id, "extension base")
     literals.trait(c, rust, table[4], "algebra::field::Field", [c.resolve(gold)],
                    "algebra/src/goldilocks/mod.rs",
                    (1, "const MODULUS_VALUE: Self::Value = modulus::GOLDILOCKS_P;"))
@@ -76,17 +76,17 @@ def check_use(c, table, idx, ty):
         require(ullbc.type_key(c, ty) == ullbc.type_key(c, expected), "static type", idx)
 
 
-def generate(c, rust, modules):
+def generate(c, rust, modules, *, names=NAMES, opaque=EXTERNAL, usize_max=250, gold_id=2):
     uses = [(i, t) for group in modules.values() for f, *_ in group
             for bb in ullbc.reachable(f) for i, t in references(f.blocks[bb])]
-    require({i for i, _ in uses} == set(NAMES), "static inventory")
-    table = {i: declaration(c, i) for i in NAMES}
-    external(c, rust, table)
+    require({i for i, _ in uses} == set(names), "static inventory")
+    table = {i: declaration(c, i, names, opaque) for i in names}
+    external(c, rust, table, usize_max, gold_id)
     for i, ty in uses:
         check_use(c, table, i, ty)
     lines = ["def initializerSteps : Nat → Option (List Step)"]
     for i, g in table.items():
-        if i in EXTERNAL:
+        if i in opaque:
             continue
         block = literals.initializer(c, g)["body"][0]
         require(not list(references(block)), "nested global initializer", i)

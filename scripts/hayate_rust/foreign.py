@@ -201,7 +201,7 @@ def inventory(c, rust, modules, source):
     return sites
 
 
-def generate(sites, parts):
+def generate(sites, parts, *, calls=None):
     """Use dense indices local to this inventory, independent of Charon IDs."""
     out = [
         "module",
@@ -223,6 +223,7 @@ def generate(sites, parts):
         "  digest : Option String", "",
         "structure Link where",
         "  letter : Nat",
+        *(["  functionId : Nat"] if calls is not None else []),
         "  decl : Declaration", "",
     ]
     ids = {}
@@ -244,7 +245,12 @@ def generate(sites, parts):
                     f"   {json.dumps(d.output)},",
                     f"   .{d.kind},{str(d.unit).lower()},{digest}⟩", "",
                 ]
-            routes.append(f"    | {b} => some ⟨{label},decl{ids[d]}⟩")
+            number = ""
+            if calls is not None:
+                target = calls[f.key][b]
+                require(type(target) is int and target >= 0, f.key, b, "foreign declaration")
+                number = f"{target},"
+            routes.append(f"    | {b} => some ⟨{label},{number}decl{ids[d]}⟩")
         routes.append("    | _ => none")
     routes += ["  | _ => fun _ => none", "",
                "end FormalProof4FHE.HasteBoots.HayateRustSource.External", ""]

@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceInstructions"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceDispatches", "JointSurfaceLoans"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -519,6 +519,12 @@ THEOREMS = [
     "Caller.MachineCode.selected", "Caller.MachineCode.original", "Caller.MachineCode.number", "Caller.MachineCode.valid",
     "Caller.MachineCode.exitOK", "Caller.MachineCode.returns", "Caller.MachineCode.result", "Caller.MachineCode.normal",
     "Caller.MachineCode.openings",
+    "Caller.MachineCode.indexed", "Caller.MachineCode.complete", "Caller.MachineCode.of_body", "Caller.MachineCode.unique",
+    "Caller.MachineCode.route_iff", "Caller.MachineCode.resolved", "Caller.MachineCode.links", "Caller.MachineCode.census",
+    "Caller.MachineCode.coherent", "Caller.MachineCode.addressable", "Caller.MachineCode.resolve_call", "Caller.MachineCode.arguments",
+    "Caller.MachineCode.unlabelled", "Caller.MachineCode.labelled", "Caller.MachineCode.private_call", "Caller.MachineCode.imported_call",
+    "Caller.MachineCode.no_fallback", "Caller.MachineCode.mirror", "Caller.MachineCode.arg", "Caller.MachineCode.loans",
+    "Caller.MachineCode.footprint", "Caller.MachineCode.reply_iff", "Caller.MachineCode.preserved_tag", "Caller.MachineCode.no_changes",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

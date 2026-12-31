@@ -853,7 +853,7 @@ HASH_OPERATIONS = {
 }
 
 
-def hash_signature(c, sig, name):
+def hash_signature(c, sig, name, digest_id=5):
     """Resolve identically printed SHAKE and BLAKE3 methods by their concrete state type."""
     require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
             "hasher ABI")
@@ -889,7 +889,7 @@ def hash_signature(c, sig, name):
                 "hasher update output")
     if op == "reset":
         digest = effects.adt(c, out)
-        require(digest == 5 and path(c.types[digest]) == effects.HASH + "Digest512",
+        require(digest == digest_id and path(c.types[digest]) == effects.HASH + "Digest512",
                 "hasher output type")
         fields = c.types[digest]["kind"]["Struct"]
         require(len(fields) == 1 and fields[0]["name"] is None, "digest fields")
@@ -899,11 +899,11 @@ def hash_signature(c, sig, name):
     return family, op, outer, inner
 
 
-def hash_operation(c, decl, inv, tag):
+def hash_operation(c, decl, inv, tag, digest_id=5):
     name = path(decl)
     require(name in effects.HASH_OPS and name == c.callee(inv), *tag, "hash target")
     sig = decl["signature"]
-    result = hash_signature(c, sig, name)
+    result = hash_signature(c, sig, name, digest_id)
     require(len(inv["args"]) == len(sig["inputs"]) and
             all("Move" in a and type_key(c, a["Move"]["ty"]) == type_key(c, t)
                 for a, t in zip(inv["args"], sig["inputs"])), *tag, "hasher operands")
@@ -912,7 +912,7 @@ def hash_operation(c, decl, inv, tag):
     return result
 
 
-def hashes(c, modules, instances, calls):
+def hashes(c, modules, instances, calls, *, digest_id=5):
     """Keep the concrete owner and private engine separate in the heap model."""
     rows, layouts = {}, {}
     private = {d["def_id"] for d in instances.values()}
@@ -927,7 +927,7 @@ def hashes(c, modules, instances, calls):
                 require(dest is not None and dest not in private and j in selected and
                         inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": dest}},
                         *tag, "hash declaration")
-                family, op, outer, inner = hash_operation(c, c.functions[dest], inv, tag)
+                family, op, outer, inner = hash_operation(c, c.functions[dest], inv, tag, digest_id)
                 require(layouts.setdefault(family, (outer, inner)) == (outer, inner) and
                         rows.setdefault(dest, (family, op)) == (family, op), *tag, "hasher identity")
     require(set(rows.values()) == {(f, op) for f, _ in HASH_FAMILIES.values()
