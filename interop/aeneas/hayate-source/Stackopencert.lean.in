@@ -1,0 +1,174 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcOpenFrame (Stored)
+open RustPack (sizes)
+open HayateLeaves (Sextic)
+open Aeneas.Std.alloc.vec (Vec)
+open ProofMemory (sextic digest)
+open HayateOracleSetup (hash)
+open Runtime.Packets (leafInput)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+
+variable {u : Opening} {n idx : Nat} {row : List Datum} {key : Usize}
+    {block : Vec Sextic} {after : Heap} {v : opening.Data} {gas : Nat}
+
+open HayateRustUllbcOpenStage (Prefix leaves)
+open HayateRustUllbcOpenVote (Authenticated)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {ds : List Digest} {i₀ : Nat}
+structure Opening.StoredAt (u : Opening) (base : Heap) : Prop where
+  context : u.context.load base = some (digest u.ctx)
+  root : u.commitment.load base = some (digest u.root)
+  queries : (Address.slice u.indices u.ids.val.length).load base =
+    some (.array ((branches.keys u.ids).map Datum.bits))
+  submitted : u.submission.load base = some u.raw.option
+
+theorem Opening.StoredAt.stored (s : u.StoredAt host) : Stored u.raw host := by
+  refine ⟨s.context,s.root,?_,s.submitted,?_,Tables.size_bound u.round,Tables.size_bound u.height,
+    Tables.size_bound u.width,?_,?_,?_,?_,?_⟩
+  · simpa only [Opening.raw,branches.keys,List.length_map] using s.queries
+  · intro row hr v hv
+    obtain ⟨b,_,rfl⟩ := List.mem_map.mp hr
+    obtain ⟨c,_,rfl⟩ := List.mem_map.mp hv
+    apply HayateRustUllbcFixedDrops.Owned.data
+    intro obj ho
+    rw [List.mem_singleton] at ho
+    subst obj
+    apply HayateRustUllbcFixedDrops.Owned.array
+    intro el he
+    obtain ⟨k,rfl⟩ := List.mem_ofFn.mp he
+    apply HayateRustUllbcFixedDrops.Owned.data
+    intro y hy
+    rw [List.mem_singleton] at hy
+    subst y
+    exact .bits _
+  · simp only [Opening.raw,branches.keys,List.length_map]
+    exact Tables.size_bound u.ids.len
+  · intro i hi
+    obtain ⟨k,_,rfl⟩ := List.mem_map.mp hi
+    exact Tables.size_bound k
+  · simp only [Opening.raw,List.length_map,Opening.data]
+    cases u.sent with
+    | none => exact Nat.two_pow_pos _
+    | some msg => exact Tables.size_bound msg.blocks.len
+  · intro row hr
+    obtain ⟨b,_,rfl⟩ := List.mem_map.mp hr
+    rw [List.length_map]
+    exact Tables.size_bound b.len
+  simp only [Opening.raw,Opening.aux]
+  cases u.sent with
+  | none => exact Nat.two_pow_pos _
+  | some msg => exact Tables.size_bound msg.multiproof.aux_hashes.len
+
+theorem id_count (u : Opening) : u.raw.ids.length = u.ids.val.length :=
+  List.length_map _
+
+def Opening.output (u : Opening) (w : World) : Slice Digest :=
+  ⟨leaves (u.leaf w) u.raw.ids.length,by
+    rw [HayateRustUllbcOpenStage.length,id_count]
+    exact u.ids.property⟩
+
+def Opening.view (u : Opening) (w : World) (v : opening.Data) : PathCheck.View :=
+  ⟨u.root,u.height,u.ids,u.output w,⟨v.multiproof.aux_hashes⟩,
+    address push u.commitment,address push u.indices,.root (.localSlot 18),u.raw.proof⟩
+
+theorem opening_tree (given : u.sent = some v) :
+    (u.view w v).tree = u.raw.tree (u.output w).val := by
+  have aux : u.raw.aux = v.multiproof.aux_hashes.val := by
+    simp only [Opening.raw,Opening.aux,given]
+    rfl
+  rw [HayateRustUllbcOpenFrame.Packet.tree,aux]
+  rfl
+
+theorem opening_vote (width : ReleaseWidth) (given : u.sent = some v)
+    (auth : HayateRustUllbcOpenVote.Authenticated (system.library w id) system.cleanup fuel u.raw (u.output w).val) :
+    branches.check_multi (nodes.reader (fun bs => ok (hash w bs)))
+      u.root u.height u.ids (u.output w) ⟨v.multiproof.aux_hashes⟩ = ok true := by
+  obtain ⟨d,s,after,final,t,valid,frame⟩ := auth
+  rw [← opening_tree given] at valid frame
+  exact PathCheck.verify (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := d) width valid frame.executed
+    (HayateRustUllbcStackReturn.result frame)
+
+structure OpenCertificate (u : Opening) (w : World) (v : opening.Data) : Prop where
+  given : u.sent = some v
+  count : v.blocks.val.length = u.ids.val.length
+  widths : ∀ i < u.ids.val.length, ∃ b, v.blocks.val[i]? = some b ∧ b.val.length = u.width.val
+  vote : branches.check_multi (nodes.reader (fun bs => ok (hash w bs)))
+    u.root u.height u.ids (u.output w) ⟨v.multiproof.aux_hashes⟩ = ok true
+
+theorem open_certificate (width : ReleaseWidth) (stored : Stored u.raw host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      extensionPath.id gas (some 0) (enter extensionPath.id host u.raw.args) state = some (post,t))
+    (yes : success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = u.raw.returned ∧ ∃ v, OpenCertificate u w v := by
+  obtain ⟨pre,out,auth⟩ := HayateRustUllbcOpenExecution.execute
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (fuel := fuel) (depth := depth)
+    system.safe stored (opening_child (system := system) (w := w) (id := id) stored) run yes
+  obtain ⟨v,given⟩ := Option.isSome_iff_exists.mp (show u.sent.isSome = true from pre.sent)
+  refine ⟨out,v,given,?_,?_,opening_vote (system := system) (id := id) width given auth⟩
+  · have eq := pre.count
+    rw [id_count] at eq
+    simpa [Opening.raw,Opening.data,given] using eq
+  intro i lt
+  obtain ⟨row,pick,size⟩ := pre.checked i (by rw [id_count]; exact lt)
+  change (u.data.map (fun b => b.val.map sextic))[i]? = _ at pick
+  rw [List.getElem?_map,Option.map_eq_some_iff] at pick
+  obtain ⟨b,idx,rfl⟩ := pick
+  rw [List.length_map] at size
+  exact ⟨b,by simpa [Opening.data,given] using idx,size⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.Opening.StoredAt.stored
+#print axioms Native.StackRun.TableRun.id_count
+#print axioms Native.StackRun.TableRun.opening_tree
+#print axioms Native.StackRun.TableRun.opening_vote
+#print axioms Native.StackRun.TableRun.open_certificate
+end
+end RustMachine

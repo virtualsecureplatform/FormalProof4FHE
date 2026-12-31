@@ -1,0 +1,146 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcOpenFrame (Stored)
+open RustPack (sizes)
+open HayateLeaves (Sextic)
+open Aeneas.Std.alloc.vec (Vec)
+open ProofMemory (sextic digest)
+open HayateOracleSetup (hash)
+open Runtime.Packets (leafInput)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+/-- A slice of indices and an optional extension opening can have any
+    lengths. The slot used for Rust error messages is opaque. -/
+structure Opening where
+  ctx : Digest
+  round : Usize
+  root : Digest
+  height : Usize
+  width : Usize
+  ids : Slice Usize
+  sent : Option opening.Data
+  context : Address
+  commitment : Address
+  indices : Address
+  submission : Address
+  errors : Datum
+
+def Opening.data (u : Opening) := (u.sent.map (fun v => v.blocks.val)).getD []
+
+def Opening.aux (u : Opening) := (u.sent.map (fun v => v.multiproof.aux_hashes.val)).getD []
+
+def Opening.raw (u : Opening) : HayateRustUllbcOpenFrame.Packet :=
+  ⟨u.ctx,u.round.val,u.root,u.height.val,u.width.val,branches.keys u.ids,u.sent.isSome,
+    u.data.map (fun row => row.val.map sextic),u.aux,u.context,u.commitment,u.indices,u.submission,
+    u.errors⟩
+
+structure OpenArgs (u : Opening) (a : C α) : Prop where
+  context : a.arg 0 = dig u.ctx
+  round : a.arg 1 = sizes u.round
+  root : a.arg 2 = dig u.root
+  height : a.arg 3 = sizes u.height
+  width : a.arg 4 = sizes u.width
+  ids : a.arg 5 = indicesOf u.ids
+  submitted : a.arg 6 = optionOpening u.sent
+
+def OpenInput (a : C α) (base : Heap) (vs : List Datum) : Prop :=
+  ∃ u : Opening, vs = u.raw.args ∧ Stored u.raw base ∧ OpenArgs u a
+
+variable {u : Opening} {n idx : Nat} {row : List Datum} {key : Usize}
+    {block : Vec Sextic} {after : Heap} {v : opening.Data} {gas : Nat}
+/-- The two lookups use one counter. An out-of-range default can
+    occur only outside the verified prefix. -/
+def Opening.leaf (u : Opening) (w : World) (n : Nat) : Digest :=
+  match u.ids.val[n]?,u.data[n]? with
+  | some i, some blk => hash w (leaf.encode (leafInput u.ctx u.round i blk.deref))
+  | _,_ => u.ctx
+
+theorem keyed (slot : u.raw.ids[n]? = some idx)
+    (hit : u.raw.rows[n]? = some row) :
+    ∃ i blk, u.ids.val[n]? = some i ∧ u.data[n]? = some blk ∧
+      idx = i.val ∧ row = blk.val.map sextic := by
+  change (u.ids.val.map UScalar.val)[n]? = _ at slot
+  change (u.data.map (fun blk => blk.val.map sextic))[n]? = _ at hit
+  rw [List.getElem?_map,Option.map_eq_some_iff] at slot hit
+  obtain ⟨i,is,rfl⟩ := slot
+  obtain ⟨b,bs,rfl⟩ := hit
+  exact ⟨i,b,is,bs,rfl,rfl⟩
+
+theorem open_refs (ok : Stored u.raw host) (yes : u.raw.sent = true) (im : Mirror host after)
+    (hit : u.data[n]? = some block) :
+    Tables.BlockRefs sextic after u.ctx block.deref
+      (address push u.context) (u.raw.atRow n) := by
+  constructor
+  · have ctx := ok.ctx
+    change (address push u.raw.context).load after = some (digest u.raw.ctx)
+    rw [im.load,ctx,Option.map_some,HayateRustUllbcDigestReturns.relocated]
+    rfl
+  have at₀ : u.raw.rows[n]? = some (block.val.map sextic) := by
+    simp only [Opening.raw,List.getElem?_map,hit,Option.map_some]
+  have slice := HayateRustUllbcOpenLoads.row_slice ok im yes at₀
+  rw [List.length_map] at slice
+  exact slice
+
+theorem opening_child (ok : Stored u.raw host) :
+    HayateRustUllbcOpenLeaf.Hashes (system.library w id) system.cleanup fuel u.raw host
+      (u.leaf w) := by
+  intro n idx row after d s post answer t yes slot hit im frame
+  obtain ⟨i,block,key,at₀,rfl,rfl⟩ := keyed slot hit
+  have refs := open_refs ok yes im at₀
+  have args : u.raw.leafArgs n i.val (block.val.map sextic) =
+      HayateRustUllbcForwardArguments.blockArgs (address push u.context) u.round.val i.val
+        (u.raw.atRow n) block.val.length := by
+    rw [HayateRustUllbcOpenFrame.Packet.leafArgs,List.length_map]
+    rfl
+  rw [args] at frame
+  rw [Opening.leaf,key,at₀]
+  exact extension_slot (system := system) (idx := i) (round := u.round) refs frame.executed
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.keyed
+#print axioms Native.StackRun.TableRun.open_refs
+#print axioms Native.StackRun.TableRun.opening_child
+end
+end RustMachine

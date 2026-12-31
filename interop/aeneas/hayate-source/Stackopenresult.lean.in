@@ -1,0 +1,128 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcOpenFrame (Stored)
+open RustPack (sizes)
+open HayateLeaves (Sextic)
+open Aeneas.Std.alloc.vec (Vec)
+open ProofMemory (sextic digest)
+open HayateOracleSetup (hash)
+open Runtime.Packets (leafInput)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+
+variable {u : Opening} {n idx : Nat} {row : List Datum} {key : Usize}
+    {block : Vec Sextic} {after : Heap} {v : opening.Data} {gas : Nat}
+
+open HayateRustUllbcOpenStage (Prefix leaves)
+open HayateRustUllbcOpenVote (Authenticated)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {ds : List Digest} {i₀ : Nat}
+
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {pos : Usize} {acc : Vec Digest} {more : List Digest}
+    {H : Type} {reader : opening.Hash H Sextic Digest}
+
+theorem OpenCertificate.computed (cert : OpenCertificate u w v)
+    (one : ∀ k : Usize, k.val < u.ids.val.length → ∃ b i,
+      Vec.index (core.slice.index.SliceIndexUsizeSlice (Vec Sextic)) v.blocks k = ok b ∧
+      b.len = u.width ∧ u.ids.index_usize k = ok i ∧
+      reader.hash_ext_block u.ctx u.round i b.deref = ok (u.leaf w k.val))
+    (vote : reader.check_multi u.root u.height u.ids (u.output w) v.multiproof = ok true) :
+    opening.verify_ext_opening reader u.ctx u.round u.root u.height u.width u.ids u.sent
+      ((),(),(),()) = ok (Ok v) := by
+  have len : v.blocks.len = u.ids.len := UScalar.eq_of_val_eq cert.count
+  obtain ⟨out,exec,final⟩ := replay_opening_loop (acc := Vec.with_capacity Digest u.ids.len)
+    (pos := 0#usize) (more := (u.output w).val) one rfl rfl
+  have out₀ : out.deref = u.output w := Subtype.ext final
+  rw [cert.given,opening.verify_ext_opening]
+  simp only [len,bne_self_eq_false,Bool.false_eq_true,ite_false,exec,bind_tc_ok,out₀,vote,ite_true]
+
+theorem OpenCertificate.real (cert : OpenCertificate u w v) :
+    opening.verify_ext_opening (realOpening w) u.ctx u.round u.root u.height u.width u.ids
+      u.sent ((),(),(),()) = ok (Ok v) := by
+  refine cert.computed ?_ cert.vote
+  intro k lt
+  obtain ⟨ix,b,atId,atBlock,len,leafEq⟩ := cert.read lt
+  refine ⟨b,ix,PathCheck.vec_index atBlock,len,PathCheck.slice_index atId,?_⟩
+  rw [leafEq]
+  rfl
+
+theorem checked_opening (width : ReleaseWidth) (stored : Stored u.raw host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      extensionPath.id gas (some 0) (enter extensionPath.id host u.raw.args) state = some (post,t))
+    (yes : success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = u.raw.returned ∧ ∃ v, OpenCertificate u w v ∧
+      opening.verify_ext_opening (realOpening w) u.ctx u.round u.root u.height u.width u.ids
+        u.sent ((),(),(),()) = ok (Ok v) ∧
+      ∃ ds, opening.Checked (PathCheck.hashes w) u.ctx u.root u.round.val u.height.val u.width.val
+        (branches.keys u.ids) (opening.rows v.blocks) v.multiproof.aux_hashes.val ds := by
+  obtain ⟨ret,v,cert⟩ := open_certificate width stored run yes
+  exact ⟨ret,v,cert,cert.real,(opening.source (real_compatible w) cert.real).2⟩
+
+/-- For coding widths, authentication yields a common function for every
+    opened index. No ordering, uniqueness or presence premise is needed. -/
+theorem verified_opening (width : ReleaseWidth) (stored : u.StoredAt host)
+    (size : u.width.val = 2 ^ n) (small : u.round.val < 2^32)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      extensionPath.id gas (some 0) (enter extensionPath.id host u.raw.args) state = some (post,t))
+    (yes : success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = u.raw.returned ∧ ∃ v, u.sent = some v ∧
+      ∃ op : Nat → Fin (2 ^ n) → Sextic,
+        opening.rows v.blocks = (branches.keys u.ids).map (fun i => List.ofFn (op i)) ∧
+        WhirMultiProof.Verified (HayateLeaves.extension u.ctx u.round.val n).encode op
+          (PathCheck.hashes w) u.root u.height.val (branches.keys u.ids)
+          v.multiproof.aux_hashes.val := by
+  obtain ⟨ret,v,cert,_,ds,checked⟩ := checked_opening width stored.stored run yes
+  rw [size] at checked
+  exact ⟨ret,v,cert.given,checked.verified small⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.OpenCertificate.computed
+#print axioms Native.StackRun.TableRun.OpenCertificate.real
+#print axioms Native.StackRun.TableRun.checked_opening
+#print axioms Native.StackRun.TableRun.verified_opening
+end
+end RustMachine

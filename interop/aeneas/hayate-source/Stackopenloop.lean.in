@@ -1,0 +1,164 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcOpenFrame (Stored)
+open RustPack (sizes)
+open HayateLeaves (Sextic)
+open Aeneas.Std.alloc.vec (Vec)
+open ProofMemory (sextic digest)
+open HayateOracleSetup (hash)
+open Runtime.Packets (leafInput)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+
+variable {u : Opening} {n idx : Nat} {row : List Datum} {key : Usize}
+    {block : Vec Sextic} {after : Heap} {v : opening.Data} {gas : Nat}
+
+open HayateRustUllbcOpenStage (Prefix leaves)
+open HayateRustUllbcOpenVote (Authenticated)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {ds : List Digest} {i₀ : Nat}
+
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {pos : Usize} {acc : Vec Digest} {more : List Digest}
+    {H : Type} {reader : opening.Hash H Sextic Digest}
+def realOpening (w : World) : opening.Hash Unit Sextic Digest where
+  hash_ext_block ctx r ix blk := ok (hash w (leaf.encode (leafInput ctx r ix blk)))
+  check_multi root height ids hs proof :=
+    branches.check_multi (nodes.reader (fun bs => ok (hash w bs)))
+      root height ids hs ⟨proof.aux_hashes⟩
+
+theorem real_compatible (w : World) :
+    opening.Compatible (realOpening w) (PathCheck.hashes w) := by
+  constructor
+  · intro ctx r ix b d pass
+    change ok (hash w (leaf.encode (leafInput ctx r ix b))) = ok d at pass
+    cases pass
+    have eq : leaf.encode (leafInput ctx r ix b) = leaf.address ctx r.val ix.val b.val := by
+      simp only [leaf.encode,leaf.address,leafInput,stream.cast64 ix,UScalar.cast_val_eq]
+      rfl
+    rw [eq]
+    rfl
+  intro root height ids hs proof pass
+  refine nodes.sound ?_ (show branches.check_multi (nodes.reader (fun bs => ok (hash w bs)))
+    root height ids hs ⟨proof.aux_hashes⟩ = ok true from pass)
+  intro msg d h
+  exact congrArg some (Result.ok.inj h)
+
+theorem OpenCertificate.distinct (h : OpenCertificate u w v) : (branches.keys u.ids).Nodup := by
+  have checked := (real_compatible w).2 u.root u.height u.ids (u.output w) v.multiproof h.vote
+  rw [WhirMultiProof.check,Bool.and_eq_true,decide_eq_true_eq] at checked
+  exact checked.1.2.2.2.1.imp (fun lt => Nat.ne_of_lt lt)
+
+theorem output_size (u : Opening) (w : World) : (u.output w).val.length = u.ids.val.length :=
+  (HayateRustUllbcOpenStage.length _ _).trans (id_count u)
+
+theorem output_at (h : n < u.ids.val.length) :
+    (u.output w).val[n]? = some (u.leaf w n) := by
+  change ((List.range u.raw.ids.length).map (u.leaf w))[n]? = _
+  rw [id_count,List.getElem?_map,List.getElem?_eq_getElem (by simpa using h),
+    List.getElem_range]
+  rfl
+
+theorem OpenCertificate.read (cert : OpenCertificate u w v) (lt : n < u.ids.val.length) :
+    ∃ i b, u.ids.val[n]? = some i ∧ v.blocks.val[n]? = some b ∧ b.len = u.width ∧
+      u.leaf w n = hash w (leaf.encode (leafInput u.ctx u.round i b.deref)) := by
+  obtain ⟨b,hit,len⟩ := cert.widths n lt
+  have key := List.getElem?_eq_getElem lt
+  refine ⟨_,b,key,hit,UScalar.eq_of_val_eq len,?_⟩
+  have values : u.data = v.blocks.val := by rw [Opening.data,cert.given]; rfl
+  rw [Opening.leaf,key,values,hit]
+
+theorem replay_opening_loop
+    (one : ∀ k : Usize, k.val < u.ids.val.length → ∃ b i,
+      Vec.index (core.slice.index.SliceIndexUsizeSlice (Vec Sextic)) v.blocks k = ok b ∧
+      b.len = u.width ∧ u.ids.index_usize k = ok i ∧
+      reader.hash_ext_block u.ctx u.round i b.deref = ok (u.leaf w k.val))
+    (split₀ : (u.output w).val = acc.val ++ more)
+    (count : acc.val.length = pos.val) :
+    ∃ out, opening.verify_ext_opening_loop reader u.ctx u.round u.width u.ids v.blocks acc pos =
+      ok (out,u.ids.len) ∧ out.val = (u.output w).val := by
+  have size := output_size u w
+  induction more generalizing pos acc with
+  | nil =>
+    rw [List.append_nil] at split₀
+    have eq : pos = u.ids.len := UScalar.eq_of_val_eq
+      (count.symm.trans ((congrArg List.length split₀).symm.trans size))
+    have stop : ¬pos < u.ids.len := by rw [eq]; exact lt_irrefl _
+    rw [opening.verify_ext_opening_loop,loop.eq_1]
+    simp only [opening.verify_ext_opening_loop.body,ite_eq_right stop]
+    exact ⟨acc,by rw [eq],split₀.symm⟩
+  | cons d rest ih =>
+    have len := size
+    rw [split₀,List.length_append,List.length_cons] at len
+    have lt : pos.val < u.ids.val.length := by omega
+    have got := output_at (w := w) (u := u) lt
+    rw [split₀,← count,List.getElem?_append_right (Nat.le_refl _),Nat.sub_self] at got
+    have val : d = u.leaf w pos.val := by rw [← count]; exact Option.some.inj got
+    obtain ⟨b,i,pick,width,index,hash₀⟩ := one pos lt
+    have bound : u.ids.val.length ≤ Usize.max := u.ids.property
+    obtain ⟨j,inc,eq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := pos) (y := 1#usize) (by change pos.val + 1 ≤ _; omega))
+    have succ : j.val = pos.val + 1 := eq
+    obtain ⟨next,pushed,added⟩ := PathCheck.push (v := acc) d (by omega)
+    obtain ⟨out,run,final⟩ := ih (pos := j) (acc := next)
+      (by rw [added,List.append_assoc]; exact split₀)
+      (by rw [added,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,?_,final⟩
+    rw [opening.verify_ext_opening_loop,loop.eq_1]
+    rw [← val] at hash₀
+    simp only [opening.verify_ext_opening_loop.body,ite_eq_left (show pos < u.ids.len from lt),
+      pick,bind_tc_ok,width,bne_self_eq_false,Bool.false_eq_true,ite_false,index,hash₀,pushed,inc]
+    exact run
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.real_compatible
+#print axioms Native.StackRun.TableRun.OpenCertificate.distinct
+#print axioms Native.StackRun.TableRun.output_size
+#print axioms Native.StackRun.TableRun.output_at
+#print axioms Native.StackRun.TableRun.OpenCertificate.read
+#print axioms Native.StackRun.TableRun.replay_opening_loop
+end
+end RustMachine
