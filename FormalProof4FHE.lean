@@ -7730,6 +7730,9 @@ import FormalProof4FHE.HasteBoots.HayateJointSpec
 import FormalProof4FHE.HasteBoots.HayateJointAdmit
 import FormalProof4FHE.HasteBoots.HayateJointJudge
 import FormalProof4FHE.HasteBoots.HayateJointPQ
+import FormalProof4FHE.HasteBoots.HayateJointReversible
+import FormalProof4FHE.HasteBoots.HayateJointAddresses
+import FormalProof4FHE.HasteBoots.HayateJointBytePQ
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPQ"]
+MODULES = ["JointBytePQ"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -53,6 +53,11 @@ THEOREMS = [
     "Circuit.Replay.Judge.uninterrupted", "Circuit.Replay.Judge.recover_roles", "Circuit.Replay.Judge.canonical", "Circuit.Replay.Judge.secured",
     "Circuit.Replay.Judge.failure_le", "Circuit.Replay.Judge.fixed", "Circuit.Replay.Judge.sound", "Circuit.Replay.Judge.pq",
     "Circuit.Replay.Judge.pq128",
+    "Circuit.Replay.Reversible.lifted", "Circuit.Replay.Reversible.fixed", "Circuit.Replay.Reversible.same", "Circuit.Replay.Reversible.sound",
+    "Circuit.Replay.Reversible.pq128", "ByteOracle.projected", "ByteOracle.covers", "ByteOracle.no_draw",
+    "ByteOracle.on_outer", "ByteOracle.on_hash", "ByteOracle.frame_ne", "ByteOracle.seed",
+    "ByteOracle.issued", "ByteOracle.pq128", "ByteOracle.protocol16", "ByteOracle.protocol17",
+    "ByteOracle.one16", "ByteOracle.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
