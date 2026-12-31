@@ -1,9 +1,9 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateJointNoticeJournal
-public import FormalProof4FHE.HasteBoots.HayateJointEngineResolveExecuted
+public import FormalProof4FHE.HasteBoots.HayateJointSurfaceExecuted
 
 @[expose] public section
-/-! Derive physical row bounds from the selected PBS profile and connect the submitted bytes to the nested begin and directory machines. -/
+/-! Derive physical row bounds from the selected PBS profile and connect the submitted bytes to the two forwarding methods and nested verifier. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint
 open Finset HayateOrbit HayateAffineFold
 open scoped Classical
@@ -52,12 +52,13 @@ namespace Execution
 variable (e : Execution s a w)
 
 def nested (bs : Bytes) :=
-  Vectors.parse bs = some e.proof ∧ e.ctx.executed e.result e.parent e.child
+  Vectors.parse bs = some e.proof ∧ Caller.Raw.executed e.ctx e.result e.parent e.child
 
 theorem nested_accepts (bs : Bytes) (shape : geometry v k rotate e.request)
     (cap : e.request.plan.layout.cap = if rotate then 8 else 1) (run : e.nested bs) :
     e.accepts bs :=
-  ⟨run.1,e.ctx.executed_accepts (RoleReader.heights _ shape cap) run.2⟩
+  ⟨run.1,e.ctx.executed_accepts (RoleReader.heights _ shape cap)
+    ((Caller.Raw.executed_iff e.ctx ..).mp run.2)⟩
 
 theorem nested_iff (bs : Bytes) (small : k ≤ 1024) (shape : geometry v k rotate e.request)
     (cap : e.request.plan.layout.cap = if rotate then 8 else 1)
@@ -69,7 +70,8 @@ theorem nested_iff (bs : Bytes) (small : k ≤ 1024) (shape : geometry v k rotat
     rw [cap,off]
     rfl
   exact and_congr_right (fun _ =>
-    e.ctx.executed_iff profile (RoleReader.heights _ shape cap) ..)
+    (Caller.Raw.executed_iff e.ctx ..).trans
+      (e.ctx.executed_iff profile (RoleReader.heights _ shape cap) ..))
 
 end Execution
 

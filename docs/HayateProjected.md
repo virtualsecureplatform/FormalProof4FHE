@@ -49,8 +49,9 @@ requires all three of the following.
   registered circuit messages at each draw and pass the packed
   circuit checks. Each deferred proof must parse completely and
   return normally with the claimed parent and child transcripts.
-  The run includes the nested transcript initialization and directory
-  resolver. The resolver checks the lengths, slot offsets, row order,
+  The run enters through the plain or lifted forwarding method,
+  including the parent reborrow, nested transcript initialization and
+  directory resolver. The resolver checks the lengths, slot offsets, row order,
   tree digests and commitments. The supplied grouping result must
   follow the LiftWHIR insertion algorithm. The Aeneas proof
   `packing.projected.executed` in
@@ -78,6 +79,7 @@ part of this boundary.
 | `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
 | `SurfaceTable`, `SurfaceForwards` | Kernel-checked control paths for the four projected PBS entry points and their callees. |
 | `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
+| `SurfaceGet`, `SurfaceLift`, `SurfaceExecuted` | Execute the parameter accessors, lift test, row projection and both forwarding methods. |
 | `EngineInitCalls`, `EngineResolveExecuted`, `NoticeResolved` | Transcript initialization and directory resolution run inside the extracted verifier. |
 | `NoticeChecked`, `PackedPair`, `PackedVerified` | Accepted circuit traces and deferred calls give a registered packed verification. |
 | `PackedAfterLimit`, `PackedReadDriver`, `PackedReadOutput` | Adaptive verification after measurement recomputes the complete report. |

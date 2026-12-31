@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceTable", "JointSurfaceBodies"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceTable"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -415,6 +415,12 @@ THEOREMS = [
     "Caller.directBind.sequence", "Caller.directBind.order", "Caller.directBind.tests", "Caller.tupleDraw.sequence",
     "Caller.productCubics.sequence", "Caller.stackedBind.sequence", "Caller.stackedBind.order", "Caller.stackedBind.tests",
     "Caller.helper54.sequence",
+    "Caller.Raw.width_read", "Caller.Raw.logical_read", "Caller.Raw.context_read", "Caller.Raw.plain_read",
+    "Caller.Raw.lifted_read", "Caller.Raw.number_read", "Caller.Raw.lift_first", "Caller.Raw.lift_second",
+    "Caller.Raw.lift_value", "Caller.Raw.plain_rows", "Caller.Raw.lifted_rows", "Caller.Raw.plain_layout",
+    "Caller.Raw.lift_layout", "Caller.Raw.operands", "Caller.Raw.afterCall", "Caller.Raw.forward",
+    "Caller.Raw.parent_write", "Caller.Raw.maps_arg", "Caller.Raw.entry_eq", "Caller.Raw.call_iff",
+    "Caller.Raw.transcript", "Caller.Raw.executed_iff", "Caller.Raw.lifted_layout", "Caller.Raw.stored",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
