@@ -7752,6 +7752,12 @@ import FormalProof4FHE.HasteBoots.HayateJointTarget
 import FormalProof4FHE.HasteBoots.HayateJointRegistered
 import FormalProof4FHE.HasteBoots.HayateJointRecorder
 import FormalProof4FHE.HasteBoots.HayateJointRecordedPQ
+import FormalProof4FHE.HasteBoots.HayateJointWorld
+import FormalProof4FHE.HasteBoots.HayateJointLongQuery
+import FormalProof4FHE.HasteBoots.HayateJointXofBound
+import FormalProof4FHE.HasteBoots.HayateJointDirectoryRun
+import FormalProof4FHE.HasteBoots.HayateJointRealRun
+import FormalProof4FHE.HasteBoots.HayateJointRealBound
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

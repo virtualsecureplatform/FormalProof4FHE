@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointCapacity", "JointRecordedPQ"]
+MODULES = ["JointRealBound"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -74,6 +74,14 @@ THEOREMS = [
     "Circuit.Replay.PacketAt.aligned", "Circuit.Replay.Spec.Scanner.admit",
     "Circuit.Replay.Recorder.recorded", "Circuit.Replay.Recorder.admit", "Circuit.Replay.Recorder.included", "Circuit.Replay.Recorder.reduction",
     "Circuit.Replay.Recorder.pq128",
+    "ByteOracle.Xof.at_byte", "ByteOracle.Xof.digests", "ByteOracle.Xof.draws", "ByteOracle.Xof.circuit",
+    "ByteOracle.Xof.uniform", "ByteOracle.Xof.disintegrate", "ByteOracle.Xof.simulate", "ByteOracle.Xof.condition",
+    "ByteOracle.Xof.integrable", "ByteOracle.Xof.average", "ByteOracle.Xof.setup", "ByteOracle.Xof.upper_eq",
+    "ByteOracle.Xof.pq128", "ByteOracle.Xof.reduce", "Circuit.Replay.PacketAt.issued", "Circuit.Replay.PacketAt.rows",
+    "Circuit.Replay.Spec.Scanner.Registered.assembled", "Circuit.Replay.Spec.Scanner.Registered.registration", "Circuit.Replay.Spec.Scanner.Registered.visible", "Circuit.Replay.Spec.Scanner.Registered.traced",
+    "ByteOracle.Xof.consistent", "ByteOracle.Xof.calls", "ByteOracle.Xof.feed", "ByteOracle.Xof.checked",
+    "ByteOracle.Xof.included", "ByteOracle.Xof.envelope", "ByteOracle.Xof.sound", "ByteOracle.Xof.protocol16",
+    "ByteOracle.Xof.protocol17", "ByteOracle.Xof.one16", "ByteOracle.Xof.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
