@@ -1,0 +1,167 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcKeyGuards (Required live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply}
+open HayateRustUllbcForwardArguments (AtCall)
+
+def nested (f : Side) (outer : Bool) := if outer then method f else matrixContext.id
+def offset (outer : Bool) := if outer then 8 else 16
+def dest (outer : Bool) := if outer then 3 else 8
+def lastRef (outer : Bool) : SiteRef := if outer then ⟨2,0,8⟩ else ⟨3,0,46⟩
+def lastIndex (outer : Bool) : Nat := if outer then 0 else 1
+def stop (outer : Bool) : Nat := if outer then 4 else 23
+
+theorem dispatch (f : Side) (outer : Bool) :
+    target (node f outer) ⟨1,0,0⟩ = .body (nested f outer) := by
+  cases f <;> cases outer <;> rfl
+
+theorem invokes {how : HayateRustMir.Poll} {job : Option SiteRef}
+    (hit : lookup (node f outer) bb.number = some bb) (path : bb.number ∈ route outer)
+    (pos : (cmds (node f outer) bb)[k]? = some (.invoke ref d how job)) :
+    bb.number = 0 ∧ k = offset outer ∧ ref = ⟨1,0,0⟩ ∧ d = dest outer ∧ how = .result ∧ job = none := by
+  cases outer
+  · exact HayateRustUllbcKeySites.invokes (f := f) hit path pos
+  exact HayateRustUllbcKeyWrapSites.invokes (f := f) hit path pos
+
+theorem visits (hit : lookup (node f outer) bb.number = some bb) (path : bb.number ∈ route outer)
+    (pos : (cmds (node f outer) bb)[k]? = some (.visit ref)) :
+    (outer = false ∧ bb.number = 21 ∧ k = 1 ∧ ref = ⟨2,0,42⟩) ∨
+      (bb.number = stop outer ∧ k = lastIndex outer ∧ ref = lastRef outer) := by
+  cases outer
+  · rcases HayateRustUllbcKeySites.visits (f := f) hit path pos with e|e
+    · exact .inl ⟨rfl,e⟩
+    exact .inr e
+  exact .inr (HayateRustUllbcKeyWrapSites.visits (f := f) hit path pos)
+
+theorem pack (step : Inside system w id fuel depth (node f outer) (nested f outer)
+    x heap ph oper after req inv n lastHeap changed answer) :
+    ∃ ans, marshal (platform system enc api)
+      (site (node f outer) a x.raw.number (offset outer) s) oper after .args = some ans := by
+  rw [step.read]
+  simp only [marshal,site,platform,argumentsFor,step.selected,Option.bind_eq_bind,
+    active,ite_true]
+  cases f <;> cases outer <;> exact ⟨_,rfl⟩
+
+theorem called (spot : Monitor system w id fuel depth (node f outer)
+      (During meaning f outer a q w host) x (offset outer) heap ph
+        (.invoke ⟨1,0,0⟩ (dest outer) .result none) post s left acc)
+    (step : Inside system w id fuel depth (node f outer) (nested f outer)
+      x heap ph oper after req inv n lastHeap changed answer) :
+    AtCall (node f outer) x.raw.number x.before req after := by
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have top : node f outer < count := by cases f <;> cases outer <;> decide +kernel
+  have hit : HayateRustUllbcConditions.source (node f outer) x.raw.number = some x.raw :=
+    spot.valid.ran.source
+  obtain ⟨_,head₀⟩ := HayateRustUllbcPrivateEvent.head top (source_mem hit) spot.phase pos rfl
+    (dispatch f outer)
+  obtain ⟨_,_,e,_⟩ := step.term
+  have eq : HayateRustUllbcForwardFrames.raw (node f outer) x.raw.number = x.raw := by
+    rw [HayateRustUllbcForwardFrames.raw,hit]
+    rfl
+  unfold AtCall
+  rw [eq]
+  exact ⟨_,_,_,_,HayateRustUllbcCallPrefix.before_call spot.phase pos head₀ spot.prior,e,step.moved⟩
+
+theorem lower_free (prog : Program α) :
+    (prog.source.lower.operands (node f outer) a j k s).free =
+      (prog.direct.erased.operands (node f outer) a j k s).free := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel (node f outer) a j k s).free = _
+  rw [Procedures.operand,show procedureTable fixed (node f outer) = none by cases f <;> cases outer <;> rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show (node f outer) ≠ tablePaths.id by cases f <;> cases outer <;> decide +kernel),
+    ite_eq_right (show ¬roundDriver (node f outer) by unfold roundDriver; cases f <;> cases outer <;> decide +kernel),
+    ite_eq_right (show ¬(visiting (node f outer) ∧ j = visitGuard (node f outer)) from fun h =>
+      (show ¬visiting (node f outer) by unfold visiting gateDriver; cases f <;> cases outer <;> decide +kernel) h.1)]
+  simp only [visitInputs,supplyContext,ite_eq_right (show (node f outer) ≠ slotDigests.id by cases f <;> cases outer <;> decide +kernel),
+    ite_eq_right (show ¬gateDriver (node f outer) by unfold gateDriver; cases f <;> cases outer <;> decide +kernel),
+    show (node f outer) ≠ stackDigest.id by cases f <;> cases outer <;> decide +kernel,false_and,ite_false]
+  rfl
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.dispatch
+#print axioms Native.StackRun.KeyRun.invokes
+#print axioms Native.StackRun.KeyRun.visits
+#print axioms Native.StackRun.KeyRun.pack
+#print axioms Native.StackRun.KeyRun.called
+#print axioms Native.StackRun.KeyRun.lower_free
+end
+end RustMachine

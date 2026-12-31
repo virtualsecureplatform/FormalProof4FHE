@@ -1,0 +1,146 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+
+open Aeneas.Std.alloc.vec (Vec)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+
+theorem columns_loop {D P : Type} (param : P) (src : Slice D) {j : Usize}
+    {v : Vec (CanonicalVerifierOracle D P)}
+    (le : j.val ≤ src.val.length) (prev : v.val = (src.val.take j.val).map fun d => ⟨param,d⟩) :
+    ∃ dest, support.key_columns_loop param src v j = ok dest ∧
+      dest.val = src.val.map fun d => ⟨param,d⟩ := by
+  induction dist : src.val.length - j.val using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [support.key_columns_loop,loop.eq_1]
+    dsimp only [support.key_columns_loop.body]
+    by_cases lt : j.val < src.val.length
+    · have room : v.val.length < Usize.max := by
+        have limit : src.val.length ≤ Usize.max := src.property
+        rw [prev,List.length_map,List.length_take]
+        omega
+      have limit := Slice.length_ineq src
+      have one : (1#usize).val = 1 := by decide
+      obtain ⟨x,run,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec src j lt)
+      obtain ⟨next,pushed,added⟩ := WP.spec_imp_exists (Vec.push_spec v ⟨param,x⟩ room)
+      obtain ⟨k,step,inc⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := j) (y := 1#usize) (by omega))
+      rw [ite_eq_left (show j < src.len from lt),run,bind_tc_ok,pushed,bind_tc_ok,step,bind_tc_ok]
+      have got : next.val = (src.val.take k.val).map fun d => (⟨param,d⟩ : CanonicalVerifierOracle D P) := by
+        rw [added,prev,hx,inc,one,List.take_succ_eq_append_getElem lt,List.map_append]
+        rfl
+      exact ih (src.val.length - k.val) (by omega) (j := k) (v := next) (by omega) got rfl
+    have eq : j.val = src.val.length := by omega
+    rw [ite_eq_right (show ¬j < src.len from lt)]
+    rw [eq,List.take_length] at prev
+    exact ⟨v,rfl,prev⟩
+
+theorem columns {D P : Type} (param : P) (src : Slice D) :
+    ∃ dest, support.key_columns (plainCopy _) (plainCopy _) param src = ok dest ∧
+      dest.val = src.val.map fun d => ⟨param,d⟩ := by
+  exact columns_loop param src (j := 0#usize)
+    (v := Vec.with_capacity _ src.len) (Nat.zero_le _) rfl
+
+theorem spec (q : Layout) (src : c.arg 0 = q.item)
+    (keys : c.arg 1 = q.keys) (out : c.out = q.out) : KeyColumns c := by
+  obtain ⟨dest,run,vals⟩ := columns (q.item (α := α)) q.roots
+  refine ⟨q.roots,dest,keys,?_,by rw [src];exact run⟩
+  rw [out]
+  change q.out = .fields (dest.val.map keyOracle)
+  rw [vals,List.map_map]
+  rfl
+
+open HayateRustMaterials (keyColumns)
+
+theorem operations (ok : KeyColumns c) : Ordinary.Operations keyColumns c := by
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,fun _ => ok⟩
+  all_goals
+    repeat' first
+    | apply And.intro
+    | exact fun e => False.elim ((show _ ≠ _ from by decide +kernel) e)
+    | exact fun e => False.elim (Or.elim e (fun f => (by decide +kernel : _ ≠ _) f)
+        (fun f => (by decide +kernel : _ ≠ _) f))
+    | (intro b; cases b)
+
+theorem local_results (ok : KeyColumns c) : Ordinary.LocalResults keyColumns c := by
+  refine ⟨⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩,?_,?_,⟨?_,?_,?_,?_,?_⟩,
+    ⟨?_,?_,?_,?_,?_,?_⟩,?_,operations ok,?_⟩
+  all_goals
+    repeat' first
+    | exact fun e => False.elim ((show _ ≠ _ from by decide +kernel) e)
+    | (intro b; cases b)
+
+theorem operation {mem : Borrowed.Memory} (ok : KeyColumns c) :
+    Ordinary.Primitive w id keyColumns c mem none left c mem left := by
+  apply Ordinary.Primitive.compute ⟨rfl,rfl⟩
+  refine ⟨rfl,?_,local_results ok⟩
+  exact ⟨by decide +kernel,by decide +kernel⟩
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.columns_loop
+#print axioms Native.StackRun.KeyRun.columns
+#print axioms Native.StackRun.KeyRun.spec
+#print axioms Native.StackRun.KeyRun.operations
+#print axioms Native.StackRun.KeyRun.local_results
+#print axioms Native.StackRun.KeyRun.operation
+end
+end RustMachine

@@ -1,0 +1,76 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+
+open HayateRustUllbcKeyFrame (Side)
+open HayateRustUllbcKeyGuards (node)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+
+/-- Both key paths use the supplied matrix, compare its computed context with
+    the descriptor and return the key commitments in the stored slice order. -/
+theorem key_execution (width : PathCheck.ReleaseWidth)
+    {q : KeyRun.Layout} {f : Side} {outer : Bool} (input : KeyRun.Represented f outer q a host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      (node f outer) fuel (some 0) (enter (node f outer) host q.args) state = some (post,t))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = HayateRustUllbcKeyGuards.returned f outer (KeyRun.view q w α) ∧
+    hash w (matrixHash (a.arg 0)) = q.context ∧
+    Recorded system enc w id fuel depth (node f outer) a host q.args q.out := by
+  obtain ⟨zero,all⟩ := KeyRun.value (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth) (state := state) (post := post) (t := t) input run good
+  refine ⟨zero,all,project width ?_⟩
+  have repr : KeyRun.Represented f outer q (bind enc a host q.args) host :=
+    ⟨input.source,input.context,input.keys,input.matrix,input.stored⟩
+  have args : (typed α G).inputs (node f outer) (bind enc a host q.args) host q.args := by
+    have h : KeyRun.Arguments f outer (bind enc a host q.args) host q.args := ⟨q,rfl,repr⟩
+    cases f <;> cases outer <;> exact h
+  exact ⟨⟨_,state,post,t,⟨host,_,by cases f <;> cases outer <;> decide +kernel,
+    by cases f <;> cases outer <;> rfl,rfl,rfl,⟨KeyRun.words _ _ _ _,args⟩,rfl⟩,run,fun _ _ => good,
+    ((typed α G).public_key f outer).mpr ⟨⟨_,zero⟩,(KeyRun.presented_eq repr).symm⟩,rfl⟩,
+    fun h => by cases f <;> cases outer <;> contradiction⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.key_execution
+end
+end RustMachine

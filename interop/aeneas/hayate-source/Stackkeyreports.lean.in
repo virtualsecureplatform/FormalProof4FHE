@@ -1,0 +1,160 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcKeyGuards (Required live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply}
+open HayateRustUllbcForwardArguments (AtCall)
+
+open HayateRustUllbcReceipt (atState)
+open HayateRustUllbcPhases (phases)
+local notation "callAt" => HayateRustUllbcFixedCalls.site
+local notation "reqAt" => HayateRustUllbcParameterCalls.request
+
+theorem request_eq {xs : List Datum} {mem : Heap}
+    (h : atState (system.engine.handler w id fuel depth) (node f false) 21 state mem
+      (reqAt (node f false) 21 xs) = some answer) (seen : List (V α)) :
+    (platform system enc api).library (node f false) 21 seen mem
+      (reqAt (node f false) 21 xs) = some answer := by
+  let req := reqAt (node f false) 21 xs
+  have eq : (platform system enc api).library (node f false) 21 seen mem req =
+      HayateRustUllbcKeyServices.service mem req := by cases f <;> rfl
+  rw [eq]
+  have impl : atState (system.engine.handler w id fuel depth) (node f false) 21 state mem req =
+      ((HayateRustUllbcKeyServices.service mem req).map (fun ans => (ans,state))).map Prod.fst := by
+    cases f <;> rfl
+  rw [impl] at h
+  cases test : HayateRustUllbcKeyServices.service mem req <;> rw [test] at h <;> exact h
+
+theorem identify (hit : lookup (node f false) bb.number = some bb) (here : bb.number = 21)
+    (phase : (phases (node f false) bb)[1]? = some ph)
+    (run : Event (x.service (system.engine.handler w id fuel depth) (node f false))
+      heap post ph (.visit ⟨2,0,42⟩) oper after) :
+    ∃ xs, oper = .call (reqAt (node f false) 21 xs) := by
+  rw [here] at hit
+  rw [← at_block hit] at phase
+  let pos := (phases (node f false) (blockAt (node f false) 21))[1]'(by cases f <;> decide +kernel)
+  have eq : (phases (node f false) (blockAt (node f false) 21))[1]? = some pos := by
+    cases f <;> rfl
+  have action : ph.action = .inspect (callAt (node f false) 21) := by
+    rw [← Option.some.inj (eq.symm.trans phase)]
+    cases f <;> rfl
+  cases run with
+  | result wrong => rw [action] at wrong; contradiction
+  | @visit _ rq _ _ _ same _ done =>
+    rw [action] at same
+    cases same
+    obtain ⟨inv,_,_,fn,_⟩ := HayateRustUllbcCall.prepared done.moved
+    rcases rq with ⟨inv₀,func,xs⟩
+    cases inv
+    cases f <;> cases fn <;> exact ⟨xs,rfl⟩
+
+def packet (f : Side) (outer : Bool) (a : C α) : C α :=
+  {blank α with out := presented f outer a}
+
+theorem observed (here : x.raw.number = 21)
+    (spot : Monitor system w id fuel depth (node f false)
+      (During meaning f false a q w host) x 1 heap ph
+        (.visit ⟨2,0,42⟩) post s left acc)
+    (run : Event (x.service (system.engine.handler w id fuel depth) (node f false))
+      heap post ph (.visit ⟨2,0,42⟩) oper after) :
+    let ans := Ullbc.decode a .args (packet f false a)
+    marshal (platform system enc api) (site (node f false) a x.raw.number 1 s)
+      oper after .args = some ans ∧
+    (((Ullbc.constant ans).source.lower.operands (node f false) a x.raw.number 1 s).free []).out =
+      presented f false a ∧
+    HayateRustUllbcReport.Reports (x.service (system.engine.handler w id fuel depth) (node f false))
+      ((platform system enc api).library (node f false) x.raw.number
+        (s.returns ++ [presented f false a])) oper after := by
+  obtain ⟨xs,rfl⟩ := identify spot.valid.ran.source here spot.phase run
+  rw [here]
+  refine ⟨by cases f <;> rfl,?_,?_⟩
+  · simp only [lower_free,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+    rw [show Direct.demand (node f false) 21 1 = .args by cases f <;> decide +kernel]
+    rfl
+  intro req eq r given
+  cases eq
+  rw [StepData.service,here] at given
+  exact request_eq given _
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.request_eq
+#print axioms Native.StackRun.KeyRun.identify
+#print axioms Native.StackRun.KeyRun.observed
+end
+end RustMachine

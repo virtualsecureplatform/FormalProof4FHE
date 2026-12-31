@@ -288,6 +288,22 @@ theorem Inside.opening_reply
   rw [HayateRustUllbcOpenExecution.reply_ok slot] at reply₀
   exact reply₀
 
+theorem Inside.key_reply {f : HayateRustUllbcKeyFrame.Side} {outer : Bool}
+    (step : Inside system w id fuel depth i (HayateRustUllbcKeyGuards.node f outer) x₀ heap ph
+      oper after req inv n₀ lastHeap changed answer)
+    (input : Inputs meaning (HayateRustUllbcKeyGuards.node f outer) c after req.values)
+    (out : meaning.output (HayateRustUllbcKeyGuards.node f outer) c lastHeap val) :
+    KeyRun.observe f outer after req.values = some answer := by
+  have ok : KeyRun.Arguments f outer c after req.values := by
+    cases f <;> cases outer <;> exact input.data
+  obtain ⟨q,values,stored⟩ := ok
+  have run := step.returned.frame.executed
+  have ret := step.returned.frame.returned
+  rw [values] at run ret ⊢
+  have good := KeyRun.success ((meaning.public_key f outer).mp out)
+  have zero := KeyRun.value (system := system) (w := w) (id := id) stored run good
+  exact (KeyRun.replay (KeyRun.captured stored w) zero.1).trans ret
+
 theorem Inside.roster_reply {f : HayateRustUllbcRosterFrame.Kind}
     (step : Inside system w id fuel depth i (HayateRustUllbcRosterFrame.method f) x₀ heap ph
       oper after req inv n₀ lastHeap changed answer)
@@ -315,7 +331,7 @@ def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
     ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
     j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id → j ≠ helper92.id →
     j ≠ commitRoots.id → j ≠ extensionPath.id → j ≠ stackDigest.id → j ≠ slotDigests.id →
-    ¬ RosterRun.uses j → j ≠ parentContexts.id → ¬ UniformRun.uses j → j ≠ helper17.id → ¬ UsedRun.uses j →
+    ¬ RosterRun.uses j → j ≠ parentContexts.id → ¬ UniformRun.uses j → j ≠ helper17.id → ¬ UsedRun.uses j → ¬ KeyRun.uses j →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -417,8 +433,13 @@ theorem Inside.report (exports : Exports api meaning)
     exact (UsedRun.replay _ ((meaning.used f).mp decoded.result) f).trans
       step.returned.frame.returned
   rw [ite_eq_right used]
+  by_cases keys : KeyRun.uses j
+  · obtain ⟨f,outer,rfl⟩ := KeyRun.which keys
+    rw [ite_eq_left keys,(KeyRun.selected f outer).1,(KeyRun.selected f outer).2]
+    exact step.key_reply decoded.typed decoded.result
+  rw [ite_eq_right keys]
   exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stack₀ slots₀ coll parent
-    uniform geometry used decoded.typed decoded.result
+    uniform geometry used keys decoded.typed decoded.result
     step.returned.frame.returned _
 end StackRun
 end Native
@@ -428,6 +449,7 @@ end Native
 #print axioms Native.StackRun.advance_record
 #print axioms Native.StackRun.reported
 #print axioms Native.StackRun.completed
+#print axioms Native.StackRun.Inside.key_reply
 #print axioms Native.StackRun.Inside.roster_reply
 #print axioms Native.StackRun.Inside.opening_reply
 #print axioms Native.StackRun.Inside.report

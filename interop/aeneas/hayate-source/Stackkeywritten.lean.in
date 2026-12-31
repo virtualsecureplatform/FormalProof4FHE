@@ -1,0 +1,147 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcKeyGuards (Required live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+theorem at_block (hit : lookup (node f outer) j = some bb) :
+    blockAt (node f outer) j = bb := by
+  change HayateRustUllbcConditions.source (node f outer) j = some bb at hit
+  rw [HayateRustUllbcFixedCalls.raw,hit]
+  rfl
+
+theorem at_last (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (node f outer)
+      mark x k heap ph (.put d rhs) post s left acc)
+    (here : x.raw.number = j)
+    (nil : (phases (node f outer) (blockAt (node f outer) j)).drop (k+1) = [])
+    (direct : ∀ (cleanup : Dispose) (mem : Heap) (pc : Option Nat) (out : Heap),
+      HayateRustUllbcExit.leave cleanup (HayateRustUllbcExit.checked (node f outer))
+        (HayateRustUllbcBlock.beforeExit (node f outer) (blockAt (node f outer) j) mem)
+        (blockAt (node f outer) j).exit = some (pc,out) → mem = out) :
+    post = x.step.heap := by
+  obtain ⟨xs,tail⟩ := spot.rest
+  have go := (HayateRustUllbcCapture.captured spot.valid.ran.reads).2
+  rw [spot.valid.ran.result] at go
+  have hit := spot.valid.ran.source
+  rw [here] at hit
+  rw [← at_block hit,nil] at tail
+  cases tail
+  rw [← at_block hit] at go
+  exact direct _ _ _ _ go
+
+
+
+theorem compared {m : Raw} (all : m.expected = m.context)
+    (frame : RustFrame f false m host post (some 10)) :
+    tagOrBits (post (.localSlot 3)) = some 0 := by
+  change HayateRustUllbcKeyState.Phase f m host post (some 10) at frame
+  cases frame with
+  | decide _ _ slot =>
+    simp [HayateRustUllbcKeyFrame.different,HayateRustUllbcRootCompare.different,all] at slot
+    rw [slot]
+    rfl
+
+theorem written {m : Raw} (spot : Spot (system.engine.handler w id fuel depth) system.cleanup
+      (node f outer) mark x k heap ph (.put d rhs) post s left acc)
+    (adv : Advanced f outer m host x.raw.number x.step)
+    (all : m.expected = m.context) :
+    Written (node f outer) x.raw.number k d post 0 := by
+  have pos := spot.pos
+  have hit := spot.valid.ran.source
+  simp only [Written,position hit pos]
+  split
+  · rename_i loc
+    obtain ⟨rfl,here,rfl⟩ := loc
+    have next := adv.2
+    rw [adv.1,here] at next
+    rw [here] at hit
+    rw [HeapRun.commands_eq,← at_block hit] at pos
+    have fixed₀ : (cmds (node f false) (blockAt (node f false) 6))[6]? = some (.put 3 .any) := by
+      cases f <;> rfl
+    cases Option.some.inj (fixed₀.symm.trans pos)
+    rw [at_last spot here (by cases f <;> rfl) (by
+      intro cleanup mem pc out go
+      cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2)]
+    exact compared all next
+  trivial
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.at_block
+#print axioms Native.StackRun.KeyRun.at_last
+#print axioms Native.StackRun.KeyRun.compared
+#print axioms Native.StackRun.KeyRun.written
+end
+end RustMachine

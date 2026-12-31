@@ -274,6 +274,9 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
     else if UniformRun.uses ctx.method then some (UniformRun.packet (blank α) ctx)
     else if ctx.method = helper17.id then some (GeometryRun.packet (blank α) ctx)
     else if UsedRun.uses ctx.method then some (blank α)
+    else if KeyRun.uses ctx.method then
+      some {blank α with
+        out := KeyRun.presented (KeyRun.sideOf ctx.method) (KeyRun.wraps ctx.method) ctx.args}
     else api.marshal ctx heap op
   let normal := packet.map (stamp enc ctx heap op)
   match op with
@@ -437,12 +440,14 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if UniformRun.uses k then UniformRun.observe (UniformRun.sideOf k)
       else if k = helper17.id then GeometryRun.observe
       else if UsedRun.uses k then UsedRun.observe seen
+      else if KeyRun.uses k then KeyRun.observe (KeyRun.sideOf k) (KeyRun.wraps k) mem req.values
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req
       else if i ∈ HayateRustUllbcParameterSites.family then observeShake seen mem req
       else if i = helper104.id then observeShake seen mem req
       else if i = stackDigest.id ∨ i = slotDigests.id then observeShake seen mem req
+      else if HayateRustUllbcKeyServices.site i j then HayateRustUllbcKeyServices.service mem req
       else api.library i j seen mem req
 
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=

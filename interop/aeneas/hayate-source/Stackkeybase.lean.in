@@ -1,0 +1,149 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcKeyGuards (Required live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+
+theorem old {r : Nat} (ne : d ≠ r) :
+    (assign f outer j k a s d rhs).reg r = s.reg r := by
+  simp only [assign,Release.put,Locals.update,HayateRustProjectTags.nextTag,HayateRustMir.set,
+    Ne.symm ne,ite_false]
+
+theorem saved {r : Nat} (ne : d ≠ r) (ok : kept s r v) :
+    kept (assign f outer j k a s d rhs) r v := by
+  unfold kept
+  change (if r = d then _ else s.bank r) = _
+  rw [ite_eq_right (Ne.symm ne)]
+  exact ok
+
+theorem stable {g : Saved} (off : keepsTags d g = true)
+    (h : ValidTags s g) : ValidTags (assign f outer j k a s d rhs) g := by
+  cases g with
+  | idle => trivial
+  | tag r => exact (old (bne_iff_ne.mp off)).trans h
+  | both r t =>
+    obtain ⟨p,q⟩ := Bool.and_eq_true_iff.mp off
+    exact ⟨(old (bne_iff_ne.mp p)).trans h.1,(old (bne_iff_ne.mp q)).trans h.2⟩
+
+theorem stationary {g : Binding} (off : keeps d g = true)
+    (h : Bound f outer a s g) : Bound f outer a (assign f outer j k a s d rhs) g := by
+  cases g <;> try contradiction
+  all_goals
+    obtain ⟨p,q⟩ := Bool.and_eq_true_iff.mp off
+    exact ⟨saved (bne_iff_ne.mp p) h.1,saved (bne_iff_ne.mp q) h.2⟩
+
+theorem shared (a : C α) (seen : kept s d v) :
+    calculate env a s.bank s.last (.unary .shared (.unary .deref (.reg d))) = some (.plain v) := by
+  unfold kept at seen
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem projected (a : C α) (r : Nat) (seen : kept s d v) :
+    calculate env a s.bank s.last (.unary .shared (.field r (.unary .deref (.reg d)))) =
+      some (.plain (v.get r)) := by
+  unfold kept at seen
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rcases r with _ | _ | r <;> rfl
+
+theorem deref (a : C α) (seen : kept s d v) :
+    calculate env a s.bank s.last (.unary .deref (.reg d)) = some (.plain v) := by
+  unfold kept at seen
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem mapped (a : C α) (seen : kept s d v) :
+    calculate env a s.bank s.last (.unary .mapErr (.reg d)) = some (.plain v) := by
+  unfold kept at seen
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem accepted (a : C α) (seen : kept s d v) :
+    calculate env a s.bank s.last (.unary .ok (.reg d)) = some (.plain v) := by
+  unfold kept at seen
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.old
+#print axioms Native.StackRun.KeyRun.saved
+#print axioms Native.StackRun.KeyRun.stable
+#print axioms Native.StackRun.KeyRun.stationary
+#print axioms Native.StackRun.KeyRun.shared
+#print axioms Native.StackRun.KeyRun.projected
+#print axioms Native.StackRun.KeyRun.deref
+#print axioms Native.StackRun.KeyRun.mapped
+#print axioms Native.StackRun.KeyRun.accepted
+end
+end RustMachine

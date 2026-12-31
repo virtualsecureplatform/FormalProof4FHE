@@ -1,0 +1,141 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcKeyGuards (Required live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply}
+open HayateRustUllbcForwardArguments (AtCall)
+
+def childValue (f : Side) (outer : Bool) (q : Layout) (a : C α) (w : World) :=
+  if outer then presented f true a else dig (view q w α).expected
+
+theorem recorded (hist : Holds f outer a s acc (atK f outer 0 (offset outer))) :
+    let v := childValue f outer q a w
+    let writes := Runtime.writes (node f outer) ⟨1,0,0⟩ v []
+    let t := writeCall (node f outer) 0 (offset outer) a s ⟨1,0,0⟩
+      (dest outer) .result none v s.memory writes []
+    Holds f outer a t (acc ++ writes) (atK f outer 0 (offset outer+1)) := by
+  rw [hist.1]
+  cases outer
+  · cases f <;> exact ⟨rfl,rfl,hist.2.2.1,hist.2.2.2.1⟩
+  cases f <;> exact ⟨rfl,rfl,rfl⟩
+
+theorem child_frame (input : Represented f outer q a host)
+    (start : RustFrame f outer (view q w α) host x.before (some 0))
+    (moved : AtCall (node f outer) 0 x.before req after)
+    (param : c.arg 0 = a.arg 0) (key : outer = true → c.arg 1 = descriptor f true a)
+    (step : Inside system w id fuel depth (node f outer) (nested f outer)
+      x heap ph oper after req inv n lastHeap changed answer)
+    (good : HayateRustUllbcExit.success answer.value = true) :
+    Inputs meaning (nested f outer) c after req.values ∧
+      meaning.output (nested f outer) c lastHeap (childValue f outer q a w) := by
+  have fr := HayateRustUllbcKeyGuards.entry start
+  have run := step.returned.frame.executed
+  cases outer
+  · obtain ⟨args,mid⟩ := HayateRustUllbcKeyContext.first_args (f := f) fr moved
+    rw [args] at run ⊢
+    have zero := KeyRun.children (system := system) (w := w) (id := id) (fuel := fuel)
+      input (d := n) (last := lastHeap) (state := x.state) (t := x.step.state) mid.im run
+    refine ⟨⟨?_,?_⟩,meaning.matrix.mpr ⟨_,zero,rfl⟩⟩
+    · intro k lt wd
+      change k < 1 at lt
+      have first : k = 0 := by omega
+      subst k
+      contradiction
+    exact shifted (w := w) input mid.im (param.trans input.source)
+  obtain ⟨args,im⟩ := HayateRustUllbcKeyAdapter.sent (f := f) fr moved
+  have valid : HayateRustUllbcExit.success (lastHeap (.localSlot 0)) = true := by
+    rw [HayateRustUllbcStackReturn.result step.returned.frame,HayateRustUllbcStackReturn.success_push]
+    exact good
+  rw [args] at run ⊢
+  have zero := oracles (system := system) (w := w) (id := id) (fuel := fuel)
+    input (d := n) (last := lastHeap) (state := x.state) (t := x.step.state) im run valid
+  have shifted₀ := forwarded input im param (key rfl)
+  refine ⟨⟨words f false (q.shift f) c,?_⟩,(meaning.public_key f false).mpr
+    ⟨⟨_,zero.1⟩,?_⟩⟩
+  · have ok : Arguments f false c after (q.shift f).args := ⟨_,rfl,shifted₀⟩
+    cases f <;> exact ok
+  change presented f true a = presented f false c
+  rw [presented_eq input,presented_eq shifted₀]
+  rfl
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.recorded
+#print axioms Native.StackRun.KeyRun.child_frame
+end
+end RustMachine

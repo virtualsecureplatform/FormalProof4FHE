@@ -83,7 +83,7 @@ variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
 variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
 namespace StackRun
 open SourceRun
-variable {other : Machine α} {data : Runtime.LocalData α}
+variable {data : Runtime.LocalData α}
     {nextCalls : Nested α}
 
 variable {src : Source α}
@@ -208,7 +208,10 @@ structure System (G : Type) where
   extraLocal : HayateRustUllbcLocalLibrary.Local
   orders : HayateRustUllbcParallel.Order G
   blake : Input → Digest
-  other : World → Block → Handler G
+  fallback : World → Block → Handler G
+
+def System.other (system : System G) (w : World) (id : Block) : Handler G :=
+  HayateRustUllbcKeyServices.install (system.fallback w id)
 
 /-- The SHAKE wrapper and the protocol consult the same indexed world.
     BLAKE3 has its own byte function on the alternate profile branch. -/

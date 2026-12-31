@@ -1,0 +1,122 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcKeyGuards (Required live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+
+set_option maxHeartbeats 18000000 in
+theorem special_br (hit : lookup (node .br false) j = some bb)
+    (pos : (cmds (node .br false) bb)[k]? = some (.put d rhs)) (loc : (j,k) ∈ special false)
+    (h : Holds .br false a s acc (atK .br false j k)) :
+    Holds .br false a (assign .br false j k a s d rhs) acc (atK .br false j (k+1)) := by
+  rw [← at_block hit] at pos
+  simp only [special,Bool.false_eq_true,↓reduceIte,List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at loc
+  rcases loc with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;>
+    cases pos <;> refine ⟨h.1,?_⟩
+  · exact ⟨trivial,h.2.2.1,h.2.2.2,shared a h.2.2.1⟩
+  · exact ⟨h.2.1,h.2.2⟩
+  · exact ⟨h.2.1,h.2.2⟩
+  · exact ⟨⟨h.2.1,h.2.1⟩,h.2.2⟩
+  · exact ⟨⟨assigned_ne,h.2.1⟩,h.2.2⟩
+  · exact ⟨h.2.1,h.2.2⟩
+  · exact ⟨trivial,shared a h.2.2.1,h.2.2.2⟩
+  · exact ⟨trivial,h.2.2.1,projected a 0 h.2.2.2⟩
+  · exact ⟨trivial,h.2.2.1,shared a h.2.2.2⟩
+  · exact ⟨trivial,h.2.2.1,deref a h.2.2.2⟩
+  · exact ⟨trivial,h.2.2.1,shared a h.2.2.2⟩
+  · have eq : s.last = presented .br false a := h.2.2
+    exact ⟨trivial,show some (Cell.plain s.last) = some (.plain (presented .br false a)) by rw [eq]⟩
+  · exact ⟨rfl,accepted a h.2.2⟩
+
+set_option maxHeartbeats 18000000 in
+theorem special_br_outer (hit : lookup (node .br true) j = some bb)
+    (pos : (cmds (node .br true) bb)[k]? = some (.put d rhs)) (loc : (j,k) ∈ special true)
+    (h : Holds .br true a s acc (atK .br true j k)) :
+    Holds .br true a (assign .br true j k a s d rhs) acc (atK .br true j (k+1)) := by
+  rw [← at_block hit] at pos
+  simp only [special,↓reduceIte,List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at loc
+  rcases loc with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;>
+    cases pos <;> refine ⟨h.1,?_⟩
+  · exact ⟨trivial,shared a h.2.2.1,h.2.2.2⟩
+  · exact ⟨trivial,h.2.2.1,projected a 1 h.2.2.2⟩
+  · exact ⟨trivial,h.2.2.1,shared a h.2.2.2⟩
+  · exact ⟨h.2.1,mapped a h.2.2⟩
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.special_br
+#print axioms Native.StackRun.KeyRun.special_br_outer
+end
+end RustMachine

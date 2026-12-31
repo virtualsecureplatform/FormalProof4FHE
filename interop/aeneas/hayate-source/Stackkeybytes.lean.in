@@ -1,0 +1,118 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace KeyRun
+variable {α : Type} {post : Heap} {v : V α} {a : C α}
+open HayateRustUllbcKeyFrame (Side method wrapper child rootField keyField fieldAt Stored)
+open HayateRustUllbcKeyGuards (node desc route nextPc)
+local notation "rawOutput" => HayateRustUllbcKeyGuards.returned
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+local notation "RustFrame" => HayateRustUllbcKeyGuards.Frame
+local notation "Raw" => HayateRustUllbcKeyFrame.Input
+local notation "Advanced" => HayateRustUllbcKeyGuards.Advanced
+local notation "packed" => HayateRustUllbcKeyGuards.result
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+variable {f : Side} {outer : Bool}
+
+abbrev uses (i : Nat) :=
+  i = mainOracles.id ∨ i = switchOracles.id ∨ i = helper18.id ∨ i = helper19.id
+
+def sideOf (i : Nat) : Side := if i = mainOracles.id ∨ i = helper18.id then .br else .ks
+def wraps (i : Nat) : Bool := i == helper18.id || i == helper19.id
+
+theorem which {i : Nat} (h : uses i) : ∃ f outer, i = node f outer := by
+  rcases h with rfl | rfl | rfl | rfl
+  · exact ⟨.br,false,rfl⟩
+  · exact ⟨.ks,false,rfl⟩
+  · exact ⟨.br,true,rfl⟩
+  exact ⟨.ks,true,rfl⟩
+
+theorem active (f : Side) (outer : Bool) : uses (node f outer) := by
+  cases f <;> cases outer <;> decide +kernel
+
+theorem selected (f : Side) (outer : Bool) : sideOf (node f outer) = f ∧ wraps (node f outer) = outer := by
+  cases f <;> cases outer <;> exact ⟨rfl,rfl⟩
+
+def descriptor (f : Side) (outer : Bool) (a : C α) :=
+  if outer then (a.arg 1).get (f.pick 1 2) else a.arg 1
+
+def presented (f : Side) (outer : Bool) (a : C α) : V α :=
+  .fields ((fieldsOf ((descriptor f outer a).get (f.pick 0 2))).map fun d => .fields [a.arg 0,d])
+
+def Collected (f : Side) (outer : Bool) (a : C α) (post : Heap) (v : V α) :=
+  (∃ x : Raw, post (.localSlot 0) = rawOutput f outer x) ∧ v = presented f outer a
+
+theorem success (h : Collected f outer a post v) :
+    HayateRustUllbcExit.success (post (.localSlot 0)) = true := by
+  obtain ⟨x,eq⟩ := h.1
+  rw [eq]
+  cases f <;> cases outer <;> rfl
+
+/-- Recover borrowed addresses from the caller's original two arguments.
+    The output has no authority to choose a different matrix or slice. -/
+def observe (f : Side) (outer : Bool) (host : Heap) (vs : List Datum) : Option Reply := do
+  let [.pointer a none,.pointer b none] := vs | none
+  let keys := rootField f (if outer then keyField f b else b)
+  let .vector roots ← keys.load host | none
+  return ⟨packed f outer (HayateRustUllbcKeyServices.columns a keys roots.length),[]⟩
+
+theorem replay {x : Raw} {host : Heap}
+    (st : Stored f (desc f outer x) host) (slot : post (.localSlot 0) = rawOutput f outer x) :
+    observe f outer host x.args =
+      HayateRustUllbcWriteback.reply (node f outer) host x.args post := by
+  rw [HayateRustUllbcKeyGuards.exported slot]
+  have got : (rootField f (if outer then keyField f x.key else x.key)).load host =
+      some (.vector x.roots) := by cases outer <;> exact st.roots
+  unfold observe
+  simp only [HayateRustUllbcKeyFrame.Input.args,got,Option.bind_eq_bind,Option.bind_some]
+  cases outer <;> rfl
+
+end KeyRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.KeyRun.which
+#print axioms Native.StackRun.KeyRun.active
+#print axioms Native.StackRun.KeyRun.selected
+#print axioms Native.StackRun.KeyRun.success
+#print axioms Native.StackRun.KeyRun.replay
+end
+end RustMachine
