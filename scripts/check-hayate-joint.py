@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfacePrepared"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceQueryReplay"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -570,6 +570,9 @@ THEOREMS = [
     "Caller.Inventory.positions", "Caller.Inventory.query_ok", "Caller.Inventory.matrix_ok", "Caller.Inventory.load_ok",
     "Caller.Funded.accepts", "Caller.Interface.ordered.funded", "Caller.Game.Prepared.result", "Caller.Game.Prepared.compile",
     "Caller.Game.Prepared.envelope", "Caller.Game.Prepared.sound",
+    "Caller.MachineCode.Queries.pure_return", "Caller.MachineCode.Queries.Reaches.sequence", "Caller.MachineCode.Queries.delivers", "Caller.MachineCode.Queries.Delivers.gives",
+    "Caller.MachineCode.Queries.placed", "Caller.MachineCode.Queries.operation_ok", "Caller.MachineCode.Queries.step_ok", "Caller.MachineCode.Queries.loop_ok",
+    "Caller.MachineCode.Queries.Implements.routed", "Caller.MachineCode.Queries.Implements.complete", "Caller.MachineCode.Queries.Implements.search_ok", "Caller.MachineCode.Queries.Implements.return_ok",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
