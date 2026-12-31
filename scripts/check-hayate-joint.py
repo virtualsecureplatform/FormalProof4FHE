@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointRealBound"]
+MODULES = ["JointRealBound", "JointSeedLimit"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -82,6 +82,14 @@ THEOREMS = [
     "ByteOracle.Xof.consistent", "ByteOracle.Xof.calls", "ByteOracle.Xof.feed", "ByteOracle.Xof.checked",
     "ByteOracle.Xof.included", "ByteOracle.Xof.envelope", "ByteOracle.Xof.sound", "ByteOracle.Xof.protocol16",
     "ByteOracle.Xof.protocol17", "ByteOracle.Xof.one16", "ByteOracle.Xof.one17",
+    "Vectors.parse_iff", "Vectors.read_prefix", "Vectors.roundtrip", "Vectors.trailing",
+    "Vectors.canonical", "Vectors.safe_mul", "Vectors.preflight_iff", "Vectors.order",
+    "Vectors.base_order", "Vectors.answers", "Vectors.limb", "Vectors.combine_eq",
+    "Vectors.at_position", "Vectors.sized", "Vectors.inspect_eq", "Vectors.parts",
+    "Vectors.aligned", "Vectors.transition_eq", "Vectors.initial", "Vectors.run_eq",
+    "Vectors.verifyAt_eq", "Vectors.verify_eq", "Vectors.accepts", "Vectors.Dimensions.serialized",
+    "Vectors.Dimensions.assemble", "Vectors.Dimensions.sent", "Vectors.vector_size", "Vectors.Dimensions.table_count",
+    "Vectors.Dimensions.size", "Vectors.Dimensions.frames",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

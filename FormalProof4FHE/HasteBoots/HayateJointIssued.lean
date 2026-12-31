@@ -43,8 +43,9 @@ structure Sent (dense : ℕ) (pf : Packet i tail) (tables : Tables t) (cap : ℕ
   fit : t < 2^64
   x : Vec HayateLeaves.Sextic
   v : Vec HayateLeaves.Sextic
-  point : x.val = (List.ofFn pf.point).map sextic
-  values : v.val = (List.ofFn pf.targets).map sextic
+  /-- Bincode writes the original u64 limbs. Only Tape.fields normalizes them. -/
+  point : x.val.map value = List.ofFn pf.point
+  values : v.val.map value = List.ofFn pf.targets
   checks : Directory.Checks tables cap
   assembled : result tables (Directory.valid _ checks) = ⟨pf.width.val+1,pf.layout⟩
   rows : announced dense pre tables fit x
