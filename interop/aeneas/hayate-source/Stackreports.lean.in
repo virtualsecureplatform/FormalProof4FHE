@@ -315,7 +315,7 @@ def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
     ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
     j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id → j ≠ helper92.id →
     j ≠ commitRoots.id → j ≠ extensionPath.id → j ≠ stackDigest.id → j ≠ slotDigests.id →
-    ¬ RosterRun.uses j → j ≠ parentContexts.id →
+    ¬ RosterRun.uses j → j ≠ parentContexts.id → ¬ UniformRun.uses j →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -399,8 +399,14 @@ theorem Inside.report (exports : Exports api meaning)
     exact (ManifestRun.replay _ (meaning.manifest.mp decoded.result)).trans
       step.returned.frame.returned
   rw [ite_eq_right parent]
+  by_cases uniform : UniformRun.uses j
+  · obtain ⟨f,rfl⟩ := UniformRun.which uniform
+    rw [ite_eq_left uniform]
+    exact (UniformRun.replay ((meaning.uniform f).mp decoded.result)).trans
+      step.returned.frame.returned
+  rw [ite_eq_right uniform]
   exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stack₀ slots₀ coll parent
-    decoded.typed decoded.result
+    uniform decoded.typed decoded.result
     step.returned.frame.returned _
 end StackRun
 end Native

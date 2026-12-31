@@ -1,0 +1,96 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+
+open HayateRustUllbcUniformFrame (Side method)
+open ManifestRun (Layout)
+
+/-- Successful execution of a uniformity check yields its actual matrix
+    equalities and a typed recording of the same invocation. -/
+theorem uniform_execution (width : PathCheck.ReleaseWidth) {f : Side}
+    {q : Layout} (input : UniformRun.Represented f q a host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      (method f) fuel (some 0) (enter (method f) host q.raw.args) state = some (post,t))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = HayateRustUllbcUniformFrame.result f ∧
+    UniformRun.SameContexts f q w α ∧
+    Recorded system enc w id fuel depth (method f) a host q.raw.args (.fields []) := by
+  obtain ⟨zero,all⟩ := UniformRun.value (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth) (state := state) (post := post) (t := t) input run good
+  refine ⟨zero,UniformRun.equal all,project width ?_⟩
+  refine ⟨⟨_,state,post,t,⟨host,_,by cases f <;> decide +kernel,by cases f <;> rfl,rfl,rfl,
+    ⟨UniformRun.words _ _ _,?_⟩,rfl⟩,run,fun _ _ => good,
+    ((typed α G).uniform f).mpr ⟨zero,rfl⟩,rfl⟩,fun h => by cases f <;> contradiction⟩
+  have args : UniformRun.Arguments f (bind enc a host q.raw.args) host q.raw.args :=
+    ⟨q,rfl,input.source,input.stored,input.matrices⟩
+  cases f <;> exact args
+
+/-- The compared positions in the two methods correspond to the main
+    context at manifest position 0 and to the final-stage context at 11. -/
+theorem manifest_uniform {q : Layout} (input : ManifestRun.Represented q a host)
+    (arg : c.arg 0 = stageValue q.profile.final_stage)
+    {post₂ : Heap} {state₂ t₂ : G}
+    (main : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      helper3.id fuel (some 0) (enter helper3.id host q.raw.args) state = some (post,t))
+    (switching : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      helper22.id fuel (some 0) (enter helper22.id host (UniformRun.finalStage q).raw.args)
+      state₂ = some (post₂,t₂))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true)
+    (good₂ : HayateRustUllbcExit.success (post₂ (.localSlot 0)) = true) :
+    let ds := q.digests w α
+    (∀ i ∈ Side.role0.order, ds[i.val]? = ds[0]?) ∧
+    (∀ i ∈ Side.role2.order, ds[(UniformRun.stageIndex i).val]? = ds[11]?) := by
+  have ready := UniformRun.value (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth) (state := state) (post := post) (t := t)
+    (UniformRun.main_input input) main good
+  have end₀ := UniformRun.value (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth) (state := state₂) (post := post₂) (t := t₂)
+    (UniformRun.stage_input input arg) switching good₂
+  exact ⟨UniformRun.manifest_hashes (UniformRun.equal ready.2),
+    UniformRun.stage_hashes (UniformRun.equal end₀.2)⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.uniform_execution
+#print axioms Native.StackRun.TableRun.manifest_uniform
+end
+end RustMachine

@@ -1,0 +1,171 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+/-- Extra returns relative to the loop cursor. The anchor increments
+    it once and the current item increments it a second time. -/
+def extra (f : Side) (j k : Nat) :=
+  if j = 0 ∧ k ≤ f.pick 33 24 then 0
+  else if j = f.pick 29 21 ∧ 10 < k then 2
+  else if j ∈ [f.pick 31 23,f.pick 32 24,f.pick 33 25,f.pick 34 26,f.pick 37 29,
+      f.pick 40 32,f.pick 43 35] then 2
+  else if j = f.pick 30 22 ∧ 3 < k then 2
+  else 1
+
+inductive Saved where
+  | idle
+  | tag (d : Nat)
+  | both (d e : Nat)
+  | flagAt (d : Nat)
+  | bound (d v : Nat)
+  | passed (d : Nat)
+  deriving DecidableEq
+
+def guards (f : Side) (j k : Nat) : Saved :=
+  if j = 0 ∧ f.pick 33 24 < k then .tag 5
+  else if j = 2 then if k = 0 then .tag 5 else .tag 4
+  else if j = 4 then if k = 0 then .tag 4 else .tag 3
+  else if j = 5 then if k = 0 then .tag 3 else .both 7 3
+  else if j = 6 then if k < 4 then .tag 3 else .tag (f.pick 62 44)
+  else if f = .role0 ∧ j = 9 then
+    if k < 19 then .idle else if k = 19 then .bound 19 0 else .passed 20
+  else if f = .role0 ∧ j = 13 then
+    if k < 5 then .idle else if k = 5 then .bound 22 1 else .passed 23
+  else if f = .role0 ∧ j = 16 then
+    if k < 5 then .idle else if k = 5 then .bound 25 2 else .passed 26
+  else if f = .role0 ∧ j = 19 then
+    if k < 5 then .idle else if k = 5 then .bound 28 3 else .passed 29
+  else if j = f.pick 24 15 ∧ 5 < k then .flagAt (f.pick 31 18)
+  else if j = f.pick 26 18 then
+    if k = 0 then .flagAt (f.pick 31 18) else .flagAt (f.pick 34 21)
+  else if j = f.pick 30 22 ∧ 2 < k then .tag 0
+  else if j = f.pick 29 21 ∧ 10 < k then .tag (f.pick 41 28)
+  else if j = f.pick 31 23 then if k = 0 then .tag (f.pick 41 28) else .tag (f.pick 40 27)
+  else if j = f.pick 32 24 then if k = 0 then .tag (f.pick 40 27) else .tag (f.pick 39 26)
+  else if j = f.pick 33 25 then
+    if k < 2 then .tag (f.pick 39 26) else .both (f.pick 43 30) (f.pick 39 26)
+  else if j = f.pick 34 26 then
+    if k < 7 then .tag (f.pick 39 26) else .both (f.pick 36 23) (f.pick 39 26)
+  else if j = f.pick 37 29 then .both (f.pick 36 23) (f.pick 39 26)
+  else if j = f.pick 40 32 then if k = 0 then .tag (f.pick 39 26) else .tag (f.pick 64 46)
+  else .idle
+
+def Meaning (f : Side) (n : Nat) (s : Locals α) : Saved → Prop
+  | .idle => True
+  | .tag d => s.reg d = 0
+  | .both d e => s.reg d = 0 ∧ s.reg e = 0
+  | .flagAt d => s.reg d = flag f n
+  | .bound d v => s.reg d = v ∧ s.origins d = none
+  | .passed d => s.reg d = 1
+
+def atK (f : Side) (j k : Nat) := (extra f j k,guards f j k)
+
+def arriving (f : Side) : Option Nat → Nat × Saved
+  | some j => atK f j 0
+  | none => (2,.tag 0)
+
+def Holds (f : Side) (n : Nat) (s : Locals α) (acc : List (V α)) (p : Nat × Saved) :=
+  acc = [] ∧ s.returns.length = n + p.1 ∧ Meaning f n s p.2
+
+def special : Side → List (Nat × Nat)
+  | .role0 => [(2,0),(4,0),(5,0),(6,3),(9,18),(9,19),(13,4),(13,5),(16,4),(16,5),(19,4),(19,5),
+      (24,5),(26,0),(30,2),(31,0),(32,0),(33,1),(34,6),(40,0)]
+  | .role2 => [(2,0),(4,0),(5,0),(6,3),(15,5),(18,0),(22,2),(23,0),(24,0),(25,1),(26,6),(32,0)]
+
+def keep (d : Nat) : Saved → Bool
+  | .idle => true
+  | .tag e => decide (d ≠ e)
+  | _ => false
+
+def preserves (f : Side) (j k : Nat) : Instruction → Bool
+  | .put d _ => decide ((j,k) ∈ special f) ||
+      (keep d (guards f j k) && decide (atK f j k = atK f j (k+1)))
+  | _ => true
+
+def assignments (f : Side) (bb : BasicBlock) :=
+  if bb.number ∈ SidePath f then
+    (List.range (cmds (method f) bb).length).all fun k =>
+      ((cmds (method f) bb)[k]?).all (preserves f bb.number k)
+  else true
+
+set_option maxHeartbeats 16000000 in
+theorem checked : (sourceBody (method f)).blocks.all (assignments f) = true := by
+  cases f <;> decide +kernel
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.checked
+end
+end RustMachine

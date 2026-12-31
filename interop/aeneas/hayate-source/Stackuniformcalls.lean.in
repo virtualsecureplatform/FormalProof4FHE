@@ -1,0 +1,160 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply} {head : Bool}
+open HayateRustUllbcForwardArguments (AtCall)
+
+theorem after_call : Prepared f a (atBlock f head) (atSite f head+1) s := by
+  intro h le
+  cases head
+  · cases f <;> contradiction
+  exact (Nat.not_succ_le_self _ le).elim
+
+theorem recorded (hist : Holds f n s acc (atK f (atBlock f head) (atSite f head))) (z : Digest) :
+    let v := dig (α := α) z
+    let writes := Runtime.writes (method f) (label f head) v []
+    let t := writeCall (method f) (atBlock f head) (atSite f head) a s (label f head)
+      (dest f head) .result none v s.memory writes []
+    Prepared f a (atBlock f head) (atSite f head+1) t ∧
+      Holds f n t (acc ++ writes) (atK f (atBlock f head) (atSite f head+1)) := by
+  have count₀ := congrArg (·+1) hist.2.1
+  rw [hist.1]
+  cases f <;> cases head <;> refine ⟨after_call,rfl,?_,rfl⟩
+  all_goals
+    change (s.returns ++ [_]).length = _
+    rw [List.length_append]
+    exact count₀
+
+theorem calls (input : Represented f q a host) :
+    PrivateRules system enc api meaning w id fuel depth (method f) a
+      (During meaning f a q w host) := by
+  constructor
+  · intro x k heap ph ref post s left acc j oper after req inv n lastHeap changed answer
+      spot body _
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    obtain ⟨_,_,fr,_⟩ := spot.reached
+    obtain ⟨_,_,rfl⟩ := HayateRustUllbcUniformSites.visits spot.valid.ran.source (live fr) pos
+    cases f <;> contradiction
+  intro x k heap ph ref d how post s left acc j oper after req inv d₀ lastHeap changed answer
+    spot body step
+  obtain ⟨session,n,frame,adv,prep,hold⟩ := spot.reached
+  obtain ⟨head,here,rfl,rfl,rfl,rfl⟩ := call_pos spot.valid.ran.source (live frame) spot.pos
+  rw [dispatch] at body
+  cases body
+  have moved := called spot step
+  have start := frame
+  rw [here] at moved start prep hold
+  obtain ⟨args,im,lt⟩ := sent input start moved
+  have atRow := member lt
+  obtain ⟨ans,got,free⟩ := pack (enc := enc) (api := api) (a := a) (s := s) here step
+  obtain ⟨c,call,arg⟩ := typed_args input hold prep lt free
+  have typed : Inputs meaning nestedId c after req.values := by
+    rw [args]
+    exact child_input input atRow im arg
+  have run := step.returned.frame.executed
+  rw [args] at run
+  have zero := UniformRun.children (system := system) (w := w) (id := id) (fuel := fuel)
+    input (d := d₀) (last := lastHeap) (state := x.state) (t := x.step.state)
+      (row f head n) atRow im run
+  have same := same_receiver (system := system) spot.valid
+  let z := (view q w α).hashes (row f head n)
+  refine ⟨ans,c,[],dig z,left,⟨got,call,typed,session,same.symm ▸ session,
+    meaning.matrix.mpr ⟨_,zero,rfl⟩⟩,session,n,frame,adv,?_⟩
+  rw [here]
+  exact recorded hold z
+
+theorem parallel :
+    ParallelRules system enc api w id fuel depth (method f) a
+      (During meaning f a q w host) := by
+  constructor
+  intro x k heap ph ref d how job post s left acc oper after req inv j plan spot _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨_,_,frame,_⟩ := spot.reached
+  have off := HayateRustUllbcUniformSites.step spot.valid.ran.source (live frame) pos
+  cases how <;> contradiction
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.after_call
+#print axioms Native.StackRun.UniformRun.recorded
+#print axioms Native.StackRun.UniformRun.calls
+#print axioms Native.StackRun.UniformRun.parallel
+end
+end RustMachine

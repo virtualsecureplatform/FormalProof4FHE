@@ -1,0 +1,99 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+set_option maxHeartbeats 11000000 in
+theorem selected_end (hit : lookup (method f) j = some bb) (frame : RustFrame f (view q w α) host heap n (some j))
+    (h : Holds f n s acc (atK f j (commands (method f) bb).length)) :
+    Required f n j s.reg (verdict (method f) s) := by
+  rw [separate]
+  rw [HeapRun.commands_eq,← at_block hit] at h
+  cases f <;> cases frame <;> first | trivial | exact h.2.2 | exact h.2.2.1
+
+set_option maxHeartbeats 13000000 in
+theorem next (hit : lookup (method f) j = some bb) (frame : RustFrame f (view q w α) host heap n (some j))
+    (h : Holds f n s acc (atK f j (commands (method f) bb).length)) :
+    Holds f (cursor f n j) s.fresh acc (arriving f (successor f n j)) := by
+  rw [HeapRun.commands_eq,← at_block hit] at h
+  cases f <;> cases frame <;>
+    first | contradiction | exact h | exact ⟨h.1,h.2.1,trivial⟩ | exact ⟨h.1,h.2.1,h.2.2.2⟩ |
+      (rw [successor]; split <;> exact ⟨h.1,h.2.1,trivial⟩)
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.selected_end
+#print axioms Native.StackRun.UniformRun.next
+end
+end RustMachine

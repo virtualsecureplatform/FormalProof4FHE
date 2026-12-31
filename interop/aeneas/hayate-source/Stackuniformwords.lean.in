@@ -1,0 +1,198 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands (method f) a j k s).word =
+      (prog.direct.erased.operands (method f) a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel (method f) a j k s).word = _
+  rw [Procedures.operand,show procedureTable fixed (method f) = none by cases f <;> rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show (method f) ≠ tablePaths.id by cases f <;> decide +kernel),
+    ite_eq_right (show ¬roundDriver (method f) by unfold roundDriver; cases f <;> decide +kernel),
+    ite_eq_right (show ¬(visiting (method f) ∧ j = visitGuard (method f)) from fun h =>
+      (show ¬visiting (method f) by unfold visiting gateDriver; cases f <;> decide +kernel) h.1)]
+  rfl
+
+theorem required (need : access (method f) j k = .word) :
+    Direct.demand (method f) j k = .word := by
+  refine Direct.word_iff.mpr ⟨need,?_,?_⟩
+  · rw [Direct.driven,ite_eq_right (by unfold roundDriver; cases f <;> decide +kernel)]
+    exact fun h => (show ¬visiting (method f) by
+      unfold visiting gateDriver
+      cases f <;> decide +kernel) h.1
+  unfold Direct.guarded
+  cases f <;> simp [method,Side.pick,helper3.id,helper22.id,helper92.id,helper105.id,
+    helper39.id,helper54.id]
+
+def flag (f : Side) (n : Nat) := if n < f.order.length then 1 else 0
+
+def word (f : Side) (n j k : Nat) :=
+  if j = f.pick 24 15 ∧ k = 5 then flag f n else 0
+
+abbrev assign (f : Side) (n j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word (word f n j k))).source.lower
+    (method f) j k a s d rhs
+
+def localWord (f : Side) (n j k : Nat) (a : C α) (s : Locals α) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word (word f n j k))
+  (prog.source.lower.operands (method f) a j k s).word
+
+theorem read_word (need : access (method f) j k = .word) :
+    localWord f n j k a s =
+      let shape := Ullbc.calculation (method f) j k
+      let prog := Ullbc.constant (Ullbc.decode a .word (word f n j k))
+      let ctx := site (method f) a j k s
+      Ullbc.evaluate prog ctx (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard (method f) j k) := by
+  unfold localWord
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [required need]
+  rfl
+
+def dynamic (f : Side) (j k : Nat) :=
+  (j = f.pick 24 15 ∧ k = 5) ∨ (j = f.pick 34 26 ∧ k = 6)
+
+instance dynDec (f : Side) (j k : Nat) : Decidable (dynamic f j k) := by
+  unfold dynamic
+  infer_instance
+
+def automatic (f : Side) (b : BasicBlock) :=
+  (List.range (cmds (method f) b).length).all fun k =>
+    !(decide (¬(dynamic f b.number k)) && decide (access (method f) b.number k = .word) &&
+      !(Checked.formula (method f) b.number k).isSome &&
+      !(HayateRustLiveWords.discard (method f) b.number k))
+
+set_option maxHeartbeats 18000000 in
+theorem verified : (sourceBody (method f)).blocks.all (automatic f) = true := by
+  cases f <;> decide +kernel
+
+theorem position (hit : lookup (method f) bb.number = some bb)
+    (pos : (commands (method f) bb)[k]? = some (.put d rhs)) :
+    LiveCode.input (method f) bb.number k = .word ↔ dynamic f bb.number k := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp (verified (f := f)) bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  constructor
+  · intro kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand (method f) bb.number k = .word ∧
+        (Checked.formula (method f) bb.number k).isSome = false := by
+      cases h : Direct.demand (method f) bb.number k <;>
+        cases form : Checked.formula (method f) bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    by_contra bad
+    simp [bad,(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rintro (⟨here,rfl⟩|⟨here,rfl⟩) <;> rw [here,LiveCode.kept,Checked.input,
+    required (by cases f <;> decide +kernel)] <;> cases f <;> exact ⟨rfl,rfl⟩
+
+theorem separate (f : Side) (s : Locals α) : verdict (method f) s = s.reg := by
+  cases f <;> rfl
+
+theorem assigned_flag :
+    (assign f n (f.pick 24 15) 5 a s (f.pick 31 18) .any).reg (f.pick 31 18) =
+      flag f n := by
+  cases f
+  · change localWord Side.role0 n (Side.role0.pick 24 15) 5 a s = _
+    rw [read_word (by decide +kernel)]
+    rfl
+  change localWord Side.role2 n (Side.role2.pick 24 15) 5 a s = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem assigned_ne :
+    (assign f n (f.pick 34 26) 6 a s (f.pick 36 23) .any).reg (f.pick 36 23) = 0 := by
+  cases f
+  · change localWord Side.role0 n (Side.role0.pick 34 26) 6 a s = _
+    rw [read_word (by decide +kernel)]
+    rfl
+  change localWord Side.role2 n (Side.role2.pick 34 26) 6 a s = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.lower_word
+#print axioms Native.StackRun.UniformRun.required
+#print axioms Native.StackRun.UniformRun.read_word
+#print axioms Native.StackRun.UniformRun.verified
+#print axioms Native.StackRun.UniformRun.position
+#print axioms Native.StackRun.UniformRun.separate
+#print axioms Native.StackRun.UniformRun.assigned_flag
+#print axioms Native.StackRun.UniformRun.assigned_ne
+end
+end RustMachine

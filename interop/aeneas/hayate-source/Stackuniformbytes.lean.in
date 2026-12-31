@@ -1,0 +1,98 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α : Type} {c : C α} {heap post : Heap} {v : V α} {vals : List Datum}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+
+abbrev uses (i : Nat) := i = helper3.id ∨ i = helper22.id
+
+def sideOf (i : Nat) : Side := if i = helper3.id then .role0 else .role2
+
+theorem which {i : Nat} (h : uses i) : ∃ f, i = method f := by
+  rcases h with rfl | rfl
+  · exact ⟨.role0,rfl⟩
+  exact ⟨.role2,rfl⟩
+
+theorem active (f : Side) : uses (method f) := by cases f <;> decide +kernel
+
+theorem selected (f : Side) : sideOf (method f) = f := by cases f <;> rfl
+
+def Collected (f : Side) (post : Heap) (v : V α) :=
+  post (.localSlot 0) = rawUnit f ∧ v = .fields []
+
+def observe (f : Side) : Option Reply := some ⟨rawUnit f,[]⟩
+
+theorem replay (h : Collected f post v) :
+    observe (sideOf (method f)) =
+      HayateRustUllbcWriteback.reply (method f) heap vals post := by
+  rw [selected]
+  exact (HayateRustUllbcUniformExecution.exported h.1).symm
+
+/-- The first return is the anchor. Each subsequent return advances
+    the by-value iterator once. The main method visits the monomial
+    before the four accumulator entries. -/
+def argument (f : Side) (a : C α) (n : Nat) : V α :=
+  match f with
+  | .role0 =>
+    if n < 4 then (a.arg 0).get (n+1)
+    else if n = 4 then (a.arg 0).get 7 else ((a.arg 0).get 6).get (n-5)
+  | .role2 => (a.arg 0).get (n+1)
+
+def packet (base : C α) (ctx : Ullbc.Context α) :=
+  HayateRustMarshal.store base 0 (argument (sideOf ctx.method) ctx.args (ctx.returns.length-1))
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.which
+#print axioms Native.StackRun.UniformRun.active
+#print axioms Native.StackRun.UniformRun.selected
+#print axioms Native.StackRun.UniformRun.replay
+end
+end RustMachine

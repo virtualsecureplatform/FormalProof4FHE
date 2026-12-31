@@ -1,0 +1,153 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply} {head : Bool}
+open HayateRustUllbcForwardArguments (AtCall)
+
+theorem pack (here : x.raw.number = atBlock f head)
+    (step : Inside system w id fuel depth (method f) nestedId x heap ph
+      oper after req inv n lastHeap changed answer) :
+    ∃ ans, marshal (platform system enc api)
+      (site (method f) a x.raw.number (atSite f head) s) oper after .args = some ans ∧
+      (head = false →
+        (((Ullbc.constant ans).source.lower.operands (method f) a x.raw.number
+          (atSite f head) s).free []).arg 0 = argument f a (s.returns.length-1)) := by
+  have sel := step.selected
+  rw [here] at sel
+  rw [step.read,here]
+  simp only [marshal,site,platform,argumentsFor,sel,Option.bind_eq_bind,active,ite_true]
+  let ctx := site (method f) a (atBlock f head) (atSite f head) s
+  let pkt := stamp enc ctx after (.call req) (packet (blank α) ctx)
+  refine ⟨Ullbc.decode a .args pkt,by cases f <;> rfl,?_⟩
+  unfold pkt ctx
+  rintro rfl
+  simp only [stamp,site,sel,lower_free,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [show Direct.demand (method f) (atBlock f false) (atSite f false) = .args by
+    cases f <;> decide +kernel]
+  cases f <;> rfl
+
+theorem arguments (f : Side) (head : Bool) (a free : C α) (bank : Bank (Item α))
+    (mem : Borrowed.Memory)
+    (seen : head = true → bank 6 = some (.plain ((a.arg 0).get 0))) :
+    ∃ c, Runtime.operands (method f) a bank (label f head) free mem = some (c,[]) ∧
+      c.arg 0 = if head then (a.arg 0).get 0 else free.arg 0 := by
+  have skip : Runtime.Packets.write (method f) a (label f head) free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by cases f <;> cases head <;> decide +kernel),
+      ite_eq_right (by cases f <;> cases head <;> decide +kernel)]
+    cases f <;> cases head <;> rfl
+  have no : ¬privateInput (target (method f) (label f head)) := by
+    rw [dispatch]
+    change ¬(matrixContext.id = variablePoint.id ∨ matrixContext.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,no,false_implies,ite_true]
+  cases head
+  · cases f <;> exact ⟨_,rfl,rfl⟩
+  have src : args₀ env (method f) a bank (label f true) = [.plain ((a.arg 0).get 0)] := by
+    have read : args₀ env (method f) a bank (label f true) = [(bank 6).getD .hole] := by
+      cases f <;> rfl
+    rw [read,seen rfl]
+    rfl
+  rw [src]
+  cases f <;> exact ⟨_,rfl,rfl⟩
+
+theorem result_marker :
+    Apply w id children (method f) a bank ⟨3,0,f.pick 60 44⟩ free left mem free.out left mem free [] := by
+  refine ⟨⟨[],?_,by cases f <;> rfl⟩,.primitive (d := free)
+    (n := "mir::return") (by cases f <;> rfl) (by cases f <;> exact Direct.return_marker _)⟩
+  have raw : Runtime.Packets.write (method f) a ⟨3,0,f.pick 60 44⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (fun h => (show (method f) ∉ Runtime.Packets.writers by
+      cases f <;> decide +kernel) h.1),ite_eq_right (fun h => (show (method f) ≠ extensionHash.id by cases f <;> decide) h.1)]
+    cases f <;> rfl
+  rw [Runtime.operands,raw]
+  have supplied₀ : Runtime.supplied (method f) ⟨3,0,f.pick 60 44⟩ free mem = free := by cases f <;> rfl
+  simp only [Option.bind_eq_bind,Option.bind_some,supplied₀]
+  have none₀ : args₀ env (method f) a bank ⟨3,0,f.pick 60 44⟩ = [] := by cases f <;> rfl
+  simp only [HayateRustReturnValues.prepare,none₀]
+  split
+  · rfl
+  rename_i bad
+  exact (bad (fun _ => rfl)).elim
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.pack
+#print axioms Native.StackRun.UniformRun.arguments
+#print axioms Native.StackRun.UniformRun.result_marker
+end
+end RustMachine

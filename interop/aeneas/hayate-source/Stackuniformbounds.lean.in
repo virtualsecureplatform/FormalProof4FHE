@@ -1,0 +1,150 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less)
+
+theorem lit0 :
+    Meaning .role0 n (assign .role0 n 9 18 a s 19 .any) (.bound 19 0) := by
+  refine ⟨?_,rfl⟩
+  change localWord .role0 n 9 18 a s = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test0 (h : s.reg 19 = 0 ∧ s.origins 19 = none) :
+    ((assign .role0 n 9 19 a s 20 .any)).reg 20 = 1 := by
+  change localWord .role0 n 9 19 a s = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a s 19) 4 = _
+  rw [scalar_eq a s 19 h.2,h.1]
+  rfl
+
+theorem lit1 :
+    Meaning .role0 n (assign .role0 n 13 4 a s 22 .any) (.bound 22 1) := by
+  refine ⟨?_,rfl⟩
+  change localWord .role0 n 13 4 a s = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test1 (h : s.reg 22 = 1 ∧ s.origins 22 = none) :
+    ((assign .role0 n 13 5 a s 23 .any)).reg 23 = 1 := by
+  change localWord .role0 n 13 5 a s = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a s 22) 4 = _
+  rw [scalar_eq a s 22 h.2,h.1]
+  rfl
+
+theorem lit2 :
+    Meaning .role0 n (assign .role0 n 16 4 a s 25 .any) (.bound 25 2) := by
+  refine ⟨?_,rfl⟩
+  change localWord .role0 n 16 4 a s = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test2 (h : s.reg 25 = 2 ∧ s.origins 25 = none) :
+    ((assign .role0 n 16 5 a s 26 .any)).reg 26 = 1 := by
+  change localWord .role0 n 16 5 a s = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a s 25) 4 = _
+  rw [scalar_eq a s 25 h.2,h.1]
+  rfl
+
+theorem lit3 :
+    Meaning .role0 n (assign .role0 n 19 4 a s 28 .any) (.bound 28 3) := by
+  refine ⟨?_,rfl⟩
+  change localWord .role0 n 19 4 a s = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test3 (h : s.reg 28 = 3 ∧ s.origins 28 = none) :
+    ((assign .role0 n 19 5 a s 29 .any)).reg 29 = 1 := by
+  change localWord .role0 n 19 5 a s = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a s 28) 4 = _
+  rw [scalar_eq a s 28 h.2,h.1]
+  rfl
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.lit0
+#print axioms Native.StackRun.UniformRun.test0
+#print axioms Native.StackRun.UniformRun.lit1
+#print axioms Native.StackRun.UniformRun.test1
+#print axioms Native.StackRun.UniformRun.lit2
+#print axioms Native.StackRun.UniformRun.test2
+#print axioms Native.StackRun.UniformRun.lit3
+#print axioms Native.StackRun.UniformRun.test3
+end
+end RustMachine

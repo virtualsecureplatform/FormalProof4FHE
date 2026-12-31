@@ -271,6 +271,7 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
     else if ctx.method = helper104.id then
       if ctx.block = 6 then some (HayateRustMarshal.store (blank α) 3 ((ctx.args.arg 2).get 0))
       else some (blank α)
+    else if UniformRun.uses ctx.method then some (UniformRun.packet (blank α) ctx)
     else api.marshal ctx heap op
   let normal := packet.map (stamp enc ctx heap op)
   match op with
@@ -431,6 +432,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = slotDigests.id then observeSlots seen
       else if RosterRun.uses k then RosterRun.observe (RosterRun.kindOf k) seen mem req.values
       else if k = parentContexts.id then ManifestRun.observe seen
+      else if UniformRun.uses k then UniformRun.observe (UniformRun.sideOf k)
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req

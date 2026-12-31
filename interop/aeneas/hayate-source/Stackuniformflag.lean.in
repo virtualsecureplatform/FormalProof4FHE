@@ -1,0 +1,165 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUniformSites (visits no_trailer invokes)
+open HayateRustUllbcUniformTags (Required)
+open HayateRustUllbcUniformState (SidePath live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+
+theorem tested (frame : RustFrame f (view q w α) host post n (some (f.pick 26 18))) :
+    tagOrBits (post (.localSlot (f.pick 31 18))) = some (flag f n) := by
+  cases f <;> cases frame with
+  | more fr slot =>
+    rw [flag,ite_eq_left fr.bound,slot]
+    rfl
+  | empty slot stop _ =>
+    rw [flag,ite_eq_right (Nat.not_lt.mpr (Nat.le_of_eq stop.symm)),slot]
+    rfl
+
+theorem compared (all : Agrees f (view q w α))
+    (frame : RustFrame f (view q w α) host post n (some (f.pick 37 29))) :
+    tagOrBits (post (.localSlot (f.pick 36 23))) = some 0 := by
+  cases f <;> cases frame with
+  | decide fr _ slot =>
+    simp [HayateRustUllbcUniformFrame.differs,HayateRustUllbcRootCompare.different,all n fr.bound] at slot
+    rw [slot]
+    rfl
+
+theorem written (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x k heap ph (.put d rhs) post s left acc)
+    (adv : Advanced f (view q w α) host n x.raw.number x.step) (all : Agrees f (view q w α)) :
+    Written (method f) x.raw.number k d post (word f n x.raw.number k) := by
+  have pos := spot.pos
+  have hit := spot.valid.ran.source
+  simp only [Written,position hit pos]
+  split
+  · rename_i loc
+    rcases loc with ⟨here,rfl⟩ | ⟨here,rfl⟩
+    · obtain ⟨xs,tail⟩ := spot.rest
+      have go := (HayateRustUllbcCapture.captured spot.valid.ran.reads).2
+      rw [spot.valid.ran.result] at go
+      have next := adv.2
+      rw [adv.1,here] at next
+      rw [here] at hit
+      have eq : blockAt (method f) (f.pick 24 15) = x.raw := by
+        have yes : lookup (method f) (f.pick 24 15) = some (blockAt (method f) (f.pick 24 15)) := by cases f <;> rfl
+        exact Option.some.inj (yes.symm.trans hit)
+      rw [HeapRun.commands_eq,← eq] at pos
+      have op : (cmds (method f) (blockAt (method f) (f.pick 24 15)))[5]? = some (.put (f.pick 31 18) .any) := by
+        cases f <;> rfl
+      cases op.symm.trans pos
+      rw [← eq] at tail go
+      have nil : (phases (method f) (blockAt (method f) (f.pick 24 15))).drop (5+1) = [] := by
+        cases f <;> rfl
+      rw [nil] at tail
+      cases tail
+      have same : x.segment.last = x.step.heap := by
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2
+      have arrival : RustFrame f (view q w α) host x.step.heap n (some (f.pick 26 18)) := by
+        cases f <;> exact next
+      rw [same,here]
+      cases f <;> exact tested arrival
+    · obtain ⟨xs,tail⟩ := spot.rest
+      have go := (HayateRustUllbcCapture.captured spot.valid.ran.reads).2
+      rw [spot.valid.ran.result] at go
+      have next := adv.2
+      rw [adv.1,here] at next
+      rw [here] at hit
+      have eq : blockAt (method f) (f.pick 34 26) = x.raw := by
+        have yes : lookup (method f) (f.pick 34 26) = some (blockAt (method f) (f.pick 34 26)) := by cases f <;> rfl
+        exact Option.some.inj (yes.symm.trans hit)
+      rw [HeapRun.commands_eq,← eq] at pos
+      have op : (cmds (method f) (blockAt (method f) (f.pick 34 26)))[6]? = some (.put (f.pick 36 23) .any) := by
+        cases f <;> rfl
+      cases op.symm.trans pos
+      rw [← eq] at tail go
+      have nil : (phases (method f) (blockAt (method f) (f.pick 34 26))).drop (6+1) = [] := by
+        cases f <;> rfl
+      rw [nil] at tail
+      cases tail
+      have same : x.segment.last = x.step.heap := by
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2
+      have arrival : RustFrame f (view q w α) host x.step.heap n (some (f.pick 37 29)) := by
+        cases f <;> exact next
+      rw [same,here]
+      cases f <;> exact compared all arrival
+  rename_i off
+  exact ite_eq_right fun h => off (.inl h)
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.tested
+#print axioms Native.StackRun.UniformRun.compared
+#print axioms Native.StackRun.UniformRun.written
+end
+end RustMachine

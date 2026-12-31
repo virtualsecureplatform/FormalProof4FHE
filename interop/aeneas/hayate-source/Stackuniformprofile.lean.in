@@ -1,0 +1,116 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UniformRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUniformFrame (Side method Test Child Stored Agrees index)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcUniformFrame.result
+local notation "nestedId" => HayateRustUllbcUniformFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUniformState.Phase
+local notation "Advanced" => HayateRustUllbcUniformState.Advanced
+variable {f : Side}
+open ManifestRun (Layout)
+variable {q : Layout}
+
+def stageIndex (i : Fin 17) : Fin 17 :=
+  if h : i.val < 6 then ⟨11+i.val,by omega⟩ else 16
+
+/-- Borrow the final stage of the original profile in place. Only the
+    first six rows are used to represent this smaller structure. -/
+def finalStage (q : Layout) : Layout :=
+  ⟨.field q.key (.adt 48 none) 8,fun i => q.cells (stageIndex i)⟩
+
+theorem main_input (input : ManifestRun.Represented q a host) :
+    Represented .role0 q a host :=
+  ⟨input.source,input.stored,fun i _ => input.matrices i⟩
+
+theorem stage_input (input : ManifestRun.Represented q a host)
+    (arg : c.arg 0 = stageValue q.profile.final_stage) :
+    Represented .role2 (finalStage q) c host := by
+  refine ⟨arg,?_,fun i _ => input.matrices (stageIndex i)⟩
+  have load : q.key.load host = some q.raw.object := input.stored
+  unfold Stored
+  change (Address.field q.key (.adt 48 none) 8).load host = _
+  rw [Address.load,load]
+  rfl
+
+def SameContexts (f : Side) (q : Layout) (w : World) (α : Type) :=
+  ∀ i ∈ f.order, hash w (matrixHash (q.item (α := α) i)) =
+    hash w (matrixHash (q.item (α := α) 0))
+
+theorem equal (all : Agrees f (view q w α)) : SameContexts f q w α := by
+  intro i hi
+  obtain ⟨k,lt,rfl⟩ := List.mem_iff_getElem.mp hi
+  have eq := all k lt
+  unfold Test.current index at eq
+  rw [List.getElem?_eq_getElem lt,Option.getD_some] at eq
+  exact eq
+
+theorem manifest_hashes (same : SameContexts f q w α) (i : Fin 17) (member : i ∈ f.order) :
+    (q.digests w α)[i.val]? = (q.digests w α)[0]? := by
+  rw [ManifestRun.Layout.digests,List.getElem?_ofFn,List.getElem?_ofFn,
+    dite_eq_left i.isLt,dite_eq_left (by decide)]
+  exact congrArg some (same i member)
+
+theorem stage_hashes (same : SameContexts .role2 (finalStage q) w α)
+    (i : Fin 17) (member : i ∈ Side.role2.order) :
+    (q.digests w α)[(stageIndex i).val]? = (q.digests w α)[11]? := by
+  rw [ManifestRun.Layout.digests,List.getElem?_ofFn,List.getElem?_ofFn,
+    dite_eq_left (stageIndex i).isLt,dite_eq_left (by decide)]
+  exact congrArg some (same i member)
+
+end UniformRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UniformRun.main_input
+#print axioms Native.StackRun.UniformRun.stage_input
+#print axioms Native.StackRun.UniformRun.equal
+#print axioms Native.StackRun.UniformRun.manifest_hashes
+#print axioms Native.StackRun.UniformRun.stage_hashes
+end
+end RustMachine
