@@ -1,0 +1,192 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+open NativeTranscript (utf8)
+open HayateRustUllbcHeap (Address)
+open InputIndexedOracle (Input)
+open RustMachine.Rates (Matrix Spec InputBundle)
+
+def number {ty : UScalarTy} (x : UScalar ty) := Datum.bits x.val
+
+theorem number_inj {ty : UScalarTy} : Function.Injective (number (ty := ty)) :=
+  fun _ _ eq => UScalar.eq_of_val_eq (Datum.bits.inj eq)
+
+def flag (b : Bool) := Datum.bits b.toNat
+
+theorem flag_inj : Function.Injective flag := by
+  intro a b eq
+  cases a <;> cases b <;> first | rfl | cases eq
+
+def owned (s : String) :=
+  Datum.data 32 none [.vector ((utf8 s).map fun b => .bits b.val)]
+
+theorem owned_inj : Function.Injective owned := by
+  intro a b h
+  have eq := Datum.vector.inj (List.cons.inj (Datum.data.inj h).2.2).1
+  apply HayateIdentify.utf8_injective
+  exact List.map_injective_iff.mpr (show Function.Injective
+      (fun x : Fin 256 => Datum.bits x.val) from fun _ _ h => Fin.ext (Datum.bits.inj h)) eq
+
+/-- Rust strings are UTF-8. Keep arbitrary slices outside the image of
+    UTF-8 distinct as well. The two checked suite names are pointers. -/
+def literalBytes (bs : Input) : Datum :=
+  if h : ∃ s, utf8 s = bs then Statics.string (Classical.choose h)
+  else .array (bs.map fun b => .bits b.val)
+
+theorem literal_text (s : String) : literalBytes (utf8 s) = Statics.string s := by
+  have h : ∃ t, utf8 t = utf8 s := ⟨s,rfl⟩
+  rw [literalBytes,dite_eq_left h,HayateIdentify.utf8_injective (Classical.choose_spec h)]
+
+theorem literal_inj : Function.Injective literalBytes := by
+  intro a b h
+  unfold literalBytes at h
+  split at h <;> split at h
+  · rename_i x y
+    have e := Address.staticText.inj (Datum.pointer.inj h).1
+    exact (Classical.choose_spec x).symm.trans
+      ((congrArg utf8 e).trans (Classical.choose_spec y))
+  · cases h
+  · cases h
+  · exact List.map_injective_iff.mpr (show Function.Injective
+      (fun x : Fin 256 => Datum.bits x.val) from
+        fun _ _ h => Fin.ext (Datum.bits.inj h)) (Datum.array.inj h)
+
+def str (s : Str) := literalBytes (stream.data s)
+
+theorem str_inj : Function.Injective str := by
+  intro a b h
+  apply Subtype.ext
+  exact List.map_injective_iff.mpr
+    (show Function.Injective (fun x : U8 => x.bv.toFin) from
+      fun _ _ e => UScalar.eq_of_val_eq (congrArg Fin.val e)) (literal_inj h)
+
+def optionalSize : Option Usize → Datum
+  | none => .data 169 (some 0) []
+  | some v => .data 169 (some 1) [number v]
+
+theorem optionalSize_inj : Function.Injective optionalSize := by
+  rintro (_|x) (_|y) eq
+  · rfl
+  · cases eq
+  · cases eq
+  · exact congrArg some (number_inj (List.cons.inj (Datum.data.inj eq).2.2).1)
+
+def family : profile.Backend → Datum
+  | .Brakedown => .data 241 (some 0) []
+  | .Polyfrim => .data 241 (some 1) []
+  | .FragmentedPipfri => .data 241 (some 2) []
+  | .PolyfrimDictionary => .data 241 (some 3) []
+  | .FragmentedPipfriVirtual => .data 241 (some 4) []
+  | .Whir => .data 241 (some 5) []
+
+theorem family_inj : Function.Injective family := by
+  intro x y eq
+  cases x <;> cases y <;> first | rfl | cases eq
+
+abbrev Tags := Digest × Digest
+
+def projection (t : Tags) : Datum :=
+  .data 66 (some 1) [.array [bytes t.1,bytes t.2]]
+
+theorem projection_inj : Function.Injective projection := by
+  intro x y h
+  obtain ⟨a,b⟩ := List.cons.inj (Datum.array.inj (List.cons.inj (Datum.data.inj h).2.2).1)
+  exact Prod.ext (bytes_inj a) (bytes_inj (List.cons.inj b).1)
+
+def role (r : profile.Role) :=
+  Datum.data 242 none [number r.num_vars,number r.width,number r.queries,
+    optionalSize r.left_vars,optionalSize r.block_width]
+
+def specification (s : profile.Specification) :=
+  Datum.data 64 none [family s.backend,.array (s.roles.val.map role),
+    number s.blowup,optionalSize s.fragment_vars]
+
+def descriptor (tags : Tags) (d : profile.ClassicalProfile) :=
+  Datum.data 20 none [number d.version,specification d.specification,owned d.prime,
+    number d.extension_degree,.vector (d.basis_products.val.map number),str d.merkle_suite,
+    str d.transcript_suite,number d.pow_bits,flag d.zk_blinding,projection tags]
+
+theorem array_eq {X Y : Type} {f : X → Y} (inj : Function.Injective f)
+    {n : Usize} {xs ys : Array X n} : xs.val.map f = ys.val.map f ↔ xs = ys :=
+  ⟨fun eq => Subtype.ext (List.map_injective_iff.mpr inj eq),fun eq => by rw [eq]⟩
+
+theorem role_inj : Function.Injective role := by
+  rintro ⟨a,b,c,d,e⟩ ⟨a',b',c',d',e'⟩ eq
+  simp only [role,Datum.data.injEq,List.cons.injEq,number_inj.eq_iff,
+    optionalSize_inj.eq_iff,true_and,and_true] at eq
+  obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := eq
+  rfl
+
+theorem specification_inj : Function.Injective specification := by
+  rintro ⟨a,b,c,d⟩ ⟨a',b',c',d'⟩ eq
+  simp only [specification,Datum.data.injEq,List.cons.injEq,number_inj.eq_iff,
+    family_inj.eq_iff,Datum.array.injEq,array_eq role_inj,optionalSize_inj.eq_iff,
+    true_and,and_true] at eq
+  obtain ⟨rfl,rfl,rfl,rfl⟩ := eq
+  rfl
+
+theorem descriptor_eq {p q : profile.ClassicalProfile} {a b : Tags}
+    (h : descriptor a p = descriptor b q) : a = b ∧ p = q := by
+  cases p; cases q
+  simp only [descriptor,Datum.data.injEq,List.cons.injEq,number_inj.eq_iff,
+    specification_inj.eq_iff,owned_inj.eq_iff,Datum.vector.injEq,(List.map_injective_iff.mpr number_inj).eq_iff,str_inj.eq_iff,flag_inj.eq_iff,projection_inj.eq_iff,true_and,and_true] at h
+  obtain ⟨rfl,rfl,rfl,rfl,eq,rfl,rfl,rfl,rfl,rfl⟩ := h
+  exact ⟨rfl,by congr 1; exact Subtype.ext eq⟩
+
+#print axioms number_inj
+#print axioms flag_inj
+#print axioms owned_inj
+#print axioms literal_text
+#print axioms literal_inj
+#print axioms str_inj
+#print axioms optionalSize_inj
+#print axioms family_inj
+#print axioms projection_inj
+#print axioms array_eq
+#print axioms role_inj
+#print axioms specification_inj
+#print axioms descriptor_eq
+end PublicMemory
+
+end
+end ProjectedTyped

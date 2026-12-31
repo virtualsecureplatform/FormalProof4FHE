@@ -1,7 +1,8 @@
 """Declaration identities used by the projected public Rust entry proofs."""
 
 from . import entry_abi as abi
-from .project import require, path
+from .project import path, require
+from .proofs import args
 
 # Check the field types as well as their positions. Monomorphization changes
 # most IDs and adds the two projection digests to the profile descriptor.
@@ -40,12 +41,23 @@ SETUP = {
     68: ("snarks::packed_key_switch::ExpectedKey", (
         ("config", 243), ("context", 3), ("roots", ("vec", 70)))),
     70: ("pcs::matrix_weighted::Commitment", (("root", 3),)),
+    237: ("pcs::whir::Parameters", (
+        ("num_vars", "Usize"), ("blowup", "Usize"), ("folding_factors", ("vec", "Usize")),
+        ("domain_shifts", ("vec", "Usize")), ("queries", ("vec", "Usize")),
+        ("final_vars", "Usize"), ("domain_root", 5), ("pow_bits", "Usize"),
+        ("beep_samples", "Usize"), ("_ext", 439))),
+    238: ("pcs::whir::LiftParameters", (
+        ("total_vars", "Usize"), ("lift_vars", "Usize"), ("num_rows", "Usize"),
+        ("inner", 237), ("zk_tail_len", "Usize"))),
+    439: abi.SETUP[262],
     242: (abi.CLASSICAL + "Role", (
         ("num_vars", "Usize"), ("width", "Usize"), ("queries", "Usize"),
         ("left_vars", 169), ("block_width", 169))),
     243: abi.SETUP[265],
 }
 ENUMS = {
+    61: (abi.WHIR + "InnerParams", (("Plain", 237), ("Lifted", 238))),
+    62: abi.SETUP_ENUMS[22],
     66: ("core::option::Option", (("None", None), ("Some", ("array", 3, 2)))),
     69: ("core::option::Option", (("None", None), ("Some", 70))),
     169: abi.SETUP_ENUMS[194],
@@ -61,6 +73,8 @@ def check(c):
     abi.check_result(c, record=9, error=10)
     require(path(c.types[5]) == "algebra::goldilocks::Goldilocks", "projected field")
     require(path(c.types[17]) == "alloc::sync::Arc", "projected code pointer")
+    require(list(map(c.ty_name, args(c.types[17])["types"])) == [
+        "pcs::projected::joint::Code", "alloc::alloc::Global"], "projected code instance")
     for j, (stmt, proof) in enumerate(SURFACES):
         for i in (j, j + 4):
             f = c.functions[i]

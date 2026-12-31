@@ -75,9 +75,9 @@ class ProjectedEntryTest(unittest.TestCase):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
         variants = [variant(0, "Ok", unit), variant(1, "Err", record(10))]
         self.types = {9: declaration(9, "core::result::Result", {"Enum": variants}),
-                      17: declaration(17, "alloc::sync::Arc", "Opaque"),
-                      61: declaration(61, entry_abi.WHIR + "InnerParams", {}),
-                      62: declaration(62, "core::option::Option", {})}
+                      17: declaration(17, "alloc::sync::Arc", "Opaque")}
+        self.types[17]["item_meta"]["name"].append({"Instantiated": {
+            "skip_binder": {"types": ["pcs::projected::joint::Code", "alloc::alloc::Global"]}}})
         for i, (name, fields) in joint_abi.RECORDS.items():
             self.types[i] = declaration(i, name, {"Struct": [{"name": n} for n in fields]})
         setup_types(self.types, joint_abi.SETUP, joint_abi.ENUMS, gold=5, owned=32)
@@ -108,6 +108,16 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_missing_projection(self):
         self.types[20]["kind"]["Struct"].pop()
         with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_substituted_code(self):
+        self.types[17]["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]["types"][0] = "other"
+        with self.assertRaisesRegex(ValueError, "projected code instance"):
+            joint_abi.check(self.c)
+
+    def test_changed_lift_payload(self):
+        self.types[61]["kind"]["Enum"][1]["fields"][0]["ty"] = record(237)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
             joint_abi.check(self.c)
 
     def test_dropped_digest(self):
