@@ -64,8 +64,11 @@ def core (srv : Service X H) (id : Nat) (args : List (Cell X)) (m : Locals X H) 
   | 168,.ptr p::xs | 169,.ptr p::xs | 170,.ptr p::xs | 179,.ptr p::xs
   | 182,.ptr p::xs | 194,.ptr p::xs | 200,.ptr p::xs => srv.update id p xs m
   | 193,[claims,.ptr p] => srv.update id p [claims] m
-  | 34,_ | 167,_ | 171,_ | 172,_ | 178,_ | 185,_ | 186,_ | 188,_ | 189,_
-  | 191,_ | 192,_ | 202,_ | 204,_ | 205,_ => srv.plain id args m
+  | 185,[pairs,f] => srv.plain id [pairs,f.field 0,f.field 1] m
+  | 205,[range,f] => srv.plain id
+      [range.field 0,range.field 1,f.field 0,f.field 1,f.field 2,f.field 3,f.field 4] m
+  | 34,_ | 167,_ | 171,_ | 172,_ | 178,_ | 186,_ | 188,_ | 189,_
+  | 191,_ | 192,_ | 202,_ | 204,_ => srv.plain id args m
   | _,_ => none
 
 def program (srv : Service X H) : Code X H :=

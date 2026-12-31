@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointSerialized", "JointSites", "JointDeferredBodies"]
+MODULES = ["JointSerialized", "JointReturn", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -98,6 +98,23 @@ THEOREMS = [
     "Library.JointVM.width", "Library.JointVM.guard_mul", "Library.JointVM.headers", "Library.JointVM.scan_start",
     "Library.JointVM.scan_one", "Library.JointVM.scan_body", "Library.JointVM.scan_all", "Library.JointVM.checked",
     "Library.JointVM.reading", "Library.JointVM.writing",
+    "Library.Code.pending", "Library.Code.direct_ok", "Library.Code.call", "Library.JointVM.transcript",
+    "Library.JointVM.points", "Library.JointVM.answers", "Library.JointVM.draw", "Library.JointVM.value",
+    "Library.JointVM.residual", "Library.JointVM.launch", "Library.JointVM.next", "Library.JointVM.choose",
+    "Library.JointVM.have_child", "Library.JointVM.no_child", "Library.JointVM.root_load", "Library.JointVM.borrow_root",
+    "Library.JointVM.bind_root", "Library.JointVM.next_points", "Library.JointVM.extension_load", "Library.JointVM.child_answers",
+    "Library.JointVM.enter_child", "Library.JointVM.final_table", "Library.JointVM.enter_last", "Library.JointVM.pick",
+    "Library.JointVM.first", "Library.JointVM.groups", "Library.JointVM.denied", "Library.JointVM.combine",
+    "Library.JointVM.no_values", "Library.JointVM.got_values", "Library.JointVM.make_claims", "Library.JointVM.sub_one",
+    "Library.JointVM.later_round", "Library.JointVM.later_root", "Library.JointVM.authenticate", "Library.JointVM.wrong_root",
+    "Library.JointVM.opening", "Library.JointVM.short_opening", "Library.JointVM.observed", "Library.JointVM.values",
+    "Library.JointVM.batch", "Library.JointVM.update", "Library.JointVM.start_polys", "Library.JointVM.fetch_poly",
+    "Library.JointVM.end_polys", "Library.JointVM.poly_fields", "Library.JointVM.poly_draw", "Library.JointVM.poly_get",
+    "Library.JointVM.poly_next", "Library.JointVM.poly_push", "Library.JointVM.fold", "Library.JointVM.expand",
+    "Library.JointVM.go", "Library.JointVM.finish_point", "Library.JointVM.final_dot", "Library.JointVM.final_ne",
+    "Library.JointVM.false_claim", "Library.JointVM.points_start", "Library.JointVM.take_point", "Library.JointVM.end_points",
+    "Library.JointVM.point_expand", "Library.JointVM.point_dot", "Library.JointVM.point_ne", "Library.JointVM.wrong_point",
+    "Library.JointVM.point_loop", "Library.JointVM.coordinates", "Library.JointVM.final_return",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

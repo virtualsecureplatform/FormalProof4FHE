@@ -7780,6 +7780,16 @@ import FormalProof4FHE.HasteBoots.HayateJointHead
 import FormalProof4FHE.HasteBoots.HayateJointRounds
 import FormalProof4FHE.HasteBoots.HayateJointDimensions
 import FormalProof4FHE.HasteBoots.HayateJointSites
+import FormalProof4FHE.HasteBoots.HayateJointOperand
+import FormalProof4FHE.HasteBoots.HayateJointBoot
+import FormalProof4FHE.HasteBoots.HayateJointEnumerate
+import FormalProof4FHE.HasteBoots.HayateJointChild
+import FormalProof4FHE.HasteBoots.HayateJointGroupCall
+import FormalProof4FHE.HasteBoots.HayateJointExtensionCall
+import FormalProof4FHE.HasteBoots.HayateJointBatchCall
+import FormalProof4FHE.HasteBoots.HayateJointPolyCall
+import FormalProof4FHE.HasteBoots.HayateJointFinalCall
+import FormalProof4FHE.HasteBoots.HayateJointReturn
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
