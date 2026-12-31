@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointExecuted", "JointDeferredResolve"]
+MODULES = ["JointExecuted", "JointDeferredReturn"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -152,6 +152,17 @@ THEOREMS = [
     "Library.Deferred.guard_false", "Library.Deferred.rounds", "Library.Deferred.matched", "Library.Deferred.same_total",
     "Library.Deferred.targets", "Library.Deferred.dimensions", "Library.Deferred.resolve", "Library.Deferred.resolve_err",
     "Library.Deferred.resolved",
+    "Library.Deferred.Ready.restore", "Library.Deferred.mismatch_plain", "Library.Deferred.mismatch_lift", "Library.Deferred.no_physical",
+    "Library.Deferred.literal", "Library.Deferred.check_plain", "Library.Deferred.check_lift", "Library.Deferred.plain_gamma",
+    "Library.Deferred.plain_rho", "Library.Deferred.plain_statement", "Library.Deferred.plain_enter", "Library.Deferred.low_eq",
+    "Library.Deferred.physical_rows", "Library.Deferred.physical_err", "Library.Deferred.lifted_rows", "Library.Deferred.lift_gamma",
+    "Library.Deferred.lift_rho", "Library.Deferred.lift_statement", "Library.Deferred.lift_enter", "Library.Deferred.verify_point",
+    "Library.Deferred.sparse_weights", "Library.Deferred.weights_err", "Library.Deferred.weights_ok", "Library.Deferred.plain_weights",
+    "Library.Deferred.lift_weights", "Library.Deferred.map_targets", "Library.Deferred.plain_terminal", "Library.Deferred.lift_terminal",
+    "Library.Deferred.plain_end", "Library.Deferred.lift_end", "Library.Deferred.compare", "Library.Deferred.wrong_sum",
+    "Library.Deferred.equal_sum", "Library.Deferred.Ready.restore_objects", "Library.Deferred.seed", "Library.Deferred.make_claim",
+    "Library.Deferred.verify", "Library.Deferred.rejected", "Library.Deferred.finish", "Library.Deferred.finish_err",
+    "Library.Deferred.finish_ok",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
