@@ -1,0 +1,116 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+variable {d : Device T} {sem : Semantics α (Cursor × T)} {emit : Log α T}
+
+open Caller (CallLog)
+open Caller.MachineCode.Queries (Library Implements search)
+open ByteOracle.Xof.Deferred.Packed.Adaptive (Roots)
+
+/-- Import implementations are fixed before seeing the byte world.
+The log can be a projection of an instrumented state. -/
+structure Monitor (α T : Type) where
+  calls : Caller.MachineCode.Queries.Library full (Cursor × T)
+  watch : Cursor × T → CallLog (Item α)
+
+def Monitor.charge (o : Monitor α T) (s : Cursor × T) := (o.watch s).charge
+
+def Monitor.run (o : Monitor α T) (d : Device T) (y : Labels)
+    (t : Submission k) : Caller.Game.VerifierRun (Item α) := fun roots =>
+  let initial := (HayateFlow.start app y.id,d.init y)
+  let key : HayateSetupBytes.Setup := (roots.1,y.bank.rotation,y.bank.switching,roots.2)
+  let mem := PublicMemory.memory Unit (d.runtime y).tables y.id key t.api t.input t.proof
+  let args := Caller.MachineCode.Port.arguments t.api (gateCount t.api t.input)
+  (search o.calls (Caller.rootId t.api) initial mem args).map
+    fun result => result.map (fun r => o.watch r.2)
+
+variable {o : Monitor α T} {stop : Cursor × T}
+
+theorem Monitor.replay (o : Monitor α T)
+    (calls : Implements o.charge w o.calls (d.imports y w))
+    (returned : (d.runtime y).returns α t a pk w stop) :
+    (o.run d y t (y.bank.roots a w pk)).Gives w (some (o.watch stop)) (o.charge stop) := by
+  unfold Runtime.returns ran at returned
+  rw [heap_fixed α] at returned
+  obtain ⟨fuel,depth,ok⟩ := returned
+  have read := (calls.return_ok ok).weaken (Nat.sub_le _ _)
+  unfold Monitor.run
+  exact read.map _
+
+/-- Local obligations for successful returns. These conditions do not
+compare histories of executions in different oracle worlds. -/
+structure Local (d : Device T) (y : Labels) (obj : Setup → Bool → V α)
+    (sem : Semantics α (Cursor × T)) (t : Submission k) (a : Setup) (pk : Key)
+    (emit : Log α T) (o : Monitor α T) (cfg : Suite l r) : Prop where
+  domain : Domain t cfg
+  initial : o.watch (HayateFlow.start app y.id,d.init y) = CallLog.empty
+  methods : ∀ w, d.passed y t a pk w → Implements o.charge w o.calls (d.imports y w)
+  log : ∀ w, d.passed y t a pk w → CallLog.Tracked o.watch Prod.fst
+    (((d.runtime y).verifier (obj a) sem).semantics w) (sem.effects w) (emit w)
+  localSteps : ∀ w, d.passed y t a pk w → (d.runtime y).Local (obj a) sem a pk w
+  foreign : ∀ w, d.passed y t a pk w → ((d.runtime y).verifier (obj a) sem).Foreign a w
+    ((journal emit).atRuntime (d.runtime y)) obj
+  circuit : ∀ w, d.passed y t a pk w →
+    Published (d.runtime y) obj sem t a pk (journal emit) w domain
+
+#print axioms Monitor.replay
+end Execution
+end
+end ProjectedTyped
