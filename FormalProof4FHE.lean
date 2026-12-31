@@ -7963,6 +7963,13 @@ import FormalProof4FHE.HasteBoots.HayateJointBankRegion
 import FormalProof4FHE.HasteBoots.HayateJointBankSetup
 import FormalProof4FHE.HasteBoots.HayateJointBankPlaces
 import FormalProof4FHE.HasteBoots.HayateJointBankTrust
+import FormalProof4FHE.HasteBoots.HayateJointNoticeKeys
+import FormalProof4FHE.HasteBoots.HayateJointNoticeRoles
+import FormalProof4FHE.HasteBoots.HayateJointNoticeCost
+import FormalProof4FHE.HasteBoots.HayateJointNoticeRun
+import FormalProof4FHE.HasteBoots.HayateJointNoticeJournal
+import FormalProof4FHE.HasteBoots.HayateJointNoticeChecked
+import FormalProof4FHE.HasteBoots.HayateJointNoticeCall
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
