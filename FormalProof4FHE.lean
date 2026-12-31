@@ -8011,6 +8011,9 @@ import FormalProof4FHE.HasteBoots.HayateJointPackedReadStream
 import FormalProof4FHE.HasteBoots.HayateJointPackedReadAccess
 import FormalProof4FHE.HasteBoots.HayateJointPackedReadLog
 import FormalProof4FHE.HasteBoots.HayateJointPackedReadVectors
+import FormalProof4FHE.HasteBoots.HayateJointPackedReadStep
+import FormalProof4FHE.HasteBoots.HayateJointPackedReadStopped
+import FormalProof4FHE.HasteBoots.HayateJointPackedReadFront
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

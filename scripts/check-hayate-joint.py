@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadVectors"]
+MODULES = ["JointPackedReadFront"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -297,6 +297,8 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.Adaptive.read_feed", "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.merge", "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.agree", "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.length",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.list", "ByteOracle.Xof.Deferred.Packed.Adaptive.collect_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.capture_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.addresses_eq",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.verify_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.prepare_ok",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Driver.single_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.Driver.loop_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.Driver.freeze", "ByteOracle.Xof.Deferred.Packed.Adaptive.Driver.execute_ok",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Driver.Code.read_ok",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
