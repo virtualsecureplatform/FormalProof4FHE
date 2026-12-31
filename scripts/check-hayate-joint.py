@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointEngineResolveCollect"]
+MODULES = ["JointPackedReadPQ", "JointEngineResolveReturn"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -344,6 +344,14 @@ THEOREMS = [
     "NativeBatch.Engine.Resolution.Index.rep_index", "NativeBatch.Engine.Resolution.Index.packed", "NativeBatch.Engine.Resolution.Index.read", "NativeBatch.Engine.Resolution.Index.fits",
     "NativeBatch.Engine.Resolution.Index.view_eq", "NativeBatch.Engine.Resolution.Index.row_list", "NativeBatch.Engine.Resolution.Index.rows_eq", "NativeBatch.Engine.Resolution.Index.one",
     "NativeBatch.Engine.Resolution.Index.all", "NativeBatch.Engine.Resolution.Index.walk_eq", "NativeBatch.Engine.Resolution.Index.success", "NativeBatch.Engine.Resolution.Index.trace_result",
+    "NativeBatch.Engine.Resolution.Outer.fresh_eq", "NativeBatch.Engine.Resolution.Outer.check_trees", "NativeBatch.Engine.Resolution.Outer.check_counts", "NativeBatch.Engine.Resolution.Outer.trees",
+    "NativeBatch.Engine.Resolution.Outer.counts", "NativeBatch.Engine.Resolution.Outer.length_err", "NativeBatch.Engine.Resolution.Outer.length_fail", "NativeBatch.Engine.Resolution.Outer.pack",
+    "NativeBatch.Engine.Resolution.Outer.pack_fail", "NativeBatch.Engine.Resolution.Outer.unpack", "NativeBatch.Engine.Resolution.Outer.allocated", "NativeBatch.Engine.Resolution.Outer.enter",
+    "NativeBatch.Engine.Resolution.Outer.iter", "NativeBatch.Engine.Resolution.Outer.more", "NativeBatch.Engine.Resolution.Outer.done", "NativeBatch.Engine.Resolution.Outer.last",
+    "NativeBatch.Engine.Resolution.Outer.read_last", "NativeBatch.Engine.Resolution.Outer.added", "NativeBatch.Engine.Resolution.Outer.extended", "NativeBatch.Engine.Resolution.Outer.overflow",
+    "NativeBatch.Engine.Resolution.Outer.advance", "NativeBatch.Engine.Resolution.Outer.piece", "NativeBatch.Engine.Resolution.Outer.scanned", "NativeBatch.Engine.Resolution.Outer.offsets",
+    "NativeBatch.Engine.Resolution.Outer.closure_env", "NativeBatch.Engine.Resolution.Outer.map", "NativeBatch.Engine.Resolution.Outer.collect", "NativeBatch.Engine.Resolution.Outer.result",
+    "NativeBatch.Engine.Resolution.Outer.by_trace",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
