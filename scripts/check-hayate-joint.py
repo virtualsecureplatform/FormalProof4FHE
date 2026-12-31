@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointReceipt"]
+MODULES = ["JointSinglePBS"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -38,6 +38,11 @@ THEOREMS = [
     "Circuit.fixed_encoding", "Circuit.native_tuple", "Circuit.native_pool", "Circuit.book_subset",
     "Circuit.public_rows", "Circuit.aliases", "Circuit.matrix", "Circuit.Lookup.authentic",
     "Circuit.Role.clean", "Circuit.Role.recover", "Circuit.Channel.extracted", "Circuit.Role.authenticated",
+    "Circuit.Passed.witness", "Circuit.Fused.map", "Circuit.Fused.recover", "Circuit.Prefixed.map",
+    "Circuit.Prefixed.recover", "Circuit.Switching.map", "Circuit.Switching.recover", "Circuit.finish",
+    "Circuit.protocol16", "Circuit.protocol17", "Circuit.Single.plain", "Circuit.Single.Fused.map",
+    "Circuit.Single.Fused.recover", "Circuit.Single.Prefixed.map", "Circuit.Single.Prefixed.recover", "Circuit.Single.Switching.map",
+    "Circuit.Single.Switching.recover", "Circuit.Single.protocol16", "Circuit.Single.protocol17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

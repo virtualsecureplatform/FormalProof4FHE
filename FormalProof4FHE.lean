@@ -7715,6 +7715,10 @@ import FormalProof4FHE.HasteBoots.HayateJointParts
 import FormalProof4FHE.HasteBoots.HayateJointLookup
 import FormalProof4FHE.HasteBoots.HayateJointRole
 import FormalProof4FHE.HasteBoots.HayateJointReceipt
+import FormalProof4FHE.HasteBoots.HayateJointLayouts
+import FormalProof4FHE.HasteBoots.HayateJointPBS
+import FormalProof4FHE.HasteBoots.HayateJointSingle
+import FormalProof4FHE.HasteBoots.HayateJointSinglePBS
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
