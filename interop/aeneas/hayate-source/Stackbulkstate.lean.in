@@ -1,0 +1,282 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+local notation "AtNext" => HayateRustUllbcBulkStage.Advanced
+
+def Boundary (meaning : Interpretation α G) (a : C α) (x : Group) (cb : Nat) (host : Heap)
+    (read : Read) (f : List Raw → Digest)
+    (pc : Option Nat) (heap : Heap) (state : G) (s : Locals α) (left : Session)
+    (acc : List (V α)) : Prop :=
+  meaning.state state left ∧ Owner x read f s acc (entering pc) ∧
+    ∃ n cursor, HayateRustUllbcBulkStage.Reached x cb host read f heap n pc ∧ s = entryAt a x n cursor pc
+
+structure AtStep (meaning : Interpretation α G) (a : C α) (x : Group) (cb : Nat) (host : Heap)
+    (read : Read) (f : List Raw → Digest)
+    (x₀ : StepData G) (k : Nat) (s : Locals α) (left : Session) (acc : List (V α))
+    (n : Nat) (cursor : Locals α) : Prop where
+  session : meaning.state x₀.state left
+  owner : Owner x read f s acc (during x₀.raw.number k)
+  stage : HayateRustUllbcBulkStage.Reached x cb host read f x₀.before n (some x₀.raw.number)
+  next : AtNext x cb host read f n x₀.raw.number x₀.step
+  locals : track x₀.raw.number k → s = localAt a x n cursor x₀.raw.number k
+
+def During (meaning : Interpretation α G) (a : C α) (x : Group) (cb : Nat) (host : Heap)
+    (read : Read) (f : List Raw → Digest)
+    (x₀ : StepData G) (k : Nat) (_ : Heap) (s : Locals α) (left : Session) (acc : List (V α)) :=
+  ∃ n cursor, AtStep meaning a x cb host read f x₀ k s left acc n cursor
+
+theorem start (session : meaning.state state left) :
+    Boundary meaning a x cb host read f (some 0) (enter method host x.args) state
+      (PublicRun.initial method a) left [] :=
+  ⟨session,rfl,0,PublicRun.initial method a,⟨trivial,
+    .start (HayateRustUllbcBulkStart.first x)⟩,rfl⟩
+
+theorem done (out : meaning.output method a post val) (view : meaning.state state right)
+    (stop : Boundary meaning a x cb host read f none post state s left acc) :
+    left = right ∧ Ordinary.readResult (Fallible.plain a).source method a s acc = some val := by
+  obtain ⟨session,owner,_,_,⟨_,stage⟩,_⟩ := stop
+  have eq : some left = some right := session.symm.trans view
+  obtain ⟨d,slot,rfl⟩ := (meaning.digest (by decide +kernel : method ∈
+      HayateRustUllbcDigestReturns.methods)).mp out
+  cases stage with
+  | returned dg =>
+    cases ProofMemory.digest_inj (slot.symm.trans dg)
+    have write : acc = [dig (output read f x)] := owner
+    rw [write]
+    exact ⟨Option.some.inj eq,rfl⟩
+
+theorem same_receiver
+    (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup method) :
+    x₀.step.state = x₀.state := by
+  exact HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (by decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+theorem written_step (a : C α) (x : Group) (n : Nat) (j k : Nat) (s : Locals α)
+    (d : Nat) (rhs : Rhs) :
+    Release.put (Ullbc.constant (Ullbc.decode a .word (wordAt x n j k))).source.lower
+      method j k a s d rhs = advance a x n j k s (.put d rhs) := by
+  simp only [advance,Release.put,Locals.update,List.append_nil]
+
+
+theorem previous (h : track j (k+1)) : track j k := by
+  rcases h with h|⟨rfl,le⟩
+  · exact .inl h
+  exact .inr ⟨rfl,by omega⟩
+
+theorem progress
+    (pos : Spot handler dis method (During meaning a x cb host read f)
+      x₀ k heap ph op post s left acc)
+    (at₀ : AtStep meaning a x cb host read f x₀ k s left acc n cursor)
+    (same : during x₀.raw.number k = during x₀.raw.number (k+1))
+    (memory : (advance a x n x₀.raw.number k s op).memory = s.memory) :
+    During meaning a x cb host read f x₀ (k+1) post
+      (advance a x n x₀.raw.number k s op) left acc :=
+  ⟨n,cursor,at₀.session,keep at₀.owner _ memory same,at₀.stage,at₀.next,
+    fun p => increment pos.valid.ran.source pos.pos (at₀.locals (previous p))⟩
+
+theorem edges (width : PathCheck.ReleaseWidth) (stored : Stored x cb host) (args : BulkArguments x a) :
+    let h := system.engine.handler w id fuel depth
+    let read := system.readHash w
+    let f := plainHash w x
+    Edges (platform system enc api) w id children method a h
+      (Boundary meaning a x cb host read f) (During meaning a x cb host read f) := by
+  constructor
+  · intro u s left acc valid start₀
+    obtain ⟨session,owner,n,cursor,stage,rfl⟩ := start₀
+    have hit : HayateRustUllbcConditions.source method u.raw.number = some u.raw := valid.ran.source
+    have progress₀ := HayateRustUllbcBulkProgress.progress
+      (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+      (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+      (read := system.readHash w) (env := system.other w id) (fuel := fuel) (depth := depth)
+      (r := u.step) (s := u.state) system.safe stored
+      (TableRun.bulk_child (system := system) (w := w) (id := id) width stored) stage
+      (by unfold HayateRustUllbcParameterSteps.Ran HayateRustUllbcFixedCalls.raw
+          rw [hit]
+          exact valid.ran.run)
+    refine ⟨n,cursor,session,?_,stage,progress₀,fun _ => rfl⟩
+    rw [start_stage (live stage.2)]
+    exact owner
+  · intro u s left acc point
+    obtain ⟨n,cursor,h⟩ := point.reached
+    have loc := h.locals
+    rw [← located_ops point.valid.ran.source] at loc
+    exact HayateRustUllbcBulkGuards.agree point.valid.ran.source (live h.stage.2)
+      point.valid.ran.reads (point.valid.ran.target.trans h.next.1)
+      (required args h.stage.1 (live h.stage.2) loc)
+  · intro u s left acc point _
+    obtain ⟨n,cursor,h⟩ := point.reached
+    have same := same_receiver (system := system) point.valid
+    have loc := h.locals
+    have owner := h.owner
+    rw [← located_ops point.valid.ran.source] at loc owner
+    obtain ⟨next,eq⟩ := successor (live h.stage.2) loc
+    refine ⟨same.symm ▸ h.session,?_,_,next,h.next.2.1,?_⟩
+    · rw [h.next.1,← end_stage x n (live h.stage.2)]
+      exact owner
+    rw [h.next.1]
+    exact eq
+  intro u s left acc ref n point tr
+  obtain ⟨_,_,h⟩ := point.reached
+  exact (HayateRustUllbcBulkSites.no_trailer point.valid.ran.source (live h.stage.2) tr.label).elim
+
+open HayateRustUllbcEval (tagOrBits)
+
+theorem unwrap_tag {svc : HayateRustUllbcCall.Service}
+    (hit : lookup method raw.number = some raw) (here : raw.number = 26)
+    (stage : At x cb host read f heap n (some raw.number))
+    (phase : (HayateRustUllbcPhases.phases method raw)[4]? = some ph)
+    (prior : ((HayateRustUllbcPhases.phases method raw).take 4).foldlM
+      (HayateRustUllbcBlock.tick svc) heap = some after)
+    (step : HayateRustUllbcBlock.tick svc after ph = some post) :
+    tagOrBits (post (.localSlot 25)) = some 0 := by
+  have hit₀ : HayateRustUllbcConditions.source method raw.number = some raw := hit
+  rw [here] at hit₀ stage
+  have eq : HayateRustUllbcConditions.source method 26 = some (blockAt method 26) := rfl
+  cases eq.symm.trans hit₀
+  cases stage with
+  | written _ res =>
+    cases phase
+    cases prior
+    cases step
+    change tagOrBits (heap (.localSlot 25)) = some 0
+    rw [res]
+    rfl
+
+theorem unwrap (a : C α)
+    (spot : Spot handler dis method (During meaning a x cb host read f)
+      x₀ k heap ph (.unwrap d) post s left acc) :
+    tagOrBits (post (.localSlot d)) = some (verdict method s d) ∧
+      During meaning a x cb host read f x₀ (k+1) post
+        (Release.unwrap method x₀.raw.number k a s d) left acc := by
+  obtain ⟨n,cursor,h⟩ := spot.reached
+  have hit := spot.valid.ran.source
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have wt := HayateRustUllbcBulkSites.step hit (live h.stage.2) pos
+  rw [HayateRustUllbcBulkSites.test,decide_eq_true_eq] at wt
+  obtain ⟨here,rfl,rfl⟩ := wt
+  constructor
+  · have eq := unwrap_tag hit here h.stage.2 spot.phase spot.prior spot.ticked
+    have loc := h.locals (by rw [here]; exact .inl (by decide))
+    rw [loc,here,encoded_tag]
+    exact eq
+  exact progress spot h (by rw [here]; rfl) rfl
+
+theorem put (spot : Spot handler dis method (During meaning a x cb host read f)
+    x₀ k heap ph (.put d rhs) post s left acc)
+    (h : AtStep meaning a x cb host read f x₀ k s left acc n cursor) :
+    During meaning a x cb host read f x₀ (k+1) post
+      (Release.put (Ullbc.constant (Ullbc.decode a .word (wordAt x n x₀.raw.number k))).source.lower
+        method x₀.raw.number k a s d rhs) left acc := by
+  have same := stable spot.valid.ran.source spot.pos
+  rw [preserves,decide_eq_true_eq] at same
+  rw [written_step]
+  exact progress spot h same rfl
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.start
+#print axioms Native.StackRun.BulkRun.done
+#print axioms Native.StackRun.BulkRun.same_receiver
+#print axioms Native.StackRun.BulkRun.written_step
+#print axioms Native.StackRun.BulkRun.previous
+#print axioms Native.StackRun.BulkRun.progress
+#print axioms Native.StackRun.BulkRun.edges
+#print axioms Native.StackRun.BulkRun.unwrap_tag
+#print axioms Native.StackRun.BulkRun.unwrap
+#print axioms Native.StackRun.BulkRun.put
+end
+end RustMachine

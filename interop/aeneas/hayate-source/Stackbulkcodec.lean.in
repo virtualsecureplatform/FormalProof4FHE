@@ -1,0 +1,153 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+
+open _root_.wireint
+
+theorem prepare_all {parts : List Input} (le : parts.flatten.length ≤ Usize.max) :
+    ∃ xs, prepare parts = ok xs := by
+  induction parts with
+  | nil => exact ⟨[],rfl⟩
+  | cons h t ih =>
+    rw [List.flatten_cons,List.length_append] at le
+    have fit : h.length ≤ Usize.max := by omega
+    obtain ⟨xs,got⟩ := ih (by omega)
+    rw [prepare,dite_eq_left fit,got,bind_tc_ok]
+    exact ⟨_,rfl⟩
+
+theorem write_all {xs : List (Slice U8)} {writer : VecWriter}
+    (le : writer.inner.val.length + (xs.flatMap stream.data).length ≤ Usize.max) :
+    ∃ v, _root_.wireint.heap xs writer = ok v := by
+  induction xs generalizing writer with
+  | nil => exact ⟨_,rfl⟩
+  | cons b xs ih =>
+    rw [List.flatMap_cons,List.length_append] at le
+    have len : (stream.data b).length = b.val.length := by rw [stream.data,List.length_map]
+    rw [len] at le
+    have fit : writer.inner.length + b.length ≤ Usize.max := by
+      change writer.inner.val.length + b.val.length ≤ _
+      omega
+    have eq := vec_writer_exact writer b fit
+    obtain ⟨⟨res,z⟩,step,got⟩ := advance eq
+    have same := Prod.mk.inj (Result.ok.inj got)
+    have tail : z.inner.val.length + (xs.flatMap stream.data).length ≤ Usize.max := by
+      rw [same.2,List.length_append]
+      omega
+    rw [_root_.wireint.heap,step,bind_tc_ok,same.1]
+    exact ih tail
+
+/-- A length bound suffices to construct the header through the generated
+    vector writer, including all intermediate growth checks. -/
+theorem allocates {parts : List Input} (le : parts.flatten.length ≤ Usize.max) :
+    ∃ v, (writers (fun _ : Unit => prepare parts)).encode_to_vec () = ok v := by
+  obtain ⟨xs,got⟩ := prepare_all le
+  rw [writers]
+  simp only [got,bind_tc_ok]
+  apply write_all
+  rw [prepared got]
+  change 0 + parts.flatten.length ≤ _
+  rw [Nat.zero_add]
+  exact le
+
+theorem header_fits (v : Runtime.Packets.GroupHeader) :
+    ∃ bytes, (Binary.serde groupHeader).encode_to_vec v = ok bytes := by
+  have len : (groupHeader v).flatten.length = 84 := by
+    simp only [groupHeader,digestbytes.digest_bytes,Binary.raw_bytes,List.flatten_cons,
+      List.flatten_nil,List.length_append,List.length_nil,List.length_ofFn,
+      TranscriptFrame.littleEndian_length]
+    rfl
+  have fit : (groupHeader v).flatten.length ≤ Usize.max := by
+    rw [len,Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+  exact allocates fit
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.prepare_all
+#print axioms Native.StackRun.BulkRun.write_all
+#print axioms Native.StackRun.BulkRun.allocates
+#print axioms Native.StackRun.BulkRun.header_fits
+end
+end RustMachine

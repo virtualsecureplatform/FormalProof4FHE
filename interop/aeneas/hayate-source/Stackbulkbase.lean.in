@@ -1,0 +1,109 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcBulkFrame (Group Row Stored)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open WhirMultiProof (Raw)
+open ProofMemory (digest)
+open Runtime.Packets (baseInput)
+local notation "BodyFrame" => HayateRustUllbcStack.Frame
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+
+def plainHash (w : World) (x : Group) (xs : List Raw) :=
+  HayateOracleSetup.hash w (tablescan.address false x.ctx 1 x.idx xs)
+
+theorem release_size {k : Nat} (width : PathCheck.ReleaseWidth) (lt : k < 2^64) :
+    k ≤ Usize.max := by
+  rw [Usize.max,Usize.numBits,show UScalarTy.Usize.numBits = 64 from width]
+  omega
+
+theorem bulk_refs (stored : Stored x cb host) (one : x.rows = [row]) (im : Mirror host heap)
+    (h : row.vals.length ≤ Usize.max) :
+    Tables.BlockRefs Tables.field heap x.ctx ⟨row.vals,h⟩
+      (address push x.context) (address push row.start) := by
+  have mem : row ∈ x.rows := by rw [one]; simp
+  exact ⟨HayateRustUllbcBulkLoads.load_context stored im,
+    HayateRustUllbcBulkLoads.load_vals stored im mem⟩
+
+/-- Discharge the raw singleton child using the verified base-block serializer.
+    Both argument borrows are recovered from the current caller frame. -/
+theorem bulk_child (width : PathCheck.ReleaseWidth) (stored : Stored x cb host) :
+    HayateRustUllbcBulkForward.Child (system.library w id) system.cleanup fuel x host
+      (plainHash w x) := by
+  intro row after d s last ans t one im frame
+  let idx := Usize.ofNatCore x.idx (by
+    rw [show UScalarTy.Usize.numBits = 64 from width]
+    exact stored.index)
+  have ix : idx.val = x.idx := Usize.ofNatCore_val_eq _
+  have hx : row ∈ x.rows := by rw [one]; simp
+  have h := release_size width (stored.sizes row hx)
+  let blk : Slice Raw := ⟨row.vals,h⟩
+  have refs := bulk_refs stored one im h
+  let p := address push x.context
+  let q := address push row.start
+  have values : HayateRustUllbcBulkSingle.values x row =
+      HayateRustUllbcForwardArguments.blockArgs p 0 idx.val q blk.val.length := by
+    rw [ix]; rfl
+  rw [values] at frame
+  obtain ⟨req,m,n,final,answer,s',t',_,call,inner,out⟩ :=
+    HayateRustUllbcForwardRoute.base_block system.safe frame.executed
+  obtain ⟨tag,mirror⟩ := HayateRustUllbcForwardBlocks.base_block
+    (HayateRustUllbcForwardFrames.initial helper111.id after
+      (HayateRustUllbcForwardArguments.blockArgs p 0 idx.val q blk.val.length))
+    (round := 0) (by decide) (Tables.size_bound idx) call
+  have encoded := base_bytes (system := system) (idx := idx)
+    (refs.shift Tables.fixed_field mirror) tag inner
+  have eq : tablescan.encodeBase (baseInput x.ctx 0#usize idx blk) =
+      tablescan.address false x.ctx 1 x.idx row.vals := by
+    simp only [baseInput,tablescan.encodeBase,stream.cast64 idx,UScalar.cast_val_eq,ix]
+    rfl
+  rw [eq] at encoded
+  exact out.trans encoded
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.release_size
+#print axioms Native.StackRun.TableRun.bulk_refs
+#print axioms Native.StackRun.TableRun.bulk_child
+end
+end RustMachine

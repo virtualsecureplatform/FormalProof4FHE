@@ -286,6 +286,15 @@ structure RootArguments (x : RootBatch) (a : C α) : Prop where
 def RootsInput (c : C α) (mem : Heap) (values : List Datum) : Prop :=
   ∃ x : RootBatch, values = x.raw.args ∧ Stored x.raw mem ∧ RootArguments x c
 
+structure BulkArguments (x : HayateRustUllbcBulkFrame.Group) (a : C α) : Prop where
+  context : a.arg 0 = dig x.ctx
+  index : a.arg 1 = .word x.idx
+  rows : a.arg 2 = Runtime.Packets.nestedRows (x.rows.map HayateRustUllbcBulkFrame.Row.vals)
+
+def BulkInput (c : C α) (mem : Heap) (values : List Datum) : Prop :=
+  ∃ (x : HayateRustUllbcBulkFrame.Group) (cb : Nat), values = x.args ∧
+    HayateRustUllbcBulkFrame.Stored x cb mem ∧ BulkArguments x c
+
 end TableRun
 
 def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)

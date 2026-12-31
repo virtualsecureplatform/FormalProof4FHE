@@ -1,0 +1,174 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands method a j k s).word =
+      (prog.direct.erased.operands method a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).word = _
+  rw [Procedures.operand,show procedureTable fixed method = none from rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h =>
+      (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1)]
+  rfl
+
+def localWord (a : C α) (x : Group) (n : Nat) (j k : Nat) (s : Locals α) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word (wordAt x n j k))
+  (prog.source.lower.operands method a j k s).word
+
+theorem read_word (need : access method j k = .word) :
+    localWord a x n j k s =
+      let shape := Ullbc.calculation method j k
+      let prog := Ullbc.constant (Ullbc.decode a .word (wordAt x n j k))
+      let ctx := site method a j k s
+      Ullbc.evaluate prog ctx (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard method j k) := by
+  have required : Direct.demand method j k = .word := by
+    refine Direct.word_iff.mpr ⟨need,?_,?_⟩
+    · rw [Direct.driven,ite_eq_right (by unfold roundDriver; decide +kernel)]
+      exact fun h => (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1
+    · unfold Direct.guarded
+      simp [method,helper104.id,helper92.id,helper105.id,helper39.id,helper54.id]
+  unfold localWord
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [required]
+  rfl
+
+
+theorem header_tag (a : C α) (x : Group) (n : Nat) (s : Locals α) :
+    (whole a x n s 22).reg 25 = 0 := by
+  change localWord a x n 22 22 (prefixState a x n 22 s 22) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem next_tag (a : C α) (x : Group) (n : Nat) (s : Locals α) :
+    (whole a x n s 42).reg 44 = if n < x.rows.length then 1 else 0 := by
+  change localWord a x n 42 5 (prefixState a x n 42 s 5) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem metadata (a : C α) (x : Group) (n : Nat) (s : Locals α) :
+    (prefixState a x n 3 s 8).reg 11 = x.rows.length := by
+  change localWord a x n 3 7 (prefixState a x n 3 s 7) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem safe_index (a : C α) (x : Group) (n : Nat) (s : Locals α) (one : x.rows.length = 1) :
+    (whole a x n s 3).reg 12 = 1 := by
+  let t := prefixState a x n 3 s 8
+  change localWord a x n 3 8 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 10) (scalar a t 11) = _
+  rw [scalar_eq a t 10 rfl,scalar_eq a t 11 rfl]
+  have got : t.reg 11 = x.rows.length := metadata a x n s
+  have zero : t.reg 10 = 0 := by
+    change localWord a x n 3 6 (prefixState a x n 3 s 6) = _
+    rw [read_word (by decide +kernel)]
+    rfl
+  rw [zero,got,one]
+  rfl
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.lower_word
+#print axioms Native.StackRun.BulkRun.read_word
+#print axioms Native.StackRun.BulkRun.header_tag
+#print axioms Native.StackRun.BulkRun.next_tag
+#print axioms Native.StackRun.BulkRun.metadata
+#print axioms Native.StackRun.BulkRun.safe_index
+end
+end RustMachine

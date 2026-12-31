@@ -1,0 +1,171 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+
+def advance (a : C α) (x : Group) (n j k : Nat) (s : Locals α) : Instruction → Locals α
+  | .put d rhs =>
+    let ans := Ullbc.decode a .word (wordAt x n j k)
+    let upd := Release.put (Ullbc.constant ans).source.lower method j k a s d rhs
+    {upd with returns := s.returns}
+  | .unwrap d => Release.unwrap method j k a s d
+  | _ => s
+
+def codeAt (j : Nat) := cmds method (blockAt method j)
+
+def prefixState (a : C α) (x : Group) (n : Nat) (j : Nat) (s : Locals α) :
+    Nat → Locals α
+  | 0 => s.fresh
+  | k+1 =>
+    let prev := prefixState a x n j s k
+    match (codeAt j)[k]? with
+    | some op => advance a x n j k prev op
+    | none => prev
+
+def whole (a : C α) (x : Group) (n : Nat) (s : Locals α) (j : Nat) :=
+  prefixState a x n j s (codeAt j).length
+
+
+def entryAt (a : C α) (x : Group) (n : Nat) (cursor : Locals α) : Option Nat → Locals α
+  | some 0 => PublicRun.initial method a
+  | some 2 => whole a x n (PublicRun.initial method a) 0
+  | some 3 => [0,2].foldl (whole a x n) (PublicRun.initial method a)
+  | some 6 => [0,2,3].foldl (whole a x n) (PublicRun.initial method a)
+  | some 26 => whole a x n cursor 22
+  | some 46 => whole a x n cursor 42
+  | _ => cursor
+
+def localAt (a : C α) (x : Group) (n : Nat) (cursor : Locals α) (j k : Nat) :=
+  prefixState a x n j (entryAt a x n cursor (some j)) k
+
+def track (j k : Nat) :=
+  j ∈ [0,2,3,18,22,26,42,46] ∨ (j = 6 ∧ k ≤ 2)
+
+theorem located_ops (hit : lookup method raw.number = some raw) :
+    codeAt raw.number = cmds method raw := by
+  unfold codeAt HayateRustUllbcFixedCalls.raw
+  rw [show HayateRustUllbcConditions.source method raw.number = some raw from hit]
+  rfl
+
+theorem increment (hit : lookup method raw.number = some raw)
+    (pos : (commands method raw)[k]? = some op)
+    (atStep : s = localAt a x n cursor raw.number k) :
+    advance a x n raw.number k s op = localAt a x n cursor raw.number (k+1) := by
+  rw [HeapRun.commands_eq] at pos
+  conv => rhs; rw [localAt,prefixState,located_ops hit,pos]
+  rw [atStep]
+  rfl
+
+
+theorem successor {q : Locals α} (here : j ∈ route)
+    (tracked : track j (codeAt j).length → q = localAt a x n cursor j (codeAt j).length) :
+    ∃ next, q = entryAt a x (nextIndex j n) next (nextPC x n j) := by
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    try exact ⟨q,rfl⟩
+  · exact ⟨cursor,tracked (.inl (by decide))⟩
+  · rw [HayateRustUllbcBulkStage.target]
+    split
+    · exact ⟨cursor,tracked (.inl (by decide))⟩
+    exact ⟨q,rfl⟩
+  · exact ⟨cursor,tracked (.inl (by decide))⟩
+  · exact ⟨cursor,tracked (.inl (by decide))⟩
+  · exact ⟨cursor,tracked (.inl (by decide))⟩
+  rw [HayateRustUllbcBulkStage.target]
+  split <;> exact ⟨q,rfl⟩
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.located_ops
+#print axioms Native.StackRun.BulkRun.increment
+#print axioms Native.StackRun.BulkRun.successor
+end
+end RustMachine

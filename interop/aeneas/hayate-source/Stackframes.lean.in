@@ -266,6 +266,9 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
         ctx.method ∈ HayateRustUllbcParameterSites.family ∨
         ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family ∨
         ctx.method ∈ HayateRustUllbcBindSites.family then some (blank α)
+    else if ctx.method = helper104.id then
+      if ctx.block = 6 then some (HayateRustMarshal.store (blank α) 3 ((ctx.args.arg 2).get 0))
+      else some (blank α)
     else api.marshal ctx heap op
   let normal := packet.map (stamp enc ctx heap op)
   match op with
@@ -376,6 +379,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req
       else if i ∈ HayateRustUllbcParameterSites.family then observeShake seen mem req
+      else if i = helper104.id then observeShake seen mem req
       else api.library i j seen mem req
 
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=

@@ -1,0 +1,141 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+open FixedRun (store_self)
+open Shake (primitive)
+variable {val : V α}
+open RustMachine.Runtime (supplied)
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+theorem count_tag (args : BulkArguments x a) (n : Nat) (cursor : Locals α) :
+    verdict method (localAt a x n cursor 2 1) 4 = if x.rows.length = 1 then 1 else 0 := by
+  let s := entryAt a x n cursor (some 2)
+  have length₀ : s.bank 5 = some (.plain (.word (a.arg 2).len)) := by rfl
+  change ((((s.bank 5).getD .hole).value.tag == 1).toNat) = _
+  rw [length₀,args.rows]
+  change (((x.rows.map Row.vals).map (residues (α := α))).length == 1).toNat = _
+  rw [List.length_map,List.length_map]
+  by_cases h : x.rows.length = 1 <;> simp [h]
+
+theorem width_tag (a : C α) (x : Group) (n : Nat) (cursor : Locals α) :
+    verdict method (localAt a x n cursor 18 3) 21 = 1 := by
+  rfl
+
+theorem option_tag (a : C α) (x : Group) (n : Nat) (cursor : Locals α) :
+    verdict method (localAt a x n cursor 46 1) 47 =
+      if n < x.rows.length then 1 else 0 :=
+  next_tag a x n cursor
+
+theorem encoded_tag (a : C α) (x : Group) (n : Nat) (cursor : Locals α) :
+    verdict method (localAt a x n cursor 26 4) 25 = 0 :=
+  header_tag a x n cursor
+
+theorem required (args : BulkArguments x a) (side : mode x (some j)) (here : j ∈ route)
+    (have₀ : track j (codeAt j).length → s = localAt a x n cursor j (codeAt j).length) :
+    Required x n j s.reg (verdict method s) := by
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> try trivial
+  · rw [have₀ (.inl (by decide))]
+    exact count_tag args n cursor
+  · rw [have₀ (.inl (by decide))]
+    exact safe_index a x n (entryAt a x n cursor (some 3)) side
+  · rw [have₀ (.inl (by decide))]
+    exact width_tag a x n cursor
+  rw [have₀ (.inl (by decide))]
+  exact option_tag a x n cursor
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.count_tag
+#print axioms Native.StackRun.BulkRun.width_tag
+#print axioms Native.StackRun.BulkRun.option_tag
+#print axioms Native.StackRun.BulkRun.encoded_tag
+#print axioms Native.StackRun.BulkRun.required
+end
+end RustMachine

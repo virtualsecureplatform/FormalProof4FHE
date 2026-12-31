@@ -1,0 +1,146 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BulkRun
+open HayateRustUllbcBulkFrame (method Group Row Stored)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+variable {x : Group} {row : Row} {cb gas : Nat} {idx : Usize}
+open WhirMultiProof (Raw)
+open TableRun (bulkAddress plainHash)
+open HayateRustUllbcBulkStage (At Reached Advanced route nextIndex mode live)
+open HayateRustUllbcBulkSites (childSite newSite updateSite resetSite singleSite returnSite)
+open HayateRustUllbcBulkGuards (Required)
+open HayateRustUllbcBulkLive (watches wordAt)
+open HayateRustUllbcBulkExecution (bytesOf output)
+local notation "nextPC" => HayateRustUllbcBulkStage.target
+variable {read : HayateRustUllbcHashState.Read} {f : List Raw → Digest}
+open Runtime.Packets (packet bulk nestedRows residues groupBytes groupHeader header_codec)
+open Aeneas.Std.alloc.vec (Vec)
+open TableRun (BulkArguments BulkInput)
+open HayateRustUllbcHashState (Read)
+variable {msg : Input} {bs : List (List Raw)}
+
+theorem nested_inj : Function.Injective (nestedRows (α := α)) := by
+  intro xs ys h
+  exact List.map_injective_iff.mpr residues_inj (Value.fields.inj h)
+
+theorem size_inj : Function.Injective (fun i : Usize => Value.word (α := α) i.val) :=
+  fun _ _ eq => UScalar.eq_of_val_eq (Value.word.inj eq)
+
+theorem bytes_slice (width : PathCheck.ReleaseWidth) (fit : msg.length < 2^64) :
+    ∃ buf : Slice U8, stream.data buf = msg := by
+  let xs := msg.map (fun b => (⟨BitVec.ofFin b⟩ : U8))
+  have len : xs.length ≤ Usize.max := by
+    rw [List.length_map]
+    exact TableRun.release_size width fit
+  refine ⟨⟨xs,len⟩,?_⟩
+  simp only [stream.data,xs,List.map_map]
+  exact List.map_id _
+
+theorem recovered {ctx : Digest} (c : a.arg 0 = dig ctx) (i : a.arg 1 = .word idx.val)
+    (rows : a.arg 2 = nestedRows bs) :
+    bulk a = some (tablescan.address false ctx 2 idx.val bs.flatten) := by
+  have read₀ := read_image (α := α) digest_injective ctx
+  have read₁ := read_image (α := α) size_inj idx
+  have read₂ := read_image (α := α) nested_inj bs
+  let fields := (ctx,(UScalar.cast .U64 idx).val,bs.flatten.length)
+  obtain ⟨buf,ok⟩ := header_fits fields
+  have run : bulk a = some (stream.data buf.deref ++ Runtime.Packets.wire bs) := by
+    unfold bulk
+    rw [c,i,rows,read₀]
+    simp only [Option.bind_eq_bind,Option.bind_some,read₁,read₂]
+    rw [ok]
+    rfl
+  rw [run,header_codec.allocated _ _ ok,Runtime.Packets.wire_bytes,groupBytes]
+  dsimp only [fields]
+  rw [stream.cast64]
+  rfl
+
+theorem packet_bytes (width : PathCheck.ReleaseWidth) (stored : Stored x cb host)
+    (args : BulkArguments x a) :
+    packet method a k = some (bytesOf x) := by
+  let idx := Usize.ofNatCore x.idx (by
+    rw [show UScalarTy.Usize.numBits = 64 from width]
+    exact stored.index)
+  have ix : idx.val = x.idx := Usize.ofNatCore_val_eq _
+  have i : a.arg 1 = .word idx.val := by rw [ix]; exact args.index
+  change bulk a = _
+  rw [recovered args.context i args.rows,ix,← List.flatMap_def]
+  rfl
+
+end BulkRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BulkRun.nested_inj
+#print axioms Native.StackRun.BulkRun.size_inj
+#print axioms Native.StackRun.BulkRun.bytes_slice
+#print axioms Native.StackRun.BulkRun.recovered
+#print axioms Native.StackRun.BulkRun.packet_bytes
+end
+end RustMachine
