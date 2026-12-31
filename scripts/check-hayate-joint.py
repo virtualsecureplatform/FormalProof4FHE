@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointNativeSlices"]
+MODULES = ["JointNativePrefix"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -170,6 +170,17 @@ THEOREMS = [
     "NativeBatch.last_eq", "NativeBatch.test_iff", "NativeBatch.point_eq", "NativeBatch.advance",
     "NativeBatch.segment_order", "NativeBatch.ofFn_get", "NativeBatch.row_slice", "NativeBatch.global_slice",
     "NativeBatch.total_rows",
+    "NativeBatch.reply_eq", "NativeBatch.answers", "NativeBatch.raw_answers", "NativeBatch.fields_same",
+    "NativeBatch.draw_frames", "NativeBatch.received", "NativeBatch.tracks.write", "NativeBatch.tracks.other",
+    "NativeBatch.keeps", "NativeBatch.empty_read", "NativeBatch.tracks.identified", "NativeBatch.announced",
+    "NativeBatch.tracks.optional", "NativeBatch.current", "NativeBatch.layouts", "NativeBatch.transforms",
+    "NativeBatch.rows", "NativeBatch.fresh", "NativeBatch.Path.length", "NativeBatch.Path.gamma_call",
+    "NativeBatch.Path.rho_call", "NativeBatch.Path.variable_call", "NativeBatch.Path.point_bytes", "NativeBatch.Path.gamma_eq",
+    "NativeBatch.Path.rho_eq", "NativeBatch.Path.gamma_fit", "NativeBatch.Path.rho_fit", "NativeBatch.Path.through_rho",
+    "NativeBatch.Path.reached", "NativeBatch.Path.draw_plan", "NativeBatch.Path.clean_post", "NativeBatch.Path.variable_prefix",
+    "NativeBatch.Path.polynomial_prefix", "NativeBatch.Path.parent_messages", "NativeBatch.Path.claim_read", "NativeBatch.Path.child_messages",
+    "NativeBatch.Path.ntt_read", "NativeBatch.Path.row_read", "NativeBatch.Path.map_read", "NativeBatch.Path.source_read",
+    "NativeBatch.Path.entry_read", "NativeBatch.Path.prefix_read",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
