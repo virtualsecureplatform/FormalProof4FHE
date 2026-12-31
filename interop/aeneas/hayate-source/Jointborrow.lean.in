@@ -1,0 +1,162 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+open HayateRustUllbcRelocate (value push pop)
+abbrev Read := Datum → Option Datum
+
+/-- Observe an argument in the original address space and follow any
+nested references in the same concrete frame. -/
+structure Reader where
+  get : Nat → Option Datum
+  follow : Read
+
+def outer (mem : Heap) : Reader :=
+  ⟨Port.outer mem,fun v => (Port.load mem (value push v)).map (value pop)⟩
+
+def inner (mem : Heap) : Reader :=
+  ⟨Port.inner mem,fun v =>
+    ((Port.load mem (value push (value push v))).map (value pop)).map (value pop)⟩
+
+def rows : (s : Surface) → RustKernels.Public s → List NAND
+  | .direct16,q => [q]
+  | .batch16,xs | .nand17,xs => xs.val
+  | .wired17,_ => []
+
+def build : Nat → List NAND → List Datum
+  | _,[] => []
+  | i,q::qs => row i q :: build (i+1) qs
+
+theorem built (i : Nat) (xs : List NAND) : (build i xs).length = xs.length := by
+  induction xs generalizing i <;> simp_all [build]
+
+def statement : (s : Surface) → RustKernels.Public s → Datum
+  | .direct16,q => row 0 q
+  | .batch16,xs | .nand17,xs => .array (build 0 xs.val)
+  | .wired17,q => program q
+
+def contentsOf : (s : Surface) → RustKernels.Public s → Datum
+  | .direct16,q => contents q
+  | .batch16,xs | .nand17,xs => .array (xs.val.map contents)
+  | .wired17,q => program q
+
+theorem contentsOf_inj (s : Surface) : Function.Injective (contentsOf s) := by
+  cases s with
+  | direct16 => exact contents_inj
+  | wired17 => exact program_inj
+  | batch16 | nand17 =>
+    exact fun _ _ h => Subtype.ext (List.map_injective_iff.mpr contents_inj (Datum.array.inj h))
+
+def readRow (f : Read) : Datum → Option Datum
+  | .data 4 none [la,lb,ra,rb,oa,ob] =>
+    do return .tuple [← f la,lb,← f ra,rb,← f oa,ob]
+  | _ => none
+
+def Reader.input (r : Reader) (s : Surface) : Option Datum := do
+  let raw ← r.get 2
+  match s with
+  | .wired17 => some raw
+  | .direct16 => readRow r.follow raw
+  | .batch16 | .nand17 =>
+    let .array xs := raw | none
+    return .array (← xs.mapM (readRow r.follow))
+
+def CorrectRows (f : Read) (xs : List NAND) :=
+  ∀ i q, xs[i]? = some q → readRow f (row i q) = some (contents q)
+
+theorem readMany {f : Read} {xs : List NAND} (h : CorrectRows f xs) :
+    (build 0 xs).mapM (readRow f) = some (xs.map contents) := by
+  suffices aux : ∀ ys : List NAND, ∀ i, (∀ j, ys[j]? = xs[i+j]?) →
+      (build i ys).mapM (readRow f) = some (ys.map contents) from
+    aux xs 0 (by simp)
+  intro ys
+  induction ys with
+  | nil => intros; rfl
+  | cons q qs ih =>
+    intro i eq
+    have hit : xs[i]? = some q := (eq 0).symm
+    have tail : ∀ j, qs[j]? = xs[i+1+j]? := fun j => by
+      rw [show i+1+j = i+(j+1) by omega,←eq,List.getElem?_cons_succ]
+    rw [build,List.mapM_cons,h i q hit,ih (i+1) tail]
+    rfl
+
+theorem reading {r : Reader} (head : r.get 2 = some (statement s x))
+    (h : CorrectRows r.follow (rows s x)) : r.input s = some (contentsOf s x) := by
+  rw [Reader.input,head,Option.bind_eq_bind,Option.bind_some]
+  cases s with
+  | direct16 => exact h 0 x rfl
+  | wired17 => rfl
+  | batch16 | nand17 =>
+    change (do return Datum.array (← (build 0 x.val).mapM (readRow r.follow))) = _
+    change CorrectRows r.follow x.val at h
+    rw [readMany h]
+    rfl
+
+variable {mem : Heap} {xs : List NAND}
+def Backed (mem : Heap) (xs : List NAND) :=
+  ∀ d, mem (.allocation (d+4)) = backing xs d
+
+theorem full {j i : Nat} {data : Slice Goldilocks}
+    (h : mem (.allocation (offset i j + 4)) = array data) :
+    Port.load mem (address i j data) = some (array data) :=
+  Port.slice h (List.length_map _).symm
+
+theorem coherent (stored : Backed mem xs) : CorrectRows (Port.load mem) xs := by
+  intro i q hit
+  have ok : ∀ j, j < 3 → mem (.allocation (offset i j + 4)) = coefficients q j :=
+    fun j lt => (stored _).trans (placed hit lt)
+  have l := full (data := q.left_a) (ok 0 (by decide))
+  have r := full (data := q.right_a) (ok 1 (by decide))
+  have o := full (data := q.output_a) (ok 2 (by decide))
+  rw [row,readRow,l,r,o]
+  rfl
+
+#print axioms built
+#print axioms contentsOf_inj
+#print axioms readMany
+#print axioms reading
+#print axioms full
+#print axioms coherent
+end PublicMemory
+
+end
+end ProjectedTyped

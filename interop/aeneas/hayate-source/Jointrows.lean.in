@@ -1,0 +1,153 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+abbrev NAND := wiring.Concrete.S
+
+def wire : WireRef → Datum
+  | .ProgramInput i => .data 54 (some 0) [.bits i.val]
+  | .GateOutput i => .data 54 (some 1) [.bits i.val]
+
+def gate (g : WireRef × WireRef) := Datum.tuple [wire g.1,wire g.2]
+
+def output (n : Usize) := Datum.bits n.val
+
+theorem wire_inj : Function.Injective wire := by
+  intro i j same
+  cases i <;> cases j <;> simp only [wire,Datum.data.injEq,Option.some.injEq,
+    List.cons.injEq,Datum.bits.injEq,and_true,true_and] at same
+  · exact congrArg _ (UScalar.eq_of_val_eq same)
+  · cases same.1
+  · cases same.1
+  · exact congrArg _ (UScalar.eq_of_val_eq same)
+
+theorem gate_inj : Function.Injective gate := by
+  intro g h same
+  obtain ⟨a,b⟩ := List.cons.inj (Datum.tuple.inj same)
+  exact Prod.ext (wire_inj a) (wire_inj (List.cons.inj b).1)
+
+theorem output_inj : Function.Injective output :=
+  fun _ _ h => UScalar.eq_of_val_eq (Datum.bits.inj h)
+
+def program (q : WiredProgram Goldilocks) : Datum :=
+  .data 14 none [.vector (q.inputs.val.map cipher),.vector (q.gates.val.map gate),
+    .vector (q.output_gates.val.map output),.vector (q.outputs.val.map cipher)]
+
+theorem vec_eq {f : X → Y} (inj : Function.Injective f)
+    {xs ys : Vec X} (h : xs.val.map f = ys.val.map f) : xs = ys :=
+  Subtype.ext (List.map_injective_iff.mpr inj h)
+
+theorem program_inj : Function.Injective program := by
+  intro q r same
+  obtain ⟨a,h⟩ := List.cons.inj (Datum.data.inj same).2.2
+  obtain ⟨b,h⟩ := List.cons.inj h
+  obtain ⟨c,h⟩ := List.cons.inj h
+  have inputs : q.inputs = r.inputs := vec_eq cipher_injective (Datum.vector.inj a)
+  have gates : q.gates = r.gates := vec_eq gate_inj (Datum.vector.inj b)
+  have which : q.output_gates = r.output_gates := vec_eq output_inj (Datum.vector.inj c)
+  have outputs : q.outputs = r.outputs :=
+    vec_eq cipher_injective (Datum.vector.inj (List.cons.inj h).1)
+  cases q; cases r
+  exact WiredProgram.mk.injEq .. |>.mpr ⟨inputs,gates,which,outputs⟩
+
+/-- Three backing arrays per NAND, following the four public objects. -/
+def offset (i j : Nat) := 3*i+j
+def address (i j : Nat) (xs : Slice Goldilocks) :=
+  Port.pointer (offset i j + 4) (some xs.val.length)
+
+def row (i : Nat) (q : NAND) : Datum :=
+  .data 4 none [address i 0 q.left_a,gold q.left_b.val,address i 1 q.right_a,gold q.right_b.val,
+    address i 2 q.output_a,gold q.output_b.val]
+
+def coefficient (x : Goldilocks) := gold x.val
+def array (xs : Slice Goldilocks) := Datum.array (xs.val.map coefficient)
+
+theorem coefficient_inj : Function.Injective coefficient :=
+  fun _ _ h => UScalar.eq_of_val_eq (gold_injective h)
+
+theorem array_inj : Function.Injective array :=
+  fun _ _ h => Subtype.ext (List.map_injective_iff.mpr coefficient_inj (Datum.array.inj h))
+
+def coefficients (q : NAND) : Nat → Datum
+  | 0 => array q.left_a
+  | 1 => array q.right_a
+  | _ => array q.output_a
+
+def contents (q : NAND) : Datum :=
+  .tuple [array q.left_a,coefficient q.left_b,array q.right_a,coefficient q.right_b,
+    array q.output_a,coefficient q.output_b]
+
+theorem contents_inj : Function.Injective contents := by
+  rintro ⟨a,b,c,d,e,f⟩ ⟨a',b',c',d',e',f'⟩ same
+  simp only [contents,Datum.tuple.injEq,List.cons.injEq,array_inj.eq_iff,coefficient_inj.eq_iff,
+    and_true] at same
+  obtain ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩ := same
+  rfl
+
+def backing (xs : List NAND) (j : Nat) : Datum :=
+  match xs[j/3]? with
+  | none => .vacant
+  | some q => coefficients q (j%3)
+
+theorem distinct {i j d e : Nat} (lo : d < 3) (hi : e < 3)
+    (same : offset i d = offset j e) : i = j ∧ d = e := by unfold offset at same; omega
+
+theorem placed {xs : List NAND} {i j : Nat} {q : NAND}
+    (hit : xs[i]? = some q) (low : j < 3) :
+    backing xs (offset i j) = coefficients q j := by
+  have div : offset i j / 3 = i := by unfold offset; omega
+  have rem : offset i j % 3 = j := by unfold offset; omega
+  rw [backing,div,rem,hit]
+
+#print axioms wire_inj
+#print axioms gate_inj
+#print axioms output_inj
+#print axioms vec_eq
+#print axioms program_inj
+#print axioms coefficient_inj
+#print axioms array_inj
+#print axioms contents_inj
+#print axioms distinct
+#print axioms placed
+end PublicMemory
+
+end
+end ProjectedTyped
