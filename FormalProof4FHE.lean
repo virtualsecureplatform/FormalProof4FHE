@@ -7955,6 +7955,14 @@ import FormalProof4FHE.HasteBoots.HayateJointFlowSingle
 import FormalProof4FHE.HasteBoots.HayateJointFlowVisit
 import FormalProof4FHE.HasteBoots.HayateJointFlowReached
 import FormalProof4FHE.HasteBoots.HayateJointNoticeTrace
+import FormalProof4FHE.HasteBoots.HayateJointBankPublic
+import FormalProof4FHE.HasteBoots.HayateJointBankShape
+import FormalProof4FHE.HasteBoots.HayateJointBankAt
+import FormalProof4FHE.HasteBoots.HayateJointBankGroup
+import FormalProof4FHE.HasteBoots.HayateJointBankRegion
+import FormalProof4FHE.HasteBoots.HayateJointBankSetup
+import FormalProof4FHE.HasteBoots.HayateJointBankPlaces
+import FormalProof4FHE.HasteBoots.HayateJointBankTrust
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

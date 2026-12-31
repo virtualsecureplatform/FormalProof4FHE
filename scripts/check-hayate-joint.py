@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointNoticeTrace"]
+MODULES = ["JointNoticeTrace", "JointBankTrust"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -254,6 +254,12 @@ THEOREMS = [
     "CircuitFlow.Watching.at_draw", "CircuitFlow.entry", "CircuitFlow.visit", "CircuitFlow.reached",
     "ByteOracle.Xof.Deferred.messages.read",
     "Notice.Headers.Session.drawn", "Notice.Headers.Session.prefix_seen",
+    "PublicRows.trusted.of_groups", "PublicRows.Bank.cost", "PublicRows.Bank.tree_logged", "PublicRows.Bank.tag_logged",
+    "PublicRows.Bank.lengths", "PublicRows.Bank.extent", "PublicRows.Bank.position", "PublicRows.Bank.locate",
+    "PublicRows.Bank.match_row", "PublicRows.Bank.reindexed", "PublicRows.Bank.group_checked", "PublicRows.Bank.certified_of_log",
+    "PublicRows.Bank.position_tag", "PublicRows.Bank.region", "PublicRows.count_both", "PublicRows.prefix_main",
+    "PublicRows.prefix_key", "PublicRows.blind_area", "PublicRows.switch_area", "PublicRows.Bank.trusted",
+    "PublicRows.blind_labels", "PublicRows.switch_labels",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

@@ -70,9 +70,17 @@ def groupKey (a : Setup) (i : Fin 6) (u : Tables t) (ok : WhirTableSlots.Valid u
       logged enc log H (calls a H msg) ∧
       ∀ k x, pub (l.index ⟨g,k⟩) = some x → ∀ h, msg h k = x h.val
 
+/-- Public table authentication is used only on the collision-free branch of
+the database experiment. A conflicting directory need not identify the
+actual public matrix until this branch is known. -/
 def trusted (a : Setup) (i : Fin 6) (u : Tables t) (ok : WhirTableSlots.Valid u cap)
     (H : Hash) (enc : X ↪ Bytes) (log : Log X) (pub : Public (∑ j, u.rows j)) :=
-  ∀ g k x, pub ((layout u ok).index ⟨g,k⟩) = some x → groupKey a i u ok H enc log pub g
+  ∀ {d : Memory X}, seen log d → d.CollisionFree →
+    ∀ g k x, pub ((layout u ok).index ⟨g,k⟩) = some x → groupKey a i u ok H enc log pub g
+
+theorem trusted.of_groups {pub : Public (∑ j, u.rows j)}
+    (all : ∀ g k x, pub ((layout u ok).index ⟨g,k⟩) = some x → groupKey a i u ok H enc log pub g) :
+    trusted a i u ok H enc log pub := fun _ _ => all
 
 theorem pinned {pub : Public (∑ j, u.rows j)}
     (checked : Directory.resolve u ok fit H)
@@ -82,7 +90,7 @@ theorem pinned {pub : Public (∑ j, u.rows j)}
     Circuit.pinned a i ((layout u ok).source i (frozen enc rest d free).cache) pub := by
   intro j x hx k
   obtain ⟨⟨g,h⟩,rfl⟩ := (layout u ok).index.surjective j
-  obtain ⟨msg,ctx,counts,slot,s,eq,tag,tree,atRow⟩ := known g h x hx
+  obtain ⟨msg,ctx,counts,slot,s,eq,tag,tree,atRow⟩ := known recorded free g h x hx
   have bound := Directory.resolve.bound u ok fit checked resolved recorded rest free g s
   have anchor := tag.bound recorded rest free
   rw [← eq] at anchor
