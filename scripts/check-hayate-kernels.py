@@ -563,6 +563,7 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcRootSites",
             "HayateRustUllbcBulkServices",
             "HayateRustUllbcStackedServices",
+            "HayateRustUllbcRosterServices",
             "HayateRustUllbcBulkFrame",
             "HayateRustUllbcBulkLoads",
             "HayateRustUllbcBulkBuffer",

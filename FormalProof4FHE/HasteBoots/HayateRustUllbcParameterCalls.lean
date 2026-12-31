@@ -65,7 +65,10 @@ def sites : List (Nat × Nat) :=
     (81,2),(81,4),(81,9),(81,13),(81,16),(81,18),
     (81,19),(81,20),(81,21),(81,22),(81,23),(82,0),
     (82,2),(82,7),(82,10),(82,12),(82,14),(82,16),
-    (82,17),(82,18),(82,19),(82,20)]
+    (82,17),(82,18),(82,19),(82,20),
+    (65,2),(65,4),(65,9),(65,14),(65,16),
+    (76,2),(76,4),(76,9),(76,14),(76,16),
+    (153,2),(153,4),(153,9),(153,14),(153,16)]
 
 def decl (i j : Nat) : Nat :=
   match (site i j).func with
@@ -83,10 +86,11 @@ def response (codec : Codec) (p : Local) (read : Read) (s : S)
   | 64 => (HayateRustUllbcHashState.eval read mem .shake .reset vs).map fun x => (x,s)
   | 55 => (HayateRustUllbcResult.eval p.payload 55 (.expect 121) mem vs).map fun x => (⟨x,[]⟩,s)
   | 1484 => (HayateRustUllbcResult.eval p.payload 1484 (.mapErr 305 629) mem vs).map fun x => (⟨x,[]⟩,s)
+  | 705 => (HayateRustUllbcResult.eval p.payload 705 (.branch 305 508 509) mem vs).map fun x => (⟨x,[]⟩,s)
   | 952 => (HayateRustUllbcResult.eval p.payload 952 (.branch 629 628 542) mem vs).map fun x => (⟨x,[]⟩,s)
-  | 702 | 1487 => (HayateRustUllbcVectors.eval mem .withCapacity vs).map fun x => (x,s)
+  | 702 | 1164 | 1487 => (HayateRustUllbcVectors.eval mem .withCapacity vs).map fun x => (x,s)
   | 3061 => (HayateRustUllbcVectors.eval mem .reserve vs).map fun x => (x,s)
-  | 706 | 1488 => (HayateRustUllbcVectors.eval mem .push vs).map fun x => (x,s)
+  | 706 | 1165 | 1488 => (HayateRustUllbcVectors.eval mem .push vs).map fun x => (x,s)
   | 1410 => (HayateRustUllbcVectors.eval mem .index vs).map fun x => (x,s)
   | 1344 | 512 | 60 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
   | _ => (service codec p i j mem (request i j vs)).map fun x => (x,s)
@@ -111,6 +115,9 @@ theorem answering (loc : (i,j) ∈ sites) :
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
-    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls
