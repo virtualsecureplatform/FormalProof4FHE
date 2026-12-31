@@ -1,0 +1,101 @@
+
+namespace ProjectedPublic
+
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustCalls
+open HayateRustAccepted (Surface)
+open NativeRootMessage (Digest)
+open RustKernels
+open RustMachine (gateCount PostedClaim SourceCorrect)
+open HayateStatementWords (Key)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+open HayateDesign (Setup)
+open InputIndexedOracle (World law)
+open ByteOracle.Xof (Event Long Output risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite wrong)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open MeasureTheory
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α T R : Type} {k n : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {suite : Suite l r}
+    {pk : Key} {a : Setup} {w : World}
+    {obj : Setup → Bool → V α} {key : Setup → Key}
+    {m : M α} {bundle : Bundle α} {cfg : wiring.Config}
+    {c : C α} {z : T} {claim other : Circuit.Statement k}
+
+namespace Verifier
+open HayateRustCausal (Language Causal)
+open Caller.Observations (Action Answer)
+variable (u : Verifier α T) (t : Ticket α k)
+
+/-- All emitted query and reply histories at fixed setup, arguments and
+opening boundary. In particular there is no mathematical claim in a history. -/
+def histories (env : Caller.Interface (Item α) T) (a : Setup) (pk : Key)
+    (keys : ByteOracle.Xof.Deferred.Packed.Adaptive.Roots) (prior : Option HayateFlow.Cursor) :
+    Language (Action (Item α)) Answer := fun log =>
+  ∃ w c z, ∃ e : Caller.Trace (Item α) T, u.args t a pk w c ∧
+    e.Accepted (u.semantics w) (u.effects w) t.api c (u.start w) z ∧
+    env.ctx.roots a w pk = keys ∧
+    match prior with
+    | none => env.segment (u.vm a pk) w (u.start w) e.left log
+    | some cursor => env.view e.left.stop = cursor ∧
+      env.segment (u.vm a pk) w e.left.stop e.right log
+
+structure Registered (suite : Suite l r) (env : Caller.Interface (Item α) T)
+    (obj : Setup → Bool → V α) (a : Setup) (pk : Key) : Prop where
+  profile : u.Profile t suite
+  context : env.ctx = u.ctx
+  order : ∀ keys prior, Causal (u.histories t env a pk keys prior)
+  primitives : ∀ w, u.accepts t a pk w → u.Foreign a w env obj
+  transcript : ∀ w, u.accepts t a pk w →
+    ∃ app, Caller.Began (env.view (u.start w)) app u.id
+  publication : ∀ w, u.accepts t a pk w → Publication profile env obj a pk w
+
+namespace Registered
+variable {u t} {env : Caller.Interface (Item α) T}
+    (laws : u.Registered t suite env obj a pk)
+include laws
+
+theorem deterministic :
+    env.deterministic pk a (u.vm a pk) (t.app u.bundle claim) := by
+  intro keys prior
+  apply HayateRustCausal.restrict (laws.order keys prior)
+  rintro log ⟨w,c,z,e,args,run,roots,seg⟩
+  exact ⟨w,c,z,e,called args,run,roots,seg⟩
+
+theorem reconstructed (run : u.accepts t a pk w) :
+    ∃ claim, t.sent pk claim :=
+  (laws.publication w run).reconstruct (laws.primitives w run) run
+
+theorem linked (sent : t.sent pk claim) :
+    env.Laws suite pk obj a (t.app u.bundle claim) (u.vm a pk) := by
+  refine ⟨laws.deterministic,?_,?_,?_,?_⟩
+  · intro w run
+    exact (laws.primitives w ((u.accepted t).mp run)).localCalls pk
+  · intro w _
+    rw [laws.context]
+    exact laws.profile.ready
+  · intro w run
+    obtain ⟨app,start⟩ := laws.transcript w ((u.accepted t).mp run)
+    exact ⟨app,u.id,start⟩
+  intro w run
+  have pass := (u.accepted t).mp run
+  exact (laws.publication w pass).circuits (laws.primitives w pass) sent
+
+end Registered
+end Verifier
+
+#print axioms Verifier.Registered.deterministic
+#print axioms Verifier.Registered.reconstructed
+#print axioms Verifier.Registered.linked
+end
+end ProjectedPublic
