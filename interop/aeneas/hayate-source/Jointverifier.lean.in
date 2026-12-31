@@ -1,0 +1,110 @@
+
+namespace ProjectedPublic
+
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustCalls
+open HayateRustAccepted (Surface)
+open NativeRootMessage (Digest)
+open RustKernels
+open RustMachine (gateCount PostedClaim SourceCorrect)
+open HayateStatementWords (Key)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+open HayateDesign (Setup)
+open InputIndexedOracle (World law)
+open ByteOracle.Xof (Event Long Output risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite wrong)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open MeasureTheory
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α T R : Type} {k n : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {suite : Suite l r}
+    {pk : Key} {a : Setup} {w : World}
+    {obj : Setup → Bool → V α} {key : Setup → Key}
+    {m : M α} {bundle : Bundle α} {cfg : wiring.Config}
+    {c : C α} {z : T} {claim other : Circuit.Statement k}
+
+structure Verifier (α T : Type) where
+  cfg : wiring.Config
+  bundle : Bundle α
+  id : Digest
+  ctx : Caller.Contexts
+  base : World → M α
+  effects : World → HayateRustRun.Effects (Item α) T
+  start : World → T
+
+namespace Verifier
+variable (u : Verifier α T) (t : Ticket α k)
+
+abbrev semantics (w : World) := model u.cfg u.bundle (u.base w)
+
+def setup (a : Setup) (pk : Key) (w : World) : V α :=
+  Caller.KeyFields.verifier u.id (u.ctx.data a w pk)
+
+abbrev vm (a : Setup) (pk : Key) (w : World) : Caller.Machine (Item α) T :=
+  machine u.cfg u.bundle (u.base w) u.ctx a w pk u.id (u.effects w) (u.start w)
+
+def args (a : Setup) (pk : Key) (w : World) (c : C α) :=
+  API t.api u.bundle (u.setup a pk w) t.input t.proof c
+
+def accepts (a : Setup) (pk : Key) (w : World) :=
+  ∃ c z, u.args t a pk w c ∧
+    HayateRustRun.Run Caller.library (u.semantics w) (u.effects w) (.body (Caller.rootId t.api))
+      c (u.start w) z
+
+theorem accepted : (t.app u.bundle claim).success (u.vm a pk w) ↔ u.accepts t a pk w :=
+  success
+
+structure Profile (suite : Suite l r) : Prop where
+  configured : Configured u.bundle
+  width : u.cfg.lwe.val = 728
+  version : branch t.api.kind = suite.version
+  positive : 1 ≤ k
+  batch : t.api = .batch16 → 1 < k
+
+variable {u t} {env : Caller.Interface (Item α) T}
+
+theorem Profile.ready (prof : u.Profile t suite) :
+    Caller.Application.Ready suite pk u.ctx a w (t.app u.bundle claim) (u.vm a pk w) :=
+  ProjectedPublic.ready prof.configured _ _ _ _ _ prof.version t.number prof.positive prof.batch
+
+/-- The translated calls at one world. Every result is quantified over
+the actual operand frame passed to the relevant primitive. -/
+structure Foreign (u : Verifier α T) (a : Setup) (w : World)
+    (env : Caller.Interface (Item α) T) (obj : Setup → Bool → V α) : Prop where
+  methods : ProjectedColumns.Calls (u.semantics w)
+  single : ∀ c, (u.semantics w).primitive Caller.Roster.directCall c → ProjectedRoster.Single c
+  batch : ∀ c, (u.semantics w).primitive Caller.Roster.batchCall c → ProjectedRoster.Multiple c
+  port : Caller.SizedPort obj a w env.view (u.semantics w) (u.effects w)
+  events : Caller.Interprets (u.semantics w) (u.effects w) (env.emit w) env.view w
+  labels : Caller.Draws.Released (u.semantics w) (u.effects w) (env.emit w)
+  sizes : Caller.Slices (u.semantics w) (u.effects w) (env.emit w)
+
+theorem Foreign.localCalls (h : u.Foreign a w env obj) (pk : Key) :
+    env.Local obj a w (u.vm a pk w) :=
+  ⟨h.methods.settings,ProjectedInputs.lengths _ _,ProjectedRoster.methods h.methods h.single h.batch,
+    h.port,h.events,h.labels,h.sizes⟩
+
+theorem arguments (h : u.args t a pk w c) (claim : Circuit.Statement k) :
+    (t.app u.bundle claim).Arguments (u.vm a pk w) c := ⟨h.1,h.2.1,h.2.2.1,h.2.2.2⟩
+
+theorem called (h : (t.app u.bundle claim).Arguments (u.vm a pk w) c) :
+    u.args t a pk w c := ⟨h.bundle,h.setup,h.data,h.proof⟩
+
+end Verifier
+
+#print axioms Verifier.accepted
+#print axioms Verifier.Profile.ready
+#print axioms Verifier.Foreign.localCalls
+#print axioms Verifier.arguments
+#print axioms Verifier.called
+end
+end ProjectedPublic

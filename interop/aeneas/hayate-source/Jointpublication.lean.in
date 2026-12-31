@@ -1,0 +1,91 @@
+
+namespace ProjectedPublic
+
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustCalls
+open HayateRustAccepted (Surface)
+open NativeRootMessage (Digest)
+open RustKernels
+open RustMachine (gateCount PostedClaim SourceCorrect)
+open HayateStatementWords (Key)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+open HayateDesign (Setup)
+open InputIndexedOracle (World law)
+open ByteOracle.Xof (Event Long Output risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite wrong)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open MeasureTheory
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α T R : Type} {k n : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {suite : Suite l r}
+    {pk : Key} {a : Setup} {w : World}
+    {obj : Setup → Bool → V α} {key : Setup → Key}
+    {m : M α} {bundle : Bundle α} {cfg : wiring.Config}
+    {c : C α} {z : T} {claim other : Circuit.Statement k}
+
+namespace Verifier
+
+variable {t : Ticket α k} {u : Verifier α T} {env : Caller.Interface (Item α) T}
+    {profile : u.Profile t suite}
+
+/-- The two circuit traces can be read against their posted header.
+No reconstructed claim occurs in this condition. -/
+def Publication (profile : u.Profile t suite) (env : Caller.Interface (Item α) T)
+    (obj : Setup → Bool → V α) (a : Setup) (pk : Key) (w : World) :=
+  ∀ c z, u.args t a pk w c → ∀ e rot sw,
+    ∀ ok : Caller.Both suite obj a w env.view (u.semantics w) (u.effects w) t.api
+      c (u.start w) z e rot sw, ∀ ts xs us ys,
+    Caller.History (u.semantics w) (u.effects w) (env.emit w)
+      (u.start w) e.left.beforePCS ts xs →
+    Caller.History (u.semantics w) (u.effects w) (env.emit w)
+      e.left.stop e.right.beforePCS us ys →
+    ∃ h page doc doc', t.fields profile.version e.left.call h ∧
+      ok.Published u.ctx pk h page doc doc' ts xs us ys ∧
+      Caller.Accounting.tally ts + Caller.Accounting.tally us ≤ 2^38
+
+def empty (pk : Key) (k : Nat) : Circuit.Statement k :=
+  ⟨⟨1,pk,fun _ => (⟨0,0⟩,⟨0,0⟩)⟩,fun _ => 0,fun _ => ⟨0,0⟩⟩
+
+namespace Publication
+variable (posted : Publication profile env obj a pk w) (calls : u.Foreign a w env obj)
+include posted calls
+
+theorem reconstruct (pass : u.accepts t a pk w) :
+    ∃ claim, t.sent pk claim := by
+  obtain ⟨c,z,args,run⟩ := pass
+  have init := profile.ready.initial (arguments args (empty pk k))
+  have methods := (calls.localCalls pk).methods
+  obtain ⟨e,rot,sw,ok⟩ := Caller.openings suite (empty pk k) methods.columns methods.adaptation
+    init.publicData init.registered methods.verifier run
+  obtain ⟨ts,xs,us,ys,left,right⟩ := ok.run.record calls.events
+  obtain ⟨h,_,_,_,fields,_⟩ := posted _ _ args _ _ _ ok _ _ _ _ left right
+  obtain ⟨claim,sent,_⟩ := Ticket.recover fields (inputs profile.width args ok.run) pk
+  exact ⟨claim,sent⟩
+
+theorem circuits (sent : t.sent pk claim) :
+    env.Circuits suite pk obj a w (t.app u.bundle claim) (u.vm a pk w) := by
+  intro c z args e rot sw ok ts xs us ys left right
+  obtain ⟨h,page,doc,doc',fields,seen,tally⟩ :=
+    posted _ _ (called args) _ _ _ ok _ _ _ _ left right
+  obtain ⟨original,given,valid⟩ :=
+    Ticket.recover fields (inputs profile.width (called args) ok.run) pk
+  have correct : h.represents pk claim := (Ticket.same given sent) ▸ valid
+  exact ⟨h,page,doc,doc',seen.registered ok (profile.ready.initial args).key
+    calls.events left right correct,tally⟩
+
+end Publication
+end Verifier
+
+#print axioms Verifier.Publication.reconstruct
+#print axioms Verifier.Publication.circuits
+end
+end ProjectedPublic
