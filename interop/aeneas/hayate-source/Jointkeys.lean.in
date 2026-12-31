@@ -1,0 +1,155 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+def bytes (d : Digest) : Datum := Storage.wrapped 3 ((List.ofFn d).map fun b => .bits b.val)
+
+theorem bytes_inj : Function.Injective bytes := by
+  intro d e h
+  have inj : Function.Injective (fun x : Fin 256 => Datum.bits x.val) :=
+    fun _ _ eq => Fin.ext (Datum.bits.inj eq)
+  exact List.ofFn_injective (List.map_injective_iff.mpr inj (Storage.wrapped_injective 3 h))
+
+def commitment (d : Digest) : Datum := .data 70 none [bytes d]
+def commitments (ds : List Digest) : Datum := .vector (ds.map commitment)
+
+theorem commit_inj : Function.Injective commitment :=
+  fun _ _ h => bytes_inj (List.cons.inj (Datum.data.inj h).2.2).1
+
+theorem roots_inj : Function.Injective commitments :=
+  fun _ _ h => List.map_injective_iff.mpr commit_inj (Datum.vector.inj h)
+
+def config : Datum := .data 47 none [.bits 1024,.bits 728,.bits 8,.bits 5,.bits 1,.bits 1]
+def switching : Datum := .data 243 none [.bits 1024,.bits 728,.bits 5,.bits 1]
+
+def mainKey (rs : HayateSetupBytes.Roots 16) (ctx : Digest) : Datum :=
+  .data 67 none [commitments (List.ofFn rs),bytes ctx,.bits 1024,.bits 728,.bits 8]
+
+def switchKey (sw : HayateSetupBytes.Switching) : Datum :=
+  .data 68 none [switching,bytes sw.1,commitments (List.ofFn sw.2)]
+
+def key (data : HayateSetupBytes.Setup) : Datum :=
+  .data 21 none [config,mainKey data.1 data.2.1,switchKey data.2.2,.data 69 (some 0) []]
+
+def setup (id : Digest) (data : HayateSetupBytes.Setup) : Datum :=
+  .data 2 none [bytes id,Statics.string "shake256-512-v1",key data]
+
+theorem main_eq {rs rs' : HayateSetupBytes.Roots 16} {ctx ctx' : Digest}
+    (h : mainKey rs ctx = mainKey rs' ctx') : rs = rs' ∧ ctx = ctx' := by
+  obtain ⟨a,b⟩ := List.cons.inj (Datum.data.inj h).2.2
+  exact ⟨List.ofFn_injective (roots_inj a),bytes_inj (List.cons.inj b).1⟩
+
+theorem switch_inj : Function.Injective switchKey := by
+  intro x y h
+  obtain ⟨ctx,rs⟩ := List.cons.inj (List.cons.inj (Datum.data.inj h).2.2).2
+  exact Prod.ext (bytes_inj ctx) (List.ofFn_injective (roots_inj (List.cons.inj rs).1))
+
+theorem key_inj : Function.Injective key := by
+  intro x y h
+  obtain ⟨left,right⟩ := List.cons.inj (List.cons.inj (Datum.data.inj h).2.2).2
+  exact Prod.ext (main_eq left).1
+    (Prod.ext (main_eq left).2 (switch_inj (List.cons.inj right).1))
+
+theorem setup_eq {d e : Digest} {r t : HayateSetupBytes.Setup} (h : setup d r = setup e t) :
+    d = e ∧ r = t := by
+  obtain ⟨ids,rest⟩ := List.cons.inj (Datum.data.inj h).2.2
+  exact ⟨bytes_inj ids,key_inj (List.cons.inj (List.cons.inj rest).2).1⟩
+
+def putDigest : V α → Datum
+  | .bytes bs => Storage.wrapped 3 (bs.map Datum.bits)
+  | _ => .vacant
+
+def putRoots (v : V α) :=
+  Datum.vector ((Caller.Values.elements v).map (fun x => .data 70 none [putDigest (x.get 0)]))
+
+theorem written (d : Digest) : putDigest (digest (α := Item α) d) = bytes d := by
+  simp only [Caller.Values.digest,putDigest,bytes,List.map_map]
+  rfl
+
+theorem rendered (rs : List Digest) :
+    putRoots (Caller.Values.roots (α := Item α) rs) = commitments rs := by
+  simp only [putRoots,Caller.Values.roots,Caller.Values.elements,commitments,List.map_map]
+  congr 2
+
+
+/-- The configuration and both public keys come from the setup argument
+of the same typed call. -/
+def putKey (v : V α) : Datum :=
+  let cfg := v.get 0
+  let rot := v.get 1
+  let ks := v.get 2
+  let p := ks.get 0
+  .data 21 none [
+    .data 47 none ([0,1,2,3,4,5].map fun i => .bits (cfg.get i).num),
+    .data 67 none [putRoots (rot.get 0),putDigest (rot.get 1),.bits (rot.get 2).num,
+      .bits (rot.get 3).num,.bits (rot.get 4).num],
+    .data 68 none [.data 243 none ([0,1,2,3].map fun i => .bits (p.get i).num),
+      putDigest (ks.get 1),putRoots (ks.get 2)],
+    .data 69 (some (v.get 3).tag) []]
+
+theorem key_data (data : HayateSetupBytes.Setup) :
+    putKey (Caller.KeyFields.inner (α := Item α) data) = key data := by
+  simp only [putKey,Caller.KeyFields.inner,Caller.KeyFields.switching,Value.get,
+    List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD_some,written,rendered]
+  rfl
+
+theorem arguments (u : Verifier α T) (a : Setup) (pk : Key) (w : World) :
+    putDigest (((u.setup a pk w).get 0).get 0) = bytes u.id ∧
+    (u.setup a pk w).get 1 = .bytes (HayateSetupBytes.suite.map Fin.val) ∧
+    putKey ((u.setup a pk w).get 2) = key (u.ctx.data a w pk) :=
+  ⟨written _,rfl,key_data _⟩
+
+#print axioms bytes_inj
+#print axioms commit_inj
+#print axioms roots_inj
+#print axioms main_eq
+#print axioms switch_inj
+#print axioms key_inj
+#print axioms setup_eq
+#print axioms written
+#print axioms rendered
+#print axioms key_data
+#print axioms arguments
+end PublicMemory
+
+end
+end ProjectedTyped
