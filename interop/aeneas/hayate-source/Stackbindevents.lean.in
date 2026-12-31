@@ -1,0 +1,169 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+open HayateRustUllbcOperands (Operands)
+variable {inv : HayateRustUllbc.Invocation}
+variable {fn : String} {oper : Operands} {n₀ : Nat} {lastHeap changed : Heap} {answer : Reply}
+
+theorem visit_return (mark : HayateRustUllbcBindSites.Marker i ref)
+    (foreign : target i ref = .foreign fn) :
+    ∃ c, Apply w id children i a bank ref free left mem free.out left mem c [] := by
+  rcases mark with ⟨rfl,rfl⟩|⟨rfl,rfl|rfl⟩|⟨rfl,rfl⟩
+  all_goals
+    refine ⟨free,⟨[],?_,rfl⟩,.primitive (n := "mir::return") rfl (Direct.return_marker _)⟩
+    rw [Runtime.operands,Runtime.Packets.write,ite_eq_right (by decide +kernel),
+      ite_eq_right (by rintro ⟨_,e⟩; rw [foreign] at e; contradiction)]
+    change HayateRustReturnValues.prepare powers env _ a bank _ free = _
+    simp only [HayateRustReturnValues.prepare]
+    split
+    · rfl
+    · rename_i h
+      exact (h (fun _ => rfl)).elim
+
+theorem parallel (sel : Chosen i) :
+    ParallelRules system enc api w id fuel depth i a (During meaning i a u) := by
+  constructor
+  intro x k heap ph ref d how job post s left acc oper after req inv j plan spot _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have off := HayateRustUllbcBindTransfer.instruction sel spot.valid.ran.source pos
+  contradiction
+
+theorem packet (sel : Chosen i)
+    (step : Inside system w id fuel depth i j x₀ heap ph
+      oper after req inv n₀ lastHeap changed answer) :
+    ∃ ans, marshal (platform system enc api) (site i a x₀.raw.number k s)
+      oper after .args = some ans := by
+  rw [step.read]
+  simp only [marshal,site,platform,argumentsFor,step.selected,Option.bind_eq_bind,
+    show i ∈ family from sel,or_true,ite_true]
+  exact ⟨_,rfl⟩
+
+theorem external (sel : Chosen i) :
+    ExternalRules (platform system enc api) w id children i a handler
+      (During meaning i a u) := by
+  constructor
+  · intro x k heap ph d rhs post s left acc spot
+    obtain ⟨session,atStep⟩ := spot.reached
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have hit := spot.valid.ran.source
+    refine ⟨(0 : Nat),written sel hit spot.pos,session,?_⟩
+    rw [HayateRustUllbcBindTransfer.scalar sel hit pos]
+    split at atStep <;> rename_i h
+    · rw [ite_eq_left h]
+      exact atStep
+    rw [ite_eq_right h]
+    obtain ⟨work,acc₀,t,here⟩ := atStep
+    exact ⟨work,acc₀,t,increment hit spot.pos here⟩
+  · intro x k heap ph d post s left acc oper after spot _
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have off := HayateRustUllbcBindTransfer.instruction sel spot.valid.ran.source pos
+    contradiction
+  · intro x k heap ph ref post s left acc oper after fn target₀ spot ev
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have hit := spot.valid.ran.source
+    obtain ⟨_,sent,next,emit,mark⟩ :=
+      HayateRustUllbcBindTransfer.marker sel hit pos spot.phase target₀
+    cases ev with
+    | visit shape => rw [emit] at shape; contradiction
+    | result =>
+      let ans := Ullbc.decode a .args (blank α)
+      let free := ((Ullbc.constant ans).source.lower.operands i a x.raw.number k s).free []
+      obtain ⟨session,atStep⟩ := spot.reached
+      rw [ite_eq_left sent] at atStep
+      obtain ⟨c,seen⟩ := visit_return (w := w) (id := id) (children := children)
+        (a := a) (free := free) (left := left) (mem := s.memory) (bank := s.bank) mark target₀
+      refine ⟨ans,free.out,left,s.memory,c,_,?_,seen,?_,session,?_⟩
+      · simp only [marshal,site,platform,argumentsFor,show i ∈ family from sel,or_true,ite_true]
+        rfl
+      · intro _ impossible
+        contradiction
+      rw [ite_eq_left next,List.append_nil]
+      exact atStep
+  intro x k heap ph ref d how post s left acc oper after fn target₀ spot _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have off := HayateRustUllbcBindTransfer.instruction sel spot.valid.ran.source pos
+  contradiction
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.visit_return
+#print axioms Native.StackRun.BindingRun.parallel
+#print axioms Native.StackRun.BindingRun.packet
+#print axioms Native.StackRun.BindingRun.external
+end
+end RustMachine

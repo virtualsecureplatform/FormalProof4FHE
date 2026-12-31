@@ -1,0 +1,100 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+open HayateRustUllbcOperands (Operands)
+variable {inv : HayateRustUllbc.Invocation}
+open HayateRustUllbcBindMoves (fields)
+open HayateRustUllbcFixedFrame (rootAt ptr)
+open Runtime.Packets (tuple singleValue)
+
+theorem plain_call (given : Given u a) (work : At u 147 (some 7) heap)
+    (call : AtCall 147 7 heap req after) :
+    TypedCall meaning 147 a 7 11 ⟨1,0,14⟩ 161 req after := by
+  intro t free
+  have write : Runtime.Packets.write 147 a ⟨1,0,14⟩ free =
+      some (store free 0 (tuple 147 a 1)) := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target 147 ⟨1,0,14⟩) := by
+    change ¬(161 = variablePoint.id ∨ 161 = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,write,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,no,false_implies,ite_true]
+  exact ⟨_,rfl,ForwardRun.fixed (by decide +kernel) (plain_refs given work call (plain_tuple given))⟩
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.plain_call
+end
+end RustMachine

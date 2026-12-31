@@ -1,0 +1,166 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+/-- The group path merges two predecessors. Remember whether the
+    group index was tested so that both predecessor banks are covered. -/
+def entryAt (i : Nat) (a : C α) (pc : Option Nat) (tested : Bool) :=
+  let start := PublicRun.initial i a
+  let first := whole i a start 0
+  let second := whole i a first 1
+  let group := if tested then whole i a second 4 else whole i a first 2
+  match pc with
+  | some 1 | some 2 => first
+  | some 3 | some 4 => second
+  | some 5 => group
+  | some 7 => if i = 147 then whole i a group 5 else whole i a second 3
+  | some 8 => whole i a group 5
+  | _ => start
+
+def localAt (i : Nat) (a : C α) (j k : Nat) (tested : Bool) :=
+  prefixState i a j (entryAt i a (some j) tested) k
+
+theorem increment (hit : lookup i raw.number = some raw)
+    (pos : (commands i raw)[k]? = some op)
+    (atStep : s = localAt i a raw.number k tested) :
+    advance i a raw.number k s op = localAt i a raw.number (k+1) tested := by
+  rw [HeapRun.commands_eq] at pos
+  conv => rhs; rw [localAt,prefixState,ForwardRun.located_ops hit,pos]
+  rw [atStep]
+  rfl
+
+theorem finish {j : Nat} (edge : (i,j,pc) ∈ HayateRustUllbcBindStep.arcs)
+    (atStep : s = localAt i a j (codeAt i j).length tested) :
+    ∃ t, s = entryAt i a pc t := by
+  simp only [HayateRustUllbcBindStep.arcs,List.mem_cons,List.not_mem_nil,
+    Prod.mk.injEq,or_false] at edge
+  rw [atStep]
+  rcases edge with ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|
+    ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|
+    ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|
+    ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨false,rfl⟩
+  · exact ⟨true,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨false,rfl⟩
+  · exact ⟨true,rfl⟩
+  · exact ⟨tested,rfl⟩
+  · exact ⟨tested,rfl⟩
+
+def automatic (i : Nat) (b : BasicBlock) :=
+  ((i == helper92.id || i == helper105.id) && (b.number == 0 || b.number == 1)) ||
+    ForwardRun.automatic i b
+
+set_option maxHeartbeats 25000000 in
+theorem verified : family.all (fun i => (sourceBody i).blocks.all (automatic i)) = true := by
+  decide +kernel
+
+theorem written (sel : Chosen i) (hit : lookup i raw.number = some raw)
+    (pos : (commands i raw)[k]? = some (.put d rhs)) : Written i raw.number k d post 0 := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp (List.all_eq_true.mp verified i sel) raw (source_mem hit)
+  rw [Written]
+  split
+  · rename_i kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand i raw.number k = .word ∧
+        (Checked.formula i raw.number k).isSome = false := by
+      cases h : Direct.demand i raw.number k <;>
+        cases form : Checked.formula i raw.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    rcases Bool.or_eq_true_iff.mp ok with guard₀|free₀
+    · apply False.elim
+      apply (Direct.word_iff.mp need.1).2.2
+      apply Or.inl
+      simpa only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] using guard₀
+    have nope := List.all_eq_true.mp free₀ k
+      (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+    simp [(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rfl
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.increment
+#print axioms Native.StackRun.BindingRun.finish
+#print axioms Native.StackRun.BindingRun.verified
+#print axioms Native.StackRun.BindingRun.written
+end
+end RustMachine

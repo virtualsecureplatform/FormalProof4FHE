@@ -273,7 +273,7 @@ theorem completed (top : i < count)
 def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
   ∀ ⦃i b j⦄ ⦃req : HayateRustUllbcCall.Request⦄ ⦃mem post c v ans⦄, implementation i b req.func = some j →
     ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
-    j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id →
+    j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id → j ≠ helper92.id →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -319,7 +319,12 @@ theorem Inside.report (exports : Exports api meaning)
     rw [ite_eq_left rfl]
     exact (replay_matrix _ (meaning.matrix.mp decoded.result)).trans step.returned.frame.returned
   rw [ite_eq_right matrix]
-  exact exports step.selected unit₀ path digest₀ leaves matrix decoded.typed decoded.result
+  by_cases plain₀ : j = helper92.id
+  · subst j
+    rw [ite_eq_left rfl]
+    exact (replay_plain_root _ (meaning.plain_root.mp decoded.result)).trans step.returned.frame.returned
+  rw [ite_eq_right plain₀]
+  exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ decoded.typed decoded.result
     step.returned.frame.returned _
 end StackRun
 end Native

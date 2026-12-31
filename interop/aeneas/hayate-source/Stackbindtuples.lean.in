@@ -1,0 +1,127 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+open HayateRustUllbcOperands (Operands)
+variable {inv : HayateRustUllbc.Invocation}
+open HayateRustUllbcBindMoves (fields)
+open HayateRustUllbcFixedFrame (rootAt ptr)
+open Runtime.Packets (tuple singleValue)
+open Runtime.Packets (tuple singleValue liftSingle liftGroup plainGroup)
+def plainLabel : Slice U8 :=
+  ⟨plainGroup.map (fun b => ⟨BitVec.ofFin b⟩),by
+    rw [List.length_map]
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide +kernel⟩
+
+def singleLabel : Slice U8 :=
+  ⟨liftSingle.map (fun b => ⟨BitVec.ofFin b⟩),by
+    rw [List.length_map]
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide +kernel⟩
+
+def groupLabel : Slice U8 :=
+  ⟨liftGroup.map (fun b => ⟨BitVec.ofFin b⟩),by
+    rw [List.length_map]
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide +kernel⟩
+
+def View.plain (u : View) : binding.Group := (plainLabel,u.ctx,u.tree,u.idx,u.size)
+def View.single (u : View) : binding.Single := (singleLabel,u.ctx,u.tree)
+def View.group (u : View) : binding.Group := (groupLabel,u.ctx,u.tree,u.idx,u.size)
+
+theorem plain_tuple (given : Given u a) :
+    tuple 147 a 1 = Runtime.Packets.groupValue u.plain := by
+  change Value.fields [octets plainGroup,a.arg 0,a.arg 1,a.arg 2,a.arg 3] = _
+  rw [given.first,given.second,given.index,given.count]
+  rfl
+
+theorem single_tuple (given : Given u a) :
+    tuple 160 a 1 = .fields [singleValue u.single] := by
+  change Value.fields [.fields [octets liftSingle,a.arg 0,a.arg 1]] = _
+  rw [given.first,given.second]
+  rfl
+
+theorem group_tuple (given : Given u a) :
+    tuple 160 a 2 = .fields [Runtime.Packets.groupValue u.group] := by
+  change Value.fields [.fields [octets liftGroup,a.arg 0,a.arg 1,a.arg 2,a.arg 3]] = _
+  rw [given.first,given.second,given.index,given.count]
+  rfl
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.plain_tuple
+#print axioms Native.StackRun.BindingRun.single_tuple
+#print axioms Native.StackRun.BindingRun.group_tuple
+end
+end RustMachine

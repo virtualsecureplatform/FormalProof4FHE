@@ -55,9 +55,9 @@ def base (α : Type) (system : System G) : Platform α where
   workers _ _ _ := none
 
 theorem no_exports : Exports api (typed α G) := by
-  intro i b j req mem post c v ans _ unit₀ path digest₀ leaves matrix _ out
+  intro i b j req mem post c v ans _ unit₀ path digest₀ leaves matrix plain₀ _ out
   rw [Interpretation.output,ite_eq_right unit₀,ite_eq_right path,ite_eq_right digest₀,
-    ite_eq_right leaves,ite_eq_right matrix] at out
+    ite_eq_right leaves,ite_eq_right matrix,ite_eq_right plain₀] at out
   exact False.elim out
 
 theorem supported
@@ -65,18 +65,20 @@ theorem supported
     (leaf : i ≠ tableLeaves.id) (fw : ¬ HayateRustUllbcForwardSites.Selected i)
     (fx : ¬ HayateRustUllbcFixedServices.Selected i)
     (params : ¬ HayateRustUllbcParameterSites.Selected i)
+    (bind₀ : ¬ HayateRustUllbcBindSites.Selected i)
     (matrix : i ≠ matrixContext.id) (node : i ≠ internalNode.id) (path : i ≠ multiPath.id)
     (h : (convention enc (typed α G)).entering i a left heap state) : False := by
   obtain ⟨_,_,_,_,_,_,input,_⟩ := h
   have data := input.data
   have fixed₀ : i ∉ Tables.serializers := mt Tables.serializer_iff.mp fx
   unfold HayateRustUllbcForwardSites.Selected at fw
+  unfold HayateRustUllbcBindSites.Selected at bind₀
   rw [Interpretation.inputs,ite_eq_right (fun h => sel (.inr h)),ite_eq_right group₀,
     ite_eq_right (fun h => sel (.inl h)),ite_eq_right leaf,ite_eq_right path,ite_eq_right fw,
     ite_eq_right fixed₀,ite_eq_right node,
     ite_eq_right (show i ≠ plainDigest.id from fun e => params (e ▸ List.mem_cons_self)),
     ite_eq_right (show i ≠ matrixDigest.id from fun e => params
-      (e ▸ List.mem_cons_of_mem _ List.mem_cons_self)),ite_eq_right matrix] at data
+      (e ▸ List.mem_cons_of_mem _ List.mem_cons_self)),ite_eq_right matrix,ite_eq_right bind₀] at data
   exact data
 
 theorem batch_input (batch : Tables.Batch a host vals) : TableInput a host vals := by

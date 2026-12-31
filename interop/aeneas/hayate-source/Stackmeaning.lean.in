@@ -244,6 +244,14 @@ def GroupInput (c : C α) (after : Heap)
     values = HayateRustUllbcCallbackChild.forwarded xs n ∧
     (∀ k, k < 4 → c.arg k = a.arg k) ∧ c.arg 4 = .word n
 
+/-- A root binder receives borrowed digests and two u32 group fields.
+    The lifted implementation also carries the two callback values. -/
+def RootInput (i : Nat) (c : C α) (mem : Heap) (vs : List Datum) : Prop :=
+  ∃ (ctx tree : Digest) (idx size : U32) (p q : HayateRustUllbcHeap.Address) (f g : Datum),
+    vs = HayateRustUllbcBindFrame.args i p q idx.val size.val f g ∧
+    p.load mem = some (ProofMemory.digest ctx) ∧ q.load mem = some (ProofMemory.digest tree) ∧
+    c.arg 0 = dig ctx ∧ c.arg 1 = dig tree ∧ c.arg 2 = .word idx.val ∧ c.arg 3 = .word size.val
+
 def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop :=
   if j = tableCallback.id then WorkerInput c mem values
@@ -257,6 +265,7 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = plainDigest.id then Tables.StandardInput c mem values
   else if j = matrixDigest.id then Tables.MatrixInput c mem values
   else if j = matrixContext.id then Tables.MatrixInput c mem values
+  else if j ∈ HayateRustUllbcBindSites.family then RootInput j c mem values
   else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
@@ -267,6 +276,7 @@ def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
   else if j ∈ HayateRustUllbcDigestReturns.methods then DigestOutput post v
   else if j = tableLeaves.id then LeafOutput post v
   else if j = matrixContext.id then MatrixOutput post v
+  else if j = helper92.id then DigestOutput post v
   else model.result j c post v
 
 theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
@@ -288,6 +298,10 @@ theorem Interpretation.leaves (model : Interpretation α G)
     unfold HayateRustUllbcUnitFrames.IsUnit
     decide +kernel),ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel),
     ite_eq_left rfl]
+
+theorem Interpretation.plain_root (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
+    model.output helper92.id c mem v ↔ DigestOutput mem v := by
+  rfl
 
 theorem Interpretation.matrix (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
     model.output matrixContext.id c mem v ↔ MatrixOutput mem v := by
@@ -378,6 +392,7 @@ end Native
 #print axioms Native.StackRun.Interpretation.path
 
 #print axioms Native.StackRun.Interpretation.digest
+#print axioms Native.StackRun.Interpretation.plain_root
 #print axioms Native.StackRun.Interpretation.matrix
 
 #print axioms Native.StackRun.Interpretation.leaves

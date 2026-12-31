@@ -1,0 +1,165 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+structure View where
+  host : Heap
+  p : Address
+  q : Address
+  ctx : Digest
+  tree : Digest
+  idx : U32
+  size : U32
+
+structure Given (u : View) (a : C α) : Prop where
+  context : u.p.load u.host = some (digest u.ctx)
+  root : u.q.load u.host = some (digest u.tree)
+  first : a.arg 0 = dig u.ctx
+  second : a.arg 1 = dig u.tree
+  index : a.arg 2 = .word u.idx.val
+  count : a.arg 3 = .word u.size.val
+
+abbrev At (u : View) (i : Nat) (pc : Option Nat) (heap : Heap) :=
+  HayateRustUllbcBindFrame.Work u.host heap u.p u.q u.idx.val u.size.val i pc
+
+/-- A copied root has no digest call in its history. Retain the two
+    comparisons so the ordinary return decoder takes the identity case. -/
+def Completed (i : Nat) (u : View) (post : Heap) (acc : List (V α)) : Prop :=
+  ∃ d, post (.localSlot 0) = digest d ∧
+    (acc = [dig d] ∨ (i = 147 ∧ u.size.val = 1 ∧ u.idx.val = 0 ∧ d = u.tree ∧ acc = []))
+
+def Boundary (meaning : Interpretation α G) (i : Nat) (a : C α) (u : View)
+    (pc : Option Nat) (heap : Heap) (state : G) (s : Locals α)
+    (left : Session) (acc : List (V α)) : Prop :=
+  meaning.state state left ∧
+    if warm i pc then Completed i u heap acc
+    else At u i pc heap ∧ acc = [] ∧ ∃ t, s = entryAt i a pc t
+
+def During (meaning : Interpretation α G) (i : Nat) (a : C α) (u : View)
+    (x : StepData G) (k : Nat) (_ : Heap) (s : Locals α) (left : Session) (acc : List (V α)) : Prop :=
+  meaning.state x.state left ∧
+    if sends i x.raw k then Completed i u x.step.heap acc
+    else At u i (some x.raw.number) x.before ∧ acc = [] ∧ ∃ t, s = localAt i a x.raw.number k t
+
+variable {u : View}
+
+theorem recover (sel : Chosen i)
+    (entry : (convention enc meaning).entering i a left heap state) :
+    ∃ u, Given u a ∧
+      Boundary meaning i a u (some 0) heap state (PublicRun.initial i a) left [] := by
+  obtain ⟨base,vs,_,_,_,rfl,input,session⟩ := entry
+  have typed : RootInput i a base vs := by
+    rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;> exact input.data
+  obtain ⟨ctx,tree,ix,w,p,q,f,g,rfl,loaded,root,arg₀,args₁,args₂,args₃⟩ := typed
+  refine ⟨⟨base,p,q,ctx,tree,ix,w⟩,⟨loaded,root,arg₀,args₁,args₂,args₃⟩,session,?_⟩
+  rw [warm,HayateRustUllbcBindReads.initial sel]
+  exact ⟨HayateRustUllbcBindFrame.initial sel,rfl,false,rfl⟩
+
+theorem output (sel : Chosen i) :
+    meaning.output i a post v ↔ DigestOutput post v := by
+  rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;> rfl
+
+theorem same_receiver (sel : Chosen i)
+    (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup i) :
+    x₀.step.state = x₀.state := by
+  have body : i ∈ digestBodies := by
+    rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;> decide +kernel
+  exact HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    body (source_mem valid.ran.source) valid.ran.run
+
+theorem done (sel : Chosen i) (given : Given u a)
+    (out : meaning.output i a post v) (session : meaning.state state right)
+    (stop : Boundary meaning i a u none post state s left acc) :
+    left = right ∧ Ordinary.readResult (Fallible.plain a).source i a s acc = some v := by
+  obtain ⟨start,last⟩ := stop
+  refine ⟨Option.some.inj (Eq.trans (Eq.symm start) session),?_⟩
+  rw [ite_eq_left (show warm i none = true by simp [warm,ready,short])] at last
+  obtain ⟨d,slot,trace⟩ := last
+  obtain ⟨z,read,rfl⟩ := (output sel).mp out
+  cases ProofMemory.digest_inj (slot.symm.trans read)
+  rcases trace with rfl|⟨rfl,one,zero,rfl,rfl⟩
+  · rfl
+  have single : oneRoot a :=
+    ⟨by rw [given.count]; exact one,by rw [given.index]; exact zero⟩
+  change plainCode a s.returns = _
+  rw [plainCode,ite_eq_left single,given.second]
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.recover
+#print axioms Native.StackRun.BindingRun.output
+#print axioms Native.StackRun.BindingRun.same_receiver
+#print axioms Native.StackRun.BindingRun.done
+end
+end RustMachine

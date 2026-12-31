@@ -1,0 +1,183 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+open HayateRustUllbcOperands (Operands)
+variable {inv : HayateRustUllbc.Invocation}
+open HayateRustUllbcBindMoves (fields)
+open HayateRustUllbcFixedFrame (rootAt ptr)
+open Runtime.Packets (tuple singleValue)
+
+theorem single_call (given : Given u a) (work : At u 160 (some 7) heap)
+    (call : AtCall 160 7 heap req after) :
+    TypedCall meaning 160 a 7 7 ⟨1,0,14⟩ 168 req after := by
+  intro t free
+  have write : Runtime.Packets.write 160 a ⟨1,0,14⟩ free =
+      some (store free 1 (tuple 160 a 1)) := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target 160 ⟨1,0,14⟩) := by
+    change ¬(168 = variablePoint.id ∨ 168 = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,write,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,closure7,no,false_implies,ite_true]
+  refine ⟨_,rfl,⟨?_,?_⟩⟩
+  · intro n lt word
+    change n < 2 at lt
+    interval_cases n <;> contradiction
+  exact single_refs given work call (single_tuple given)
+
+theorem group_call (given : Given u a) (work : At u 160 (some 8) heap)
+    (call : AtCall 160 8 heap req after) :
+    TypedCall meaning 160 a 8 11 ⟨2,0,16⟩ 169 req after := by
+  intro t free
+  have write : Runtime.Packets.write 160 a ⟨2,0,16⟩ free =
+      some (store free 1 (tuple 160 a 2)) := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target 160 ⟨2,0,16⟩) := by
+    change ¬(169 = variablePoint.id ∨ 169 = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,write,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,closure8,no,false_implies,ite_true]
+  refine ⟨_,rfl,⟨?_,?_⟩⟩
+  · intro n lt word
+    change n < 2 at lt
+    interval_cases n <;> contradiction
+  exact group_refs given work call (group_tuple given)
+
+theorem every_call {n : Nat} (plan : Planned i n k ref j) (given : Given u a)
+    (work : At u i (some n) heap)
+    (call : AtCall i n heap req after) :
+    TypedCall meaning i a n k ref j req after := by
+  rcases plan with ⟨rfl,rfl,rfl,rfl,rfl⟩|⟨rfl,rfl,rfl,rfl,rfl⟩|
+    ⟨rfl,rfl,rfl,rfl,rfl⟩|⟨rfl,rfl,rfl,rfl,rfl⟩
+  · exact relay given work call
+  · exact plain_call given work call
+  · exact single_call given work call
+  exact group_call given work call
+
+theorem top (sel : Chosen i) : i < count := by
+  rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;> decide +kernel
+
+theorem written_digest (sel : Chosen i) (fw : forwardsDigest i ref.letter = true) :
+    Runtime.writes i ref v [] = [v] := by
+  have other : i ≠ profileHash.id := by
+    rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;> decide +kernel
+  simp only [Runtime.writes,Runtime.digestWrites,fw,Bool.or_true,ite_true,
+    Borrowed.returned,ite_eq_right other]
+
+theorem calls (sel : Chosen i) (input : Given u a) :
+    PrivateRules system enc api meaning w id fuel depth i a (During meaning i a u) := by
+  constructor
+  · intro x k heap ph ref post s left acc j oper after req inv n lastHeap changed answer
+      spot body step
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have hit := spot.valid.ran.source
+    obtain ⟨planned,child,slot,fw,before,next⟩ :=
+      HayateRustUllbcBindTransfer.child sel hit pos body
+    obtain ⟨session,status⟩ := spot.reached
+    rw [before] at status
+    obtain ⟨held,empty,t,current⟩ := status
+    have moved := HayateRustUllbcForwardArguments.at_call (top sel) hit
+      spot.phase pos spot.prior body step.term step.moved
+    obtain ⟨ans,got⟩ := packet (enc := enc) (api := api) (k := k) (a := a) (s := s) sel step
+    let free := ((Ullbc.constant ans).source.lower.operands i a x.raw.number k s).free []
+    obtain ⟨c,read,typed⟩ := every_call (meaning := meaning) planned input held moved t free
+    rw [← current] at read
+    obtain ⟨msg,out,reply,_,eq⟩ := step.digest child c meaning
+    let dg := HayateOracleSetup.hash w msg
+    refine ⟨ans,c,[],dig dg,left,⟨got,read,typed,session,eq.symm ▸ session,out⟩,session,?_⟩
+    rw [ite_eq_left next]
+    refine ⟨dg,?_,.inl ?_⟩
+    · rw [ForwardRun.destination step slot,reply]
+    · rw [empty,written_digest sel fw]
+      rfl
+  intro x k heap ph ref d how post s left acc j oper after req inv n lastHeap changed answer
+    spot _ _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have off := HayateRustUllbcBindTransfer.instruction sel spot.valid.ran.source pos
+  contradiction
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.single_call
+#print axioms Native.StackRun.BindingRun.group_call
+#print axioms Native.StackRun.BindingRun.every_call
+#print axioms Native.StackRun.BindingRun.top
+#print axioms Native.StackRun.BindingRun.written_digest
+#print axioms Native.StackRun.BindingRun.calls
+end
+end RustMachine

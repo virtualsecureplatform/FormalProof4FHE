@@ -1,0 +1,125 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+
+theorem edges (sel : Chosen i) (given : Given u a) :
+    let h := system.engine.handler w id fuel depth
+    Edges (platform system enc api) w id children i a h
+      (Boundary meaning i a u) (During meaning i a u) := by
+  constructor
+  · intro x s left acc valid start
+    obtain ⟨session,begin₀⟩ := start
+    refine ⟨session,?_⟩
+    have eq := (checked_sites sel (source_mem valid.ran.source)).2.1
+    rw [eq]
+    split at begin₀ <;> rename_i h
+    · have sent := (Bool.and_eq_true _ _).mp h |>.1
+      have keep := (transition system.safe sel valid.ran.source valid.ran.run).2 h
+      rw [ite_eq_left sent]
+      obtain ⟨dg,ret,trace⟩ := begin₀
+      exact ⟨dg,keep.trans ret,trace⟩
+    obtain ⟨work,rfl,t,rfl⟩ := begin₀
+    split <;> rename_i sent
+    · have branch : short i (some x.raw.number) = true := by
+        simpa [warm,sent] using h
+      exact bypass given work valid.ran.source valid.ran.run branch
+    exact ⟨work,rfl,t,rfl⟩
+  · intro x s left acc point
+    obtain ⟨_,status⟩ := point.reached
+    split at status <;> rename_i h
+    · exact HayateRustUllbcBindReads.after_call sel point.valid.ran.source h
+    obtain ⟨work,_,t,atStep⟩ := status
+    exact agrees sel given work point.valid.ran.source point.valid.ran.reads atStep
+  · intro x s left acc point _
+    obtain ⟨session,status⟩ := point.reached
+    have eq := same_receiver (system := system) sel point.valid
+    refine ⟨eq.symm ▸ session,?_⟩
+    have hit := point.valid.ran.source
+    have ran := point.valid.ran.run
+    rw [(transition system.safe sel hit ran).1]
+    split at status <;> rename_i h
+    · rw [ite_eq_left h]
+      exact status
+    rw [ite_eq_right h]
+    obtain ⟨work,empty,t,atStep⟩ := status
+    obtain ⟨next,entered⟩ := progress (system := system) sel work hit ran (Bool.eq_false_iff.mpr h) atStep
+    exact ⟨next,empty,entered⟩
+  intro x s left acc ref n point tr
+  exact (HayateRustUllbcBindTransfer.no_trailer sel point.valid.ran.source tr.label).elim
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.edges
+end
+end RustMachine

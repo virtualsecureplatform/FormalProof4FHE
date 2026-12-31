@@ -1,0 +1,134 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+open HayateRustUllbcOperands (Operands)
+variable {inv : HayateRustUllbc.Invocation}
+open HayateRustUllbcBindMoves (fields)
+open HayateRustUllbcFixedFrame (rootAt ptr)
+open Runtime.Packets (tuple singleValue)
+open Tables (BindingRefs shifted fixed_digest)
+def extra (u : View) := [Datum.bits u.idx.val,.bits u.size.val]
+
+theorem plain_refs (given : Given u a) (work : At u 147 (some 7) heap)
+    (call : AtCall 147 7 heap req after) (arg : c.arg 0 = Runtime.Packets.groupValue u.plain) :
+    Tables.GroupTuple c after req.values := by
+  obtain ⟨vs,load,label,im⟩ := HayateRustUllbcBindMoves.plain work call
+  refine ⟨fields 19 35 u.p u.q (extra u),u.plain,arg,⟨rootAt 11,vs,load⟩,?_⟩
+  exact ⟨rootAt 19,address push u.p,address push u.q,rfl,label,
+    Tables.shifted fixed_digest im given.context,Tables.shifted fixed_digest im given.root⟩
+
+theorem single_refs (given : Given u a) (work : At u 160 (some 7) heap)
+    (call : AtCall 160 7 heap req after) (arg : c.arg 1 = .fields [singleValue u.single]) :
+    Tables.SingleInput c after req.values := by
+  obtain ⟨vs,label,im⟩ := HayateRustUllbcBindMoves.lift work call
+  refine ⟨ptr 5,fields 31 33 u.p u.q [],u.single,vs,?_,arg⟩
+  exact ⟨rootAt 31,address push u.p,address push u.q,rfl,label,
+    Tables.shifted fixed_digest im given.context,Tables.shifted fixed_digest im given.root⟩
+
+theorem group_refs (given : Given u a) (work : At u 160 (some 8) heap)
+    (call : AtCall 160 8 heap req after)
+    (arg : c.arg 1 = .fields [Runtime.Packets.groupValue u.group]) :
+    Tables.GroupFnInput c after req.values := by
+  obtain ⟨vs,label,im⟩ := HayateRustUllbcBindMoves.group work call
+  refine ⟨ptr 6,fields 33 39 u.p u.q (extra u),u.group,vs,?_,arg⟩
+  exact ⟨rootAt 33,address push u.p,address push u.q,rfl,label,
+    Tables.shifted fixed_digest im given.context,Tables.shifted fixed_digest im given.root⟩
+
+theorem root_words (sel : Chosen i) :
+    Words i a vals := by
+  intro k lt word
+  have upper : k < 6 := by
+    rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;>
+      first | exact lt | exact Nat.lt_trans lt (by decide)
+  interval_cases k <;> rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;>
+    contradiction
+
+theorem root_args (given : Given u a) (work : At u 146 (some 0) heap)
+    (call : AtCall 146 0 heap req after)
+    (same : ∀ k, k < 4 → c.arg k = a.arg k) :
+    RootInput 160 c after req.values := by
+  obtain ⟨vs,im⟩ := HayateRustUllbcBindMoves.forward work.toInputs call
+  exact ⟨u.ctx,u.tree,u.idx,u.size,_,_,_,_,vs,
+    Tables.shifted fixed_digest im given.context,Tables.shifted fixed_digest im given.root,
+    (same 0 (by decide)).trans given.first,(same 1 (by decide)).trans given.second,
+    (same 2 (by decide)).trans given.index,(same 3 (by decide)).trans given.count⟩
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.plain_refs
+#print axioms Native.StackRun.BindingRun.single_refs
+#print axioms Native.StackRun.BindingRun.group_refs
+#print axioms Native.StackRun.BindingRun.root_words
+#print axioms Native.StackRun.BindingRun.root_args
+end
+end RustMachine

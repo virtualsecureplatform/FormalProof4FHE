@@ -1,0 +1,115 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+variable {u : View}
+open HayateRustUllbcOperands (Operands)
+variable {inv : HayateRustUllbc.Invocation}
+open HayateRustUllbcBindMoves (fields)
+open HayateRustUllbcFixedFrame (rootAt ptr)
+open Runtime.Packets (tuple singleValue)
+theorem shared (a : C α) (last : V α) (seen : bank d = some (.plain v)) :
+    calculate env a bank last (.unary .shared (.reg d)) = some (.plain v) := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem closure7 (a : C α) (t : Bool) :
+    args₀ env 160 a (localAt 160 a 7 7 t).bank ⟨1,0,14⟩ =
+      [.plain (a.arg 4),.hole] := by
+  let before := localAt 160 a 3 1 t
+  let last := localAt 160 a 7 7 t
+  have self : before.bank 5 = some (.plain (a.arg 4)) := by cases t <;> rfl
+  have copied : last.bank 11 = some (.plain (a.arg 4)) :=
+    shared a before.last self
+  change [(last.bank 11).getD .hole,.hole] = _
+  rw [copied]
+  rfl
+
+theorem closure8 (a : C α) (t : Bool) :
+    args₀ env 160 a (localAt 160 a 8 11 t).bank ⟨2,0,16⟩ =
+      [.plain (a.arg 5),.hole] := by
+  let before := localAt 160 a 5 1 t
+  let last := localAt 160 a 8 11 t
+  have self : before.bank 6 = some (.plain (a.arg 5)) := by cases t <;> rfl
+  have copied : last.bank 20 = some (.plain (a.arg 5)) :=
+    shared a before.last self
+  change [(last.bank 20).getD .hole,.hole] = _
+  rw [copied]
+  rfl
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.shared
+#print axioms Native.StackRun.BindingRun.closure7
+#print axioms Native.StackRun.BindingRun.closure8
+end
+end RustMachine

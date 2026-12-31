@@ -1,0 +1,126 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace BindingRun
+open HayateRustUllbcBindSites (family Planned warm short)
+local notation "Chosen" => HayateRustUllbcBindSites.Selected
+open HayateRustUllbcForwardSites (sends slotZero)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcBindFrame (args equal)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+open ForwardRun (whole codeAt prefixState advance)
+local notation "blockAt" => HayateRustUllbcForwardFrames.raw
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+theorem tag147_0 (item : a.arg 3 = .word size.val) :
+    verdict 147 (localAt 147 a 0 5 tested) 5 = equal size.val 1 := by
+  rw [HayateRustUllbcBindFrame.equal_eq _ _ size.hmax (by decide)]
+  change (if (a.arg 3).num = 1 then 1 else 0) = _
+  rw [item]
+  change (if size.val = 1 then 1 else 0) = _
+  split <;> rename_i eq
+  · rw [eq]; rfl
+  rw [show (size.val == 1) = false from beq_eq_false_iff_ne.mpr eq]
+  rfl
+
+theorem tag147_1 (item : a.arg 2 = .word size.val) :
+    verdict 147 (localAt 147 a 1 4 tested) 7 = equal size.val 0 := by
+  rw [HayateRustUllbcBindFrame.equal_eq _ _ size.hmax (by decide)]
+  change (if (a.arg 2).num = 0 then 1 else 0) = _
+  rw [item]
+  change (if size.val = 0 then 1 else 0) = _
+  split <;> rename_i eq
+  · rw [eq]; rfl
+  rw [show (size.val == 0) = false from beq_eq_false_iff_ne.mpr eq]
+  rfl
+
+theorem tag160_0 (item : a.arg 3 = .word size.val) :
+    verdict 160 (localAt 160 a 0 5 tested) 7 = equal size.val 1 := by
+  rw [HayateRustUllbcBindFrame.equal_eq _ _ size.hmax (by decide)]
+  change (if (a.arg 3).num = 1 then 1 else 0) = _
+  rw [item]
+  change (if size.val = 1 then 1 else 0) = _
+  split <;> rename_i eq
+  · rw [eq]; rfl
+  rw [show (size.val == 1) = false from beq_eq_false_iff_ne.mpr eq]
+  rfl
+
+theorem tag160_1 (item : a.arg 2 = .word size.val) :
+    verdict 160 (localAt 160 a 1 4 tested) 9 = equal size.val 0 := by
+  rw [HayateRustUllbcBindFrame.equal_eq _ _ size.hmax (by decide)]
+  change (if (a.arg 2).num = 0 then 1 else 0) = _
+  rw [item]
+  change (if size.val = 0 then 1 else 0) = _
+  split <;> rename_i eq
+  · rw [eq]; rfl
+  rw [show (size.val == 0) = false from beq_eq_false_iff_ne.mpr eq]
+  rfl
+
+end BindingRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.BindingRun.tag147_0
+#print axioms Native.StackRun.BindingRun.tag147_1
+#print axioms Native.StackRun.BindingRun.tag160_0
+#print axioms Native.StackRun.BindingRun.tag160_1
+end
+end RustMachine
