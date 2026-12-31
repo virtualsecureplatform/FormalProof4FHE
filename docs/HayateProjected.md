@@ -1,12 +1,74 @@
 # Projected openings in HayateBoots
 
-The Rust example `pcs/examples/hayate_codes` has two schedules for
-a single weighted opening, switching and rotation. They share one
-public setup and one ideal byte oracle. The bounds here do not cover
-a whole bootstrapping circuit. For the BatchFold protocols in the
-main paper see [the main proof guide](HayateBoots.md).
+The `projected-pbs` feature replaces LiftWHIR and WHIR after BatchFold.
+The Rust example `pcs/examples/hayate_codes` exercises a separate
+single-opening protocol. Both experiments sample a fresh public setup
+independently of an ideal byte oracle. See [the main guide](HayateBoots.md)
+for the original opening schemes.
 
-## Security statements
+## Joint projected openings in Protocols 16 and 17
+
+Start with [`HayateJointPackedReadPQ`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadPQ.lean).
+In `FormalProof4FHE.HasteBoots.HayateSwitch.Joint`, the namespace
+`ByteOracle.Xof.Deferred.Packed.Adaptive.Submission` contains
+`one16`, `one17`, `protocol16` and `protocol17`. The first two handle
+a single gate. The others handle batches. The current width limit is
+1,024 physical rows per role. By `ByteOracle.capacity` the rotation
+limit is 14 gates for the fused layout and 15 for the prefix layout.
+Switching fits through 38 gates. All measured sizes fit both openings.
+
+The **2⁻¹²⁸** bound covers the union of incorrect output, failed trace
+or handoff conditions and failure of `HayateExtractor.recover` for the
+original packed claim. An adversary sees the setup and can make up to
+2⁶⁴ reversible byte queries. The public evaluation key may depend on
+setup. After measurement the two circuit readers run in order, with
+the switching reader starting from the rotation result. The verifier
+computes both key banks, reconstructs the addresses of the actual
+draws and records the digest replies. The two roles use the same
+oracle and the proof charges setup failure once.
+
+The prefix used in the reduction is 65,536 bytes per input. All
+continuations are shared. The prover may use any finite response
+length. `complete` covers all byte inputs of length below 2⁶⁴.
+`envelope` gives a pointwise integrable upper bound on the bad mass
+even for an arbitrary predicate on executions. The verifier budget
+is 2⁴⁰ queries. For C circuit calls and H logged digest inputs the
+charge is C + 2H + 130, at most 3C + 19,304,748. The second pass over
+the inputs recovers the receipt. See `HayateJointPackedReadCost`.
+
+### What counts as acceptance
+
+[`Submission.accepts`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadEvent.lean)
+requires all three of the following.
+
+* `Pair.Checked` and `Notice.Execution.Checked` connect the original
+  statement, key roots, table slots, orders and row counts to the two
+  calls. The prefix must have a valid token trace, transmit the
+  registered circuit messages at each draw and pass the packed
+  circuit checks. Each deferred proof must parse completely and
+  return normally with the claimed parent and child transcripts.
+* `Submission.Ran` requires executions of the two supplied readers
+  with those exact requests, bytes, cursors and call lists. Digest
+  inputs must have the prescribed address representation and
+  consumed lengths must fit the recorded frames.
+* `Submission.allowed` checks the verifier charge above.
+
+The theorem quantifies over arbitrary submitted proof bytes satisfying
+these checks. It requires no honest prover or separate submitted hash
+log. Applying the bound to the public Rust entry point requires
+showing that its accepted runs satisfy the checks. In particular,
+the circuit readers, message registration and call contracts remain
+part of this boundary.
+
+| Lean files with prefix `HayateJoint` | Role in the proof |
+| --- | --- |
+| `Opening`, `Groups`, `Binding`, `Slots` | Independent coefficients bind rows across authenticated trees. |
+| `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
+| `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
+| `NoticeChecked`, `PackedPair`, `PackedVerified` | Accepted circuit traces and deferred calls give a registered packed verification. |
+| `PackedAfterLimit`, `PackedReadDriver`, `PackedReadOutput` | Adaptive verification after measurement recomputes the complete report. |
+
+## Single weighted opening
 
 In the namespace
 `FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay`,
@@ -68,7 +130,7 @@ address bounds, challenge prefixes and measured databases in the
 completion. Neither result puts a deterministic retry limit on the
 field sampler.
 
-## What an accepted Rust frame means
+### What an accepted standalone Rust frame means
 
 `HayateSwitch.Source.Model.runs_iff` relates a normal true return of
 the extracted `reduction::protocol::verify` body to
@@ -97,7 +159,7 @@ weight hashing. `FrameColumns` checks all six base-field projections.
 The equivalence concerns acceptance. A stopped frame does not by
 itself distinguish rejection, exhaustion or failure to return.
 
-## Where to look in Lean
+### Where to look in Lean for the standalone opening
 
 All files in this table are in `FormalProof4FHE/HasteBoots` with the
 prefix `HayateSwitch`.
@@ -123,13 +185,18 @@ From the root of FormalProof4FHE, with HasteBoots and the paper as
 sibling repositories, run
 
 ```sh
+python3 scripts/check-hayate-joint.py
+python3 scripts/check-hayate-joint-source.py
+(cd ../HasteBoots && cargo test --locked --offline --release -p pcs --features projected-pbs --lib projected)
 lake build FormalProof4FHE.HasteBoots.HayateSwitchXofTotal FormalProof4FHE.HasteBoots.HayateSwitchFrameReplay
 python3 scripts/check-hayate-projected-source.py
 python3 scripts/check-hayate-alternatives.py --paper ../HayateBoots-paper
 ```
 
-The source check uses the pinned Charon toolchain from the main
-source audit and an offline locked release build. It compares the
+The joint checks build the Lean endpoints, audit theorem dependencies
+and compare 600 normal blocks and 211 declaration identities from the
+projected PBS library. Both source checks use the pinned Charon
+toolchain and an offline locked release build. The standalone check compares the
 170 normal blocks, accessor, call signatures and local source
 fingerprints, checks the associated degree and audits the theorem
 axioms. Inspect a source change before regenerating with `--write`.
