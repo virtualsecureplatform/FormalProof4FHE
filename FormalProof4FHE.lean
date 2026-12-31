@@ -7908,6 +7908,10 @@ import FormalProof4FHE.HasteBoots.HayateJointInvocation
 import FormalProof4FHE.HasteBoots.HayateJointRuntime
 import FormalProof4FHE.HasteBoots.HayateJointRealized
 import FormalProof4FHE.HasteBoots.HayateJointDeferredPQ
+import FormalProof4FHE.HasteBoots.HayateJointNativeLineage
+import FormalProof4FHE.HasteBoots.HayateJointNativeListed
+import FormalProof4FHE.HasteBoots.HayateJointNativeJournal
+import FormalProof4FHE.HasteBoots.HayateJointNativeFork
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

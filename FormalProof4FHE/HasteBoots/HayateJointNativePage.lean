@@ -61,25 +61,32 @@ namespace Path
 variable (a : Path W u pf parent)
 
 
+/-- The key hashed at the fork ends at the seed request. The parked
+parent also contains its response and is used only when resuming. -/
+def forkKey (u : Input p) (parent : Transcript) :=
+  HayateChild.seed (parentStep u parent) (utf8 label) (utf8 contextLabel)
+
 def page (es : List HayateHistory.Event) (k : Fin (dim p+2)) : HayateHistory.Page :=
-  ⟨(beginAt W u parent).1.input,es,some (a.callAt k).1⟩
+  ⟨(forkKey u parent).input,es,some (a.callAt k).1⟩
 
 def parentReady (p : HayateReadRows.Plan r) (parent : Transcript) :=
   decoded parent.input ∧
     (values parentLabel parent).length = if p.layout.lift then 0 else 1
 
-theorem parent_messages (W : World) (ok : Fits u pf) (h : decoded parent.input) :
+theorem parent_messages (ok : Fits u pf) (h : decoded parent.input) :
     tracks parentLabel
       (values parentLabel parent ++ [(statement p u.ctx).encode u.claim])
-      (beginAt W u parent).1 := by
+      (forkKey u parent) := by
   have written := announced (u := u) (parent := parent) ⟨h,rfl⟩ ok
   have valid : TranscriptFrame.Valid ⟨6,utf8 label,utf8 contextLabel⟩ :=
     ⟨by decide +kernel,by decide +kernel⟩
   have step := HayateParent.next written.1 valid
-  have keep := HayateRustFrames.kept_bytes W step.1 (a := utf8 "classical child seed")
-    (by decide +kernel) 64 (by decide)
-  exact ⟨keep.1, (keep.2 _).trans ((HayateRustFrames.values_skip written.1 valid
-    (by decide) _).trans written.2)⟩
+  have request : TranscriptFrame.Valid
+      ⟨2,utf8 "classical child seed",TranscriptFrame.littleEndian 8 64⟩ :=
+    ⟨by decide +kernel,by rw [TranscriptFrame.littleEndian_length];decide⟩
+  exact ⟨(HayateParent.next step.1 request).1,
+    (HayateRustFrames.values_skip step.1 request (by decide) _).trans
+      ((HayateRustFrames.values_skip written.1 valid (by decide) _).trans written.2)⟩
 
 variable (es : List HayateHistory.Event) (k : Fin (dim p+2))
 
@@ -87,8 +94,8 @@ theorem claim_read (ok : Fits u pf) (ready : parentReady p parent) :
     HayateDeferredBytes.claims p u.ctx (if p.layout.lift then 0 else 1) (a.page es k) =
       some u.claim := by
   rw [HayateDeferredBytes.parent_claims,← ready.2]
-  change (values parentLabel (beginAt W u parent).1)[(values parentLabel parent).length]? = _
-  rw [(parent_messages W ok ready.1).2,List.getElem?_append_right (le_refl _),Nat.sub_self]
+  change (values parentLabel (forkKey u parent))[(values parentLabel parent).length]? = _
+  rw [(parent_messages ok ready.1).2,List.getElem?_append_right (le_refl _),Nat.sub_self]
   rfl
 
 theorem child_messages (v : Valid u pf) (ok : Fits u pf) (clean : CleanLabel name)

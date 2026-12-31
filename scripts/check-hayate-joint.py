@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointDeferredPQ"]
+MODULES = ["JointDeferredPQ", "JointNativeFork"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -215,6 +215,11 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.executes", "ByteOracle.Xof.Deferred.available", "ByteOracle.Xof.Deferred.included", "ByteOracle.Xof.Deferred.envelope",
     "ByteOracle.Xof.Deferred.sound", "ByteOracle.Xof.Deferred.protocol16", "ByteOracle.Xof.Deferred.protocol17", "ByteOracle.Xof.Deferred.one16",
     "ByteOracle.Xof.Deferred.one17",
+    "NativeBatch.Lineage.quiet", "NativeBatch.Lineage.message", "NativeBatch.Lineage.optional", "NativeBatch.Lineage.basis",
+    "NativeBatch.Lineage.identity", "NativeBatch.Lineage.typed", "NativeBatch.Lineage.scalar", "NativeBatch.Streamed.cons",
+    "NativeBatch.rounds_listed", "NativeBatch.lineage_start", "NativeBatch.Path.via", "NativeBatch.Path.listed",
+    "NativeBatch.History.quiet", "NativeBatch.History.fork", "NativeBatch.History.parked", "NativeBatch.Path.written",
+    "NativeBatch.Path.page_keys",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
