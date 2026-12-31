@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointExecuted", "JointDeferredReturn"]
+MODULES = ["JointNativeSlices"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -163,6 +163,13 @@ THEOREMS = [
     "Library.Deferred.equal_sum", "Library.Deferred.Ready.restore_objects", "Library.Deferred.seed", "Library.Deferred.make_claim",
     "Library.Deferred.verify", "Library.Deferred.rejected", "Library.Deferred.finish", "Library.Deferred.finish_err",
     "Library.Deferred.finish_ok",
+    "NativeBatch.canonical", "NativeBatch.canonical_value", "NativeBatch.polynomial_order", "NativeBatch.targets_order",
+    "NativeBatch.step_eq", "NativeBatch.fold_run", "NativeBatch.point_length", "NativeBatch.dimension_fit",
+    "NativeBatch.raw_eq", "NativeBatch.chain", "NativeBatch.weight_eq", "NativeBatch.row_eq",
+    "NativeBatch.terminal_eq", "NativeBatch.initial_eq", "NativeBatch.table_order", "NativeBatch.first_eq",
+    "NativeBatch.last_eq", "NativeBatch.test_iff", "NativeBatch.point_eq", "NativeBatch.advance",
+    "NativeBatch.segment_order", "NativeBatch.ofFn_get", "NativeBatch.row_slice", "NativeBatch.global_slice",
+    "NativeBatch.total_rows",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
