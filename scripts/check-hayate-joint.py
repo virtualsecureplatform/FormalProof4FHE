@@ -494,6 +494,7 @@ THEOREMS = [
     "Caller.from_source", "Caller.Interpreted.accepts",
     "Caller.Game.Models.covered", "Caller.Game.Models.envelope", "Caller.Game.Models.sound", "Caller.Game.Models.full_domain",
     "Caller.Game.one16", "Caller.Game.protocol16", "Caller.Game.one17", "Caller.Game.protocol17",
+    "Caller.Reader.Starts.arrives", "Caller.Reader.Arrives.returned", "Caller.Both.started",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

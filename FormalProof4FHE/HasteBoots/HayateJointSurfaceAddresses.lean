@@ -110,8 +110,7 @@ theorem length (small : k ≤ 1024) (num : (effective xs).length = before task) 
   exact congrArg₂ Nat.add num ((pass.execution doc ts xs).path.length (pass.valid small))
 
 theorem indexed (small : k ≤ 1024)
-    (ok : f.Valid m fx b i)
-    (driver : program.Starts m fx out view w u) (ops : History m fx out u f.beforePCS ts xs)
+    (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS))) (ops : History m fx out u f.beforePCS ts xs)
     (sem : Interprets m fx out view w) (labels : Draws.Released m fx out)
     (init : Range.current enc log (view u)) (seen : CircuitFlow.Logged enc log w xs)
     (num : (view f.beforePCS).draws = (view u).draws + before task)
@@ -119,7 +118,7 @@ theorem indexed (small : k ≤ 1024)
     let e := pass.execution doc ts xs
     e.challenges = (List.ofFn (addresses L task.schedule.length e.challenges)).map (ByteOracle.outer L) := by
   obtain ⟨count,domain⟩ := Draws.circuit (ops.trace sem).1 init seen (Draws.clean ops labels)
-    (pass.served (doc := doc) ok driver ops)
+    (driver.returned pass)
   dsimp only
   apply Draws.select (pass.length small (Nat.add_left_cancel (count.symm.trans num)))
   intro key mem

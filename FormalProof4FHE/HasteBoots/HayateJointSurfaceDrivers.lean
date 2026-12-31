@@ -81,11 +81,21 @@ def pair (header : Session cfg.version k) (app : Bytes) (profile : Digest)
     (ys : List Bytes) : Pair cfg a w :=
   ⟨header,app,profile,ok.first.execution (b := true) (task := l) doc ts xs,ok.second.execution (b := false) (task := r) doc' us ys⟩
 
-structure Started (p : Drivers L α D E) (pk : HayateStatementWords.Key) (out : Emission α S)
-    (doc : l.P) (ts : List Token) (xs : List Bytes) : Prop where
-  first : (p.first (p.ctx.roots a w pk)).Starts m fx out view w u
-  second : (p.second (p.ctx.roots a w pk) (Side.output (ok.first.execution (b := true) (task := l) doc ts xs))).Starts
-    m fx out view w e.left.stop
+structure Started (p : Drivers L α D E) (pk : HayateStatementWords.Key)
+    (doc : l.P) (ts : List Token) (xs ys : List Bytes) : Prop where
+  first : (p.first (p.ctx.roots a w pk)).Arrives w xs
+    (argumentsAt e.left.pcs (view e.left.beforePCS))
+  second : (p.second (p.ctx.roots a w pk) (Side.output
+    (ok.first.execution (b := true) (task := l) doc ts xs))).Arrives w ys
+      (argumentsAt e.right.pcs (view e.right.beforePCS))
+
+theorem started (first : History m fx out u e.left.beforePCS ts xs)
+    (second : History m fx out e.left.stop e.right.beforePCS us ys)
+    (one : (p.first (p.ctx.roots a w pk)).Starts m fx out view w u)
+    (two : (p.second (p.ctx.roots a w pk) (Side.output
+      (ok.first.execution (b := true) (task := l) doc ts xs))).Starts m fx out view w e.left.stop) :
+    ok.Started p pk doc ts xs ys :=
+  ⟨one.arrives first ok.run.rotation,two.arrives second ok.run.switching⟩
 
 structure Fits (L : ℕ) (doc : l.P) (doc' : r.P)
     (ts : List Token) (xs : List Bytes) (us : List Token) (ys : List Bytes) : Prop where
@@ -104,9 +114,7 @@ structure RegisteredCalls (claim : Circuit.Statement k) (pk : HayateStatementWor
 
 theorem ran (init : Initial cfg pk p.ctx a w m s c)
     (fields : KeyFields.Headers header e)
-    (first : History m fx out u e.left.beforePCS ts xs)
-    (second : History m fx out e.left.stop e.right.beforePCS us ys)
-    (start : ok.Started p pk out doc ts xs) (room : ok.Fits L doc doc' ts xs us ys) :
+    (start : ok.Started p pk doc ts xs ys) (room : ok.Fits L doc doc' ts xs us ys) :
     (p.submit cfg obj a).Ran (ok.pair header app profile doc doc' ts xs us ys) rot.bytes sw.bytes := by
   have eq := fields.prepared ok.run init.key
   have tags : keyRoots (ok.pair header app profile doc doc' ts xs us ys) = p.ctx.roots a w pk := by
@@ -121,9 +129,9 @@ theorem ran (init : Initial cfg pk p.ctx a w m s c)
     rw [eq]
     rfl
   · rw [tags]
-    exact ok.first.served (b := true) (task := l) (doc := doc) ok.run.rotation start.first first
+    exact start.first.returned ok.first
   rw [tags]
-  exact ok.second.served (b := false) (task := r) (doc := doc') ok.run.switching start.second second
+  exact start.second.returned ok.second
 
 end Both
 

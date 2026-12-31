@@ -104,7 +104,7 @@ theorem public_part (read : pass.Reading small rdr h claim doc page u ts xs)
   exact ⟨read.arithmetic,read.register⟩
 
 theorem checked (ok : f.Valid m fx b i)
-    (driver : program.Starts m fx out view w u) (ops : History m fx out u f.beforePCS ts xs)
+    (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS))) (ops : History m fx out u f.beforePCS ts xs)
     (sem : Interprets m fx out view w) (labels : Draws.Released m fx out)
     (init : Range.current enc log (view u)) (seen : CircuitFlow.Logged enc log w xs)
     (read : pass.Reading small rdr h claim doc page u ts xs)
@@ -115,9 +115,9 @@ theorem checked (ok : f.Valid m fx b i)
     e.Checked rdr small h claim page op.bytes (view u) (addresses L task.schedule.length e.challenges) := by
   obtain ⟨events,clean⟩ := ops.trace sem
   obtain ⟨draws,_⟩ := Draws.circuit events init seen (Draws.clean ops labels)
-    (pass.served (doc := doc) ok driver ops)
+    (driver.returned pass)
   have count := Nat.add_left_cancel (draws.symm.trans read.draws)
-  have eq := pass.indexed small ok driver ops sem labels init seen read.draws limit room
+  have eq := pass.indexed small driver ops sem labels init seen read.draws limit room
   dsimp only at eq ⊢
   refine ⟨pass.nested,events,pass.done,pass.room,clean,pass.start,pass.profile.shape,
     pass.profile.cap,pass.profile.context,pass.profile.supplied,pass.group methods ok sel num link,

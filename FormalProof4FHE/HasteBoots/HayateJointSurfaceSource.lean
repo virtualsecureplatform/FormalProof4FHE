@@ -98,7 +98,7 @@ def CircuitLaws (cfg : Suite l r) (pk : HayateStatementWords.Key)
     ∀ ts xs us ys, History vm.model vm.effects out vm.start e.left.beforePCS ts xs →
       History vm.model vm.effects out e.left.stop e.right.beforePCS us ys →
     ∃ h page doc doc', ok.RegisteredCalls q.claim pk h page doc doc' ts xs us ys ∧
-      ok.Started p pk out doc ts xs ∧ ok.Fits L doc doc' ts xs us ys
+      ok.Started p pk doc ts xs ys ∧ ok.Fits L doc doc' ts xs us ys
 
 theorem from_source (limit : 2^27+L < lengthLimit)
     (methods : Methods obj a w view vm.model vm.effects out)

@@ -79,16 +79,32 @@ theorem Simulates.history (h : p.Simulates m fx out view w rel)
     obtain ⟨_,_,suffix,final⟩ := ih live
     exact ⟨_,_,block.append suffix,final⟩
 
-theorem Starts.returned (start : p.Starts m fx out view w u)
-    (steps : History m fx out u f.beforePCS ts xs) (ok : f.Valid m fx b i)
-    (pass : o.Verified obj a w view b v k f) :
-    (p.code obj a b v k n).returns w ⟨o.request,view f.beforePCS,o.bytes⟩ xs := by
+/-- Reaching the PCS interface depends only on the arguments visible before
+the call. The value returned by the opening is immaterial. -/
+def Arrives (p : Reader L α D) (w : World) (xs : List Bytes) (args : ArgumentsAt α) :=
+  ∃ d j d', p.init = some d ∧ p.Block w 0 d j d' xs ∧ p.atPCS d' = some args
+
+theorem Starts.arrives (start : p.Starts m fx out view w u)
+    (steps : History m fx out u f.beforePCS ts xs) (ok : f.Valid m fx b i) :
+    p.Arrives w xs (argumentsAt f.pcs (view f.beforePCS)) := by
   obtain ⟨_,sem,d,init,first⟩ := start
   obtain ⟨j',d',advance,live⟩ := sem.history steps first
-  have exit := sem.dispatch _ _ _ ok.verify.returns.primitive_call (leaf ok.verify) _ _ live
+  exact ⟨d,j',d',init,advance,
+    sem.dispatch _ _ _ ok.verify.returns.primitive_call (leaf ok.verify) _ _ live⟩
+
+theorem Arrives.returned (start : p.Arrives w xs (argumentsAt f.pcs (view f.beforePCS)))
+    (pass : o.Verified obj a w view b v k f) :
+    (p.code obj a b v k n).returns w ⟨o.request,view f.beforePCS,o.bytes⟩ xs := by
+  obtain ⟨_,j',d',init,advance,exit⟩ := start
   have last := advance.replay obj a b v k n (initial obj a b v k n init)
   refine ⟨d',⟨j',last.1,last.2⟩,?_⟩
   simp only [code,exit,Option.bind_some,pass.decoded]
+
+theorem Starts.returned (start : p.Starts m fx out view w u)
+    (steps : History m fx out u f.beforePCS ts xs) (ok : f.Valid m fx b i)
+    (pass : o.Verified obj a w view b v k f) :
+    (p.code obj a b v k n).returns w ⟨o.request,view f.beforePCS,o.bytes⟩ xs :=
+  (start.arrives steps ok).returned pass
 
 end Reader
 

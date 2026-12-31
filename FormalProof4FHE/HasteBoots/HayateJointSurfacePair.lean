@@ -48,7 +48,7 @@ variable (ok : Both cfg obj a w view m fx s c u z e rot sw)
     (limit : 2^27+L < lengthLimit)
     (first : History m fx out u e.left.beforePCS ts xs)
     (second : History m fx out e.left.stop e.right.beforePCS us ys)
-    (start : ok.Started p pk out doc ts xs)
+    (start : ok.Started p pk doc ts xs ys)
     (room : ok.Fits L doc doc' ts xs us ys)
     (read : ok.RegisteredCalls claim pk header page doc doc' ts xs us ys)
 include methods init cursor limit first second start room read
@@ -89,7 +89,7 @@ theorem checked :
 
 theorem accepts : (p.submit cfg obj a).accepts cfg pk a w claim := by
   have both := ok.checked methods init cursor limit first second start room read
-  refine ⟨page,rot.bytes,sw.bytes,_,both,ok.ran init read.key first second start room,?_⟩
+  refine ⟨page,rot.bytes,sw.bytes,_,both,ok.ran init read.key start room,?_⟩
   exact (Submission.estimate both).trans room.calls
 
 end Both
