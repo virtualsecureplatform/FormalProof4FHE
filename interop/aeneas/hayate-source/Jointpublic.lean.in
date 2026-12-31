@@ -1,0 +1,87 @@
+
+namespace ProjectedPublic
+
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open NativeRootMessage (Digest)
+open HayateRustCalls HayateRustEntry
+open HayateRustAccepted (Surface)
+open HayateLocations (Version)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open RustKernels
+open wiring (Config)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2300000
+set_option maxRecDepth 28000
+
+variable {α T : Type} {m : M α} {bundle : Bundle α} {cfg : Config} {s : Surface}
+    {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {suite : Suite l r}
+    {d : Digest} {ctx : Caller.Contexts} {a : Setup} {w : World} {pk : HayateStatementWords.Key}
+
+abbrev model (cfg : Config) (b : Bundle α) (m : M α) := bindInput cfg (publicCalls b m)
+
+structure Configured (b : Bundle α) : Prop where
+  rotation : ∀ p, b.roles.val[0]? = some p → Caller.Parameters true p
+  switching : ∀ p, b.roles.val[2]? = some p → Caller.Parameters false p
+
+theorem parameters (h : Configured bundle) {v : V α}
+    (ret : Applied (model cfg bundle m) param (bundleValue bundle) v) :
+    Caller.Parameters true (v.get 0) ∧ Caller.Parameters false ((v.get 8).get 0) := by
+  obtain ⟨c,pass,eq,rfl⟩ := ret
+  change (publicCalls bundle m).primitive param c at pass
+  obtain ⟨p,hp,result⟩ := pass.1 rfl eq
+  have projected := profile.project hp
+  rw [result]
+  exact ⟨h.rotation _ projected.main,h.switching _ projected.key⟩
+
+def count : (s : Surface) → RustKernels.Public s → Nat
+  | .direct16, _ => 1
+  | .batch16, xs | .nand17, xs => xs.val.length
+  | .wired17, q => q.gates.val.length
+
+theorem size (s : Surface) (x : RustKernels.Public s) :
+    Caller.size s (argument (α := α) s x) = count s x := by
+  cases s with
+  | direct16 => rfl
+  | batch16 | nand17 => exact List.length_map _
+  | wired17 => exact wireProgram_length _
+
+def application (s : Surface) (b : Bundle α) (x : RustKernels.Public s)
+    (p : Proof α s) (claim : Circuit.Statement k) : Caller.Application (Item α) k :=
+  ⟨s,bundleValue b,argument s x,proofArg s p,claim⟩
+
+def machine (cfg : Config) (b : Bundle α) (m : M α) (ctx : Caller.Contexts)
+    (a : Setup) (w : World) (pk : HayateStatementWords.Key) (d : Digest)
+    (fx : HayateRustRun.Effects (Item α) T) (st : T) : Caller.Machine (Item α) T :=
+  ⟨model cfg b m,fx,Caller.KeyFields.verifier d (ctx.data a w pk),st⟩
+
+theorem ready (h : Configured bundle) (x : RustKernels.Public s) (p : Proof α s)
+    (claim : Circuit.Statement k)
+    (fx : HayateRustRun.Effects (Item α) T) (st : T)
+    (version : HayateRustSchedule.branch s.kind = suite.version)
+    (number : count s x = k) (positive : 1 ≤ k) (batch : s = .batch16 → 1 < k) :
+    Caller.Application.Ready suite pk ctx a w (application s bundle x p claim)
+      (machine cfg bundle m ctx a w pk d fx st) :=
+  Caller.KeyFields.prepared (d := d) rfl (fun _ => parameters h)
+    ⟨version,(size s x).trans number,positive,suite.small,batch⟩
+
+theorem success {x : RustKernels.Public s} {p : Proof α s} {claim : Circuit.Statement k}
+    {fx : HayateRustRun.Effects (Item α) T} {st : T} :
+    (application s bundle x p claim).success (machine cfg bundle m ctx a w pk d fx st) ↔
+      ∃ c last, API s bundle (Caller.KeyFields.verifier d (ctx.data a w pk)) x p c ∧
+      HayateRustRun.Run Caller.library (model cfg bundle m) fx (.body (Caller.rootId s)) c st last := by
+  constructor
+  · rintro ⟨c,z,⟨aa,bb,cc,dd⟩,run⟩
+    exact ⟨c,z,⟨aa,bb,cc,dd⟩,run⟩
+  rintro ⟨c,z,⟨aa,bb,cc,dd⟩,run⟩
+  exact ⟨c,z,⟨aa,bb,cc,dd⟩,run⟩
+
+#print axioms parameters
+#print axioms size
+#print axioms ready
+#print axioms success
+end
+end ProjectedPublic
