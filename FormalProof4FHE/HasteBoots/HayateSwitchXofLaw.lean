@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.HayateSwitchPackLaw
 
 @[expose] public section
-/-! Restrict the byte-indexed ideal world to the 12288-byte
+/-! Restrict the byte-indexed ideal world to the 65,536-byte
 prefix at every allowed input. All bytes after that boundary can be fixed
 independently. Repeated inputs consult the same coordinates. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch
@@ -63,7 +63,7 @@ def input (L : ℕ) : Address L ↪ Bytes :=
 theorem inl (d : Digest) : input L (.inl d) = Registry.shakeInput d := left d
 theorem inr (x : Other L) : input L (.inr x) = enc L x := rfl
 
-def coord (u : Address L × Fin (1536*8)) : Coordinate := .inl (input L u.1,u.2.val)
+def coord (u : Address L × Fin (responseWords*8)) : Coordinate := .inl (input L u.1,u.2.val)
 
 theorem distinct : Function.Injective (coord (L := L)) := by
   intro u v eq
@@ -71,7 +71,7 @@ theorem distinct : Function.Injective (coord (L := L)) := by
   exact Prod.ext ((input L).injective h.1) (Fin.ext h.2)
 
 def core : Coordinate → Bool
-  | .inl (_,j) => decide (j < 1536*8)
+  | .inl (_,j) => decide (j < responseWords*8)
   | .inr _ => false
 
 def table (L : ℕ) (w : World) : Table L := fun x j => shake w (input L x) j.val
@@ -84,13 +84,13 @@ theorem table_eq (w y : World) : table L (splice core (w,y)) = table L y := by
   funext x j
   simp only [table,shake,splice,core,decide_eq_true_eq,ite_eq_left j.isLt]
 
-theorem outside (w y : World) (x : Bytes) (j : ℕ) (le : 1536*8 ≤ j) :
+theorem outside (w y : World) (x : Bytes) (j : ℕ) (le : responseWords*8 ≤ j) :
     shake (splice core (w,y)) x j = shake w x j := by
   simp only [shake,splice,core,decide_eq_true_eq,ite_eq_right (not_lt.mpr le)]
 
 theorem uniform (v : Table L → ℝ) : (∫ w, v (table L w) ∂law) = mean v := by
-  let read : World → Address L × Fin (1536*8) → Byte := fun w i => w (coord i)
-  let e : (Address L × Fin (1536*8) → Byte) ≃ Table L := Equiv.curry _ _ _
+  let read : World → Address L × Fin (responseWords*8) → Byte := fun w i => w (coord i)
+  let e : (Address L × Fin (responseWords*8) → Byte) ≃ Table L := Equiv.curry _ _ _
   have h : Measurable read := Measurable.of_eval fun _ => measurable_pi_apply _
   have hv := (measurable_of_countable (v ∘ e)).stronglyMeasurable
   change (∫ w, (v ∘ e) (read w) ∂law) = _

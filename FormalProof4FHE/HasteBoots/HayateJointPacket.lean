@@ -22,7 +22,7 @@ set_option exponentiation.threshold 1024
 namespace Verifier
 
 structure Packet (i : Fin 6) {q : Plan K} (tail : Route q) where
-  width : Fin 246
+  width : Fin 1024
   layout : Layout (width.val + 1)
   key : Bytes
   roots : ℕ → Digest
@@ -83,7 +83,7 @@ def points (s : Cursor) :=
   f.get src.steps.1.points.read
     (Cursor.feed api.hash s [request 3 ((P a i).m*(P a i).t)]).state
 
-def claim (b : Registry) : Selected i 246 :=
+def claim (b : Registry) : Selected i 1024 :=
   ⟨pf.width,pf.layout.source i b.cache,pf.point,pf.targets⟩
 
 def found (role : Bool) (b : Registry) :=

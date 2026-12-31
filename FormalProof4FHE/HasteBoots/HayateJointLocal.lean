@@ -3,8 +3,8 @@ public import FormalProof4FHE.HasteBoots.HayateJointRetention
 public import FormalProof4FHE.HasteBoots.HayateSwitchLedger
 
 @[expose] public section
-/-! Local recovery for the joint verifier with 1536 Goldilocks
-limbs per response. This includes both measured two-gate directories.
+/-! Local recovery for the joint verifier with 8192 Goldilocks
+limbs per response. This includes all six measured directories.
 Twenty-five locations allow reuse of the common accounting bound. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint
 open Finset HayateOrbit HayateAffineFold

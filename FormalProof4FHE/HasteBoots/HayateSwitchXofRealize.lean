@@ -64,11 +64,11 @@ theorem overwrite_table (t : Table L) : table L (overwrite w t) = t := by
   funext x j
   exact distinct.extend_apply (Function.uncurry t) w (x,j)
 
-theorem off_table (t : Table L) (x : Coordinate) (off : ¬ ∃ u : Address L × Fin (1536*8),
+theorem off_table (t : Table L) (x : Coordinate) (off : ¬ ∃ u : Address L × Fin (responseWords*8),
     coord u = x) : overwrite w t x = w x :=
   Function.extend_apply' _ _ _ off
 
-theorem outside_table (t : Table L) (x : Bytes) (j : ℕ) (le : 1536*8 ≤ j) :
+theorem outside_table (t : Table L) (x : Bytes) (j : ℕ) (le : responseWords*8 ≤ j) :
     shake (overwrite w t) x j = shake w x j := by
   apply off_table
   rintro ⟨⟨k,v⟩,eq⟩
@@ -102,7 +102,7 @@ theorem realize_digest (x : Other L) {h : Digest} (recorded : d x = some h) :
 
 theorem realize_unseen (x : Other L) (unseen : d x = none) (j : ℕ) :
     shake (realize w f d) (enc L x) j = shake w (enc L x) j := by
-  by_cases lt : j < 1536*8
+  by_cases lt : j < responseWords*8
   · change table L (realize w f d) (.inr x) ⟨j,lt⟩ = table L w (.inr x) ⟨j,lt⟩
     rw [realize_table,completeTable]
     simp [unseen]
@@ -110,8 +110,8 @@ theorem realize_unseen (x : Other L) (unseen : d x = none) (j : ℕ) :
 
 theorem realize_later (x : Other L) (j : ℕ) (le : 64 ≤ j) :
     shake (realize w f d) (enc L x) j = shake w (enc L x) j := by
-  by_cases lt : j < 1536*8
-  · let i : Fin 12224 := ⟨j-64,by omega⟩
+  by_cases lt : j < responseWords*8
+  · let i : Fin digestSuffix := ⟨j-64,by unfold digestSuffix; omega⟩
     have pos : ⟨j,lt⟩ = Fin.natAdd 64 i := Fin.ext (by simp [i, Nat.add_sub_of_le le])
     change table L (realize w f d) (.inr x) ⟨j,lt⟩ = table L w (.inr x) ⟨j,lt⟩
     rw [pos,realize_table]

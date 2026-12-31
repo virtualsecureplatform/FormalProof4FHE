@@ -45,7 +45,7 @@ theorem indexed_eq (ids : (P a j).Draws) :
   simp only [Function.comp_apply,exactIds,↓reduceIte]
 
 theorem index_spec (H : Hash) (f : Feed) (s : Cursor) {b domain : ℕ}
-    (eq : domain = 2^b) (le : b ≤ 64) (cnt : n ≤ 1536) (pos : 0 < n) :
+    (eq : domain = 2^b) (le : b ≤ 64) (cnt : n ≤ responseWords) (pos : 0 < n) :
     let t := s.feed H [Wire.request 4 n]
     ∃ ids, f.get (drawSampler n domain b cnt eq le).read t.state = some ids ∧
       Sampling.indices H f s domain n =

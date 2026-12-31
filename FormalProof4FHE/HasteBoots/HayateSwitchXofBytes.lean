@@ -66,7 +66,7 @@ theorem digest (w : World) (x : Other L) :
   rw [Single.leading]
   simp only [table,inr,InputIndexedOracle.block,Nat.zero_add,Fin.val_castAdd]
 
-variable (L : ℕ) (w : World) (d : Digest) (t n b : ℕ) (num : t ≤ 1536)
+variable (L : ℕ) (w : World) (d : Digest) (t n b : ℕ) (num : t ≤ responseWords)
     (eq : n = 2^b) (bits : b ≤ 64)
 
 def indices : Fin t → Fin n :=

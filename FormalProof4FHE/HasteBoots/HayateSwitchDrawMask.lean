@@ -66,7 +66,7 @@ theorem mask_eq {b domain : ℕ} (eq : domain = 2^b) (le : b ≤ 64)
   rw [show 2^b + 2^64 - 1 = 2^b-1+2^64 by omega,Nat.add_mod_right,Nat.mod_eq_of_lt (by omega)]
 
 def masked (st : IX) (count : ℕ) (r : Response) :=
-  ((List.ofFn (blocks 1536 r)).take count).mapM (mask st)
+  ((List.ofFn (blocks responseWords r)).take count).mapM (mask st)
 
 theorem take_blocks (cnt : n ≤ m) (r : Fin (m*8) → Byte) :
     (List.ofFn (blocks m r)).take n =
@@ -86,7 +86,7 @@ theorem low_block (b : ℕ) (r : Fin (n*8) → Byte) (i : Fin n) :
   exact Fin.ext (by simp [finProdFinEquiv,Nat.add_comm])
 
 theorem masked_eq {b domain : ℕ} (eq : domain = 2^b) (le : b ≤ 64)
-    (cnt : n ≤ 1536) (r : Response) :
+    (cnt : n ≤ responseWords) (r : Response) :
     masked (layer domain n) n r =
       some ((List.ofFn (typedDraws b n (HayateQuantumFold.firstBytes cnt r))).map Fin.val) := by
   unfold masked

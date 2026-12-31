@@ -37,7 +37,7 @@ abbrev Reader := ℕ → Bytes → Option (List K)
 
 def readAt (f : Feed) (n : ℕ) : Bytes → Option (List K) :=
   Function.extend Registry.shakeInput (fun d =>
-    (series (m := 1536) n (f.first d)).or (series (m := 1536) n (f.more d))) (fun _ => none)
+    (series (m := responseWords) n (f.first d)).or (series (m := responseWords) n (f.more d))) (fun _ => none)
 
 theorem map_or {X Y : Type} (g : X → Y) (x y : Option X) :
     (x.map g).or (y.map g) = (x.or y).map g := by

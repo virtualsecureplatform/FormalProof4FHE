@@ -64,7 +64,7 @@ variable (ok : Sampling.complete w)
 include ok
 
 theorem field {U : Type} [Fintype U] [Nonempty U]
-    (room : 32 * (n*6) + 320 ≤ 31 * 1536) (e : (Fin n → K) ≃ U) :
+    (room : 32 * (n*6) + 320 ≤ 31 * responseWords) (e : (Fin n → K) ≃ U) :
     supplies (Single.Xof.feed w) (fieldSampler room e) :=
   fun d => Sampling.draw_total ok d room e
 
@@ -78,7 +78,7 @@ theorem available (a : Setup) (i : Fin 6) :
   refine field ok ?_ _
   have few : (picks ids).card ≤ (stage i).draws := picks_card ids
   have := (room i).2.2
-  change 32 * (((stage i).samples + (picks ids).card + 1) * 6) + 320 ≤ 31 * 1536
+  change 32 * (((stage i).samples + (picks ids).card + 1) * 6) + 320 ≤ 31 * responseWords
   omega
 
 theorem key (a : Setup) : allReady (Single.Xof.feed w) (switchSource liveRoots a) :=

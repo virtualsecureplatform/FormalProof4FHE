@@ -38,7 +38,7 @@ def world : World
 def words (d : Digest) (j : ℕ) := blockWord (shakeInput d) j
 
 def feed : Feed :=
-  Single.Packed.stream (fun d j => words d (1536+j))
+  Single.Packed.stream (fun d j => words d (responseWords+j))
     (fun d i => output (shakeInput d) i.val)
 
 theorem word_eq_stream (d : Digest) (j : ℕ) :
@@ -46,14 +46,14 @@ theorem word_eq_stream (d : Digest) (j : ℕ) :
   funext b
   exact word_bytes (shakeInput d) j b
 
-theorem first (d : Digest) (j : Fin 1536) :
-    NativeAtomicIndexLaw.blocks 1536 (feed.first d) j = words d j.val := by
+theorem first (d : Digest) (j : Fin responseWords) :
+    NativeAtomicIndexLaw.blocks responseWords (feed.first d) j = words d j.val := by
   funext b
   rw [NativeAtomicIndexLaw.blocks_apply]
   exact word_bytes (shakeInput d) j.val b
 
 theorem feed_eq : Single.Xof.feed world = feed := by
-  have ht : Single.Xof.tail world = fun d j => words d (1536+j) := by
+  have ht : Single.Xof.tail world = fun d j => words d (responseWords+j) := by
     funext d j
     exact word_eq_stream _ _
   unfold Single.Xof.feed feed

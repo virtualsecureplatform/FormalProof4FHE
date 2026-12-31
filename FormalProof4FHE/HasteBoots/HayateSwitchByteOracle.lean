@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.HayateSwitchByteKeys
 public import FormalProof4FHE.HasteBoots.HayateSwitchStream
 
 @[expose] public section
-/-! Uniform 12288-byte responses at all byte addresses. At a
+/-! Uniform 65,536-byte responses at all byte addresses. At a
 digest input the verifier uses the leading 64 bytes. At each challenge
 address a fixed local continuation may supply the extra rejection words. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch
@@ -49,17 +49,17 @@ open HayateWire (contents)
 
 namespace Single
 
-abbrev Suffix := Fin 12224 → Byte
+abbrev Suffix := Fin digestSuffix → Byte
 abbrev Table (L : ℕ) := HayateWide.Oracle Digest (Other L) Response
 abbrev Extra := Digest → Response → Response
 
 def divide : Response ≃+ Digest × Suffix where
-  toEquiv := (Equiv.arrowCongr (finSumFinEquiv (m := 64) (n := 12224)).symm
+  toEquiv := (Equiv.arrowCongr (finSumFinEquiv (m := 64) (n := digestSuffix)).symm
     (Equiv.refl Byte)).trans (Equiv.sumArrowEquivProdArrow _ _ _)
   map_add' _ _ := rfl
 
 theorem leading (v : Response) (j : Fin 64) :
-    (divide v).1 j = v (Fin.castAdd 12224 j) := rfl
+    (divide v).1 j = v (Fin.castAdd digestSuffix j) := rfl
 
 def continuation (extra : Extra) (f : Coins) : Coins := fun d => extra d (f d)
 

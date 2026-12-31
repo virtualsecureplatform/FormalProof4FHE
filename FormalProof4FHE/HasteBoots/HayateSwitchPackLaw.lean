@@ -91,7 +91,7 @@ theorem measurable_extra : Measurable extra :=
     (measurable_limit v).comp (measurable_pi_apply d)
 
 theorem fields {U : Type} [Fintype U] [Nonempty U] (s : Digest → Tail)
-    (f : Coins) (d : Digest) (room : 32 * (n*6) + 320 ≤ 31 * 1536)
+    (f : Coins) (d : Digest) (room : 32 * (n*6) + 320 ≤ 31 * responseWords)
     (e : (Fin n → K) ≃ U) (u : U) :
     (stream s f).get (fieldSampler room e).read d = some u ↔
       ∃ (r : Fin (n*6) → NativeFields.Goldilocks) (j : ℕ),
@@ -107,7 +107,7 @@ theorem fields {U : Type} [Fintype U] [Nonempty U] (s : Digest → Tail)
   rw [mapped,Option.map_eq_some_iff]
   constructor
   · rintro ⟨r,h,eq⟩
-    obtain ⟨j,pre⟩ := (exact s f d (by omega : n*6 ≤ 1536) r).mp h
+    obtain ⟨j,pre⟩ := (exact s f d (by omega : n*6 ≤ responseWords) r).mp h
     exact ⟨r,j,pre,eq⟩
   rintro ⟨r,j,pre,eq⟩
   exact ⟨r,(exact s f d (by omega) r).mpr ⟨j,pre⟩,eq⟩

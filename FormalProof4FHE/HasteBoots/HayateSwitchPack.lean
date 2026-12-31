@@ -89,24 +89,24 @@ theorem pad_kept (xs : List Word) (n : ℕ) :
       | succ n =>
         rw [pad_cons,Stream.cons_some h,ih]; rfl
 
-def cap (xs : List Word) := (valid xs).take 1536
+def cap (xs : List Word) := (valid xs).take responseWords
 
-def pack (xs : List Word) : Response := (NativeAtomicIndexLaw.blocks 1536).symm (pad (cap xs) 1536)
+def pack (xs : List Word) : Response := (NativeAtomicIndexLaw.blocks responseWords).symm (pad (cap xs) responseWords)
 
-theorem padded (xs : List Word) : pad (cap xs) 1536 = pad (valid xs) 1536 := by
+theorem padded (xs : List Word) : pad (cap xs) responseWords = pad (valid xs) responseWords := by
   funext i
   unfold pad cap
   rw [List.getElem?_take_of_lt i.isLt]
 
 theorem kept (xs : List Word) :
-    keep (List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks 1536 (pack xs))) = (keep xs).take 1536 := by
-  have h : NativeAtomicIndexLaw.blocks 1536 (pack xs) = (pad (cap xs) 1536 : Fin 1536 → Word) :=
+    keep (List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks responseWords (pack xs))) = (keep xs).take responseWords := by
+  have h : NativeAtomicIndexLaw.blocks responseWords (pack xs) = (pad (cap xs) responseWords : Fin responseWords → Word) :=
     (NativeAtomicIndexLaw.blocks _).apply_symm_apply _
   rw [h,padded,pad_kept]
 
-theorem enough {v : Fin n → NativeFields.Goldilocks} (le : n ≤ 1536) (xs : List Word) :
+theorem enough {v : Fin n → NativeFields.Goldilocks} (le : n ≤ responseWords) (xs : List Word) :
     HayateTape.read n (pack xs) = some v ↔ List.ofFn v <+: keep xs := by
-  rw [HayateTape.read,collected (m := 1536) (NativeAtomicIndexLaw.blocks 1536 (pack xs)) v,kept,List.prefix_take_iff,List.length_ofFn,and_iff_left le]
+  rw [HayateTape.read,collected (m := responseWords) (NativeAtomicIndexLaw.blocks responseWords (pack xs)) v,kept,List.prefix_take_iff,List.length_ofFn,and_iff_left le]
 
 end Packed
 

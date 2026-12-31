@@ -62,7 +62,7 @@ open HayateGoldSix
 def word (w : World) (d : Digest) (j : ℕ) : Word :=
   fun b => shake w (shakeInput d) (8*j+b.val)
 
-def tail (w : World) (d : Digest) : Packed.Tail := fun j => word w d (1536+j)
+def tail (w : World) (d : Digest) : Packed.Tail := fun j => word w d (responseWords+j)
 
 def extra (w : World) : Extra := Packed.extra (tail w)
 
@@ -88,26 +88,26 @@ theorem by_index {U : Type} (g : Fin n → U) (h : ℕ → U)
   rw [List.getElem_ofFn,List.getElem_map,List.getElem_range,eq]
 
 theorem leading (L : ℕ) (w : World) (d : Digest) :
-    List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks 1536 (draws (table L w) d)) =
-      scanned w d 1536 := by
-  let g : Fin 1536 → Word := NativeAtomicIndexLaw.blocks 1536 (draws (table L w) d)
+    List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks responseWords (draws (table L w) d)) =
+      scanned w d responseWords := by
+  let g : Fin responseWords → Word := NativeAtomicIndexLaw.blocks responseWords (draws (table L w) d)
   refine by_index g (word w d) ?_
   intro j
-  change NativeAtomicIndexLaw.blocks 1536 (draws (table L w) d) j =
+  change NativeAtomicIndexLaw.blocks responseWords (draws (table L w) d) j =
     (word w d j.val : Fin 8 → Byte)
   funext i
   rw [NativeAtomicIndexLaw.blocks_apply]
   simp only [draws,table,inl,word]
 
 theorem full (L : ℕ) (w : World) (d : Digest) (n : ℕ) :
-    Packed.words (draws (table L w) d) (tail w d) n = scanned w d (1536+n) := by
+    Packed.words (draws (table L w) d) (tail w d) n = scanned w d (responseWords+n) := by
   rw [Packed.words,leading,scanned,scanned,List.range_add,List.map_append,List.map_map]
   rfl
 
 def coins (L : ℕ) (w : World) := (reader L (extra w)).coins (table L w)
 
 theorem fields {U : Type} [Fintype U] [Nonempty U] (L : ℕ) (w : World) (d : Digest)
-    (room : 32 * (n*6) + 320 ≤ 31 * 1536) (e : (Fin n → K) ≃ U) (u : U) :
+    (room : 32 * (n*6) + 320 ≤ 31 * responseWords) (e : (Fin n → K) ≃ U) (u : U) :
     (coins L w).get (fieldSampler room e).read d = some u ↔
       ∃ (r : Fin (n*6) → NativeFields.Goldilocks) (j : ℕ),
         List.ofFn r <+: Stream.keep (scanned w d j) ∧
@@ -117,13 +117,13 @@ theorem fields {U : Type} [Fintype U] [Nonempty U] (L : ℕ) (w : World) (d : Di
   constructor
   · rintro ⟨r,j,pre,eq⟩
     rw [full] at pre
-    exact ⟨r,1536+j,pre,eq⟩
+    exact ⟨r,responseWords+j,pre,eq⟩
   rintro ⟨r,j,pre,eq⟩
   refine ⟨r,j,?_,eq⟩
   rw [full]
   apply pre.trans
   apply List.IsPrefix.filterMap
-  rw [scanned,scanned,Nat.add_comm 1536 j,List.range_add,List.map_append]
+  rw [scanned,scanned,Nat.add_comm responseWords j,List.range_add,List.map_append]
   exact List.prefix_append _ _
 
 

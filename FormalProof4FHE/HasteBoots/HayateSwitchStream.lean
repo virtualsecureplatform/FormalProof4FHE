@@ -122,21 +122,21 @@ theorem sufficient {ws : List Word} {v : Fin n → Goldilocks} (fits : n ≤ m)
             Fin.cons_self_tail v⟩
 
 def words (first : Coins) (rest : Digest → List Word) (d : Digest) :=
-  List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks 1536 (first d)) ++ rest d
+  List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks responseWords (first d)) ++ rest d
 
 def extended (first : Coins) (rest : Digest → List Word) : Feed :=
-  ⟨first,fun d => (NativeAtomicIndexLaw.blocks 1536).symm (compact (words first rest d) 1536)⟩
+  ⟨first,fun d => (NativeAtomicIndexLaw.blocks responseWords).symm (compact (words first rest d) responseWords)⟩
 
 variable {first : Coins} {rest : Digest → List Word} {key : Digest}
 
-theorem agrees {v : Fin n → Goldilocks} (fits : n ≤ 1536)
+theorem agrees {v : Fin n → Goldilocks} (fits : n ≤ responseWords)
     (out : List.ofFn v <+: keep (words first rest key)) :
     (extended first rest).get (HayateTape.read n) key = some v := by
   have saved : HayateTape.read n ((extended first rest).more key) = some v := by
     unfold HayateTape.read
-    have he : (NativeAtomicIndexLaw.blocks 1536) ((extended first rest).more key) =
-        compact (words first rest key) 1536 :=
-      (NativeAtomicIndexLaw.blocks 1536).apply_symm_apply _
+    have he : (NativeAtomicIndexLaw.blocks responseWords) ((extended first rest).more key) =
+        compact (words first rest key) responseWords :=
+      (NativeAtomicIndexLaw.blocks responseWords).apply_symm_apply _
     rw [he]
     exact sufficient fits out
   unfold Feed.get
@@ -145,7 +145,7 @@ theorem agrees {v : Fin n → Goldilocks} (fits : n ≤ 1536)
   cases eq : HayateTape.read n (first key) with
   | none => rfl
   | some u =>
-    have earlier := (collected (m := 1536) (NativeAtomicIndexLaw.blocks 1536 (first key)) u).mp eq
+    have earlier := (collected (m := responseWords) (NativeAtomicIndexLaw.blocks responseWords (first key)) u).mp eq
     have pre : List.ofFn u <+: keep (words first rest key) :=
       earlier.trans (List.IsPrefix.filterMap candidate (List.prefix_append _ (rest key)))
     have same : u = v := by
@@ -155,7 +155,7 @@ theorem agrees {v : Fin n → Goldilocks} (fits : n ≤ 1536)
     rw [same]; rfl
 
 theorem agrees_fields {X : Type} [Fintype X] [Nonempty X]
-    (room : 32 * (n*6) + 320 ≤ 31 * 1536) (e : (Fin n → K) ≃ X)
+    (room : 32 * (n*6) + 320 ≤ 31 * responseWords) (e : (Fin n → K) ≃ X)
     {v : Fin (n*6) → Goldilocks} (out : List.ofFn v <+: keep (words first rest key)) :
     (extended first rest).get (fieldSampler room e).read key =
       some (e (CanonicalExtensionSampler.assemble HayateGoldSix.basis v)) := by

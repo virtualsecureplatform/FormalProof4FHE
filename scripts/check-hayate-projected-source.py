@@ -1590,12 +1590,13 @@ def check_file(path, fresh, write):
 def check_shake(folder):
     """Compare the proved scalar code with hashlib at input and output boundaries."""
     # Exercise all lanes of the existing Rust 8-way test patterns, then
-    # squeeze past the last word of the 1,536-word verifier buffer.
+    # squeeze past both the original and joint verifier prefix limits.
     rows = [(b"", 0), (b"abc", 1), (b"abc", 64)]
     for size in (0, 1, 7, 8, 64, 128, 134, 135, 136, 137, 271, 272, 273, 1108, 2500):
         for lane, take in enumerate((64, 127, 135, 136, 137, 271, 272, 273)):
             rows.append((bytes((lane * 131 + i * 17 + 5) % 256 for i in range(size)), take))
-    rows.append((bytes(range(64)), 1536 * 8 + 17))
+    for words in (1536, 8192):
+        rows.append((bytes(range(64)), words * 8 + 17))
     driver = folder / "CheckSHAKE.lean"
     driver.write_text("""import FormalProof4FHE.HasteBoots.HayateSwitchSpongeKeccakReference
 open FormalProof4FHE.HasteBoots.HayateSwitch.Source.Sponge.Keccak.Reference

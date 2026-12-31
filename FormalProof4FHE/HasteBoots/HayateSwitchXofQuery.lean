@@ -70,7 +70,7 @@ def oracle (L k : ℕ) (w : World) : Address L → Fin k → Byte :=
 abbrev Tails (L k : ℕ) := (Address L → Fin k → Byte) × Extra
 
 def suffix (L k : ℕ) (w : World) : Tails L k :=
-  (fun x i => shake w (input L x) (1536*8 + i.val),extra w)
+  (fun x i => shake w (input L x) (responseWords*8 + i.val),extra w)
 
 theorem measurable_suffix (L k : ℕ) : Measurable (suffix L k) := by
   apply Measurable.prodMk _ measurable_extra
@@ -84,7 +84,7 @@ theorem suffix_eq (L k : ℕ) (w y : World) :
   exact outside _ _ _ _ (by omega)
 
 def fill (u : Tails L k) (x : Address L) (raw : Response) (i : Fin k) : Byte :=
-  if h : i.val < 1536*8 then raw ⟨i.val,h⟩ else u.1 x ⟨i.val-1536*8,by omega⟩
+  if h : i.val < responseWords*8 then raw ⟨i.val,h⟩ else u.1 x ⟨i.val-responseWords*8,by omega⟩
 
 theorem fill_eq (w : World) (x : Address L) :
     fill (suffix L k w) x (table L w x) = oracle L k w x := by
@@ -92,7 +92,7 @@ theorem fill_eq (w : World) (x : Address L) :
   unfold fill
   split
   · rfl
-  simp only [suffix,oracle,Nat.add_sub_of_le (by omega : 1536*8 ≤ i.val)]
+  simp only [suffix,oracle,Nat.add_sub_of_le (by omega : responseWords*8 ≤ i.val)]
 
 variable (p : Prover L k R)
 

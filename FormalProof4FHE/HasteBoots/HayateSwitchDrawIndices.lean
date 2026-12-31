@@ -94,7 +94,7 @@ def indices (H : Hash) (f : Feed) (s : Cursor) (domain count : ℕ) :=
 
 theorem indices_eq (H : Hash) (f : Feed) (s : Cursor)
     {b domain : ℕ} (eq : domain = 2^b) (le : b ≤ 64)
-    (cnt : n ≤ 1536) (pos : 0 < n) :
+    (cnt : n ≤ responseWords) (pos : 0 < n) :
     let t := s.feed H [Wire.request 4 n]
     let ids := NativeIndexRequest.typedDraws b n (HayateQuantumFold.firstBytes cnt (f.first t.state))
     indices H f s domain n = some ((List.ofFn ids).map Fin.val,Wire.positions ids,t.ask) := by

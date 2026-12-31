@@ -78,7 +78,7 @@ theorem all_complete : ∀ᵐ w ∂law, complete w := by
   exact ⟨r,j,(decoded _ _ _ _).mp h⟩
 
 theorem draw_total {w : World} (ok : complete w) (d : Digest)
-    {U : Type} [Fintype U] [Nonempty U] (room : 32 * (n*6) + 320 ≤ 31 * 1536)
+    {U : Type} [Fintype U] [Nonempty U] (room : 32 * (n*6) + 320 ≤ 31 * responseWords)
     (e : (Fin n → K) ≃ U) :
     ∃ u, (feed w).get (fieldSampler room e).read d = some u := by
   obtain ⟨r,j,pre⟩ := ok d (n*6)

@@ -85,7 +85,7 @@ theorem complete_after (ok : Sampling.complete w)
 
 theorem real_complete (ok : Sampling.complete w) (f : Coins) (d : Memory (Other L)) :
     Sampling.complete (realize w f d) :=
-  complete_after (b := 1536) ok (fun _ _ le => outside_table w _ _ _ le)
+  complete_after (b := responseWords) ok (fun _ _ le => outside_table w _ _ _ le)
 
 theorem measured_total :
     ∀ᵐ w ∂law, ∀ (L : ℕ) (f : Coins) (d : Memory (Other L)) b req,

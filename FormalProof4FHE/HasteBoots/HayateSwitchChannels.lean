@@ -10,6 +10,13 @@ open Finset Module HayateOrbit HayateAffineFold
 open scoped Classical
 noncomputable section
 
+/-- A common proof prefix for scalar, recursive and joint openings.
+It accommodates an independent sextic scalar for each of 1024 rows. -/
+abbrev responseWords : ℕ := 8192
+
+/-- Bytes beyond the 512-bit digest at a non-challenge address. -/
+abbrev digestSuffix : ℕ := responseWords * 8 - 64
+
 namespace PublicCoin
 
 open HayateTape HayateFiatShamir WhirNoPowQueries HayateGoldSix
@@ -21,18 +28,19 @@ set_option exponentiation.threshold 1024
 
 open HayateDesign NativeFields
 
-/-- 1536 consecutive little-endian candidates, or 12288 bytes per XOF input. -/
-abbrev Response := RawNoPow 1536
+/-- The prefix used by the reduction. The verifier may continue rejection
+sampling from the same stream when the prefix is exhausted. -/
+abbrev Response := RawNoPow responseWords
 
 theorem room : ∀ i, let s := stage i
-    s.draws ≤ 1536 ∧ 32 * (s.samples * s.K.log2 * 6) + 320 ≤ 31 * 1536 ∧
-    32 * ((s.samples + s.draws + 1) * 6) + 320 ≤ 31 * 1536 := by decide +kernel
+    s.draws ≤ responseWords ∧ 32 * (s.samples * s.K.log2 * 6) + 320 ≤ 31 * responseWords ∧
+    32 * ((s.samples + s.draws + 1) * 6) + 320 ≤ 31 * responseWords := by decide +kernel
 
-def drawSampler (t n b : ℕ) (num : t ≤ 1536) (eq : n = 2^b) (bits : b ≤ 64) :
+def drawSampler (t n b : ℕ) (num : t ≤ responseWords) (eq : n = 2^b) (bits : b ≤ 64) :
     Sampler Response (Fin t → Fin n) :=
   eq.symm ▸ indexSampler num bits
 
-theorem drawSampler_val (t n b : ℕ) (num : t ≤ 1536) (eq : n = 2^b) (bits : b ≤ 64)
+theorem drawSampler_val (t n b : ℕ) (num : t ≤ responseWords) (eq : n = 2^b) (bits : b ≤ 64)
     (raw : Response) :
     (drawSampler t n b num eq bits).read raw =
       some (fun j => Fin.cast eq.symm
@@ -53,7 +61,7 @@ def channel (i : Fin 6) : Channel Response (plan (E := K) g a i) where
     have few : (picks ids).card ≤ (stage i).draws :=
       picks_card ids
     have := (room i).2.2
-    change 32 * (((stage i).samples + (picks ids).card + 1) * 6) + 320 ≤ 31 * 1536
+    change 32 * (((stage i).samples + (picks ids).card + 1) * 6) + 320 ≤ 31 * responseWords
     omega)
 
 def switchSource : Source Response (switching (E := K) g a) where

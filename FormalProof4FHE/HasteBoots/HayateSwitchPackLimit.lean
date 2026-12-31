@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.HayateSwitchPack
 
 @[expose] public section
-/-! For any infinite XOF stream the sequence of the first 1536
+/-! For any infinite XOF stream the sequence of the first 8192
 retained words stabilizes. No almost-sure termination assumption is needed
 for the equality with a finite successful rejection-sampling run. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch
@@ -55,7 +55,7 @@ open Replay.Stream (candidate keep collected)
 abbrev Tail := ℕ → Word
 
 def words (v : Response) (y : Tail) (j : ℕ) :=
-  List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks 1536 v) ++ (List.range j).map y
+  List.ofFn (α := Word) (NativeAtomicIndexLaw.blocks responseWords v) ++ (List.range j).map y
 
 variable (v : Response) (y : Tail)
 
@@ -68,7 +68,7 @@ theorem growing {j k : ℕ} (le : j ≤ k) : words v y j <+: words v y k := by
 theorem stable :
     ∃ j, ∀ k, j ≤ k → pack (words v y k) = pack (words v y j) := by
   let size := fun i => (cap (words v y i)).length
-  have bound (i) : size i ≤ 1536 := by simp [size,cap]
+  have bound (i) : size i ≤ responseWords := by simp [size,cap]
   let has := fun n => ∃ j, size j = n
   obtain ⟨j,hj⟩ := Nat.findGreatest_spec (P := has) (bound 0) ⟨0,rfl⟩
   refine ⟨j,fun k le => ?_⟩
@@ -76,7 +76,7 @@ theorem stable :
     rw [hj]
     exact Nat.le_findGreatest (P := has) (bound k) ⟨k,rfl⟩
   have pre : cap (words v y j) <+: cap (words v y k) :=
-    (List.IsPrefix.filter _ (growing v y le)).take 1536
+    (List.IsPrefix.filter _ (growing v y le)).take responseWords
   rw [pack,pack,pre.eq_of_length_le small]
 
 def limit := pack (words v y (stable v y).choose)
@@ -84,7 +84,7 @@ def limit := pack (words v y (stable v y).choose)
 theorem fixed : ∃ j, ∀ k, j ≤ k → pack (words v y k) = limit v y :=
   ⟨_,(stable v y).choose_spec⟩
 
-theorem accurate (le : n ≤ 1536) (r : Fin n → NativeFields.Goldilocks) :
+theorem accurate (le : n ≤ responseWords) (r : Fin n → NativeFields.Goldilocks) :
     HayateTape.read n (limit v y) = some r ↔
       ∃ j, List.ofFn r <+: keep (words v y j) := by
   obtain ⟨m,hm⟩ := fixed v y
@@ -99,7 +99,7 @@ def extra (s : Digest → Tail) : Extra := fun d x => limit x (s d)
 
 def stream (s : Digest → Tail) (f : Coins) : Feed := ⟨f,continuation (extra s) f⟩
 
-theorem exact (s : Digest → Tail) (f : Coins) (d : Digest) (le : n ≤ 1536)
+theorem exact (s : Digest → Tail) (f : Coins) (d : Digest) (le : n ≤ responseWords)
     (r : Fin n → NativeFields.Goldilocks) :
     (stream s f).get (HayateTape.read n) d = some r ↔
       ∃ j, List.ofFn r <+: keep (words (f d) (s d) j) := by
@@ -108,7 +108,7 @@ theorem exact (s : Digest → Tail) (f : Coins) (d : Digest) (le : n ≤ 1536)
   cases e : HayateTape.read n (f d) with
   | none => rfl
   | some u =>
-    have pre := (collected (m := 1536) (NativeAtomicIndexLaw.blocks 1536 (f d)) u).mp e
+    have pre := (collected (m := responseWords) (NativeAtomicIndexLaw.blocks responseWords (f d)) u).mp e
     have full : HayateTape.read n (limit (f d) (s d)) = some u := by
       rw [accurate _ _ le]
       exact ⟨0,by simpa [words] using pre⟩

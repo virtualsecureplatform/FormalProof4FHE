@@ -67,7 +67,7 @@ variable (w : World) {s : Cursor}
 def hash (w : World) : Hash := fun x => InputIndexedOracle.block w x 0 64
 
 def feed (w : World) : Feed :=
-  Packed.stream (tail w) (fun d => InputIndexedOracle.block w (shakeInput d) 0 (1536*8))
+  Packed.stream (tail w) (fun d => InputIndexedOracle.block w (shakeInput d) 0 (responseWords*8))
 
 theorem feed_eq (L : ℕ) : feed w = coins L w := by
   change Packed.stream _ _ = Packed.stream (tail w) (draws (table L w))

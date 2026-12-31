@@ -29,7 +29,7 @@ open Wire.Replay PublicCoin
 open Registry (shakeInput)
 
 theorem fields {n : ℕ} {U : Type} [Fintype U] [Nonempty U] (d : Digest)
-    (room : 32 * (n*6) + 320 ≤ 31 * 1536) (e : (Fin n → HayateGoldSix.K) ≃ U) (u : U) :
+    (room : 32 * (n*6) + 320 ≤ 31 * responseWords) (e : (Fin n → HayateGoldSix.K) ≃ U) (u : U) :
     feed.get (fieldSampler room e).read d = some u ↔
       ∃ (r : Fin (n*6) → NativeFields.Goldilocks) (j : ℕ),
         List.ofFn r <+: Stream.keep ((List.range j).map (words d)) ∧
@@ -49,7 +49,7 @@ theorem readPrefix_eq (d : Digest) (k : ℕ) :
 def indices (d : Digest) (t n b : ℕ) (eq : n = 2^b) : Fin t → Fin n :=
   fun j => Fin.cast eq.symm (NativeIndexRequest.typedDraws b t (readPrefix d (t*8)) j)
 
-theorem drawn (d : Digest) (t n b : ℕ) (num : t ≤ 1536) (eq : n = 2^b) (bits : b ≤ 64) :
+theorem drawn (d : Digest) (t n b : ℕ) (num : t ≤ responseWords) (eq : n = 2^b) (bits : b ≤ 64) :
     feed.get (drawSampler t n b num eq bits).read d = some (indices d t n b eq) := by
   rw [← feed_eq,Single.Xof.feed_eq world 0,Single.Xof.draw]
   unfold Single.Xof.indices
