@@ -48,7 +48,7 @@ variable {S : Type} {i j k n d u fuel depth gas : Nat} {bb : BasicBlock} {inv : 
     another method in this list. The profile selector and the direct
     root-copy path require separate reasoning. -/
 def methods : List Nat :=
-  [71,123,133,138,142,148,150,151,152,159,160,161,162,166,167,168,169,171,172,174]
+  [71,123,133,138,142,146,148,150,151,152,159,160,161,162,166,167,168,169,171,172,174]
 
 /-- Candidate locations at which the return slot already contains
     the final digest. The bound only generates a candidate. The

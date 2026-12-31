@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.HayateRustUllbcParameterServices
 
 @[expose] public section
 /-!
-# Evaluate all external calls of the ordinary and matrix context digests
+# Evaluate the external parameter and root-label calls
 -/
 namespace FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls
 
@@ -57,7 +57,8 @@ open HayateRustUllbcParameterServices (service libraryAt)
 def sites : List (Nat × Nat) :=
   [(71,0),(71,2),(71,4),(71,6),(71,8),(71,10),(71,13),(71,15),
     (123,0),(123,2),(133,0),(142,0),(142,2),(142,4),(142,8),(142,11),
-    (142,12),(142,15),(142,17),(142,18),(142,19),(142,22)]
+    (142,12),(142,15),(142,17),(142,18),(142,19),(142,22),
+    (147,5),(160,3),(160,5)]
 
 def decl (i j : Nat) : Nat :=
   match (site i j).func with
@@ -87,6 +88,7 @@ theorem answering (loc : (i,j) ∈ sites) :
   rcases loc with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
-    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls

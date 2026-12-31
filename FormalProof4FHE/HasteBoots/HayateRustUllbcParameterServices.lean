@@ -5,7 +5,7 @@ public import FormalProof4FHE.HasteBoots.NativeTranscript
 
 @[expose] public section
 /-!
-# Standard bincode and parameter-label calls in the release hash functions
+# Bincode, parameter labels and borrowed root separators in release calls
 -/
 namespace FormalProof4FHE.HasteBoots.HayateRustUllbcParameterServices
 
@@ -80,6 +80,9 @@ def vector (codec : Codec) (i : Nat) (mem : Heap) : List Datum → Option Reply
     Only the ordinary format and the matrix context use these standard calls. -/
 def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
   match i,j,req.func,req.values with
+  | 147,5,.direct 2873,vs => arrayView 35 vs
+  | 160,3,.direct 3097,vs => arrayView 33 vs
+  | 160,5,.direct 3098,vs => arrayView 39 vs
   | 123,0,.direct 2576,vs => arrayView 29 vs
   | 71,0,.direct 1102,vs => arrayView 34 vs
   | 123,2,.direct 46,vs | 133,0,.direct 46,vs => decimal mem vs

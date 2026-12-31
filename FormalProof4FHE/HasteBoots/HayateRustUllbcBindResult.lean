@@ -1,0 +1,104 @@
+module
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcBindStep
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcForwardResult
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcStackReturn
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcResultCall
+
+@[expose] public section
+/-!
+# Recover returned digests through both direct and monomorphized closure calls
+-/
+namespace FormalProof4FHE.HasteBoots.HayateRustUllbcBindResult
+
+open HayateRustSource
+open HayateRustUllbc (BasicBlock Invocation End)
+open HayateRustUllbcHeap (Heap Datum Address)
+open HayateRustUllbcConditions (source source_mem source_number)
+open HayateRustUllbcGuardTail (SafeDrop)
+open HayateRustUllbcDigestReturns (ready)
+open HayateRustUllbcReplay (completed)
+open HayateRustUllbcDriver (Handler Receipt Next block run call invoke)
+open HayateRustUllbcExit (Dispose leave)
+open HayateRustUllbcForwardSites (sends)
+open HayateRustUllbcBindSites (Selected warm)
+open HayateRustUllbcForwardResult (Called)
+open HayateRustUllbcBindTransfer (checked_sites transition)
+open HayateRustUllbcForwardFrames (raw Held args initial)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcCall (Request Reply prepare prepared)
+open HayateRustUllbcStack (Imports handler Frame)
+open HayateRustUllbcTargets (implementation)
+open HayateRustUllbcMirror (enter)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 25000
+
+variable {S : Type} {lib : Imports S} {h : Handler S} {cleanup : Dispose}
+    {i j k n d gas fuel depth : Nat} {pc : Option Nat} {bb : BasicBlock}
+    {mem base cur after post : Heap} {r : Next S} {s t : S} {xs : List Datum}
+    {inv : Invocation} {req : Request} {ans : Reply} {p q : Address}
+    {mode idx size len : Nat}
+
+theorem finish (safe : SafeDrop cleanup) (sel : Selected i) (sent : warm i pc = true)
+    (ran : run h cleanup i gas pc mem s = some (post,t)) :
+    post (.localSlot 0) = mem (.localSlot 0) := by
+  induction gas generalizing pc mem s with
+  | zero => cases pc <;> cases ran; rfl
+  | succ n ih =>
+    cases pc with
+    | none => cases ran; rfl
+    | some j =>
+      obtain ⟨b,r,hit,step,tail⟩ := HayateRustUllbcDriver.split ran
+      have num := source_number hit
+      subst j
+      obtain ⟨next,keep⟩ := transition safe sel hit step
+      have held := keep sent
+      have marked := (Bool.and_eq_true _ _).mp sent |>.1
+      simp only [sends,marked,Bool.true_or] at next
+      exact (ih next tail).trans held
+
+open HayateRustUllbcTargets (route resolved)
+def site (i j k : Nat) :=
+  match (raw i j).exit with
+  | .call inv nxt _ => (inv.dest.direct == some 0 && route i j inv.func == some k) &&
+      warm i (some nxt)
+  | _ => false
+
+theorem child (safe : SafeDrop cleanup) (sel : Selected i) (ok : site i j k = true)
+    (ran : run (handler lib cleanup fuel depth) cleanup i gas (some j) mem s = some (post,t)) :
+    Called lib cleanup fuel depth i j k mem post := by
+  cases gas with
+  | zero => contradiction
+  | succ n =>
+    obtain ⟨b,r,hit,step,tail⟩ := HayateRustUllbcDriver.split ran
+    have eq : raw i j = b := by rw [raw,hit]; rfl
+    have num := source_number hit
+    rw [site,eq] at ok
+    obtain ⟨cur,out,body,called,exit⟩ := completed step
+    cases term : b.exit <;> rw [term] at ok called exit <;> try contradiction
+    rename_i inv nxt err
+    obtain ⟨reports₀,done⟩ := (Bool.and_eq_true _ _).mp ok
+    have go : (some (some nxt,out) : Option (Option Nat × Heap)) = some (r.pc,r.heap) := exit
+    obtain ⟨pc₀,out₀⟩ := Prod.mk.inj (Option.some.inj go)
+    have cont := finish safe sel (pc₀ ▸ done) tail
+    rw [← out₀] at cont
+    rw [call] at called
+    have args : ∃ req after, prepare cur inv = some (req,after) := by
+      rw [invoke] at called
+      obtain ⟨⟨a,m⟩,used,_⟩ := Option.bind_eq_some_iff.mp called
+      exact ⟨a,m,used⟩
+    obtain ⟨a,m,used⟩ := args
+    obtain ⟨slot,fn⟩ := (Bool.and_eq_true _ _).mp reports₀
+    have target := (resolved i j used).trans (beq_iff_eq.mp fn)
+    have dst : inv.dest.direct = some 0 := beq_iff_eq.mp slot
+    rw [← num] at target
+    have top : i < count := by rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl <;> decide
+    obtain ⟨d,last,changed,answer,ret⟩ := HayateRustUllbcStackReturn.performed
+      top (source_mem hit) term used target called
+    exact ⟨a,m,d,last,answer,s,r.state,ret.lower,
+      ⟨cur,inv,nxt,err,by rw [eq]; exact body,by rw [eq]; exact term,used⟩,
+      ret.frame,cont.trans (HayateRustUllbcResultCall.assigned dst ret.assigned)⟩
+
+end
+end FormalProof4FHE.HasteBoots.HayateRustUllbcBindResult
