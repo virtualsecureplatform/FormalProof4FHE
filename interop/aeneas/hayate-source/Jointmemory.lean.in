@@ -1,0 +1,131 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+namespace Storage
+open HayateRustUllbcHeap (Datum)
+open HayateRustUllbcWriter (Writer Fields)
+open Caller.Records (declaration writer)
+open HayateLeaves (Sextic)
+
+def gold (n : Nat) : Datum := .data 5 none [.bits n]
+
+theorem gold_injective : Function.Injective gold :=
+  fun _ _ h => Datum.bits.inj (List.cons.inj (Datum.data.inj h).2.2).1
+
+def word32 : Writer (fields (α := α)).uint32 where
+  put v := .bits v.num
+  unique _ _ h := UScalar.eq_of_val_eq (Datum.bits.inj h)
+
+def word64 : Writer (fields (α := α)).uint64 where
+  put v := .bits v.num
+  unique _ _ h := UScalar.eq_of_val_eq (Datum.bits.inj h)
+
+def field : Writer (fields (α := α)).gold where
+  put v := gold v.num
+  unique _ _ h := UScalar.eq_of_val_eq (gold_injective h)
+
+def wrapped (n : Nat) (xs : List Datum) := Datum.data n none [.array xs]
+
+theorem wrapped_injective (n : Nat) : Function.Injective (wrapped n) :=
+  fun _ _ h => Datum.array.inj (List.cons.inj (Datum.data.inj h).2.2).1
+
+def wideWord (x : V α) : Datum :=
+  wrapped 7 ((Caller.Values.elements x).map (fun v => gold v.num))
+
+theorem coefficients (x : wide.Element) :
+    wideWord (α := α) (scalar (sextic x)) =
+      wrapped 7 (List.ofFn fun i => gold ((sextic x) i).val) := by
+  simp [wideWord,Caller.Values.elements,scalar,word,Value.num]
+
+def extension : Writer (fields (α := α)).extension where
+  put := wideWord
+  unique := by
+    intro x y eq
+    change wideWord (α := α) (scalar (sextic x)) = wideWord (scalar (sextic y)) at eq
+    have d := ((coefficients x).symm.trans eq).trans (coefficients y)
+    have words := List.ofFn_injective (wrapped_injective 7 d)
+    apply sextic_words
+    funext i
+    exact Fin.ext (gold_injective (congrFun words i))
+
+def block : Writer (fields (α := α)).digest where
+  put
+    | .bytes bs => wrapped 3 (bs.map Datum.bits)
+    | _ => .vacant
+  unique := by
+    intro x y eq
+    have mapped := List.map_injective_iff.mpr
+      (show Function.Injective Datum.bits from fun _ _ => Datum.bits.inj) (wrapped_injective 3 eq)
+    exact digest_bytes (List.ofFn_injective (List.map_injective_iff.mpr Fin.val_injective mapped))
+
+def cipher (ct : wiring.CT wiring.Goldilocks) : Datum :=
+  .tuple [.vector (ct.1.val.map fun x => gold x.val),gold ct.2.val]
+
+theorem cipher_injective : Function.Injective cipher := by
+  intro x y eq
+  obtain ⟨a,b⟩ := List.cons.inj (Datum.tuple.inj eq)
+  have inj : Function.Injective (fun x : U64 => gold x.val) :=
+    fun _ _ h => UScalar.eq_of_val_eq (gold_injective h)
+  exact Prod.ext (Subtype.ext (List.map_injective_iff.mpr inj (Datum.vector.inj a)))
+    (inj (List.cons.inj b).1)
+
+def writers : Fields (fields (α := α)) where
+  gold := field
+  extension := extension
+  digest := block
+  uint32 := word32
+  uint64 := word64
+  vec := fun {X} => HayateRustUllbcWriter.vector (fun v : Vec X => v.val) (fun h => Subtype.ext h)
+  array2 := fun {X} => HayateRustUllbcWriter.fixed (fun v : Array X 2#usize => v.val)
+    (fun h => Subtype.ext h)
+  ciphertext := {
+    put
+      | .atom (.gateOutput x) => cipher x
+      | _ => .vacant
+    unique := fun _ _ h => cipher_injective h }
+
+/-- Reconstitute the monomorphized Rust proof datum from argument 3. -/
+def stored (α : Type) (s : Surface) (p : Object s) :=
+  (writer (writers (α := α)) s).value p
+
+theorem actual (s : Surface) (p : Object s) :
+    (writer (writers (α := α)) s).put (RustKernels.proofArg s (argument s p)) =
+      .data (declaration s) none (Caller.Records.payload (writers (α := α)) s ((encoder s).emit p)) := by
+  rw [root]
+  exact Caller.Records.stored writers s p
+
+theorem unique (α : Type) (s : Surface) : Function.Injective (stored α s) :=
+  fun x y => ((writer (writers (α := α)) s).same x y).mp
+
+end Storage
+
+#print axioms Storage.gold_injective
+#print axioms Storage.wrapped_injective
+#print axioms Storage.coefficients
+#print axioms Storage.cipher_injective
+#print axioms Storage.actual
+#print axioms Storage.unique
+end
+end ProjectedTyped
