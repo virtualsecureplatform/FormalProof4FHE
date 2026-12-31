@@ -7805,6 +7805,11 @@ import FormalProof4FHE.HasteBoots.HayateJointLibraryOuter
 import FormalProof4FHE.HasteBoots.HayateJointLibraryAccumulate
 import FormalProof4FHE.HasteBoots.HayateJointNormal
 import FormalProof4FHE.HasteBoots.HayateJointLibraryCombined
+import FormalProof4FHE.HasteBoots.HayateJointLibraryService
+import FormalProof4FHE.HasteBoots.HayateJointLibrarySpec
+import FormalProof4FHE.HasteBoots.HayateJointLibraryWeight
+import FormalProof4FHE.HasteBoots.HayateJointLibraryPoints
+import FormalProof4FHE.HasteBoots.HayateJointLibraryTerminal
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

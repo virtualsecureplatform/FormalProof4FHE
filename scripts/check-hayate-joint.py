@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointLibraryCombined", "JointDeferredBodies"]
+MODULES = ["JointLibraryTerminal", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -126,6 +126,10 @@ THEOREMS = [
     "Library.Release.Accumulate.begin_outer", "Library.Release.Accumulate.next", "Library.Release.Accumulate.pick", "Library.Release.Accumulate.group_row",
     "Library.Release.Accumulate.one", "Library.Release.Accumulate.through", "Library.Code.unique", "Library.Code.normal_iff",
     "Library.Code.reached", "Library.Release.Accumulate.exit", "Library.Release.Accumulate.run", "Library.Release.Accumulate.authenticated",
+    "Library.Release.leads", "Library.Release.reject", "Library.Release.denied", "Library.Release.sampled",
+    "Library.Release.wrap_eq", "Library.Release.field", "Library.Release.bind", "Library.Release.weigh",
+    "Library.Release.one_point", "Library.Release.points_through", "Library.Release.check_points", "Library.Release.coordinates",
+    "Library.Release.terminal",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
