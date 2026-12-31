@@ -8,7 +8,9 @@ for the original opening schemes.
 
 ## Joint projected openings in Protocols 16 and 17
 
-For the conditional bound on a public Rust return, start with
+For the conditional bound on an arbitrary typed Rust submission, start
+with [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
+The graph-level theorem is
 [`Caller.Game.Registered.sound`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceCompiled.lean).
 The underlying adaptive verification theorem is in
 [`HayateJointPackedReadPQ`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadPQ.lean).
@@ -42,6 +44,40 @@ input if it starts with a zero byte and is outside the challenge
 domain. All circuit queries still count toward C. See `HayateJointPackedReadCost`.
 
 ### Public Rust success
+
+`ProjectedTyped.Trial` fixes a verifier and public evaluation key for
+each setup. Decoding a measurement yields a choice of the four entry
+points, a public input and a typed proof. Only the public gate count
+is fixed by the experiment. The proof's vector lengths are arbitrary.
+A failed decode cannot win. The adversary supplies neither a claim
+nor a transcript certificate.
+
+[`Submission.accepts`](../interop/aeneas/hayate-source/Jointbound.lean.in)
+means that the API received these arguments and the selected Rust
+caller graph returned successfully. A failure is an acceptance for
+which [`Correct`](../interop/aeneas/hayate-source/Jointevaluation.lean.in)
+is false. This tests the header and the 2,048-word accumulator at
+every gate. Both halves of the handoff are read from the submitted
+words. The evaluation includes correct ciphertexts, agreement with
+the canonical trace and unique extraction. Wired v17 covers internal
+wires as well as the requested outputs.
+
+The theorem requires
+[`ProjectedPublic.Verifier.Registered`](../interop/aeneas/hayate-source/Jointrelease.lean.in)
+for each decoded submission that succeeds in some byte world. The
+same interface must work in all such worlds. The proof reconstructs
+the original claim from the public inputs, posted gate fields and
+submitted accumulators. It checks the input adapters, identifies both
+opening objects in the typed proof, and obtains the protocol and
+profile comparisons from the caller. The remaining hypotheses cover
+profile configuration, agreement on the public context, causal query
+order, local operations, transcript initialization and circuit
+publication. See [`Foreign`](../interop/aeneas/hayate-source/Jointverifier.lean.in)
+and [`Publication`](../interop/aeneas/hayate-source/Jointpublication.lean.in)
+for their precise statements. The typed argument and heap writers
+do not establish a simulation for every Rust instruction.
+
+### Caller graph
 
 [`Caller.Application.success`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSource.lean)
 takes the public parameter bundle, verifier setup, input and submitted
@@ -289,6 +325,7 @@ sibling repositories, run
 python3 scripts/check-hayate-joint.py
 python3 scripts/check-hayate-joint-source.py
 python3 scripts/check-hayate-joint-surface.py
+python3 scripts/check-hayate-kernels.py
 (cd ../HasteBoots && cargo test --locked --offline --release -p pcs --features projected-pbs --lib projected)
 lake build FormalProof4FHE.HasteBoots.HayateSwitchXofTotal FormalProof4FHE.HasteBoots.HayateSwitchFrameReplay
 python3 scripts/check-hayate-projected-source.py
@@ -298,7 +335,10 @@ python3 scripts/check-hayate-alternatives.py --paper ../HayateBoots-paper
 The joint checks build the Lean endpoints, audit theorem dependencies
 and compare 602 normal blocks and 212 declaration identities from the
 projected PBS library. The caller check covers 5,009 normal blocks
-across 92 methods. The source checks use the pinned Charon
+across 92 methods and regenerates the four typed proof encodings and
+heap writers. The kernel check assembles the Aeneas translations and
+the typed public theorems, then audits their axiom dependencies.
+The source checks use the pinned Charon
 toolchain and an offline locked release build. The standalone check compares the
 170 normal blocks, accessor, call signatures and local source
 fingerprints, checks the associated degree and audits the theorem
