@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedAfterBound"]
+MODULES = ["JointQueryOpening"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -275,6 +275,12 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.After.address", "ByteOracle.Xof.Deferred.Packed.After.pointwise", "ByteOracle.Xof.Deferred.Packed.After.expose", "ByteOracle.Xof.Deferred.Packed.After.included",
     "ByteOracle.Xof.Deferred.Packed.After.compare", "ByteOracle.Xof.Deferred.Packed.After.fixed", "ByteOracle.Xof.Deferred.Packed.After.bound", "ByteOracle.Xof.Deferred.Packed.After.envelope",
     "ByteOracle.Xof.Deferred.Packed.After.sound",
+    "Query.all_result", "Query.all_cost", "Query.flat_cost", "Layout.fetch_eq",
+    "Layout.fetch_cost", "Layout.inspect_again", "Layout.grouped_eq", "Layout.grouped_cost",
+    "Layout.grouped_again", "Verifier.Packet.read_inspect", "Verifier.Packet.inspect_again", "Verifier.Packet.replay_eq",
+    "Verifier.Packet.read_replay", "Verifier.Packet.replay_again", "Verifier.Packet.preface_ok", "Verifier.Packet.start_again",
+    "Verifier.Packet.reader_spec", "Verifier.Packet.rerun", "Verifier.Opening.reader_spec", "Verifier.Opening.rerun",
+    "Vectors.reader_spec", "Vectors.rerun",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
