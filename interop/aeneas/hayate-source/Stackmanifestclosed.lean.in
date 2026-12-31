@@ -1,0 +1,68 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+/-- The parent assembles the six initial parameters, four accumulators,
+    monomial and six final parameters into the same ordered slice as the
+    typed profile. The result contains the corresponding seventeen hashes. -/
+theorem manifest_execution (width : PathCheck.ReleaseWidth)
+    {q : ManifestRun.Layout} (input : ManifestRun.Represented q a host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      parentContexts.id fuel (some 0) (enter parentContexts.id host q.raw.args) state = some (post,t)) :
+    let ds := q.digests w α
+    post (.localSlot 0) = HayateRustUllbcManifestFrame.returned ds ∧
+    Recorded system enc w id fuel depth parentContexts.id a host q.raw.args
+      (ManifestRun.encoded ds) := by
+  have zero := ManifestRun.value input run
+  refine ⟨zero,project width ?_⟩
+  refine ⟨⟨_,state,post,t,⟨host,_,by decide +kernel,rfl,rfl,rfl,
+    ⟨ManifestRun.words _ _,?_⟩,rfl⟩,run,?_,((typed α G).manifest).mpr ⟨_,zero,rfl⟩,rfl⟩,
+    fun h => by contradiction⟩
+  · exact ⟨q,rfl,input.source,input.stored,input.matrices⟩
+  intro _ _
+  rw [zero]
+  rfl
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.manifest_execution
+end
+end RustMachine

@@ -1,0 +1,78 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α : Type} {c : C α} {heap post : Heap} {v : V α} {vals : List Datum}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+def encoded (ds : List Digest) : V α := .fields (ds.map dig)
+
+theorem injective : Function.Injective (encoded (α := α)) := by
+  intro xs ys eq
+  exact List.map_injective_iff.mpr digest_injective (Value.fields.inj eq)
+
+def Collected (post : Heap) (v : V α) :=
+  ∃ ds, post (.localSlot 0) = rawList ds ∧ v = encoded ds
+
+def observe (seen : List (V α)) : Option Reply := do
+  let ds ← Runtime.Packets.read encoded (← seen.getLast?)
+  return ⟨rawList ds,[]⟩
+
+theorem replay (seen : List (V α)) (h : Collected post v) :
+    observe (seen ++ [v]) = HayateRustUllbcWriteback.reply method heap vals post := by
+  obtain ⟨ds,ret,rfl⟩ := h
+  have last : (seen ++ [encoded ds]).getLast? = some (encoded ds) := by simp
+  simp only [observe,last,Option.bind_eq_bind,Option.bind_some,read_image injective]
+  exact (HayateRustUllbcManifestExecution.exported ret).symm
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.injective
+#print axioms Native.StackRun.ManifestRun.replay
+end
+end RustMachine

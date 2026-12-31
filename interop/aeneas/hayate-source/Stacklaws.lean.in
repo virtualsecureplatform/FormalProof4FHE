@@ -336,6 +336,13 @@ theorem open_rules {u : TableRun.Opening} {host : Heap} {msg : opening.Data}
 
 /-- The checked matrix wrapper reborrows its schedule and returns
     the exact digest from the child inside the Result payload. -/
+theorem manifest_rules {host : Heap} {q : ManifestRun.Layout}
+    (input : ManifestRun.Represented q a host) :
+    LocalRules system enc api meaning w id fuel depth parentContexts.id a
+      (ManifestRun.Boundary meaning a q w host)
+      (ManifestRun.During meaning a q w host) :=
+  ⟨ManifestRun.calls input,ManifestRun.parallel,ManifestRun.external,ManifestRun.edges input⟩
+
 theorem roster_rules {host : Heap} {q : RosterRun.Batch} {f : HayateRustUllbcRosterFrame.Kind}
     (input : RosterRun.Represented f q a host) :
     LocalRules system enc api meaning w id fuel depth (HayateRustUllbcRosterFrame.method f) a
@@ -393,7 +400,7 @@ structure PrivateLaws (system : System G) (enc : Encoding α) (api : Platform α
     ¬ HayateRustUllbcFixedServices.Selected i → ¬ HayateRustUllbcParameterSites.Selected i →
     ¬ HayateRustUllbcBindSites.Selected i →
     i ≠ commitRoots.id → i ≠ helper104.id → i ≠ extensionPath.id →
-    i ≠ stackDigest.id → i ≠ slotDigests.id → ¬ RosterRun.uses i →
+    i ≠ stackDigest.id → i ≠ slotDigests.id → ¬ RosterRun.uses i → i ≠ parentContexts.id →
     i ≠ matrixContext.id → i ≠ internalNode.id → i ≠ multiPath.id →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
@@ -509,6 +516,10 @@ theorem PrivateLaws.for_call (law : PrivateLaws system enc api meaning)
   · obtain ⟨f,rfl⟩ := RosterRun.which roster
     obtain ⟨host,q,input,start⟩ := RosterRun.recover (w := w) entering
     exact ⟨_,_,roster_rules input,start,fun out stop done => RosterRun.done input out stop done⟩
+  by_cases parent : i = parentContexts.id
+  · subst i
+    obtain ⟨host,q,input,start⟩ := ManifestRun.recover (w := w) entering
+    exact ⟨_,_,manifest_rules input,start,fun out stop done => ManifestRun.done out stop done⟩
   by_cases matrix : i = matrixContext.id
   · subst i
     obtain ⟨host,vals,input,start⟩ := MatrixRun.recover entering
@@ -525,7 +536,7 @@ theorem PrivateLaws.for_call (law : PrivateLaws system enc api meaning)
     obtain ⟨view,es,given,plan,walk⟩ := PathCheck.recover (system := system) input exec yes
     exact ⟨_,_,path_rules law.width given plan,PathCheck.begin_run input session walk,
       fun out stop done => PathCheck.done law.width given plan out stop done⟩
-  exact law.methods (i := i) sel group₀ leaf₀ fw fx params bind₀ roots₀ bulk₀ opening₀ stacked slots₀ roster matrix node path entering w id fuel depth
+  exact law.methods (i := i) sel group₀ leaf₀ fw fx params bind₀ roots₀ bulk₀ opening₀ stacked slots₀ roster parent matrix node path entering w id fuel depth
 theorem PrivateLaws.descend (law : PrivateLaws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -581,6 +592,7 @@ end Native
 #print axioms Native.StackRun.bulk_rules
 #print axioms Native.StackRun.open_rules
 #print axioms Native.StackRun.stacked_rules
+#print axioms Native.StackRun.manifest_rules
 #print axioms Native.StackRun.roster_rules
 #print axioms Native.StackRun.slot_rules
 #print axioms Native.StackRun.matrix_rules

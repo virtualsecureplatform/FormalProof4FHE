@@ -1,0 +1,137 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+def automatic (b : BasicBlock) :=
+  (List.range (cmds method b).length).all fun k =>
+    !(decide (access method b.number k = .word) &&
+      !(Checked.formula method b.number k).isSome &&
+      !(HayateRustLiveWords.discard method b.number k))
+
+/-- Every scalar read has a source formula or is dead at this position. -/
+theorem verified : (sourceBody method).blocks.all automatic = true := by decide +kernel
+
+theorem unwatched (hit : lookup method bb.number = some bb)
+    (pos : (commands method bb)[k]? = some (.put d rhs)) :
+    Written method bb.number k d post 0 := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp verified bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [Written]
+  split
+  · rename_i kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand method bb.number k = .word ∧
+        (Checked.formula method bb.number k).isSome = false := by
+      cases h : Direct.demand method bb.number k <;>
+        cases form : Checked.formula method bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    simp [(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rfl
+
+theorem separate (s : Locals α) : verdict method s = s.reg := rfl
+
+abbrev assign (j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) (n : Nat) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower method j k a s d rhs
+
+def entryAt (a : C α) (j : Nat) : Locals α :=
+  let start := PublicRun.initial method a
+  match j with
+  | 2 => whole method a start 0
+  | 4 => [0,2].foldl (whole method a) start
+  | 6 => [0,2,4].foldl (whole method a) start
+  | 8 => [0,2,4,6].foldl (whole method a) start
+  | _ => start
+
+def prefixAt (a : C α) (j k : Nat) :=
+  prefixState method a j (entryAt a j) k
+
+theorem increment (hit : lookup method bb.number = some bb)
+    (pos : (commands method bb)[k]? = some (.put d rhs))
+    (h : s = prefixAt a bb.number k) :
+    assign bb.number k a s d rhs 0 = prefixAt a bb.number (k+1) := by
+  rw [HeapRun.commands_eq] at pos
+  conv => rhs; rw [prefixAt,prefixState,located_ops hit,pos]
+  rw [h]
+  rfl
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.verified
+#print axioms Native.StackRun.ManifestRun.unwatched
+#print axioms Native.StackRun.ManifestRun.separate
+#print axioms Native.StackRun.ManifestRun.increment
+end
+end RustMachine

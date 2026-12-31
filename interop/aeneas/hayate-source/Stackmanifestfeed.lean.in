@@ -1,0 +1,135 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+theorem incoming (input : Represented q a host) :
+    args₀ env method a (prefixAt a 8 27).bank ⟨1,0,16⟩ = [cells q] := by
+  change [((prefixAt a 8 27).bank 3).getD .hole] = _
+  rw [saved input]
+  rfl
+
+theorem operands (src : args₀ env method a s.bank ⟨1,0,16⟩ = [cells q]) (free : C α) :
+    ∃ c, Runtime.operands method a s.bank ⟨1,0,16⟩ free s.memory = some (c,[]) ∧
+      c.arg 0 = q.values := by
+  have skip : Runtime.Packets.write method a ⟨1,0,16⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target method ⟨1,0,16⟩) := by
+    change ¬(paramContexts.id = variablePoint.id ∨ paramContexts.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,src,no,false_implies,ite_true]
+  exact ⟨_,rfl,fields q⟩
+
+theorem presented (ds : List Digest) (vs : List (V α)) :
+    RosterRun.assemble .manifest ds vs = ds.map dig := by
+  induction ds generalizing vs with
+  | nil => rfl
+  | cons d ds ih =>
+    rw [RosterRun.assemble,ih]
+    rfl
+
+theorem outcome (val : post (.localSlot 0) =
+      HayateRustUllbcManifestFrame.collected (q.digests w α)) :
+    meaning.output collectId c post (encoded (q.digests w α)) := by
+  refine (meaning.collector .manifest).mpr ⟨(q.batch.raw .manifest w α).rows,?_,?_⟩
+  · rw [val]
+    exact (output_eq _ _ _).symm
+  rw [RosterRun.presented,digest_eq,presented]
+  rfl
+
+theorem same_receiver
+    (valid : x.Valid (system.engine.handler w id fuel depth) system.cleanup method) :
+    x.step.state = x.state := by
+  exact HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (by decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+theorem received (s : Locals α) (a : C α) (v : V α) :
+    Holds a v (writeCall method 8 27 a s ⟨1,0,16⟩ 2 .result none v s.memory [] []) []
+      (atK 8 28) := by
+  refine ⟨rfl,?_,rfl⟩
+  change calculate env a s.bank v (.ret 1) = _
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute]
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.incoming
+#print axioms Native.StackRun.ManifestRun.operands
+#print axioms Native.StackRun.ManifestRun.presented
+#print axioms Native.StackRun.ManifestRun.outcome
+#print axioms Native.StackRun.ManifestRun.same_receiver
+#print axioms Native.StackRun.ManifestRun.received
+end
+end RustMachine

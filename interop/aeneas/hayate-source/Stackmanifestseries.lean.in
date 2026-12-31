@@ -1,0 +1,131 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+def cells (q : Layout) : Cell (Item α) :=
+    (.prepend (.plain (q.item 0)) (.prepend (.plain (q.item 1))
+    (.prepend (.plain (q.item 2)) (.prepend (.plain (q.item 3))
+    (.prepend (.plain (q.item 4)) (.prepend (.plain (q.item 5))
+    (.prepend (.plain (q.item 6)) (.prepend (.plain (q.item 7))
+    (.prepend (.plain (q.item 8)) (.prepend (.plain (q.item 9))
+    (.prepend (.plain (q.item 10)) (.prepend (.plain (q.item 11))
+    (.prepend (.plain (q.item 12)) (.prepend (.plain (q.item 13))
+    (.prepend (.plain (q.item 14)) (.pair (.plain (q.item 15)) (.plain (q.item 16))))))))))))))))))
+
+def sources : HayateRustLocals.Term :=
+    (.binary .prepend (.reg 7) (.binary .prepend (.reg 8)
+    (.binary .prepend (.reg 9) (.binary .prepend (.reg 10)
+    (.binary .prepend (.reg 11) (.binary .prepend (.reg 12)
+    (.binary .prepend (.reg 13) (.binary .prepend (.reg 16)
+    (.binary .prepend (.reg 19) (.binary .prepend (.reg 22)
+    (.binary .prepend (.reg 25) (.binary .prepend (.reg 26)
+    (.binary .prepend (.reg 27) (.binary .prepend (.reg 28)
+    (.binary .prepend (.reg 29) (.binary .pair (.reg 30) (.reg 31)))))))))))))))))
+
+theorem fields (q : Layout) : (cells (α := α) q).value = q.values := rfl
+
+theorem aggregate (input : Represented q a host) :
+    (prefixAt a 8 24).bank 6 = some (cells q) := by
+  let t := prefixAt a 8 23
+  change calculate env a t.bank t.last sources = _
+  simp [calculate,sources,HayateRustAssignments.dependencies,HayateRustCells.compute,t,
+    item0 input,item1 input,item2 input,item3 input,item4 input,
+    item5 input,item6 input,item7 input,item8 input,item9 input,
+    item10 input,item11 input,item12 input,item13 input,item14 input,
+    item15 input,item16 input]
+  rfl
+
+theorem slice (a : C α) {u : Cell (Item α)} (seen : s.bank d = some u) :
+    calculate env a s.bank s.last (.unary .slice (.reg d)) = some u := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem saved (input : Represented q a host) :
+    (prefixAt a 8 27).bank 3 = some (cells q) := by
+  have six := aggregate input
+  have five : (prefixAt a 8 25).bank 5 = some (cells q) := by
+    change calculate env a (prefixAt a 8 24).bank (prefixAt a 8 24).last (.unary .shared (.reg 6)) = _
+    simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,six]
+    rfl
+  have four : (prefixAt a 8 26).bank 4 = some (cells q) :=
+    shared a (s := prefixAt a 8 25) five
+  exact slice a (s := prefixAt a 8 26) four
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.fields
+#print axioms Native.StackRun.ManifestRun.aggregate
+#print axioms Native.StackRun.ManifestRun.slice
+#print axioms Native.StackRun.ManifestRun.saved
+end
+end RustMachine

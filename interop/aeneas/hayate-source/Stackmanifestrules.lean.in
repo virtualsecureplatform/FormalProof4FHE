@@ -1,0 +1,146 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+theorem return_source (seen : s.bank 0 = some (.plain v)) :
+    args₀ env method a s.bank ⟨2,0,24⟩ = [.result v] := by
+  change [Cell.unary ((s.bank 0).getD .hole) .result] = _
+  rw [seen]
+  rfl
+
+theorem returned (seen : s.bank 0 = some (.plain v)) :
+    Apply w id children method a s.bank ⟨2,0,24⟩ free left mem free.out left mem
+      (store free 0 (free.arg 0)) [v] := by
+  have read := return_source (a := a) (s := s) seen
+  refine ⟨⟨[v],?_,rfl⟩,.primitive (d := store free 0 (free.arg 0))
+    (n := "mir::return") rfl (Direct.return_marker _)⟩
+  have raw : Runtime.Packets.write method a ⟨2,0,24⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  rw [Runtime.operands,raw]
+  change HayateRustReturnValues.prepare powers env _ a s.bank _ free = _
+  simp only [HayateRustReturnValues.prepare,read]
+  split
+  · simp only [HayateRustReturnValues.fill,HayateRustMarshal.load,
+      Cell.value,ite_true,Option.bind_eq_bind,Option.bind_some]
+    rfl
+  rename_i h
+  exact (h (by rintro bad; contradiction)).elim
+
+theorem external :
+    ExternalRules (platform system enc api) w id children method a
+      (system.engine.handler w id fuel depth) (During meaning a q w host) := by
+  constructor
+  · intro x k heap ph d rhs post s left acc spot
+    obtain ⟨session,frame,hold⟩ := spot.reached
+    have hit := spot.valid.ran.source
+    exact ⟨_,unwatched hit spot.pos,session,frame,set_local hit (live frame) spot.pos hold⟩
+  · intro x k heap ph d post s left acc oper after spot _
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have bad := HayateRustUllbcManifestSites.step spot.valid.ran.source (live spot.reached.2.1) pos
+    contradiction
+  · intro x k heap ph ref post s left acc oper after fn _ spot ev
+    obtain ⟨session,frame,hold⟩ := spot.reached
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    obtain ⟨here,rfl,rfl⟩ := HayateRustUllbcManifestSites.visits spot.valid.ran.source (live frame) pos
+    have emit := HayateRustUllbcManifestSites.marker12 spot.valid.ran.source here spot.phase
+    cases ev with
+    | visit shape => rw [emit] at shape; contradiction
+    | result =>
+      let ans := Ullbc.decode a .args (blank α)
+      let c := ((Ullbc.constant ans).source.lower.operands method a x.raw.number 0 s).free []
+      rw [here] at hold
+      obtain ⟨reg,stored,rfl⟩ := hold
+      refine ⟨ans,c.out,left,s.memory,_,_,?_,returned stored,?_,session,frame,?_⟩
+      · simp only [marshal,site,platform,argumentsFor,show method = parentContexts.id from rfl,
+          true_or,or_true,ite_true]
+        rfl
+      · intro _ impossible
+        contradiction
+      rw [here]
+      exact ⟨reg,rfl⟩
+  intro x k heap ph ref d how post s left acc oper after fn foreign spot _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨_,_,rfl,_⟩ := invokes spot.valid.ran.source (live spot.reached.2.1) pos
+  contradiction
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.return_source
+#print axioms Native.StackRun.ManifestRun.returned
+#print axioms Native.StackRun.ManifestRun.external
+end
+end RustMachine

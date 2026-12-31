@@ -1,0 +1,159 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands method a j k s).word =
+      (prog.direct.erased.operands method a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).word = _
+  rw [Procedures.operand,show procedureTable fixed method = none from rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h =>
+      (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1)]
+  rfl
+
+def localWord (a : C α) (j k : Nat) (s : Locals α) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word ((0 : Nat)))
+  (prog.source.lower.operands method a j k s).word
+
+theorem read_word (need : access method j k = .word) :
+    localWord a j k s =
+      let shape := Ullbc.calculation method j k
+      let prog := Ullbc.constant (Ullbc.decode a .word ((0 : Nat)))
+      let ctx := site method a j k s
+      Ullbc.evaluate prog ctx (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard method j k) := by
+  have required : Direct.demand method j k = .word := by
+    refine Direct.word_iff.mpr ⟨need,?_,?_⟩
+    · rw [Direct.driven,ite_eq_right (by unfold roundDriver; decide +kernel)]
+      exact fun h => (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1
+    · unfold Direct.guarded
+      simp [method,parentContexts.id,helper92.id,helper105.id,helper39.id,helper54.id]
+  unfold localWord
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [required]
+  rfl
+
+
+theorem guard0 (a : C α) : (prefixAt a 0 49).reg 15 = 1 := by
+  change localWord a 0 48 (prefixAt a 0 48) = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a (prefixAt a 0 48) 14) 4 = _
+  rw [scalar_eq _ _ _ rfl]
+  change less (localWord a 0 47 (prefixAt a 0 47)) 4 = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem guard1 (a : C α) : (prefixAt a 2 6).reg 18 = 1 := by
+  change localWord a 2 5 (prefixAt a 2 5) = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a (prefixAt a 2 5) 17) 4 = _
+  rw [scalar_eq _ _ _ rfl]
+  change less (localWord a 2 4 (prefixAt a 2 4)) 4 = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem guard2 (a : C α) : (prefixAt a 4 6).reg 21 = 1 := by
+  change localWord a 4 5 (prefixAt a 4 5) = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a (prefixAt a 4 5) 20) 4 = _
+  rw [scalar_eq _ _ _ rfl]
+  change less (localWord a 4 4 (prefixAt a 4 4)) 4 = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem guard3 (a : C α) : (prefixAt a 6 6).reg 24 = 1 := by
+  change localWord a 6 5 (prefixAt a 6 5) = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a (prefixAt a 6 5) 23) 4 = _
+  rw [scalar_eq _ _ _ rfl]
+  change less (localWord a 6 4 (prefixAt a 6 4)) 4 = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.lower_word
+#print axioms Native.StackRun.ManifestRun.read_word
+#print axioms Native.StackRun.ManifestRun.guard0
+#print axioms Native.StackRun.ManifestRun.guard1
+#print axioms Native.StackRun.ManifestRun.guard2
+#print axioms Native.StackRun.ManifestRun.guard3
+end
+end RustMachine

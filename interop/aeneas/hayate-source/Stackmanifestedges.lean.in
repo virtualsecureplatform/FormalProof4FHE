@@ -1,0 +1,142 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+def Boundary (meaning : Interpretation α G) (a : C α) (q : Layout) (w : World)
+    (host : Heap) (pc : Option Nat) (heap : Heap) (state : G) (s : Locals α)
+    (left : Session) (acc : List (V α)) :=
+  meaning.state state left ∧ RustFrame q.raw host heap (q.digests w α) pc ∧
+    Holds a (encoded (q.digests w α)) s.fresh acc (arriving pc)
+
+def During (meaning : Interpretation α G) (a : C α) (q : Layout) (w : World)
+    (host : Heap) (x : StepData G) (k : Nat) (_ : Heap) (s : Locals α)
+    (left : Session) (acc : List (V α)) :=
+  meaning.state x.state left ∧
+    RustFrame q.raw host x.before (q.digests w α) (some x.raw.number) ∧
+    Holds a (encoded (q.digests w α)) s acc (atK x.raw.number k)
+
+theorem recover (entering : (convention enc meaning).entering method a left heap state) :
+    ∃ host q, Represented q a host ∧
+      Boundary meaning a q w host (some 0) heap state (PublicRun.initial method a) left [] := by
+  obtain ⟨host,vs,_,_,_,rfl,input,session⟩ := entering
+  have ctx : Arguments a host vs := input.data
+  obtain ⟨q,rfl,h⟩ := ctx
+  exact ⟨host,q,h,session,.init (HayateRustUllbcManifestFrame.first _ _),rfl,rfl⟩
+
+theorem done (out : meaning.output method a post v) (view : meaning.state state right)
+    (stop : Boundary meaning a q w host none post state s left acc) :
+    left = right ∧ Ordinary.readResult (Fallible.plain a).source method a s acc = some v := by
+  obtain ⟨session,frame,_,rfl⟩ := stop
+  have eq : some left = some right := session.symm.trans view
+  obtain ⟨ds,slot,rfl⟩ := meaning.manifest.mp out
+  cases frame with
+  | done zero =>
+    have same := (List.cons.inj (Datum.data.inj (zero.symm.trans slot)).2.2).1
+    have inj : Function.Injective HayateRustUllbcHashState.digest := fun _ _ => ProofMemory.digest_inj
+    have match₀ : q.digests w α = ds :=
+      List.map_injective_iff.mpr inj (Datum.vector.inj same)
+    rw [match₀]
+    exact ⟨Option.some.inj eq,rfl⟩
+
+theorem edges (input : Represented q a host) :
+    Edges (platform system enc api) w id children method a (system.engine.handler w id fuel depth)
+      (Boundary meaning a q w host) (During meaning a q w host) := by
+  constructor
+  · intro x s left acc _ start
+    exact start
+  · intro x s left acc point
+    obtain ⟨_,frame,hold⟩ := point.reached
+    exact HayateRustUllbcManifestGuards.agree point.valid.ran.source frame point.valid.ran.reads
+      (selected point.valid.ran.source (live frame) hold)
+  · intro x s left acc point _
+    obtain ⟨session,frame,hold⟩ := point.reached
+    have adv := HayateRustUllbcManifestExecution.step_frame
+      (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+      (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+      (read := system.readHash w) (env := system.other w id) (depth := depth) (fuel := fuel)
+      (s := x.state) (r := x.step) (cleanup := system.cleanup) input.stored
+      (child (system := system) (id := id) input) frame point.valid.ran.source point.valid.ran.run
+    have eq := same_receiver (system := system) point.valid
+    refine ⟨eq.symm ▸ session,adv.2,?_⟩
+    rw [adv.1]
+    exact next point.valid.ran.source (live frame) hold
+  intro x s left acc ref n point tr
+  exact (no_trailer point.valid.ran.source (live point.reached.2.1) tr.label).elim
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.recover
+#print axioms Native.StackRun.ManifestRun.done
+#print axioms Native.StackRun.ManifestRun.edges
+end
+end RustMachine

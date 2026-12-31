@@ -1,0 +1,259 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+theorem direct (p : Nat) (seen : s.bank 1 = some (.plain (a.arg 0))) :
+    calculate env a s.bank s.last (.field p (.unary .deref (.reg 1))) =
+      some (.plain ((a.arg 0).get p)) := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rcases p with _|_|p <;> rfl
+
+theorem nested (p : Nat) (seen : s.bank 1 = some (.plain (a.arg 0))) :
+    calculate env a s.bank s.last (.field p (.field 8 (.unary .deref (.reg 1)))) =
+      some (.plain (((a.arg 0).get 8).get p)) := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rcases p with _|_|p <;> rfl
+
+theorem indexed (seen : s.bank 1 = some (.plain (a.arg 0)))
+    (ix : s.bank d = some (.plain (.word n))) :
+    calculate env a s.bank s.last (.binary .idx (.field 6 (.unary .deref (.reg 1))) (.reg d)) =
+      some (.plain (((a.arg 0).get 6).get n)) := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen,ix]
+  rfl
+
+theorem shared {u : Cell (Item α)} (a : C α) (seen : s.bank d = some u) :
+    calculate env a s.bank s.last (.unary .shared (.unary .deref (.reg d))) = some u := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,seen]
+  rfl
+
+theorem item0 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 7 = some (.plain (q.item 0)) := by
+  have got := direct 0 (a := a) (s := prefixAt a 0 28) rfl
+  have read₀ : (prefixAt a 0 29).bank 32 = some (.plain (q.item 0)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 0 29) read₀
+
+theorem item1 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 8 = some (.plain (q.item 1)) := by
+  have got := direct 1 (a := a) (s := prefixAt a 0 31) rfl
+  have read₀ : (prefixAt a 0 32).bank 33 = some (.plain (q.item 1)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 0 32) read₀
+
+theorem item2 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 9 = some (.plain (q.item 2)) := by
+  have got := direct 2 (a := a) (s := prefixAt a 0 34) rfl
+  have read₀ : (prefixAt a 0 35).bank 34 = some (.plain (q.item 2)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 0 35) read₀
+
+theorem item3 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 10 = some (.plain (q.item 3)) := by
+  have got := direct 3 (a := a) (s := prefixAt a 0 37) rfl
+  have read₀ : (prefixAt a 0 38).bank 35 = some (.plain (q.item 3)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 0 38) read₀
+
+theorem item4 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 11 = some (.plain (q.item 4)) := by
+  have got := direct 4 (a := a) (s := prefixAt a 0 40) rfl
+  have read₀ : (prefixAt a 0 41).bank 36 = some (.plain (q.item 4)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 0 41) read₀
+
+theorem item5 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 12 = some (.plain (q.item 5)) := by
+  have got := direct 5 (a := a) (s := prefixAt a 0 43) rfl
+  have read₀ : (prefixAt a 0 44).bank 37 = some (.plain (q.item 5)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 0 44) read₀
+
+theorem item6 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 13 = some (.plain (q.item 6)) := by
+  have got := indexed (d := 14) (n := 0) (a := a) (s := prefixAt a 2 0) rfl rfl
+  have read₀ : (prefixAt a 2 1).bank 38 = some (.plain (q.item 6)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 2 1) read₀
+
+theorem item7 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 16 = some (.plain (q.item 7)) := by
+  have got := indexed (d := 17) (n := 1) (a := a) (s := prefixAt a 4 0) rfl rfl
+  have read₀ : (prefixAt a 4 1).bank 39 = some (.plain (q.item 7)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 4 1) read₀
+
+theorem item8 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 19 = some (.plain (q.item 8)) := by
+  have got := indexed (d := 20) (n := 2) (a := a) (s := prefixAt a 6 0) rfl rfl
+  have read₀ : (prefixAt a 6 1).bank 40 = some (.plain (q.item 8)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 6 1) read₀
+
+theorem item9 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 22 = some (.plain (q.item 9)) := by
+  have got := indexed (d := 23) (n := 3) (a := a) (s := prefixAt a 8 0) rfl rfl
+  have read₀ : (prefixAt a 8 1).bank 41 = some (.plain (q.item 9)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 1) read₀
+
+theorem item10 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 25 = some (.plain (q.item 10)) := by
+  have got := direct 7 (a := a) (s := prefixAt a 8 3) rfl
+  have read₀ : (prefixAt a 8 4).bank 42 = some (.plain (q.item 10)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 4) read₀
+
+theorem item11 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 26 = some (.plain (q.item 11)) := by
+  have got := nested 0 (a := a) (s := prefixAt a 8 6) rfl
+  have read₀ : (prefixAt a 8 7).bank 43 = some (.plain (q.item 11)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 7) read₀
+
+theorem item12 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 27 = some (.plain (q.item 12)) := by
+  have got := nested 1 (a := a) (s := prefixAt a 8 9) rfl
+  have read₀ : (prefixAt a 8 10).bank 44 = some (.plain (q.item 12)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 10) read₀
+
+theorem item13 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 28 = some (.plain (q.item 13)) := by
+  have got := nested 2 (a := a) (s := prefixAt a 8 12) rfl
+  have read₀ : (prefixAt a 8 13).bank 45 = some (.plain (q.item 13)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 13) read₀
+
+theorem item14 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 29 = some (.plain (q.item 14)) := by
+  have got := nested 3 (a := a) (s := prefixAt a 8 15) rfl
+  have read₀ : (prefixAt a 8 16).bank 46 = some (.plain (q.item 14)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 16) read₀
+
+theorem item15 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 30 = some (.plain (q.item 15)) := by
+  have got := nested 4 (a := a) (s := prefixAt a 8 18) rfl
+  have read₀ : (prefixAt a 8 19).bank 47 = some (.plain (q.item 15)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 19) read₀
+
+theorem item16 (input : Represented q a host) :
+    (prefixAt a 8 23).bank 31 = some (.plain (q.item 16)) := by
+  have got := nested 5 (a := a) (s := prefixAt a 8 21) rfl
+  have read₀ : (prefixAt a 8 22).bank 48 = some (.plain (q.item 16)) := by
+    rw [input.source] at got
+    exact got
+  exact shared a (s := prefixAt a 8 22) read₀
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.direct
+#print axioms Native.StackRun.ManifestRun.nested
+#print axioms Native.StackRun.ManifestRun.indexed
+#print axioms Native.StackRun.ManifestRun.shared
+#print axioms Native.StackRun.ManifestRun.item0
+#print axioms Native.StackRun.ManifestRun.item1
+#print axioms Native.StackRun.ManifestRun.item2
+#print axioms Native.StackRun.ManifestRun.item3
+#print axioms Native.StackRun.ManifestRun.item4
+#print axioms Native.StackRun.ManifestRun.item5
+#print axioms Native.StackRun.ManifestRun.item6
+#print axioms Native.StackRun.ManifestRun.item7
+#print axioms Native.StackRun.ManifestRun.item8
+#print axioms Native.StackRun.ManifestRun.item9
+#print axioms Native.StackRun.ManifestRun.item10
+#print axioms Native.StackRun.ManifestRun.item11
+#print axioms Native.StackRun.ManifestRun.item12
+#print axioms Native.StackRun.ManifestRun.item13
+#print axioms Native.StackRun.ManifestRun.item14
+#print axioms Native.StackRun.ManifestRun.item15
+#print axioms Native.StackRun.ManifestRun.item16
+end
+end RustMachine

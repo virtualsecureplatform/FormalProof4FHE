@@ -1,0 +1,168 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ManifestRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcManifestFrame (method childArgs Stored Prepared Child)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "Raw" => HayateRustUllbcManifestFrame.Input
+local notation "rawList" => HayateRustUllbcManifestFrame.returned
+local notation "collectId" => HayateRustUllbcManifestFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcManifestFrame.Phase
+local notation "Advanced" => HayateRustUllbcManifestFrame.Advanced
+
+variable {q : Layout} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcManifestSites (visits no_trailer located invokes)
+open HayateRustUllbcManifestGuards (Required)
+open HayateRustUllbcManifestFrame (route live successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+open ForwardRun (advance codeAt prefixState whole located_ops)
+local notation "args₀" => HayateRustReturnValues.source
+inductive Moment
+  | active (j k : Nat)
+  | received
+  | mapped
+  | done
+
+def atK (j k : Nat) : Moment :=
+  if j = 12 then if k = 0 then .mapped else .done
+  else if j = 10 then if k = 0 then .received else .mapped
+  else if j = 8 ∧ 27 < k then .received
+  else .active j k
+
+def arriving : Option Nat → Moment
+  | some j => atK j 0
+  | none => .done
+
+def Holds (a : C α) (v : V α) (s : Locals α) (acc : List (V α)) : Moment → Prop
+  | .active j k => s = prefixAt a j k ∧ acc = []
+  | .received => s.reg 2 = 0 ∧ s.bank 2 = some (.plain v) ∧ acc = []
+  | .mapped => s.reg 0 = 0 ∧ s.bank 0 = some (.plain v) ∧ acc = []
+  | .done => s.reg 0 = 0 ∧ acc = [v]
+
+theorem selected (hit : lookup method bb.number = some bb) (here : bb.number ∈ route)
+    (h : Holds a v s acc (atK bb.number (commands method bb).length)) :
+    Required bb.number s.reg (verdict method s) := by
+  rw [separate]
+  rw [HeapRun.commands_eq] at h
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact h.1.symm ▸ guard0 a
+  · exact h.1.symm ▸ guard1 a
+  · exact h.1.symm ▸ guard2 a
+  · exact h.1.symm ▸ guard3 a
+  · trivial
+  · trivial
+  exact h.1
+
+theorem next (hit : lookup method bb.number = some bb) (here : bb.number ∈ route)
+    (h : Holds a v s acc (atK bb.number (commands method bb).length)) :
+    Holds a v s.fresh acc (arriving (successor bb.number)) := by
+  rw [HeapRun.commands_eq] at h
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    first | exact h | (obtain ⟨rfl,rfl⟩ := h; exact ⟨rfl,rfl⟩)
+
+theorem map_error (saw : s.bank 2 = some (.plain v)) :
+    (assign 10 0 a s 0 (.read 2) 0).bank 0 = some (.plain v) := by
+  change calculate env a s.bank s.last (.unary .mapErr (.reg 2)) = _
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,saw]
+  rfl
+
+theorem set_local (hit : lookup method bb.number = some bb) (here : bb.number ∈ route)
+    (pos : (commands method bb)[k]? = some (.put d rhs))
+    (h : Holds a v s acc (atK bb.number k)) :
+    Holds a v (assign bb.number k a s d rhs 0) acc (atK bb.number (k+1)) := by
+  have inc := increment (a := a) (s := s) hit pos
+  rw [HeapRun.commands_eq] at pos
+  have lt := (List.getElem?_eq_some_iff.mp pos).choose
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact ⟨inc h.1,h.2⟩
+  · exact ⟨inc h.1,h.2⟩
+  · exact ⟨inc h.1,h.2⟩
+  · exact ⟨inc h.1,h.2⟩
+  · change k < 28 at lt
+    have small : k < 27 := by
+      by_contra bad
+      have eq : k = 27 := by omega
+      subst k
+      have op : (cmds method (blockAt method 8))[27]? =
+          some (.invoke ⟨1,0,16⟩ 2 .result none) := rfl
+      cases op.symm.trans pos
+    change Holds a v s acc (atK 8 k) at h
+    change Holds a v (assign 8 k a s d rhs 0) acc (atK 8 (k+1))
+    simp only [atK,show ¬ (8 = 12) by decide,show ¬ (8 = 10) by decide,ite_false,true_and,ite_eq_right (show ¬27 < k by omega),
+      ite_eq_right (show ¬27 < k+1 by omega)] at h ⊢
+    exact ⟨inc h.1,h.2⟩
+  · change k < 1 at lt
+    have eq : k = 0 := by omega
+    subst k
+    have op : (cmds method (blockAt method 10))[0]? = some (.put 0 (.read 2)) := rfl
+    cases op.symm.trans pos
+    exact ⟨h.1,map_error h.2.1,h.2.2⟩
+  change k < 1 at lt
+  have eq : k = 0 := by omega
+  subst k
+  have op : (cmds method (blockAt method 12))[0]? = some (.visit ⟨2,0,24⟩) := rfl
+  cases op.symm.trans pos
+
+end ManifestRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ManifestRun.selected
+#print axioms Native.StackRun.ManifestRun.next
+#print axioms Native.StackRun.ManifestRun.map_error
+#print axioms Native.StackRun.ManifestRun.set_local
+end
+end RustMachine
