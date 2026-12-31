@@ -1,0 +1,141 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+/-- The cursor is initialized from the computed profile identifier.
+The implementation can keep arbitrary auxiliary state. -/
+structure Device (T : Type) where
+  source : Original
+  imports : Labels → World → Imports (Cursor × T)
+  init : Labels → T
+
+def Device.runtime (d : Device T) (y : Labels) : Runtime (Cursor × T) where
+  source := d.source
+  tags := y.tags
+  contexts := y.contexts
+  id := y.id
+  imports := d.imports y
+  start := fun _ => (HayateFlow.start app y.id,d.init y)
+
+def Device.labels (d : Device T) (a : Setup) (w : World) : Labels :=
+  let H := hash w
+  let t := (H (HayateSwitch.Wire.Replay.Parameters.bytes a true),
+    H (HayateSwitch.Wire.Replay.Parameters.bytes a false))
+  let material := d.source.convert t (fun _ => 0)
+  let id := H (HayateProfileBytes.tag ++ material.encode)
+  ⟨t,id,fun i => H (Caller.Inventory.context id t i)⟩
+
+variable {d : Device T}
+
+theorem Device.computed (inventory : d.source.Checked) (a : Setup) (w : World) :
+    d.labels a w = derive (hash w) a := by
+  unfold Device.labels
+  dsimp only
+  rw [PublicMemory.encode_converted inventory]
+  rfl
+
+theorem Device.physical (inventory : d.source.Checked) (a : Setup) (w : World) :
+    let rt := d.runtime (d.labels a w)
+    rt.id = hash w (HayateProfileBytes.tag ++ rt.tables.encode) ∧
+    rt.tables.main.context = rt.bank.rotation ∧ rt.tables.switching.context = rt.bank.switching ∧
+    rt.tables.tags = (hash w (HayateSwitch.Wire.Replay.Parameters.bytes a true),
+      hash w (HayateSwitch.Wire.Replay.Parameters.bytes a false)) := by
+  dsimp only
+  rw [d.computed inventory]
+  exact ⟨(PublicMemory.profile_hash inventory a w).symm,rfl,rfl,rfl⟩
+
+abbrev Log (α T : Type) := World → Caller.Emission (Item α) (Cursor × T)
+
+def journal (emit : Log α T) : Journal α (Cursor × T) := ⟨Prod.fst,emit⟩
+
+theorem began (d : Device T) (y : Labels) (emit : Log α T) (w : World) :
+    Caller.Began ((journal emit).view ((d.runtime y).start w)) app y.id :=
+  ⟨rfl,HayateProfileBytes.fits,HayateProfileBytes.distinct⟩
+
+/-- Only compare successful executions with these computed setup responses. -/
+def used (d : Device T) (y : Labels) (code : Bool → V α) (sem : Semantics α (Cursor × T))
+    (t : Submission k) (a : Setup) (pk : Key) : Caller.Interface.Selection (Item α) (Cursor × T) :=
+  fun w e => d.labels a w = y ∧ selected (d.runtime y) code sem t a pk w e
+
+def Device.passed (d : Device T) (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w : World) :=
+  d.labels a w = y ∧ (d.runtime y).accepts Unit t a pk w
+
+def readers (d : Device T) (y : Labels) (code : Bool → V α) (sem : Semantics α (Cursor × T))
+    (t : Submission k) (a : Setup) (pk : Key) (emit : Log α T) :=
+  ((journal emit).atRuntime (d.runtime y)).replay pk a ((d.runtime y).verifier code sem |>.vm a pk)
+    (used d y code sem t a pk)
+
+structure Ready (d : Device T) (y : Labels) (obj : Setup → Bool → V α)
+    (sem : Semantics α (Cursor × T)) (t : Submission k) (a : Setup) (pk : Key)
+    (emit : Log α T) (cfg : Suite l r) : Prop where
+  domain : Domain t cfg
+  order : ((journal emit).atRuntime (d.runtime y)).ordered pk a
+    ((d.runtime y).verifier (obj a) sem |>.vm a pk) (used d y (obj a) sem t a pk)
+  localSteps : ∀ w, d.passed y t a pk w → (d.runtime y).Local (obj a) sem a pk w
+  foreign : ∀ w, d.passed y t a pk w → ((d.runtime y).verifier (obj a) sem).Foreign a w
+    ((journal emit).atRuntime (d.runtime y)) obj
+  circuit : ∀ w, d.passed y t a pk w →
+    Published (d.runtime y) obj sem t a pk (journal emit) w domain
+
+#print axioms Device.computed
+#print axioms Device.physical
+#print axioms began
+end Execution
+end
+end ProjectedTyped

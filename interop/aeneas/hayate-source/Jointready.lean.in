@@ -1,0 +1,102 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+variable {d : Device T} {sem : Semantics α (Cursor × T)} {emit : Log α T}
+
+theorem Ready.funded (inventory : d.source.Checked)
+    (valid : Ready d y obj sem t a pk emit cfg) (pass : d.passed y t a pk w) :
+    ∃ claim, (t.ticket (α := α)).sent pk claim ∧
+      Funded (readers d y (obj a) sem t a pk emit) cfg obj pk a w claim := by
+  have simulation := valid.localSteps w pass
+  have rawPass := (fixed α _ _ _ _ _).mpr pass.2
+  have prof := ready (rt := d.runtime y) inventory simulation valid.domain rawPass
+  have calls := valid.foreign w pass
+  have localCalls := calls.localCalls pk
+  have methods := localCalls.methods
+  have args := api (d.runtime y) (obj a) sem t a pk w
+  have init := prof.ready.initial (arguments args (empty pk k))
+  obtain ⟨z,raw⟩ := rawPass
+  have run := simulated simulation raw
+  obtain ⟨e,rot,sw,ok⟩ := Caller.openings cfg (empty pk k) methods.columns methods.adaptation
+    init.publicData init.registered methods.verifier run
+  obtain ⟨ts,xs,us,ys,left,right⟩ := ok.run.record calls.events
+  obtain ⟨h,page,doc,doc',fields,seen,cost⟩ :=
+    valid.circuit w pass z raw e rot sw ok ts xs us ys left right
+  obtain ⟨claim,sent,matchClaim⟩ :=
+    ProjectedPublic.Ticket.recover fields (ProjectedPublic.inputs prof.width args ok.run) pk
+  have read := seen.registered ok init.key calls.events left right matchClaim
+  exact ⟨claim,sent,valid.order.funded ⟨pass.1,z,raw,ok.run⟩ ok localCalls left right
+    init (began d y emit w) read cost⟩
+
+theorem Ready.wrong (inventory : d.source.Checked)
+    (valid : Ready d y obj sem t a pk emit cfg)
+    (pass : d.passed y t a pk w) (bad : ¬ t.correct pk y.id) :
+    ∃ claim, Funded (readers d y (obj a) sem t a pk emit) cfg obj pk a w claim ∧
+      wrong claim := by
+  obtain ⟨claim,sent,paid⟩ := valid.funded inventory pass
+  have run := accepted (valid.localSteps w pass) ((fixed α _ _ _ _ _).mpr pass.2)
+  have failed := Submission.failure (profile (rt := d.runtime y) inventory) run bad
+  exact ⟨claim,paid,ProjectedPublic.Ticket.failure sent failed⟩
+
+#print axioms Ready.funded
+#print axioms Ready.wrong
+end Execution
+end
+end ProjectedTyped
