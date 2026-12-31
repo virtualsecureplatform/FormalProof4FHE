@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointNativePrefix"]
+MODULES = ["JointNativeBinding"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -181,6 +181,11 @@ THEOREMS = [
     "NativeBatch.Path.polynomial_prefix", "NativeBatch.Path.parent_messages", "NativeBatch.Path.claim_read", "NativeBatch.Path.child_messages",
     "NativeBatch.Path.ntt_read", "NativeBatch.Path.row_read", "NativeBatch.Path.map_read", "NativeBatch.Path.source_read",
     "NativeBatch.Path.entry_read", "NativeBatch.Path.prefix_read",
+    "NativeBatch.Path.supplied_eq", "NativeBatch.Path.size", "NativeBatch.Path.packet", "NativeBatch.Path.decoded_seed",
+    "NativeBatch.Path.actual_key", "NativeBatch.Path.omitted", "NativeBatch.Path.supplied_layout", "NativeBatch.Path.registered",
+    "NativeBatch.Link.seed_eq", "NativeBatch.Link.finish_call", "NativeBatch.Link.join_step", "NativeBatch.Link.finish_eq",
+    "NativeBatch.Path.sample_profile", "NativeBatch.Path.batch_profile", "NativeBatch.Path.write_profile", "NativeBatch.Path.issued_profile",
+    "NativeBatch.Path.seed_profile", "NativeBatch.Path.key_eq", "NativeBatch.Path.seed_execution", "NativeBatch.Path.finish_execution",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
