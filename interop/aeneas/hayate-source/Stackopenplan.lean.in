@@ -1,0 +1,149 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open TableRun (Opening OpenArgs OpenCertificate realOpening output_size output_at)
+open Schedule (Answers Computes outcome)
+open Aeneas.Std.core.result.Result (Ok Err)
+open Aeneas.Std.alloc.vec (Vec)
+open HayateLeaves (Sextic)
+open HayateRustUllbcOpenStage (leaves)
+open HayateOracleSetup (hash)
+open Runtime.Packets (leafInput)
+open ProofMemory (sextic digest)
+open RustPack (sizes)
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth gas n j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+    {u : Opening} {v : opening.Data} {reader : OpeningReader} {fault : Option Error}
+    {pos ix : Usize} {acc : Vec Digest} {more : List Digest} {b : Vec Sextic}
+
+abbrev Event := OpeningInput × OpeningReply
+
+def block (u : Opening) (n : Nat) : BlockInput :=
+  (u.ctx,u.round,u.ids.val[n]?.getD u.round,
+    (u.data[n]?.getD (Vec.with_capacity Sextic u.width)).deref)
+
+def leaf (u : Opening) (w : World) (n : Nat) : Event :=
+  (.inl (block u n),.inl (u.leaf w n))
+
+def check (u : Opening) (w : World) (v : opening.Data) : Event :=
+  (.inr (u.root,u.height,u.ids,u.output w,v.multiproof.aux_hashes),.inr true)
+
+def past (u : Opening) (w : World) (n : Nat) : List Event :=
+  (List.range n).map (leaf u w)
+
+def plan (u : Opening) (w : World) (v : opening.Data) :=
+  past u w u.ids.val.length ++ [check u w v]
+
+def query (u : Opening) := checkOpen u.ctx u.round u.root u.height u.width u.ids u.sent
+
+def encoded (ev : Event) : V α :=
+  match ev.2 with
+  | .inl d => dig d
+  | .inr b => .flag b
+
+def index : OpeningInput → Option Nat
+  | .inl (_,_,i,_) => some i.val
+  | .inr _ => none
+
+theorem program (args : OpenArgs u a) : openingProgram a = some (query u) :=
+  opening_program.mpr ⟨_,_,_,_,_,_,_,args.context,args.round,args.root,args.height,
+    args.width,args.ids,args.submitted,rfl⟩
+
+theorem read_leaf (u : Opening) (w : World) (n : Nat) :
+    readOpen (leaf u w n).1 (encoded (α := α) (leaf u w n)) = some (leaf u w n).2 := by
+  change (Runtime.Packets.read dig (dig (α := α) (u.leaf w n))).map Sum.inl = _
+  rw [read_image digest_injective]
+  rfl
+
+theorem read_all (ev : Event) (h : ev ∈ plan u w v) :
+    readOpen ev.1 (encoded (α := α) ev) = some ev.2 := by
+  rcases List.mem_append.mp h with h|h
+  · obtain ⟨n,_,rfl⟩ := List.mem_map.mp h
+    exact read_leaf _ _ _
+  rw [List.mem_singleton] at h
+  subst ev
+  change (Runtime.Packets.read Value.flag (.flag (α := Item α) true)).map Sum.inr = _
+  rw [read_image flag_inj]
+  rfl
+
+theorem block_at (cert : OpenCertificate u w v) (key : u.ids.val[n]? = some ix)
+    (hit : v.blocks.val[n]? = some b) :
+    block u n = (u.ctx,u.round,ix,b.deref) := by
+  have eq : u.data = v.blocks.val := by rw [Opening.data,cert.given]; rfl
+  rw [block,key,eq,hit]
+  rfl
+
+theorem keys (u : Opening) (w : World) :
+    ((past u w u.ids.val.length).map Prod.fst).map index =
+      (branches.keys u.ids).map some := by
+  apply List.ext_getElem
+  · simp [past,branches.keys]
+  intro i hi hi'
+  have lt : i < u.ids.val.length := by simpa [past] using hi
+  simp only [past,List.getElem_map,List.getElem_range,branches.keys,leaf,index,block,
+    List.getElem?_eq_getElem lt]
+  rfl
+
+theorem independent (cert : OpenCertificate u w v) : ((plan u w v).map Prod.fst).Nodup := by
+  apply List.Nodup.of_map index
+  rw [plan,List.map_append,List.map_append,keys,List.map_singleton,List.map_singleton]
+  refine List.nodup_append.mpr ⟨cert.distinct.map (fun _ _ h => Option.some.inj h),
+    List.nodup_singleton _,?_⟩
+  intro x hx y hy eq
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp hx
+  rw [List.mem_singleton] at hy
+  subst y
+  contradiction
+
+theorem outputs (u : Opening) (w : World) (n : Nat) :
+    (past u w n).map (encoded (α := α)) = (leaves (u.leaf w) n).map dig := by
+  rw [past,leaves,List.map_map,List.map_map]
+  rfl
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.program
+#print axioms Native.StackRun.OpenRun.read_leaf
+#print axioms Native.StackRun.OpenRun.read_all
+#print axioms Native.StackRun.OpenRun.block_at
+#print axioms Native.StackRun.OpenRun.keys
+#print axioms Native.StackRun.OpenRun.independent
+#print axioms Native.StackRun.OpenRun.outputs
+end
+end RustMachine

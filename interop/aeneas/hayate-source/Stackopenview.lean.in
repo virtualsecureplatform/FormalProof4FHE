@@ -49,7 +49,7 @@ open Runtime.Packets (leafInput)
 open HayateRustUllbcRelocate (address push)
 open HayateRustUllbcMirror (Mirror)
 /-- A slice of indices and an optional extension opening can have any
-    lengths. The slot used for Rust error messages is opaque. -/
+    lengths. No assumption is made on the Rust error messages. -/
 structure Opening where
   ctx : Digest
   round : Usize

@@ -1,0 +1,176 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Schedule
+variable {D R A α : Type} {reader : Probe.Reader D R} {cache : Probe.Table D R}
+    {proc : Probe.Query D R A} {result : A} {fault : Option Error}
+    {ev : D × R} {es more past tail : List (D × R)}
+    {decode : D → V α → Option R} {output : D × R → V α}
+
+/-- A transcript is sufficient to replay a private query if every
+    failure at a requested child is propagated before the next read. -/
+inductive Answers (reader : Probe.Reader D R) : List (D × R) → Option Error → Prop
+  | nil : Answers reader [] none
+  | miss {ev : D × R} {es : List (D × R)} {err : Error} (missing : reader ev.1 = fail err) :
+      Answers reader (ev::es) (some err)
+  | answering {ev : D × R} {es : List (D × R)} {fault : Option Error} (supplied : reader ev.1 = ok ev.2)
+      (rest : Answers reader es fault) : Answers reader (ev::es) fault
+
+def outcome (x : A) : Option Error → Result A
+  | none => ok x
+  | some e => fail e
+
+def Computes (proc : Probe.Query D R A) (es : List (D × R)) (x : A) :=
+  ∀ {reader fault}, Answers reader es fault → proc reader = outcome x fault
+
+theorem split_answers (given : Answers reader (es ++ more) fault) :
+    (Answers reader es none ∧ Answers reader more fault) ∨
+    ∃ e, fault = some e ∧ Answers reader es (some e) := by
+  induction es with
+  | nil => exact .inl ⟨.nil,given⟩
+  | cons ev es ih =>
+    rw [List.cons_append] at given
+    cases given with
+    | miss absent => exact .inr ⟨_,rfl,.miss absent⟩
+    | answering answer rest =>
+      rcases ih rest with ⟨first,later⟩|⟨e,rfl,early⟩
+      · exact .inl ⟨.answering answer first,later⟩
+      exact .inr ⟨e,rfl,.answering answer early⟩
+
+theorem singleton {ev : D × R} {x : A}
+    (yes : ∀ r : Probe.Reader D R, r ev.1 = ok ev.2 → proc r = ok x)
+    (no : ∀ (r : Probe.Reader D R) e, r ev.1 = fail e → proc r = fail e) :
+    Computes proc [ev] x := by
+  intro r f ans
+  cases ans with
+  | miss failed => exact no r _ failed
+  | answering got rest =>
+    cases rest
+    exact yes r got
+
+/-- A cache contains exactly the answers in the supplied prefix. -/
+structure Prefix (cache : Probe.Table D R) (past : List (D × R)) : Prop where
+  known : ∀ e ∈ past, cache e.1 = some e.2
+  absent : ∀ k, k ∉ past.map Prod.fst → cache k = none
+
+theorem answers_of (hits : ∀ ev ∈ past, reader ev.1 = ok ev.2)
+    (later : Answers reader tail fault) : Answers reader (past ++ tail) fault := by
+  induction past with
+  | nil => exact later
+  | cons e es ih =>
+    exact .answering (hits _ List.mem_cons_self) (ih fun x h => hits x (List.mem_cons_of_mem e h))
+
+theorem Prefix.answers (table : Prefix cache past) (accepted : Probe.Supports cache reader)
+    (later : Answers reader tail fault) : Answers reader (past ++ tail) fault :=
+  answers_of (fun ev h => accepted (table.known ev h)) later
+
+theorem fresh (nodup : ((past ++ ev :: tail).map Prod.fst).Nodup) : ev.1 ∉ past.map Prod.fst := by
+  rw [List.map_append,List.map_cons] at nodup
+  intro h
+  exact (List.nodup_append.mp nodup).2.2 _ h _ List.mem_cons_self rfl
+
+theorem demand (run : Computes proc (past ++ ev :: tail) result)
+    (nodup : ((past ++ ev :: tail).map Prod.fst).Nodup) (table : Prefix cache past) :
+    Probe.ask proc cache = some ev.1 := by
+  apply Probe.Needs.schedule
+  refine ⟨table.absent _ (fresh nodup),?_⟩
+  intro reader supplied err absent
+  exact run (table.answers supplied (.miss absent))
+
+theorem Prefix.update (table : Prefix cache past) (unused : ev.1 ∉ past.map Prod.fst) :
+    Prefix (fun k => @ite _ (k = ev.1) (Classical.propDecidable _) (some ev.2) (cache k)) (past ++ [ev]) := by
+  constructor
+  · intro e h
+    rcases List.mem_append.mp h with h|h
+    · have ne : e.1 ≠ ev.1 := fun eq => unused (eq ▸ List.mem_map_of_mem h)
+      exact (ite_eq_right ne).trans (table.known e h)
+    rw [List.mem_singleton] at h
+    subst e
+    exact ite_eq_left rfl
+  intro k h
+  rw [List.map_append,List.map_singleton] at h
+  have ne : k ≠ ev.1 := fun eq => h (List.mem_append_right _ (List.mem_singleton.mpr eq))
+  exact (ite_eq_right ne).trans (table.absent _ fun h₀ => h (List.mem_append_left _ h₀))
+
+theorem collect (roundtrip : ∀ ev ∈ past, decode ev.1 (output ev) = some ev.2)
+    (run : Computes proc (past ++ tail) result)
+    (nodup : ((past ++ tail).map Prod.fst).Nodup) :
+    ∃ cache, Probe.collect proc decode (past.map output) = some cache ∧
+      Prefix cache past := by
+  induction past using List.reverseRecOn generalizing tail with
+  | nil =>
+    exact ⟨fun _ => none,rfl,fun _ h => by contradiction,fun _ _ => rfl⟩
+  | append_singleton past ev ih =>
+    rw [List.append_assoc,List.singleton_append] at run nodup
+    obtain ⟨cache,acc,table⟩ := ih (fun e h => roundtrip e (List.mem_append_left _ h)) run nodup
+    have asked := demand run nodup table
+    have ret : decode ev.1 (output ev) = some ev.2 :=
+      roundtrip ev (List.mem_append_right _ List.mem_cons_self)
+    rw [List.map_append,List.map_singleton]
+    exact ⟨_,Probe.collect_append acc asked ret,table.update (fresh nodup)⟩
+
+theorem next_key (roundtrip : ∀ ev ∈ past, decode ev.1 (output ev) = some ev.2)
+    (run : Computes proc (past ++ ev :: tail) result)
+    (nodup : ((past ++ ev :: tail).map Prod.fst).Nodup) :
+    Probe.next proc decode (past.map output) = some ev.1 := by
+  obtain ⟨cache,acc,table⟩ := collect roundtrip run nodup
+  rw [Probe.next,acc,Option.bind_some]
+  exact demand run nodup table
+
+theorem finish (roundtrip : ∀ ev ∈ es, decode ev.1 (output ev) = some ev.2)
+    (run : Computes proc es result) (nodup : (es.map Prod.fst).Nodup) :
+    Probe.finish proc decode (es.map output) = some result := by
+  obtain ⟨cache,acc,table⟩ := collect (α := α) (past := es) (tail := [])
+    (proc := proc) roundtrip (by rw [List.append_nil]; exact run) (by simpa using nodup)
+  refine Probe.finish_iff.mpr ⟨cache,acc,run (fault := none) ?_⟩
+  have all := table.answers (Probe.fill_supports cache (fun _ => .undef)) .nil
+  rwa [List.append_nil] at all
+
+end Schedule
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Schedule.split_answers
+#print axioms Native.StackRun.Schedule.singleton
+#print axioms Native.StackRun.Schedule.answers_of
+#print axioms Native.StackRun.Schedule.Prefix.answers
+#print axioms Native.StackRun.Schedule.fresh
+#print axioms Native.StackRun.Schedule.demand
+#print axioms Native.StackRun.Schedule.Prefix.update
+#print axioms Native.StackRun.Schedule.collect
+#print axioms Native.StackRun.Schedule.next_key
+#print axioms Native.StackRun.Schedule.finish
+end
+end RustMachine
