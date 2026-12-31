@@ -256,8 +256,10 @@ theorem child_run
       (HayateRustUllbcMirror.image (plan.heap after) (plan.values k))))
     (typed : Inputs meaning j c (plan.heap after) (plan.values k))
     (start : meaning.state state left)
+    (ordinary : j ≠ multiPath.id)
     (value : meaning.output j c lastHeap val) (stop : meaning.state state' right) :
     stackCalls system enc meaning w id fuel (n₀+1) j c left val right := by
+  refine ⟨?_,fun same => (ordinary same).elim⟩
   refine ⟨_,_,_,_,⟨_,_,frame.top,frame.arity,saved,rfl,typed,start⟩,frame.executed,?_,value,stop⟩
   exact (HayateRustUllbcStackReturn.good_iff frame).mpr
     (fun _ => HayateRustUllbcParallel.ok)

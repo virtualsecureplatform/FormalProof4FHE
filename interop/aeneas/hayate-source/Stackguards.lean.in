@@ -263,15 +263,18 @@ theorem Inside.verified
       post s left acc) (body : target i ref = .body j)
     (value : meaning.output j c lastHeap val) :
     (checked j = true → success answer.value = true) ∧
-    how.accept (voted i x₀.raw.number k a s.bank val how) = true := by
+    how.accept (voted i x₀.raw.number k a s.bank val how) = true ∧
+    (j = multiPath.id → val.tag = 1) := by
   have ok := (step.accepted top spot body).2
-  rcases (polling top spot body).2 with ⟨rfl,_⟩|⟨rfl,off,rfl⟩
-  · exact ⟨fun _ => ok,rfl⟩
+  rcases (polling top spot body).2 with ⟨rfl,on⟩|⟨rfl,off,rfl⟩
+  · refine ⟨fun _ => ok,rfl,?_⟩
+    rintro rfl
+    exact ((by decide +kernel : checked multiPath.id ≠ true) on).elim
   change answer.value = .bits 1 at ok
   have stored := HayateRustUllbcStackReturn.result step.returned.frame
   rw [ok,meaning.path value] at stored
   have tag : val.tag = 1 := Datum.bits.inj stored
-  exact ⟨by rw [off]; intro h; contradiction,by simp [voted,outcome,tag,Poll.accept]⟩
+  exact ⟨by rw [off]; intro h; contradiction,by simp [voted,outcome,tag,Poll.accept],fun _ => tag⟩
 
 /-- The ordinary predicate poll and the raw continuation force the same
     return value. The projected method cannot supply its own truth tag. -/

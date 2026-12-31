@@ -363,10 +363,10 @@ theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
   induction depth with
-  | zero => intro i a left v right ran; contradiction
+  | zero => intro i a left v right ran; exact False.elim ran.1
   | succ depth ih =>
     intro i a left v right ran
-    obtain ⟨heap,state,post,t,entering,exec,good,output,receiver⟩ := ran
+    obtain ⟨heap,state,post,t,entering,exec,good,output,receiver⟩ := ran.1
     obtain ⟨top,init⟩ := initial entering system api
     obtain ⟨R,mark,rules,start,endRule⟩ := law.for_call entering exec output
     obtain ⟨last,q,ws,tree,final⟩ := ((rules.ordinary top law.exports).lift ih).child top init

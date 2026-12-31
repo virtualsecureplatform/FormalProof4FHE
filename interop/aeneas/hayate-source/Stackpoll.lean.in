@@ -237,10 +237,10 @@ theorem input_slot (top : i < count)
 
 theorem visit_unchecked (top : i < count)
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph (.visit ref) post s left acc)
-    (body : target i ref = .body j) : checked j = false := by
+    (body : target i ref = .body j) : checked j = false ∧ j ≠ multiPath.id := by
   have h := spot.pos
   rw [HeapRun.commands_eq] at h
-  exact HayateRustUllbcPrivatePoll.visit top (source_mem spot.valid.ran.source) spot.phase h body
+  exact HayateRustUllbcPrivatePoll.visit_target top (source_mem spot.valid.ran.source) spot.phase h body
 theorem polling (top : i < count)
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph (.invoke ref d how worker)
       post s left acc) (body : target i ref = .body j) :

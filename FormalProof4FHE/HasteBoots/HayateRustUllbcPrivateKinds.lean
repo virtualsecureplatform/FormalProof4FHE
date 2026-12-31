@@ -38,7 +38,7 @@ variable {op : Instruction} {p : Phase} {how : Poll} {opt : Option SiteRef}
 variable {label : Hook} {n dst : Nat}
 def matchesShape (label : Hook) (inv : Invocation) (k : Nat) : Bool :=
   match label with
-  | .visit _ => !checked k
+  | .visit _ => !checked k && k != HayateRustSource.multiPath.id
   | .call _ => checked k && releaseLayout.resultType inv.dest.ty
   | .predicate _ =>
     k == HayateRustSource.multiPath.id && !checked k && inv.dest.ty == releaseLayout.boolean

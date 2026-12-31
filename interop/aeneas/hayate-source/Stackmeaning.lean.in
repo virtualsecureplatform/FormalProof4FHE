@@ -304,9 +304,14 @@ def convention (enc : Encoding α) (model : Interpretation α G) : ABI α G wher
 
 variable {model : Interpretation α G}
 
+/-- Keep the vote enforced by the parent of a Boolean-returning method.
+    A raw call returning false is possible, but it cannot provide an
+    accepted predicate event. -/
 def stackCalls (system : System G) (enc : Encoding α) (model : Interpretation α G)
     (w : World) (id : Block) (fuel depth : Nat) : BodyCall α :=
-  SourceRun.invoked system.engine (convention enc model) w id fuel depth
+  fun j c left val right =>
+    SourceRun.invoked system.engine (convention enc model) w id fuel depth j c left val right ∧
+      (j = multiPath.id → val.tag = 1)
 theorem initial
     (init : (convention enc model).entering j c left heap stateIn) (system : System G)
     (api : Platform α) :
@@ -325,10 +330,12 @@ theorem Inside.child
     (typed : Inputs model j c after req.values)
     (start : model.state x₀.state left)
     (success : checked j = true → HayateRustUllbcExit.success answer.value = true)
+    (vote : j = multiPath.id → val.tag = 1)
     (ret : model.output j c lastHeap val) (stop : model.state x₀.step.state right) :
     stackCalls system enc model w id fuel depth j c left val right := by
   rw [step.read] at marshalled
   have saved := (operands_info prepared).trans (selected_info step.selected need marshalled us)
+  refine ⟨?_,vote⟩
   exact StackRun.invoked (abi := convention enc model) step
     ⟨after,req.values,step.returned.frame.top,step.returned.frame.arity,saved,rfl,typed,start⟩
     success ⟨ret,stop⟩
@@ -345,12 +352,13 @@ theorem Inside.apply
     (typed : Inputs model j c after req.values)
     (start : model.state x₀.state left)
     (success : checked j = true → HayateRustUllbcExit.success answer.value = true)
+    (vote : j = multiPath.id → val.tag = 1)
     (ret : model.output j c lastHeap val) (stop : model.state x₀.step.state right) :
     Apply w id (stackCalls system enc model w id fuel depth) i a s.bank ref
       (((Ullbc.constant ans).source.lower.operands i a x₀.raw.number k s).free us)
       left s.memory val right s.memory c (Runtime.writes i ref val vs) :=
   ⟨⟨vs,prepared,rfl⟩,.definition body
-    (step.child need marshalled prepared typed start success ret stop)⟩
+    (step.child need marshalled prepared typed start success vote ret stop)⟩
 end StackRun
 end Native
 

@@ -39,15 +39,13 @@ variable {op : Instruction} {p : Phase} {how : Poll} {opt : Option SiteRef}
 variable {label : Hook} {n dst : Nat}
 theorem visit_kind (shape : matchesShape label inv n = true)
     (first : ((callee releaseLayout label inv).interpret dst)[0]? = some (.visit ref)) :
-    checked n = false := by
+    checked n = false ∧ n ≠ HayateRustSource.multiPath.id := by
   unfold callee at first
   split at first
   · cases first
   cases label <;> try contradiction
   case visit =>
-    cases e : checked n with
-    | false => rfl
-    | true => rw [matchesShape,e] at shape; contradiction
+    simpa only [matchesShape,Bool.and_eq_true,Bool.not_eq_true',bne_iff_ne] using shape
   case «call» => simp only at first; split at first <;> cases first
   case predicate => cases first
 
@@ -71,14 +69,21 @@ theorem invoke_kind (shape : matchesShape label inv n = true)
     simp [matchesShape] at shape
     exact ⟨rfl,.inr ⟨rfl,shape.1.2,shape.1.1⟩⟩
 
-theorem visit (top : i < count) (hit : bb ∈ (sourceBody i).blocks)
+theorem visit_target (top : i < count) (hit : bb ∈ (sourceBody i).blocks)
     (ph : (phases i bb)[k]? = some p)
     (pos : (instructions i bb)[k]? = some (.visit ref))
-    (internal : target i ref = .body n) : checked n = false := by
+    (internal : target i ref = .body n) :
+    checked n = false ∧ n ≠ HayateRustSource.multiPath.id := by
   obtain ⟨inv,seen⟩ := head top hit ph pos rfl internal
   obtain ⟨_,_,_,_,term,first⟩ := located ph pos seen
   have site := HayateRustUllbcCallPrefix.site ph pos seen (ref := ref) rfl
   exact visit_kind (at_site top hit term site internal) first
+
+theorem visit (top : i < count) (hit : bb ∈ (sourceBody i).blocks)
+    (ph : (phases i bb)[k]? = some p)
+    (pos : (instructions i bb)[k]? = some (.visit ref))
+    (internal : target i ref = .body n) : checked n = false :=
+  (visit_target top hit ph pos internal).1
 
 theorem poll (top : i < count) (hit : bb ∈ (sourceBody i).blocks)
     (ph : (phases i bb)[k]? = some p)

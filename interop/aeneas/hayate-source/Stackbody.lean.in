@@ -302,9 +302,10 @@ theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
     | body j =>
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev
       obtain ⟨ans,c,vs,v,q,dec,carry⟩ := privateRules.visit spot fn step
-      have off := visit_unchecked top spot fn
+      obtain ⟨off,ordinary⟩ := visit_unchecked top spot fn
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
-        dec.before (fun h => by rw [off] at h; contradiction) dec.result dec.afterState
+        dec.before (fun h => by rw [off] at h; contradiction)
+          (fun eq => (ordinary eq).elim) dec.result dec.afterState
       exact ⟨ans,v,q,s.memory,c,_,dec.marshal,apply₀,⟨carry,outside_batch pos rfl,advance_bank pos v⟩,step.report exports dec rfl⟩
   poll := by
     intro x k heap ph ref d how worker post s left acc oper after pos ev
@@ -343,9 +344,9 @@ theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
       obtain rfl := (polling top spot fn).1
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev
       obtain ⟨ans,c,vs,v,q,dec,carry⟩ := privateRules.poll spot fn step
-      obtain ⟨ok,auth⟩ := step.verified (a := a) top spot fn dec.result
+      obtain ⟨ok,auth,vote⟩ := step.verified (a := a) top spot fn dec.result
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
-        dec.before ok dec.result dec.afterState
+        dec.before ok vote dec.result dec.afterState
       exact ⟨ans,[],left,s.memory,[],v,q,s.memory,c,_,dec.marshal,
         ⟨rfl,rfl,rfl,rfl⟩,apply₀,auth,comparison fn _ _,⟨carry,outside_batch pos rfl,advance_bank pos v⟩,step.report exports dec rfl⟩
 end StackRun
