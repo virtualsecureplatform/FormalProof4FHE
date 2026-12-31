@@ -7970,6 +7970,11 @@ import FormalProof4FHE.HasteBoots.HayateJointNoticeRun
 import FormalProof4FHE.HasteBoots.HayateJointNoticeJournal
 import FormalProof4FHE.HasteBoots.HayateJointNoticeChecked
 import FormalProof4FHE.HasteBoots.HayateJointNoticeCall
+import FormalProof4FHE.HasteBoots.HayateJointPriceTrees
+import FormalProof4FHE.HasteBoots.HayateJointPriceTransition
+import FormalProof4FHE.HasteBoots.HayateJointPricePacket
+import FormalProof4FHE.HasteBoots.HayateJointPriceVectors
+import FormalProof4FHE.HasteBoots.HayateJointNoticeUsage
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

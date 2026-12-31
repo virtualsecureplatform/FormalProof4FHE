@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointNoticeCall"]
+MODULES = ["JointNoticeUsage"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -264,6 +264,10 @@ THEOREMS = [
     "Notice.Execution.passed", "Notice.Execution.split", "Notice.Execution.reported_all", "Notice.Execution.prefix_logged",
     "Notice.Execution.Checked.dimensions", "Notice.Execution.Checked.limit", "Notice.Execution.Checked.valid", "Notice.Execution.Checked.part",
     "Notice.Execution.Checked.partition", "Notice.Execution.Checked.trace", "Notice.Execution.Checked.side", "Notice.Execution.Checked.transition",
+    "flatten_bound", "Layout.per_group", "Layout.charged", "Verifier.Packet.inspect_cost",
+    "Verifier.Packet.transition_cost", "Verifier.Packet.run_cost", "Verifier.Packet.packet_cost", "Verifier.base_cost",
+    "Verifier.Opening.cost", "Vectors.role_cost", "Vectors.cost", "Notice.Execution.few",
+    "Notice.Execution.dir_cost", "Notice.Execution.price", "Notice.Execution.side_bound", "Notice.Execution.token_cost",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
