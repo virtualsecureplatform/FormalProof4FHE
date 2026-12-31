@@ -1,0 +1,138 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+open HayateRustUllbcCall (Reply)
+
+/-- The public entry has four shared arguments and a unit return. -/
+def entry (m : Material) (obj : Bool → V α) (id : Digest) (d : HayateSetupBytes.Setup)
+    (s : Surface) (x : RustKernels.Public s) (p : Object s) : C α :=
+  ⟨fun
+    | 0 => RustKernels.bundleValue (m.bundle obj)
+    | 1 => Caller.KeyFields.verifier id d
+    | 2 => RustKernels.argument s x
+    | 3 => (encoder s).emit p
+    | _ => .fields [],.fields [],.mapper⟩
+
+variable {m : Material} {obj : Bool → V α} {id : Digest} {d : HayateSetupBytes.Setup}
+
+theorem public_args (x : RustKernels.Public s) (p : Object s) :
+    API s (m.bundle obj) (Caller.KeyFields.verifier id d) x (argument s p)
+      (entry m obj id d s x p) :=
+  ⟨rfl,rfl,rfl,(root s p).symm⟩
+
+/-- Representation of a frame by looking at its actual heap, without
+requiring a control trace or a model of the outcome of any callee. -/
+def Decoded (m : Material) (obj : Bool → V α) (id : Digest) (d : HayateSetupBytes.Setup)
+    (s : Surface) (r : Reader) (c : C α) :=
+  ∃ x p, Cells α r m id d s x p ∧ c = entry m obj id d s x p
+
+theorem determined {r : Reader} {c' : C α} (h : Decoded m obj id d s r c)
+    (other : Decoded m obj id d s r c') : c = c' := by
+  obtain ⟨x,p,h,rfl⟩ := h
+  obtain ⟨x',p',other,rfl⟩ := other
+  obtain ⟨_,_,_,rfl,rfl⟩ := cells_unique h other
+  rfl
+
+theorem recovered {r : Reader} (cells : Cells α r m id d s x p)
+    (read : Decoded m obj id d s r c) :
+    API s (m.bundle obj) (Caller.KeyFields.verifier id d) x (argument s p) c := by
+  rw [determined read ⟨x,p,cells,rfl⟩]
+  exact public_args x p
+
+def initialArgs (m : Material) (obj : Bool → V α) (id : Digest) (d : HayateSetupBytes.Setup)
+    (i : Nat) (mem : Heap) (xs : List Datum) (ans : Reply) (c : C α) :=
+  ans = Port.success ∧ ∃ s : Surface,
+    (i = Caller.rootId s ∧ Decoded m obj id d s (outer (enter i mem xs)) c) ∨
+    (i = s.id ∧ Decoded m obj id d s (inner (enter i mem xs)) c)
+
+/-- Fix the representation of both public frames. A private method
+retains the implementation's own data representation. -/
+def adapt (m : Material) (obj : Bool → V α) (id : Digest) (d : HayateSetupBytes.Setup)
+    (base : View (Item α) T) : View (Item α) T :=
+  { base with represents := fun i start mem xs ans stop c =>
+    if (∃ s : Surface, i = Caller.rootId s ∨ i = s.id) then
+      initialArgs m obj id d i mem xs ans c
+    else base.represents i start mem xs ans stop c }
+
+theorem entries (base : View (Item α) T) (start stop : T) :
+    let v := adapt m obj id d base
+    let args := Port.arguments s (gateCount s x)
+    let mem := memory α m id d s x p
+    let c := entry m obj id d s x p
+    v.represents (Caller.rootId s) start mem args Port.success stop c ∧
+    v.represents s.id start (Port.initial s (gateCount s x) mem)
+      (Port.forwarded s (gateCount s x)) Port.success stop c := by
+  have outer := show ∃ t : Surface, Caller.rootId s = Caller.rootId t ∨ Caller.rootId s = t.id
+    from ⟨s,.inl rfl⟩
+  have inner := show ∃ t : Surface, s.id = Caller.rootId t ∨ s.id = t.id from ⟨s,.inr rfl⟩
+  obtain ⟨left,right⟩ := reside α m id d s x p
+  simp only [adapt,ite_eq_left outer,ite_eq_left inner]
+  exact ⟨⟨rfl,s,.inl ⟨rfl,x,p,left,rfl⟩⟩,⟨rfl,s,.inr ⟨rfl,x,p,right,rfl⟩⟩⟩
+
+def ran (α : Type) (lib : Imports T) (m : Material) (id : Digest) (d : HayateSetupBytes.Setup)
+    (s : Surface) (x : RustKernels.Public s) (p : Object s) (start stop : T) :=
+  ∃ fuel depth, children lib fuel depth (Caller.rootId s) start (memory α m id d s x p)
+    (Port.arguments s (gateCount s x)) = some (Port.success,stop)
+
+variable {base : View (Item α) T} {lib : Imports T} {model : M α} {fx : HayateRustRun.Effects (Item α) T}
+    {start stop : T}
+
+theorem graphs (localLaws : (adapt m obj id d base).Local lib model fx)
+    (passed : ran α lib m id d s x p start stop) :
+    let c := entry m obj id d s x p
+    HayateRustRun.Run Caller.library model fx (.body (Caller.rootId s)) c start stop ∧
+      HayateRustRun.Run Caller.library model fx (.body s.id) c start stop := by
+  obtain ⟨fuel,depth,ok⟩ := passed
+  obtain ⟨root,inner⟩ := entries (m := m) (obj := obj) (id := id) (d := d)
+    (x := x) (p := p) base start stop
+  exact ⟨Port.run_root localLaws ok root,Port.run_inner localLaws ok inner⟩
+
+#print axioms public_args
+#print axioms determined
+#print axioms recovered
+#print axioms entries
+#print axioms graphs
+end PublicMemory
+
+end
+end ProjectedTyped

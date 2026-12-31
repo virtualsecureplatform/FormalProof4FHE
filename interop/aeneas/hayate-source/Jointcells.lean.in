@@ -1,0 +1,128 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+def memory (α : Type) (m : Material) (id : Digest) (d : HayateSetupBytes.Setup)
+    (s : Surface) (x : RustKernels.Public s) (p : Object s) : Heap
+  | .global g => Statics.global g
+  | .localSlot _ => .vacant
+  | .allocation 0 => m.physical
+  | .allocation 1 => setup id d
+  | .allocation 2 => statement s x
+  | .allocation 3 => Storage.stored α s p
+  | .allocation (i+4) => backing (rows s x) i
+
+structure Cells (α : Type) (r : Reader) (m : Material) (id : Digest)
+    (d : HayateSetupBytes.Setup) (s : Surface) (x : RustKernels.Public s) (p : Object s) :
+    Prop where
+  bundle : r.get 0 = some m.physical
+  setup : r.get 1 = some (PublicMemory.setup id d)
+  statement : r.input s = some (contentsOf s x)
+  proof : r.get 3 = some (Storage.stored α s p)
+
+theorem cells_unique {r : Reader} {m m' : Material} {id id' : Digest}
+    {d d' : HayateSetupBytes.Setup} {x' : RustKernels.Public s} {p' : Object s}
+    (h : Cells α r m id d s x p) (other : Cells α r m' id' d' s x' p') :
+    m = m' ∧ id = id' ∧ d = d' ∧ x = x' ∧ p = p' := by
+  obtain ⟨ids,keys⟩ := setup_eq (Option.some.inj (h.setup.symm.trans other.setup))
+  exact ⟨material_inj (Option.some.inj (h.bundle.symm.trans other.bundle)),ids,keys,
+    contentsOf_inj s (Option.some.inj (h.statement.symm.trans other.statement)),
+    Storage.unique α s (Option.some.inj (h.proof.symm.trans other.proof))⟩
+
+theorem proof_valid (α : Type) (s : Surface) (p : Object s) :
+    (Storage.stored α s p).present = some (Storage.stored α s p) := by
+  rw [Storage.stored,Caller.Records.stored]
+  rfl
+
+variable (α : Type) (m : Material) (id : Digest) (d : HayateSetupBytes.Setup)
+    (s : Surface) (x : RustKernels.Public s) (p : Object s)
+
+theorem user :
+    Port.load (memory α m id d s x p) (Port.pointer 2 (Port.length s (gateCount s x))) =
+      some (statement s x) := by
+  cases s with
+  | direct16 | wired17 => exact Port.stored rfl rfl
+  | batch16 | nand17 =>
+    exact Port.slice (xs := build 0 x.val) rfl (built 0 x.val).symm
+
+abbrev wrapper := Port.initial s (gateCount s x) (memory α m id d s x p)
+abbrev verifier := Port.entered s (gateCount s x) (memory α m id d s x p)
+
+theorem reside :
+    Cells α (outer (wrapper α m id d s x p)) m id d s x p ∧
+    Cells α (inner (verifier α m id d s x p)) m id d s x p := by
+  let mem := memory α m id d s x p
+  let n := gateCount s x
+  have bundle := Port.reflected (k := 0) (v := Port.pointer 0) s n mem rfl
+  have key := Port.reflected (k := 1) (v := Port.pointer 1) s n mem rfl
+  have msg := Port.reflected (k := 2) (v := Port.pointer 2 (Port.length s n)) s n mem rfl
+  have obj := Port.reflected (k := 3) (v := Port.pointer 3) s n mem rfl
+  have b : Port.load mem (Port.pointer 0) = some m.physical := Port.stored rfl rfl
+  have u : Port.load mem (Port.pointer 1) = some (setup id d) := Port.stored rfl rfl
+  have val : Port.load mem (Port.pointer 3) = some (Storage.stored α s p) :=
+    Port.stored rfl (proof_valid α s p)
+  have send : Port.load mem (Port.pointer 2 (Port.length s n)) = some (statement s x) :=
+    user α m id d s x p
+  have rowsOK : CorrectRows (Port.load mem) (rows s x) := coherent (fun _ => rfl)
+  have o : (outer (wrapper α m id d s x p)).follow = Port.load mem :=
+    funext fun v => (Port.backing s n mem v).1
+  have i : (inner (verifier α m id d s x p)).follow = Port.load mem :=
+    funext fun v => (Port.backing s n mem v).2
+  refine ⟨⟨bundle.1.trans b,key.1.trans u,?_,obj.1.trans val⟩,
+    ⟨bundle.2.trans b,key.2.trans u,?_,obj.2.trans val⟩⟩
+  · apply reading _ _
+    · exact msg.1.trans send
+    rw [o]
+    exact rowsOK
+  apply reading _ _
+  · exact msg.2.trans send
+  rw [i]
+  exact rowsOK
+
+#print axioms cells_unique
+#print axioms proof_valid
+#print axioms user
+#print axioms reside
+end PublicMemory
+
+end
+end ProjectedTyped
