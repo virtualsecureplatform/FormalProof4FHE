@@ -8073,6 +8073,7 @@ import FormalProof4FHE.HasteBoots.HayateJointEngineResolveCalls
 import FormalProof4FHE.HasteBoots.HayateJointEngineResolveTrace
 import FormalProof4FHE.HasteBoots.HayateJointEngineResolveCanonical
 import FormalProof4FHE.HasteBoots.HayateJointEngineResolveExecuted
+import FormalProof4FHE.HasteBoots.HayateJointNoticeResolved
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

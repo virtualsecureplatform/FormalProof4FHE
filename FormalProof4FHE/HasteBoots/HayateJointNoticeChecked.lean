@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointNoticeJournal
+public import FormalProof4FHE.HasteBoots.HayateJointNoticeResolved
 
 @[expose] public section
 /-! Separate the source call, checked registry and packed-circuit
@@ -89,7 +89,7 @@ variable (e : Execution s a w)
 structure Checked (p : RoleReader v rotate s) (small : k ≤ 1024) (h : Session v k)
     (claim : Statement k) (xs : Stream) (bs : Bytes)
     (x : HayateFlow.Cursor) (addr : Fin s.schedule.length → Outer L) : Prop where
-  opening : e.accepts bs
+  run : e.nested bs
   circuit : Trace w x e.tokens e.stop e.calls
   resumed : e.stop.parent = none
   room : e.stop.children < 4
@@ -103,7 +103,7 @@ structure Checked (p : RoleReader v rotate s) (small : k ≤ 1024) (h : Session 
   stages : RoleReader.scheduled v k rotate e.request e.proof
   draws : e.challenges = (List.ofFn addr).map (outer L)
   messages : h.informed small p.parser addr a w x e.tokens e.body xs
-  publicPart : ∃ (d : e.ctx.Dimensions) (u : NativeBatch.Valid e.request.stages e.proof),
+  publicPart : ∀ (d : e.ctx.Dimensions) (u : NativeBatch.Valid e.request.stages e.proof),
     e.ctx.publicChecks u d e.body (List.ofFn (response L w ∘ addr)) (normal v claim) xs
 
 variable {p e}
@@ -111,6 +111,9 @@ variable {p e}
 namespace Checked
 variable (pass : e.Checked p small h claim xs bs x addr)
 include pass
+
+theorem opening : e.accepts bs :=
+  e.nested_accepts bs pass.shape pass.cap pass.run
 
 theorem dimensions : e.ctx.Dimensions := (e.passed pass.opening).1.1.2.choose
 
@@ -121,9 +124,8 @@ theorem valid : NativeBatch.Valid e.request.stages e.proof :=
   e.ctx.validated (e.passed pass.opening).1 pass.limit
 
 theorem part (d : e.ctx.Dimensions) (u : NativeBatch.Valid e.request.stages e.proof) :
-    e.ctx.publicChecks u d e.body (List.ofFn (response L w ∘ addr)) (normal v claim) xs := by
-  obtain ⟨_,_,accepted⟩ := pass.publicPart
-  exact accepted
+    e.ctx.publicChecks u d e.body (List.ofFn (response L w ∘ addr)) (normal v claim) xs :=
+  pass.publicPart d u
 
 theorem partition : HayateCallList.effective e.calls = (early addr).map (outer L) ∧
     suffixNames addr e.path :=
