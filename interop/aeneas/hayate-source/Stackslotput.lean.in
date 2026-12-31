@@ -1,0 +1,151 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+local instance : DecidableEq Rhs := by
+  intro x y
+  cases x <;> cases y <;> try exact isTrue rfl
+  all_goals try solve | apply isFalse; intro bad; cases bad
+  · rename_i i j
+    exact decidable_of_iff (i = j) ⟨congrArg Rhs.tag,Rhs.tag.inj⟩
+  rename_i i j
+  exact decidable_of_iff (i = j) ⟨congrArg Rhs.read,Rhs.read.inj⟩
+
+def keep : Moment → Bool
+  | .flag _ => false
+  | _ => true
+
+def preserves (j k : Nat) : Instruction → Bool
+  | .put d r =>
+    if j = 7 ∧ k = 5 then decide (d = 9 ∧ r = .any)
+    else if j = 8 then decide (k = 0 ∧ d = 12 ∧ r = .read 9)
+    else keep (atK j k) && decide (atK j k = atK j (k+1))
+  | _ => true
+
+def assignments (bb : BasicBlock) :=
+  (List.range (cmds method bb).length).all fun k =>
+    ((cmds method bb)[k]?).all (preserves bb.number k)
+
+theorem checked : (sourceBody method).blocks.all assignments = true := by decide +kernel
+
+theorem stationary {stage : Moment} (off : keep stage = true)
+    (h : Holds q w n s acc stage) :
+    Holds q w n (assign j k a s d rhs 0) acc stage := by
+  cases stage <;> first | contradiction |
+    simpa only [Holds,Saved,assign,Release.put,Locals.update,List.append_nil] using h
+
+theorem set_local (input : Represented q a host) (hit : lookup method bb.number = some bb)
+    (frame : RustFrame q.raw host read heap n (some bb.number))
+    (pos : (commands method bb)[k]? = some (.put d rhs))
+    (h : Holds q w n s acc (atK bb.number k)) :
+    Holds q w n (assign bb.number k a s d rhs 0) acc (atK bb.number (k+1)) := by
+  rw [HeapRun.commands_eq] at pos
+  have all := List.all_eq_true.mp checked bb (source_mem hit)
+  have good := List.all_eq_true.mp all k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [pos] at good
+  change preserves bb.number k (.put d rhs) = true at good
+  rw [preserves] at good
+  split at good
+  · rename_i here
+    obtain ⟨loc,rfl⟩ := here
+    obtain ⟨rfl,rfl⟩ := of_decide_eq_true good
+    rw [loc] at frame h ⊢
+    have le : n ≤ q.count.val := by
+      cases frame with
+      | loop fr => exact fr.le
+    have past : History w q n s.returns := h.2
+    refine ⟨h.1,compare input past.1 le,?_⟩
+    simpa only [assign,Release.put,Locals.update,List.append_nil] using past
+  split at good
+  · rename_i here
+    obtain ⟨rfl,rfl,rfl⟩ := of_decide_eq_true good
+    rw [here] at h ⊢
+    refine ⟨h.1,h.2.1,?_⟩
+    simpa only [assign,Release.put,Locals.update,List.append_nil] using
+      (show History w q n s.returns from h.2.2)
+  obtain ⟨kept,eq⟩ := Bool.and_eq_true_iff.mp good
+  rw [← of_decide_eq_true eq]
+  exact stationary kept h
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.checked
+#print axioms Native.StackRun.SlotRun.stationary
+#print axioms Native.StackRun.SlotRun.set_local
+end
+end RustMachine

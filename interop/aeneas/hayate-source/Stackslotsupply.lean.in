@@ -1,0 +1,131 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+theorem lower_free (prog : Program α) :
+    (prog.source.lower.operands method a j k s).free [] =
+      supplySlot method a s.returns ((prog.direct.erased.operands method a j k s).free []) := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).free [] = _
+  rw [Procedures.operand,show procedureTable fixed method = none from rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel)]
+  split <;> simp only [visitInputs,List.append_nil,ite_true] <;> rfl
+
+theorem digest_payload (input : Represented q a host) (h : Pending w q n 2 s.returns)
+    (prog : Program α) :
+    ((prog.source.lower.operands method a j k s).free []).arg 1 = octets (List.ofFn q.ctx) := by
+  rw [lower_free,supplySlot,slotBytes,decoded input,h.length]
+  have at₂ : (5*n+2)%5 = 2 := by omega
+  simp only [at₂,true_or,ite_true,Option.bind_eq_bind,Option.bind_some]
+  rfl
+
+theorem index_payload (input : Represented q a host) (h : Pending w q n 3 s.returns)
+    (prog : Program α) :
+    ((prog.source.lower.operands method a j k s).free []).arg 1 = octets (littleEndian 8 n) := by
+  rw [lower_free,supplySlot,slotBytes,decoded input,h.length]
+  have at₃ : (5*n+3)%5 = 3 := by omega
+  have ix : (5*n+3)/5 = n := by omega
+  simp only [at₃,ix,or_true,ite_true,Option.bind_eq_bind,Option.bind_some]
+  rfl
+
+theorem result_marker :
+    Apply w id children method a bank ⟨6,0,18⟩ free left mem free.out left mem free [] := by
+  refine ⟨⟨[],?_,rfl⟩,.primitive (d := free)
+    (n := "mir::return") rfl (Direct.return_marker _)⟩
+  have raw : Runtime.Packets.write method a ⟨6,0,18⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (fun h => (show method ∉ Runtime.Packets.writers by
+      decide +kernel) h.1),ite_eq_right (fun h => (show method ≠ extensionHash.id by decide) h.1)]
+    rfl
+  rw [Runtime.operands,raw]
+  change HayateRustReturnValues.prepare powers env method a bank ⟨6,0,18⟩ free = _
+  have none₀ : args₀ env method a bank ⟨6,0,18⟩ = [] := rfl
+  simp only [HayateRustReturnValues.prepare,none₀]
+  split
+  · rfl
+  rename_i bad
+  exact (bad (fun _ => rfl)).elim
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.lower_free
+#print axioms Native.StackRun.SlotRun.digest_payload
+#print axioms Native.StackRun.SlotRun.index_payload
+#print axioms Native.StackRun.SlotRun.result_marker
+end
+end RustMachine

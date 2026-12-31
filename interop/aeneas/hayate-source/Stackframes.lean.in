@@ -335,6 +335,31 @@ theorem replay_stacked (seen : List (V α)) (ok : StackedOutput post val) :
   rw [observeStacked,last]
   exact (HayateRustUllbcStackedExecution.exported (z := d) read).symm
 
+def slotRoots (ds : List Digest) : V α := .fields (ds.map (fun d => .fields [dig d]))
+
+theorem slotRoots_injective : Function.Injective (slotRoots (α := α)) := by
+  intro a b h
+  refine List.map_injective_iff.mpr ?_ (Value.fields.inj h)
+  intro d e eq
+  exact digest_injective (List.cons.inj (Value.fields.inj eq)).1
+
+def SlotOutput (post : Heap) (val : V α) : Prop :=
+  ∃ ds : List Digest, post (.localSlot 0) =
+    .vector (ds.map HayateRustUllbcSlotFrame.wrap) ∧ val = slotRoots ds
+
+def observeSlots (seen : List (V α)) : Option Reply := do
+  let ds ← Runtime.Packets.read slotRoots (← seen.getLast?)
+  return ⟨.vector (ds.map HayateRustUllbcSlotFrame.wrap),[]⟩
+
+theorem replay_slots (seen : List (V α)) (ok : SlotOutput post val) :
+    observeSlots (seen ++ [val]) =
+      HayateRustUllbcWriteback.reply slotDigests.id heap values post := by
+  obtain ⟨ds,ret,rfl⟩ := ok
+  have last : (seen ++ [slotRoots ds]).getLast? = some (slotRoots ds) := by simp
+  simp only [observeSlots,last,Option.bind_eq_bind,Option.bind_some,
+    read_image slotRoots_injective]
+  exact (HayateRustUllbcSlotExecution.exported ret).symm
+
 def LeafOutput (post : Heap) (val : V α) : Prop :=
   ∃ ds : List Digest, post (.localSlot 0) = HayateRustUllbcLeafSlots.result ds ∧
     val = roots ds ∧ ds.length < 2^64
@@ -402,6 +427,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = commitRoots.id then observeLeaves seen
       else if k = extensionPath.id then observeOpening req.values
       else if k = stackDigest.id then observeStacked seen
+      else if k = slotDigests.id then observeSlots seen
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req
@@ -453,6 +479,8 @@ end Native
 #print axioms Native.StackRun.replay_plain_root
 #print axioms Native.StackRun.replay_matrix
 #print axioms Native.StackRun.replay_stacked
+#print axioms Native.StackRun.slotRoots_injective
+#print axioms Native.StackRun.replay_slots
 
 #print axioms Native.StackRun.replay_leaves
 #print axioms Native.StackRun.replay_roots

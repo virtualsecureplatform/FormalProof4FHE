@@ -1,0 +1,166 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+def automatic (b : BasicBlock) :=
+  (List.range (cmds method b).length).all fun k =>
+    !(decide (b.number ≠ 7) && decide (access method b.number k = .word) &&
+      !(Checked.formula method b.number k).isSome &&
+      !(HayateRustLiveWords.discard method b.number k))
+
+/-- Every scalar read has a source formula or is dead at this position. -/
+theorem verified : (sourceBody method).blocks.all automatic = true := by decide +kernel
+
+theorem unwatched (hit : lookup method bb.number = some bb)
+    (pos : (commands method bb)[k]? = some (.put d rhs)) :
+    Written method bb.number k d post 0 := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp verified bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [Written]
+  split
+  · rename_i kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand method bb.number k = .word ∧
+        (Checked.formula method bb.number k).isSome = false := by
+      cases h : Direct.demand method bb.number k <;>
+        cases form : Checked.formula method bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    have no : bb.number ≠ 7 := by
+      intro eq
+      apply (Direct.word_iff.mp need.1).2.1
+      rw [eq]
+      rw [Direct.driven,ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel)]
+      exact ⟨.inr (.inl rfl),rfl⟩
+    simp [no,(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rfl
+
+theorem separate (s : Locals α) : verdict method s = s.reg := rfl
+
+abbrev assign (j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) (n : Nat) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower method j k a s d rhs
+
+theorem decoded (h : Represented q a host) :
+    slotData a = some (q.ctx,q.count) := by
+  have inj : Function.Injective (sizes (α := α)) := by
+    intro u v eq
+    exact UScalar.eq_of_val_eq (Value.word.inj eq)
+  rw [slotData,h.context,h.limit,read_image inj]
+  rfl
+
+theorem driven (prog : Program α) :
+    (prog.source.lower.operands method a 7 5 s).word = more method a s.returns.length := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a 7 5 s).word = _
+  rw [Procedures.operand,show procedureTable fixed method = none from rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_left (show visiting method ∧ 7 = visitGuard method from ⟨.inr (.inl rfl),rfl⟩)]
+
+theorem compare (h : Represented q a host) (len : s.returns.length = 5*n)
+    (le : n ≤ q.count.val) :
+    (assign 7 5 a s 9 .any 0).reg 9 = if n < q.count.val then 1 else 0 := by
+  let prog := Ullbc.constant (Ullbc.decode a .word (0 : Nat))
+  change (prog.source.lower.operands method a 7 5 s).word = _
+  rw [driven]
+  rw [more,iterations,ite_eq_left (show method = slotDigests.id from rfl),decoded h,
+    len,Option.map_some]
+  simp only [Option.some.injEq]
+  split <;> split <;> omega
+
+theorem compute (s : Locals α) :
+    Ordinary.readResult (Fallible.plain a).source method a s [] =
+      some (.fields (slotVector s.returns)) := by
+  change Ordinary.resolve fixed method a s.returns = _
+  rw [Ordinary.resolve,show procedureTable fixed method = none from rfl]
+  simp only [ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_left (show visiting method from .inr (.inl rfl)),visitValue,ite_true]
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.verified
+#print axioms Native.StackRun.SlotRun.unwatched
+#print axioms Native.StackRun.SlotRun.separate
+#print axioms Native.StackRun.SlotRun.decoded
+#print axioms Native.StackRun.SlotRun.driven
+#print axioms Native.StackRun.SlotRun.compare
+#print axioms Native.StackRun.SlotRun.compute
+end
+end RustMachine

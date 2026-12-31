@@ -1,0 +1,115 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+theorem calls :
+    PrivateRules system enc api meaning w id fuel depth method a
+      (During meaning q w (system.readHash w) host) := by
+  constructor
+  · intro x k heap ph ref post s left acc j oper after req inv n lastHeap changed answer
+      spot body _
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    obtain ⟨_,_,fr,_⟩ := spot.reached
+    rcases HayateRustUllbcSlotSites.visits spot.valid.ran.source (live fr) pos with
+      ⟨_,_,rfl⟩|⟨_,_,rfl⟩|⟨_,_,rfl⟩|⟨_,_,rfl⟩|⟨_,_,rfl⟩|⟨_,_,rfl⟩ <;>
+      contradiction
+  intro x k heap ph ref d how post s left acc j oper after req inv n lastHeap changed answer
+    spot _ _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨_,_,fr,_⟩ := spot.reached
+  have off := HayateRustUllbcSlotSites.step spot.valid.ran.source (live fr) pos
+  contradiction
+
+theorem parallel :
+    ParallelRules system enc api w id fuel depth method a
+      (During meaning q w (system.readHash w) host) := by
+  constructor
+  intro x k heap ph ref d how job post s left acc oper after req inv j plan spot _
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨_,_,fr,_⟩ := spot.reached
+  have off := HayateRustUllbcSlotSites.step spot.valid.ran.source (live fr) pos
+  contradiction
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.calls
+#print axioms Native.StackRun.SlotRun.parallel
+end
+end RustMachine

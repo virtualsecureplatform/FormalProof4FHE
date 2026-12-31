@@ -1,0 +1,140 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+def chunks (w : World) (q : Parameters) (n : Nat) :=
+  (List.range n).map (fun k => hash w (messageOf q.raw k))
+
+def History (w : World) (q : Parameters) (n : Nat) (xs : List (V α)) :=
+  xs.length = 5*n ∧
+    slotVector xs = (chunks w q n).map (fun z => .fields [dig z])
+
+def Pending (w : World) (q : Parameters) (n k : Nat) (xs : List (V α)) :=
+  ∃ pre tail, History w q n pre ∧ tail.length = k ∧ xs = pre ++ tail
+
+variable {xs ys : List (V α)}
+
+theorem split_slots (len : xs.length = 5*n) (ys : List (V α)) :
+    slotVector (xs ++ ys) = slotVector xs ++ slotVector ys := by
+  induction n generalizing xs with
+  | zero =>
+    have empty : xs = [] := List.length_eq_zero_iff.mp len
+    rw [empty]
+    rfl
+  | succ n ih =>
+    rcases xs with _|⟨a,_|⟨b,_|⟨c,_|⟨d,_|⟨e,tail⟩⟩⟩⟩⟩ <;>
+      simp only [List.length_nil,List.length_cons] at len <;> try omega
+    simp only [List.cons_append,slotVector]
+    rw [ih (by omega)]
+
+theorem History.begin (h : History w q n xs) (v : V α) :
+    Pending w q n 1 (xs ++ [v]) :=
+  ⟨xs,[v],h,rfl,rfl⟩
+
+theorem Pending.length (h : Pending w q n k xs) : xs.length = 5*n+k := by
+  obtain ⟨pre,tail,h,len,rfl⟩ := h
+  rw [List.length_append,h.1,len]
+
+theorem Pending.more (h : Pending w q n k xs) (v : V α) :
+    Pending w q n (k+1) (xs ++ [v]) := by
+  obtain ⟨pre,tail,h,len,rfl⟩ := h
+  exact ⟨pre,tail ++ [v],h,by simp [len],List.append_assoc _ _ _⟩
+
+theorem Pending.close (h : Pending w q n 4 xs) :
+    History w q (n+1) (xs ++ [dig (hash w (messageOf q.raw n))]) := by
+  refine ⟨by rw [List.length_append,h.length]; simp; omega,?_⟩
+  obtain ⟨pre,tail,h,len,rfl⟩ := h
+  rcases tail with _|⟨a,_|⟨b,_|⟨c,_|⟨d,_|⟨_,_⟩⟩⟩⟩⟩ <;>
+    simp only [List.length_nil,List.length_cons] at len <;> try omega
+  rw [List.append_assoc,split_slots h.1,h.2]
+  simp [chunks,List.range_succ,slotVector]
+
+theorem History.marker (h : History w q n xs) (v : V α) :
+    slotVector (xs ++ [v]) = (chunks w q n).map (fun z => .fields [dig z]) := by
+  rw [split_slots h.1,h.2]
+  exact List.append_nil _
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.split_slots
+#print axioms Native.StackRun.SlotRun.History.begin
+#print axioms Native.StackRun.SlotRun.Pending.length
+#print axioms Native.StackRun.SlotRun.Pending.more
+#print axioms Native.StackRun.SlotRun.Pending.close
+#print axioms Native.StackRun.SlotRun.History.marker
+end
+end RustMachine

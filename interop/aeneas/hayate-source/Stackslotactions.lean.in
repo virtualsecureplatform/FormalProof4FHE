@@ -1,0 +1,151 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+open NativeTranscript (utf8)
+open Shake (primitive)
+open FixedRun (store_self argument)
+variable {msg prior : Input}
+
+theorem create :
+    Apply w id children method a bank ⟨1,0,20⟩ free left mem (octets []) left
+      (Borrowed.set mem 14 ⟨[]⟩) (supplied method ⟨1,0,20⟩ free mem) [] := by
+  have h := local_packet (a := a) (bank := bank) (free := free) (mem := mem)
+    (ref := ⟨1,0,20⟩) (.inl rfl)
+  refine ⟨⟨_,h,rfl⟩,?_⟩
+  refine .primitive (n := newHash)
+    (d := Sequential.output (supplied method ⟨1,0,20⟩ free mem) (octets [])) rfl ?_
+  exact .hash (.new 14 ⟨[]⟩ (Shake.empty w))
+
+theorem readable (short : msg.length ≤ 64) :
+    ∃ b : Slice U8, stream.data b = msg := by
+  let xs := msg.map (fun b => (⟨BitVec.ofFin b⟩ : U8))
+  have len : xs.length ≤ Usize.max := by
+    change (msg.map _).length ≤ _
+    rw [List.length_map,Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    apply Nat.le_trans short
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+  refine ⟨⟨xs,len⟩,?_⟩
+  simp only [stream.data,xs,List.map_map]
+  exact List.map_id _
+
+theorem first_update (label : Label 12 13 bank) (slot : mem 14 = some ⟨[]⟩) :
+    Apply w id children method a bank ⟨2,0,24⟩ free left mem free.out left
+      (Borrowed.set mem 14 ⟨tag⟩) (store (store free 0 (octets [])) 1 (octets tag)) [] := by
+  refine ⟨⟨[],send_tag label slot,rfl⟩,?_⟩
+  obtain ⟨b,eq⟩ := readable (msg := tag) (by decide +kernel)
+  refine .primitive (n := updateHash)
+    (d := store (store free 0 (octets [])) 1 (octets tag)) rfl ?_
+  refine .hash (.write 14 16 ⟨[]⟩ ⟨tag⟩ b slot ?_ ?_)
+  · rw [eq]; rfl
+  rw [Shake.update,eq]
+  rfl
+
+theorem absorb (addr : Sink ref k) (given : free.arg 1 = octets msg)
+    (short : msg.length ≤ 64) (slot : mem 14 = some ⟨prior⟩) :
+    Apply w id children method a bank ref free left mem free.out left
+      (Borrowed.set mem 14 ⟨prior ++ msg⟩) (store free 0 (octets prior)) [] := by
+  obtain ⟨fn,place,off,_⟩ := sink (a := a) (bank := bank) (v := free.out) addr
+  refine ⟨⟨[],send addr slot,off.symm⟩,?_⟩
+  obtain ⟨b,eq⟩ := readable short
+  refine .primitive (d := store free 0 (octets prior)) fn ?_
+  rw [place]
+  refine .hash (.write 14 k ⟨prior⟩ ⟨prior ++ msg⟩ b slot ?_ ?_)
+  · rw [eq]; exact given
+  rw [Shake.update,eq]
+
+theorem reset (slot : mem 14 = some ⟨msg⟩) :
+    Apply w id children method a bank ⟨5,0,38⟩ free left mem (dig (hash w msg)) left
+      (Borrowed.set mem 14 ⟨[]⟩) (supplied method ⟨5,0,38⟩ free mem) [] := by
+  have h := local_packet (a := a) (bank := bank) (free := free) (mem := mem)
+    (ref := ⟨5,0,38⟩) (.inr rfl)
+  refine ⟨⟨_,h,rfl⟩,?_⟩
+  obtain ⟨d,run,eq⟩ := FixedRun.reset_run w msg
+  refine .primitive (n := resetHash)
+    (d := Sequential.output (supplied method ⟨5,0,38⟩ free mem) (dig (hash w msg))) rfl ?_
+  rw [← eq]
+  exact .hash (.reset 14 37 ⟨msg⟩ ⟨[]⟩ d slot run)
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.create
+#print axioms Native.StackRun.SlotRun.readable
+#print axioms Native.StackRun.SlotRun.first_update
+#print axioms Native.StackRun.SlotRun.absorb
+#print axioms Native.StackRun.SlotRun.reset
+end
+end RustMachine

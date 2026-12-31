@@ -1,0 +1,69 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcSlotFrame (wrap)
+
+/-- The allocation, index counter, domain updates, and final marker all start
+    from the same borrowed context and count. The resulting typed vector
+    contains exactly one digest per slot, in ascending order. -/
+theorem slot_execution (width : PathCheck.ReleaseWidth)
+    {q : SlotRun.Parameters} (input : SlotRun.Represented q a host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      slotDigests.id fuel (some 0) (enter slotDigests.id host q.raw.args) state = some (post,t)) :
+    let ds := SlotRun.chunks w q q.count.val
+    post (.localSlot 0) = .vector (ds.map wrap) ∧
+    Recorded system enc w id fuel depth slotDigests.id a host q.raw.args (slotRoots ds) := by
+  have zero := SlotRun.value input run
+  refine ⟨zero,project width ?_⟩
+  refine ⟨⟨_,state,post,t,⟨host,_,by decide +kernel,rfl,rfl,rfl,
+    ⟨?_,?_⟩,rfl⟩,run,?_,((typed α G).slots).mpr ⟨_,zero,rfl⟩,rfl⟩,
+    fun h => by contradiction⟩
+  · exact SlotRun.words (q := q) (host := host) ⟨input.context,input.limit,input.stored⟩
+  · exact ⟨q,rfl,input.context,input.limit,input.stored⟩
+  intro _ check
+  contradiction
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.slot_execution
+end
+end RustMachine

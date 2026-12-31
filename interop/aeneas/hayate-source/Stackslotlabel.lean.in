@@ -1,0 +1,129 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {q : Parameters} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {read : Read} {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcSlotSites (visits no_trailer located)
+open HayateRustUllbcSlotGuards (Required)
+open HayateRustUllbcSlotFrame (live)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+local notation "args₀" => HayateRustReturnValues.source
+/-- Track the domain label through the local array, the two shared
+    borrows and the conversion to a slice. -/
+def Label (j k : Nat) (bank : Bank (Item α)) : Prop :=
+  j = 12 → match k with
+  | 8 | 9 => bank 38 = some (.plain (octets tag))
+  | 10 => bank 39 = some (.plain (octets tag))
+  | 11 => bank 19 = some (.plain (octets tag))
+  | 12 => bank 18 = some (.plain (octets tag))
+  | 13 => bank 17 = some (.plain (octets tag))
+  | _ => True
+
+theorem literal (hit : lookup method bb.number = some bb)
+    (pos : (commands method bb)[k]? = some (.put d rhs))
+    (h : Label bb.number k s.bank) :
+    Label bb.number (k+1) (assign bb.number k a s d rhs 0).bank := by
+  intro here
+  have eq : HayateRustUllbcConditions.source method 12 = some (blockAt method 12) := rfl
+  rw [HeapRun.commands_eq] at pos
+  rw [here] at hit
+  cases eq.symm.trans hit
+  have lt : k < 15 := (List.getElem?_eq_some_iff.mp pos).choose
+  specialize h rfl
+  interval_cases k <;> cases pos <;> try trivial
+  · change s.bank 38 = some (.plain (octets tag)) at h
+    change calculate env a s.bank s.last (.unary .shared (.reg 38)) = _
+    simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,h]
+    rfl
+  · change s.bank 39 = some (.plain (octets tag)) at h
+    change calculate env a s.bank s.last (.reg 39) = _
+    simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,h]
+  · change s.bank 19 = some (.plain (octets tag)) at h
+    change calculate env a s.bank s.last (.unary .shared (.unary .deref (.reg 19))) = _
+    simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,h]
+    rfl
+  · change s.bank 18 = some (.plain (octets tag)) at h
+    change calculate env a s.bank s.last (.unary .slice (.reg 18)) = _
+    simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,h]
+    rfl
+
+theorem label_source (h : Label 12 13 bank) :
+    args₀ env method a bank ⟨2,0,24⟩ = [.hole,.plain (octets tag)] := by
+  change [Cell.hole,(bank 17).getD .hole] = _
+  rw [show bank 17 = _ from h rfl]
+  rfl
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.literal
+#print axioms Native.StackRun.SlotRun.label_source
+end
+end RustMachine

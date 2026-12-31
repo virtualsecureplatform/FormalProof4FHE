@@ -1,0 +1,105 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace SlotRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcSlotFrame (method route successor cursor Stored marked Seen wrap
+  material messageOf tag)
+local notation "slotVec" => HayateRustUllbcSlotFrame.vector
+local notation "hashAt" => HayateRustUllbcSlotFrame.result
+local notation "hashesAt" => HayateRustUllbcSlotFrame.roots
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (Read Output digest owner update)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcFixedFrame (ptr view)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Direct (access)
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcSlotFrame.Phase
+local notation "Advanced" => HayateRustUllbcSlotFrame.Advanced
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+structure Parameters where
+  holder : Address
+  ctx : Digest
+  count : Usize
+
+def Parameters.raw (q : Parameters) : HayateRustUllbcSlotFrame.Input :=
+  ⟨q.holder,q.ctx,q.count.val⟩
+
+structure Represented (q : Parameters) (a : C α) (host : Heap) : Prop where
+  context : a.arg 0 = dig q.ctx
+  limit : a.arg 1 = sizes q.count
+  stored : Stored q.raw host
+
+def Arguments (a : C α) (host : Heap) (vals : List Datum) :=
+  ∃ q : Parameters, vals = q.raw.args ∧ Represented q a host
+
+variable {q : Parameters}
+
+theorem words (h : Represented q a host) : Words method a q.raw.args := by
+  intro k bound used
+  change k < 2 at bound
+  interval_cases k
+  · contradiction
+  exact ⟨q.count.val,Tables.size_bound _,rfl,h.limit⟩
+
+theorem value (h : Represented q a host)
+    (ran : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method fuel (some 0) (enter method host q.raw.args) state = some (post,t)) :
+    post (.localSlot 0) = .vector (slotVec (system.readHash w) q.raw q.count.val) :=
+  HayateRustUllbcSlotExecution.returned
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (depth := depth) (gas := fuel)
+    (x := q.raw) (s := state) (s' := t) (post := post) (base := host)
+    (fuel := fuel) (cleanup := system.cleanup) h.stored ran
+
+end SlotRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.SlotRun.words
+#print axioms Native.StackRun.SlotRun.value
+end
+end RustMachine
