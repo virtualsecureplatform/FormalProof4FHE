@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointEngineResolveWidth"]
+MODULES = ["JointPackedReadPQ", "JointEngineResolveResult"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -332,6 +332,13 @@ THEOREMS = [
     "NativeBatch.Engine.DirectoryHash.final_call", "NativeBatch.Engine.DirectoryHash.group_done", "NativeBatch.Engine.DirectoryHash.group_return", "NativeBatch.Engine.DirectoryHash.commitment_eq",
     "NativeBatch.Engine.Resolution.integers_eq", "NativeBatch.Engine.Resolution.check", "NativeBatch.Engine.Resolution.at_width", "NativeBatch.Engine.Resolution.invalid_width",
     "NativeBatch.Engine.Resolution.selected_eq",
+    "NativeBatch.Engine.Resolution.widths_loaded", "NativeBatch.Engine.Resolution.bound_loaded", "NativeBatch.Engine.Resolution.entered", "NativeBatch.Engine.Resolution.iter_eq",
+    "NativeBatch.Engine.Resolution.more", "NativeBatch.Engine.Resolution.exhausted", "NativeBatch.Engine.Resolution.final_value", "NativeBatch.Engine.Resolution.finish",
+    "NativeBatch.Engine.Resolution.hash_slot", "NativeBatch.Engine.Resolution.bounds", "NativeBatch.Engine.Resolution.compare", "NativeBatch.Engine.Resolution.test_slot",
+    "NativeBatch.Engine.Resolution.reject", "NativeBatch.Engine.Resolution.read_first", "NativeBatch.Engine.Resolution.read_second", "NativeBatch.Engine.Resolution.append",
+    "NativeBatch.Engine.Resolution.extend", "NativeBatch.Engine.Resolution.Selection.length", "NativeBatch.Engine.Resolution.Selection.step", "NativeBatch.Engine.Resolution.Selection.initial",
+    "NativeBatch.Engine.Resolution.Selection.last", "NativeBatch.Engine.Resolution.Selection.compare_slot", "NativeBatch.Engine.Resolution.Selection.next_slot", "NativeBatch.Engine.Resolution.Selection.remaining_iff",
+    "NativeBatch.Engine.Resolution.Selection.scan", "NativeBatch.Engine.Resolution.Selection.returned", "NativeBatch.Engine.Resolution.Selection.success_iff",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
