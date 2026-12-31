@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceDispatches", "JointSurfaceLoans"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceStatics"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -525,6 +525,16 @@ THEOREMS = [
     "Caller.MachineCode.unlabelled", "Caller.MachineCode.labelled", "Caller.MachineCode.private_call", "Caller.MachineCode.imported_call",
     "Caller.MachineCode.no_fallback", "Caller.MachineCode.mirror", "Caller.MachineCode.arg", "Caller.MachineCode.loans",
     "Caller.MachineCode.footprint", "Caller.MachineCode.reply_iff", "Caller.MachineCode.preserved_tag", "Caller.MachineCode.no_changes",
+    "Caller.MachineCode.Stable.refl", "Caller.MachineCode.Stable.trans", "Caller.MachineCode.Tracks.keep", "Caller.MachineCode.start",
+    "Caller.MachineCode.Tracks.update", "Caller.MachineCode.Tracks.reset", "Caller.MachineCode.rebuilt", "Caller.MachineCode.stable_store",
+    "Caller.MachineCode.clear", "Caller.MachineCode.moved", "Caller.MachineCode.movedAll", "Caller.MachineCode.prepared",
+    "Caller.MachineCode.direct_copy", "Caller.MachineCode.binary_preserves", "Caller.MachineCode.borrowed", "Caller.MachineCode.evaluated",
+    "Caller.MachineCode.local_steps", "Caller.MachineCode.Tracks.stored", "Caller.MachineCode.read_direct", "Caller.MachineCode.operand_direct",
+    "Caller.MachineCode.Tracks.direct", "Caller.MachineCode.copied", "Caller.MachineCode.discriminant", "Caller.MachineCode.aggregated",
+    "Caller.MachineCode.calculated", "Caller.MachineCode.reflects_step", "Caller.MachineCode.destinations", "Caller.MachineCode.local_targets",
+    "Caller.MachineCode.field_preserves", "Caller.MachineCode.direct_write", "Caller.MachineCode.assigned", "Caller.MachineCode.silent",
+    "Caller.MachineCode.single_step", "Caller.MachineCode.locals", "Caller.MachineCode.Statics.version16", "Caller.MachineCode.Statics.version17",
+    "Caller.MachineCode.Statics.suite", "Caller.MachineCode.Statics.accumulator", "Caller.MachineCode.Statics.relation", "Caller.MachineCode.Statics.promoted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
