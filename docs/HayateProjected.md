@@ -8,7 +8,10 @@ for the original opening schemes.
 
 ## Joint projected openings in Protocols 16 and 17
 
-Start with [`HayateJointPackedReadPQ`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadPQ.lean).
+For the conditional bound on a public Rust return, start with
+[`Caller.Game.Registered.sound`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceCompiled.lean).
+The underlying adaptive verification theorem is in
+[`HayateJointPackedReadPQ`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadPQ.lean).
 In `FormalProof4FHE.HasteBoots.HayateSwitch.Joint`, the namespace
 `ByteOracle.Xof.Deferred.Packed.Adaptive.Submission` contains
 `one16`, `one17`, `protocol16` and `protocol17`. The first two handle
@@ -38,7 +41,56 @@ the inputs recovers the receipt. The receipt only includes a circuit
 input if it starts with a zero byte and is outside the challenge
 domain. All circuit queries still count toward C. See `HayateJointPackedReadCost`.
 
-### What counts as acceptance
+### Public Rust success
+
+[`Caller.Application.success`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSource.lean)
+takes the public parameter bundle, verifier setup, input and submitted
+proof. It asks for a normal successful run at the selected direct v16,
+batch v16, NAND v17 or wired v17 root. A partial decoder assigns the
+application and the claim to a measured output. A decoding failure
+cannot win. The event in [`Caller.Game.failure`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSecurity.lean)
+is a decoded success for which the claim fails or extraction returns
+nothing. The predicate contains no assumed transcript certificate.
+
+The theorem is conditional on [`Caller.Interface.Laws`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSemantics.lean)
+for each decoded application. Its hypotheses describe the link between
+the Rust graph and the ideal byte experiment.
+
+* The registered profile, input length and trusted public setup must
+  match the selected suite. The first cursor must start on the main
+  transcript. The two public context digests and the evaluation key
+  determine the bank roots in each byte world.
+* Local operations must implement the stated column, input conversion,
+  root array, opening and transcript semantics. This includes normal
+  execution of the projected verifier bodies and representable byte
+  slices. Lean derives commitment order from the nested payload,
+  including the wired wrapper, and proves uniqueness of both returned
+  transcripts for fixed opening operands.
+* For a fixed public setup and measured output, two histories with
+  identical prior queries and replies must agree on the next query
+  or on the final opening arguments. The histories are indexed by
+  public roots and, for switching, the restored rotation cursor.
+  [`SurfaceLanguages`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLanguages.lean)
+  builds a reader pair from this determinism property. A sample and
+  its receipt are separate operations. One pair works for all worlds.
+* The original claim must agree with the public header, the key and
+  commitment arrays must be read from the corresponding fields, and
+  the circuit must publish the required messages and satisfy the
+  registered arithmetic and lookup checks. These checks use only
+  replies from the ordinary circuit prefix. The change in the draw
+  counter must agree with that prefix's schedule.
+* Across both ordinary segments the auxiliary tally is at most 2³⁸.
+  Hashes and checkpoints each cost one, and typed identity draws cost
+  two. [`SurfaceAccounting`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAccounting.lean)
+  charges other operations to the schedule and child count, then
+  derives the full verifier budget.
+
+These obligations still require implementation proofs. In particular,
+the bound does not certify every execution of the compiled binary.
+`Game.Registered.envelope` provides the integrable majorant under the
+same hypotheses.
+
+### Intermediate acceptance certificate
 
 [`Submission.accepts`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadEvent.lean)
 requires all three of the following.
@@ -71,15 +123,20 @@ requires all three of the following.
 
 The theorem quantifies over arbitrary submitted proof bytes satisfying
 these checks. It requires no honest prover or separate submitted hash
-log. Applying the bound to the public Rust entry point requires
-showing that its accepted runs satisfy the checks. In particular,
-the circuit readers, message registration and call contracts remain
-part of this boundary.
+log. [`Caller.from_source`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSource.lean)
+derives these three conditions from the extracted graph and the
+stated method and circuit obligations. The predicates `Reader.Starts`
+and `Reader.Arrives` also allow an explicit implementation of a reader
+to be verified one method at a time.
 
 | Lean files with prefix `HayateJoint` | Role in the proof |
 | --- | --- |
 | `Opening`, `Groups`, `Binding`, `Slots` | Independent coefficients bind rows across authenticated trees. |
 | `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
+| `SurfaceCompiled`, `SurfaceSemantics` | Derive the full-domain public success bound and identify its remaining implementation assumptions. |
+| `SurfaceSource`, `SurfacePair` | Recover the two registered role checks and the adaptive verification certificate. |
+| `SurfaceStrategy`, `SurfaceLanguages` | Construct byte readers from histories, including field receipts and pre-call operands. |
+| `SurfaceOrigin`, `SurfaceUnique` | Identify the submitted commitment arrays and the unique accepted opening. |
 | `SurfaceAccepted` | For all four projected roots, recover both PCS calls, the exact key-switch handoff, and the two submitted proof fields from one accepted run. |
 | `SurfaceTable`, `SurfaceForwards` | Kernel-checked control paths for the four projected PBS entry points and their callees. |
 | `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
@@ -96,8 +153,11 @@ steps, the profile comparisons, the exact schedule arguments and
 the consecutive states at both calls. `Trace.Accepted.submitted_proofs`
 identifies the two proof objects, including the inner payload of a
 wired proof. The theorem still takes a model of external operations.
-In particular it exposes the calls to the nested verifier for a
-separate interpretation.
+[`Caller.openings`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceOpenings.lean)
+interprets the two nested calls via the typed port. The release
+translation checks for the input adapters, registry, columns and root
+builders are in the `Jointinputs`, `Jointregistry`, `Jointcolumns` and
+`Jointroster` templates under `interop/aeneas/hayate-source`.
 
 The caller check extracts `vfhe/examples/hayate_projected_verifiers.rs`
 and the projected PCS library with Charon, using release settings.

@@ -9,8 +9,9 @@ degree is 1024. All Lean module names below are relative to
 
 The [projected code proof guide](HayateProjected.md) covers replacing
 both opening schemes in the packed protocols. It explains the joint
-2⁻¹²⁸ bound for registered runs and the separate binding and extraction
-experiments for a single recursive opening.
+2⁻¹²⁸ bound for public Rust success under the projected method and
+circuit contracts, and the separate binding and extraction experiments
+for a single recursive opening.
 
 ## What follows from the proofs
 
@@ -35,7 +36,9 @@ For the raw Rust evaluator, start with
 It covers arbitrary typed submissions subject to the local simulation
 contract, the ideal oracle and the resource limits below.
 [`Native.Checked.any_return`](#what-an-ordinary-verifier-return-establishes)
-is the corresponding result for the projected entry points.
+is the corresponding result for the control-flow projection of the
+WHIR entry points. For the projected code replacement, use
+[`Caller.Game.Registered.sound`](HayateProjected.md#public-rust-success).
 
 For a general verifier the four layout theorems require
 `HayateConformance.Conforms`. It says that acceptance and the claim
