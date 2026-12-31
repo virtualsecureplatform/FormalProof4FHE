@@ -305,6 +305,82 @@ theorem resolved (a : Tables roots.val.length) {cap : Nat}
     Resolved a cap (project out) := by
   obtain ⟨_,_,_,p⟩ := source a desc pass
   exact ⟨p.valid nonempty heights,p.size,p.packed _⟩
+
+namespace projected
+open HayateSwitch.Joint
+open HayateSwitch.Joint.NativeBatch.Engine (Context)
+open HayateSwitch.Wire.Replay (Cursor)
+open NativeTranscript (Transcript)
+variable {r : Nat} {p : HayateReadRows.Plan r} (c : Context p)
+
+def answer : Result (core.result.Result ArrayOfGroups packing.Error) → Option Packed
+  | .ok (.Ok gs) => some (project gs)
+  | _ => none
+
+theorem success {res : Result (core.result.Result ArrayOfGroups packing.Error)} {gs : Packed}
+    (h : answer res = some gs) : ∃ out, res = ok (.Ok out) ∧ gs = project out := by
+  cases res with
+  | fail | div => cases h
+  | ok r =>
+    cases r with
+    | Err _ => cases h
+    | Ok v => exact ⟨v,rfl,(Option.some.inj h).symm⟩
+
+theorem sized {n : Nat} (a : Tables n)
+    (len : roots.val.length = n)
+    (desc : ∀ i, a.desc i = group.descriptor roots slots counts i.val)
+    (pass : resolve_lift_groups copy group.digestEq roots slots counts = ok (.Ok out)) :
+    slots.val.length = n ∧ counts.val.length = n ∧ ∃ rem, Prefix a n rem (project out) := by
+  subst n
+  exact source a desc pass
+
+theorem read_u32 (xs : Slice U32) (i : Nat) :
+    ((xs.val.map group.u32)[i]?).getD 0 = group.u32 (xs.val[i]?.getD 0#u32) := by
+  rw [List.getElem?_map]
+  cases xs.val[i]? <;> rfl
+
+/-- A successful nested verifier forces the three argument lengths.
+The outcome used by the ULLBC frame is the projection of the Aeneas
+result on exactly the submitted bincode slices. -/
+theorem reply (copy : core.marker.Copy Digest)
+    (trees : c.pf.directory.trees.val = roots.val)
+    (ids : c.pf.directory.slots.val = slots.val.map group.u32)
+    (sizes : c.pf.directory.sizes.val = counts.val.map group.u32)
+    (len : c.pf.directory.trees.val.length = p.count) :
+    c.Reply (answer (resolve_lift_groups copy group.digestEq roots slots counts)) := by
+  constructor
+  intro gs eq
+  obtain ⟨ys,pass,rfl⟩ := success eq
+  have desc (i : Fin p.count) : c.tables.desc i = group.descriptor roots slots counts i.val := by
+    simp only [Context.tables,Vectors.tables,HayateSwitch.Wire.Replay.Rust.takeN,trees,ids,sizes,read_u32,
+      group.descriptor]
+    rfl
+  obtain ⟨left,right,trace⟩ := sized c.tables (by rw [← trees]; exact len) desc pass
+  exact ⟨len,by rw [ids,List.length_map,left],by rw [sizes,List.length_map,right],trace⟩
+
+theorem accepted (copy : core.marker.Copy Digest)
+    (trees : c.pf.directory.trees.val = roots.val)
+    (ids : c.pf.directory.slots.val = slots.val.map group.u32)
+    (sizes : c.pf.directory.sizes.val = counts.val.map group.u32)
+    (ready : c.Prepared) (rows : ∀ i, 0 < p.layout.rows i ∧ p.layout.rows i ≤ p.layout.cap)
+    {t : Cursor} {parent child : Transcript}
+    (pass : c.execute (answer (resolve_lift_groups copy group.digestEq roots slots counts))
+      t parent child) :
+    c.accepts t parent child :=
+  c.accepted (reply c copy trees ids sizes (c.executed_trees _ ready pass)) ready rows pass
+
+theorem executed (copy : core.marker.Copy Digest)
+    (trees : c.pf.directory.trees.val = roots.val)
+    (ids : c.pf.directory.slots.val = slots.val.map group.u32)
+    (sizes : c.pf.directory.sizes.val = counts.val.map group.u32)
+    (ready : c.Prepared)
+    {t : Cursor} {parent child : Transcript}
+    (pass : c.execute (answer (resolve_lift_groups copy group.digestEq roots slots counts))
+      t parent child) :
+    c.executed t parent child :=
+  c.executed_of (reply c copy trees ids sizes (c.executed_trees _ ready pass)) ready pass
+
+end projected
 end
 end packing
 #print axioms packing.seek_one
@@ -318,3 +394,9 @@ end packing
 #print axioms packing.scan
 #print axioms packing.source
 #print axioms packing.resolved
+#print axioms packing.projected.success
+#print axioms packing.projected.sized
+#print axioms packing.projected.read_u32
+#print axioms packing.projected.reply
+#print axioms packing.projected.accepted
+#print axioms packing.projected.executed
