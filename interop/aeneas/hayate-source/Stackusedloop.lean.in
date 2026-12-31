@@ -1,0 +1,119 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+local notation "reduceWord" => HayateRustUllbcUsedServices.canonical
+open HayateRustUllbcUsedModel (EqualRows)
+open HayateRustUllbcUsedProperties (skip more earlier fresh found count checked_valid)
+open Aeneas.Std.core.result.Result (Ok)
+
+variable {P : Type} {m : Model} {src : Slice (tuples.Oracle Digest P)}
+    {reader : tuples.HasContext P Digest} {ix jx : Usize} {xs : Vec Usize}
+
+
+open quadratic (cursor)
+
+theorem finish (all : Correct m)
+    (held : xs.val.map (fun u => u.val) = m.indices) :
+    xs.len ≠ 0#usize := by
+  intro h
+  have len : xs.val.length = 0 := congrArg UScalar.val h
+  apply all.1
+  rw [← held,List.eq_nil_of_length_eq_zero len]
+  rfl
+
+theorem loop_run (route : Routed (view f q w α) src reader) (all : Correct (view f q w α))
+    (le : ix.val ≤ src.val.length)
+    (held : xs.val.map (fun u => u.val) = (view f q w α).reps ix.val) :
+    ∃ ys, tuples.unique_used_sources_loop tuples.datum (tuples.shared Digest)
+      (tuples.compares Digest) reader (cursor src ix) src q.used q.rows xs
+      ((view f q w α).anchor ix.val) = ok (Ok ys) ∧
+      ys.val.map (fun u => u.val) = (view f q w α).indices := by
+  induction dist : src.val.length - ix.val using Nat.strong_induction_on generalizing ix xs with
+  | ind d ih =>
+    rw [tuples.unique_used_sources_loop,loop.eq_1]
+    dsimp only
+    by_cases lt : ix.val < src.val.length
+    · obtain ⟨jx,ys,inc,values,body⟩ := iteration route all (lt.trans_eq route.size) held
+      rw [body]
+      exact ih (src.val.length - jx.val) (by omega) (ix := jx) (xs := ys) (by omega) values rfl
+    have no := quadratic.advance_none src ix lt
+    have last : ix.val = (view f q w α).size := (Nat.le_antisymm le (Nat.le_of_not_lt lt)).trans route.size
+    rw [last] at held
+    unfold quadratic.advanceSlice at no
+    refine ⟨xs,?_,held⟩
+    unfold tuples.unique_used_sources_loop.body
+    rw [no,bind_tc_ok]
+    dsimp only
+    rw [ite_eq_right (finish all held)]
+
+theorem selected (route : Routed (view f q w α) src reader) (all : Correct (view f q w α)) :
+    ∃ ys, tuples.unique_used_sources tuples.datum (tuples.shared Digest)
+      (tuples.compares Digest) reader src q.used q.rows = ok (Ok ys) ∧
+      ys.val.map (fun u => u.val) = (view f q w α).indices :=
+  loop_run (ix := 0#usize) (xs := Vec.new Usize) route all (Nat.zero_le _) rfl
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.finish
+#print axioms Native.StackRun.UsedRun.loop_run
+#print axioms Native.StackRun.UsedRun.selected
+end
+end RustMachine

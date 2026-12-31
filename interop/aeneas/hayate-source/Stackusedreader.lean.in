@@ -1,0 +1,131 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+local notation "reduceWord" => HayateRustUllbcUsedServices.canonical
+open HayateRustUllbcUsedModel (EqualRows)
+open HayateRustUllbcUsedProperties (skip more earlier fresh found count checked_valid)
+open Aeneas.Std.core.result.Result (Ok)
+open RosterRun (hashValue wire Row)
+open RustPack (arrayOf arrayVec)
+variable {r : Row}
+
+theorem length_eq (q : Layout) (w : World) (α : Type) (f : Backend) :
+    (view f q w α).size = q.columns.rows.val.length := by
+  simp only [view,HayateRustUllbcUsedModel.Data.size,RosterRun.Batch.raw,List.length_map]
+
+theorem routed {reader : tuples.HasContext (V α) Digest}
+    (good : ∀ {n : Nat} (r : Row), q.columns.rows.val[n]? = some r →
+      q.used.val[n]? = some true → reader.context (r.arg (kind f)) =
+        ok (Ok (hashValue (kind f) w (r.arg (α := α) (kind f))))) :
+    Routed (view f q w α) (q.columns.oracles (kind f)) reader := by
+  refine ⟨?_,?_⟩
+  · rw [length_eq]
+    exact List.length_map _
+  intro n e hit
+  simp only [view,RosterRun.Batch.raw,List.getElem?_map] at hit
+  obtain ⟨r,get,rfl⟩ := Option.map_eq_some_iff.mp hit
+  refine ⟨r.oracle (kind f),?_,?_,good r get⟩
+  · simp only [RosterRun.Batch.oracles,List.getElem?_map,get,Option.map_some]
+  simp [view,Layout.root,get,RosterRun.Row.oracle]
+
+theorem via_calls (input : Represented f q a host) (marker : V α) :
+    Routed (view f q w α) (q.columns.oracles (kind f))
+      (contextReader (method f) a (history f w q q.columns.rows.val.length ++ [marker])) := by
+  apply routed
+  intro n r get flag
+  have mem := List.mem_of_getElem? (payload (w := w) input get flag)
+  rw [params input] at mem
+  unfold contextReader
+  simp only [contextResult,params input,history,List.dropLast_concat,RosterRun.lookup_zip _ mem,
+    Option.bind_eq_bind,Option.bind_some,wire,read_image digest_injective]
+
+theorem aliases (all : Correct (view f q w α)) :
+    ∃ ys : Vec Usize, ys.val.map (fun u : Usize => u.val) = (view f q w α).indices ∧
+      tuples.Aliases (q.columns.oracles (α := α) (kind f)) q.used q.rows ys
+        q.columns.rows.val.length := by
+  have route : Routed (view f q w α) (q.columns.oracles (α := α) (kind f))
+      (tuples.contexts (hashValue (kind f) w)) := routed fun _ _ _ => rfl
+  obtain ⟨ys,run,eq⟩ := selected route all
+  refine ⟨ys,eq,?_⟩
+  rw [← length_eq q w α f,← route.size]
+  exact tuples.checked_aliases _ run
+
+theorem compute (input : Represented f q a host) (all : Correct (view f q w α)) (marker : V α) :
+    closedCode (method f) a (history f w q q.columns.rows.val.length ++ [marker]) =
+      some (.fields ((view f q w α).indices.map .word)) := by
+  have source : a.arg 0 = selection (q.columns.oracles (kind f)) := by
+    rw [input.batch.source]
+    simp only [selection,arrayOf,RosterRun.Batch.oracles,List.map_map,RosterRun.Batch.values]
+    cases f <;> rfl
+  obtain ⟨dest,done,eq⟩ := selected (via_calls input marker) all
+  refine closed_exact.mpr ⟨_,_,_,_,source,input.flags,input.values,?_,done⟩
+  rw [← eq,List.map_map]
+  rfl
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.length_eq
+#print axioms Native.StackRun.UsedRun.routed
+#print axioms Native.StackRun.UsedRun.via_calls
+#print axioms Native.StackRun.UsedRun.aliases
+#print axioms Native.StackRun.UsedRun.compute
+end
+end RustMachine

@@ -1,0 +1,201 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands (method f) a j k s).word =
+      (prog.direct.erased.operands (method f) a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel (method f) a j k s).word = _
+  have routine : procedureTable (α := α) fixed (method f) =
+      some {compute := closedCode (method f), supply := supplyParameter} := by cases f <;> rfl
+  rw [Procedures.operand,routine]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method f ≠ tablePaths.id by cases f <;> decide +kernel),
+    ite_eq_right (show ¬roundDriver (method f) by unfold roundDriver; cases f <;> decide +kernel),
+    ite_eq_right (show ¬(visiting (method f) ∧ j = visitGuard (method f)) from fun h =>
+      (show ¬visiting (method f) by unfold visiting gateDriver; cases f <;> decide +kernel) h.1)]
+  rfl
+
+theorem required (need : access (method f) j k = .word) :
+    Direct.demand (method f) j k = .word := by
+  refine Direct.word_iff.mpr ⟨need,?_,?_⟩
+  · rw [Direct.driven,ite_eq_right (by unfold roundDriver; cases f <;> decide +kernel)]
+    exact fun h => (show ¬visiting (method f) by
+      unfold visiting gateDriver
+      cases f <;> decide +kernel) h.1
+  unfold Direct.guarded
+  cases f <;> simp [method,directUsed.id,stackedUsed.id,helper92.id,helper105.id,
+    helper39.id,helper54.id]
+
+def dynamic (j k : Nat) :=
+  (j = 2 ∧ k = 1) ∨
+  (j = 9 ∧ k = 5) ∨
+  (j = 11 ∧ k = 4) ∨
+  (j = 12 ∧ k = 1) ∨
+  (j = 12 ∧ k = 7) ∨
+  (j = 15 ∧ k = 0) ∨
+  (j = 31 ∧ k = 7) ∨
+  (j = 32 ∧ k = 3) ∨
+  (j = 39 ∧ k = 4) ∨
+  (j = 42 ∧ k = 1) ∨
+  (j = 42 ∧ k = 9) ∨
+  (j = 46 ∧ k = 7) ∨
+  (j = 49 ∧ k = 1)
+
+instance dynDec (j k : Nat) : Decidable (dynamic j k) := by
+  unfold dynamic
+  infer_instance
+
+def word (m : Model) (n j k : Nat) :=
+  if dynamic j k then match j with
+  | 9 => flag m n
+  | 11 => (m.reps n).length
+  | 12 => if k = 1 then n else m.used.length
+  | 15 => active m n
+  | 32 | 49 => 1
+  | 39 => previous m n
+  | 42 => if k = 1 then (m.previous n).getD 0 else m.rows.length
+  | 46 => m.rows.length
+  | _ => 0
+  else 0
+
+abbrev assign (f : Backend) (m : Model) (n j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word (word m n j k))).source.lower
+    (method f) j k a s d rhs
+
+def localWord (f : Backend) (m : Model) (n j k : Nat) (a : C α) (s : Locals α) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word (word m n j k))
+  (prog.source.lower.operands (method f) a j k s).word
+
+theorem read_word (need : access (method f) j k = .word) :
+    localWord f m n j k a s =
+      let shape := Ullbc.calculation (method f) j k
+      let prog := Ullbc.constant (Ullbc.decode a .word (word m n j k))
+      let ctx := site (method f) a j k s
+      Ullbc.evaluate prog ctx (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard (method f) j k) := by
+  unfold localWord
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [required need]
+  rfl
+
+def automatic (f : Backend) (b : BasicBlock) :=
+  (List.range (cmds (method f) b).length).all fun k =>
+    !(decide (¬(dynamic b.number k)) && decide (access (method f) b.number k = .word) &&
+      !(Checked.formula (method f) b.number k).isSome &&
+      !(HayateRustLiveWords.discard (method f) b.number k))
+
+set_option maxHeartbeats 32000000 in
+theorem verified : (sourceBody (method f)).blocks.all (automatic f) = true := by
+  cases f <;> decide +kernel
+
+theorem position (hit : lookup (method f) bb.number = some bb)
+    (pos : (commands (method f) bb)[k]? = some (.put d rhs)) :
+    LiveCode.input (method f) bb.number k = .word ↔ dynamic bb.number k := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp (verified (f := f)) bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  constructor
+  · intro kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand (method f) bb.number k = .word ∧
+        (Checked.formula (method f) bb.number k).isSome = false := by
+      cases h : Direct.demand (method f) bb.number k <;>
+        cases form : Checked.formula (method f) bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    by_contra bad
+    simp [bad,(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rintro (⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩) <;> rw [here,LiveCode.kept,Checked.input,
+    required (by cases f <;> decide +kernel)] <;> cases f <;> exact ⟨rfl,rfl⟩
+
+theorem separate (f : Backend) (s : Locals α) : verdict (method f) s = s.reg := by
+  cases f <;> rfl
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.lower_word
+#print axioms Native.StackRun.UsedRun.required
+#print axioms Native.StackRun.UsedRun.read_word
+#print axioms Native.StackRun.UsedRun.verified
+#print axioms Native.StackRun.UsedRun.position
+#print axioms Native.StackRun.UsedRun.separate
+end
+end RustMachine

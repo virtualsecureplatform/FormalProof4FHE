@@ -1,0 +1,162 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcUsedFrame (bound)
+open HayateRustUllbcUsedProperties (checked_valid)
+
+set_option maxHeartbeats 15000000 in
+theorem next (all : Correct (view f q w α)) (hit : lookup (method f) j = some bb)
+    (frame : RustFrame f (view f q w α) host heap n (some j))
+    (h : Holds f q w n s acc (atK j (commands (method f) bb).length)) :
+    Holds f q w (cursor n j) s.fresh acc (arriving (successor (view f q w α) n j)) := by
+  rw [end_pos hit frame] at h
+  have regs := h.2.2
+  cases frame with
+  | init => exact h
+  | empty => exact h
+  | slice => exact h
+  | number => exact h
+  | iter => exact h
+  | loop => exact h
+  | more fr =>
+    rw [successor,ite_eq_left (bound fr.row)]
+    exact ⟨h.1,h.2.1,regs.2⟩
+  | stop _ _ last =>
+    rw [successor,ite_eq_right (Nat.not_lt.mpr (Nat.le_of_eq last.symm))]
+    exact ⟨h.1,h.2.1,trivial⟩
+  | len => exact h
+  | test => exact ⟨h.1,h.2.1,regs.2⟩
+  | exit => exact h
+  | row => exact ⟨h.1,h.2.1,regs.2⟩
+  | mask fr _ lt =>
+    have mask := List.getElem?_eq_getElem lt
+    rw [successor]
+    cases b : (view f q w α).used[n] with
+    | false =>
+      rw [b] at mask
+      rw [ite_eq_right (by rw [mask]; decide)]
+      exact ⟨h.1,h.2.1.trans (skip_history fr.row mask).symm,
+        Known.keep (skip_anchor fr.row mask) regs.2.2.1,trivial⟩
+    | true =>
+      rw [b] at mask
+      rw [ite_eq_left mask]
+      exact ⟨h.1,h.2.1,regs.2⟩
+  | unused => exact ⟨h.1,h.2.1,regs.1,trivial⟩
+  | item => exact h
+  | received => exact h
+  | mapped₁ => exact h
+  | branch => exact ⟨h.1,h.2.1,regs.2⟩
+  | checked => exact ⟨h.1,h.2.1,regs.2⟩
+  | compare =>
+    rw [successor]
+    split
+    · exact ⟨h.1,h.2.1,regs.2.1,trivial⟩
+    exact ⟨h.1,h.2.1,regs.2⟩
+  | first => exact h
+  | prior fr got =>
+    exact ⟨h.1,h.2.1,regs.1,regs.2.1,
+      Known.keep (anchor_eq fr.row fr.active got all) regs.2.2.1,trivial⟩
+  | different => exact ⟨h.1,h.2.1,regs.2⟩
+  | same => exact h
+  | search => exact h
+  | call => exact h
+  | decide =>
+    rw [successor]
+    split
+    · exact ⟨h.1,h.2.1,regs.2.2⟩
+    exact ⟨h.1,h.2.1,regs.2⟩
+  | push => exact h
+  | pushed => exact h
+  | «alias» => exact ⟨h.1,h.2.1,regs.2⟩
+  | left => exact h
+  | right => exact ⟨h.1,h.2.1,regs.2⟩
+  | thisRow => exact h
+  | equal => exact h
+  | answer => exact ⟨h.1,h.2.1,regs.2⟩
+  | good => exact h
+  | back => exact ⟨h.1,h.2.1,regs.1,trivial⟩
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.next
+end
+end RustMachine

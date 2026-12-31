@@ -1,0 +1,142 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcUsedFrame (bound)
+open HayateRustUllbcUsedProperties (checked_valid)
+
+theorem advance_history {r : RosterRun.Row} {b : Bool}
+    (row : q.columns.rows.val[n]? = some r) (mask : q.used.val[n]? = some b) :
+    history (α := α) f w q (n+1) =
+      history f w q n ++ if b then [dig (r.raw (kind f) w α).result] else [] := by
+  rw [history,history,given,advance_list row mask,List.map_append]
+  cases b <;> rfl
+
+theorem skip_history (row : (view f q w α).columns.rows[n]? = some e)
+    (mask : (view f q w α).used[n]? = some false) :
+    history (α := α) f w q (n+1) = history f w q n := by
+  simp only [view,RosterRun.Batch.raw,List.getElem?_map] at row
+  obtain ⟨r,hit,_⟩ := Option.map_eq_some_iff.mp row
+  rw [advance_history hit (show q.used.val[n]? = some false from mask)]
+  exact List.append_nil _
+
+theorem anchor_eq (row : m.columns.rows[n]? = some e)
+    (active₀ : m.used[n]? = some true) (prior : m.anchor n = some z)
+    (all : Correct m) : present m n = present m (n+1) := by
+  have installed := HayateRustUllbcUsedProperties.more row active₀
+    (checked_valid all row active₀).1
+  simp [HayateRustUllbcUsedTags.present,prior,installed]
+
+theorem skip_anchor (row : m.columns.rows[n]? = some e) (mask : m.used[n]? = some false) :
+    present m n = present m (n+1) := by
+  rw [HayateRustUllbcUsedTags.present,HayateRustUllbcUsedTags.present,
+    (HayateRustUllbcUsedProperties.skip row mask).1]
+
+theorem Known.keep (eq : present m n = present m (n+1)) (h : Known m n s 5) :
+    Known m (n+1) s.fresh 5 := ⟨h.1.trans eq,h.2⟩
+
+theorem end_pos (hit : lookup (method f) j = some bb)
+    (frame : RustFrame f m host heap n (some j)) :
+    (commands (method f) bb).length =
+      (cmds (method .direct) (blockAt (method .direct) j)).length := by
+  rw [HeapRun.commands_eq,← at_block hit]
+  cases frame <;> cases f <;> rfl
+
+set_option maxHeartbeats 10000000 in
+theorem selected_end (hit : lookup (method f) j = some bb)
+    (frame : RustFrame f (view f q w α) host heap n (some j))
+    (h : Holds f q w n s acc (atK j (commands (method f) bb).length)) :
+    Required (view f q w α) n j s.reg (verdict (method f) s) := by
+  rw [separate]
+  rw [end_pos hit frame] at h
+  cases frame <;> first | trivial | exact h.2.2.1.1
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.advance_history
+#print axioms Native.StackRun.UsedRun.skip_history
+#print axioms Native.StackRun.UsedRun.anchor_eq
+#print axioms Native.StackRun.UsedRun.skip_anchor
+#print axioms Native.StackRun.UsedRun.Known.keep
+#print axioms Native.StackRun.UsedRun.end_pos
+#print axioms Native.StackRun.UsedRun.selected_end
+end
+end RustMachine

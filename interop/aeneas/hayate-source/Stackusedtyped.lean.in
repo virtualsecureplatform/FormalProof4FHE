@@ -1,0 +1,124 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {r : RosterRun.Row} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply}
+local notation "nestedId" => HayateRustUllbcUsedModel.child
+open HayateRustUllbcForwardArguments (AtCall)
+theorem dispatch (f : Backend) : target (method f) ⟨1,0,36⟩ = .body (nestedId f) := by
+  cases f <;> rfl
+
+theorem pack (step : Inside system w id fuel depth (method f) (nestedId f) x heap ph oper after req inv
+      n lastHeap changed answer) :
+    ∃ ans, marshal (platform system enc api)
+      (site (method f) a x.raw.number 7 s) oper after .args = some ans := by
+  have ok : uses (method f) := by cases f <;> decide +kernel
+  rw [step.read]
+  simp only [marshal,site,platform,argumentsFor,step.selected,Option.bind_eq_bind,
+    ok,ite_true]
+  cases f <;> exact ⟨_,rfl⟩
+
+theorem called (spot : Monitor system w id fuel depth (method f)
+      (During meaning f q w host) x 7 heap ph
+        (.invoke ⟨1,0,36⟩ 24 .result none) post s left acc)
+    (step : Inside system w id fuel depth (method f) (nestedId f) x heap ph oper after req inv
+      n lastHeap changed answer) :
+    AtCall (method f) x.raw.number x.before req after := by
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have top : method f < count := by cases f <;> decide +kernel
+  have hit : HayateRustUllbcConditions.source (method f) x.raw.number = some x.raw :=
+    spot.valid.ran.source
+  obtain ⟨_,head⟩ := HayateRustUllbcPrivateEvent.head top (source_mem hit) spot.phase pos rfl
+    (dispatch f)
+  obtain ⟨_,_,e,_⟩ := step.term
+  have eq : HayateRustUllbcForwardFrames.raw (method f) x.raw.number = x.raw := by
+    rw [HayateRustUllbcForwardFrames.raw,hit]
+    rfl
+  unfold AtCall
+  rw [eq]
+  exact ⟨_,_,_,_,HayateRustUllbcCallPrefix.before_call spot.phase pos head spot.prior,e,step.moved⟩
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.dispatch
+#print axioms Native.StackRun.UsedRun.pack
+#print axioms Native.StackRun.UsedRun.called
+end
+end RustMachine

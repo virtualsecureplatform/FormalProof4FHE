@@ -1,0 +1,152 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+local notation "reduceWord" => HayateRustUllbcUsedServices.canonical
+open HayateRustUllbcUsedModel (EqualRows)
+open HayateRustUllbcUsedProperties (skip more earlier fresh found count checked_valid)
+open Aeneas.Std.core.result.Result (Ok)
+open RosterRun (hashValue wire Row)
+open RustPack (arrayOf arrayVec)
+variable {r : Row}
+
+def takeActive (f : Backend) : List Row → List Bool → Nat → List (V α)
+  | r :: rs, b :: bs, n+1 =>
+    let rest := takeActive f rs bs n
+    if b then r.arg (kind f) :: rest else rest
+  | _, _, _ => []
+
+def given (f : Backend) (q : Layout) :=
+  takeActive (α := α) f q.columns.rows.val q.used.val
+
+def history (f : Backend) (w : World) (q : Layout) (n : Nat) : List (V α) :=
+  (given f q n).map (wire (kind f) w)
+
+theorem full (rs : List Row) (bs : List Bool) :
+    (((rs.map (RosterRun.Row.arg (α := α) (kind f))).zip (bs.map (Value.flag (α := Item α)))).filter
+      (fun row => row.2.tag == 1)).map Prod.fst = takeActive f rs bs rs.length := by
+  induction rs generalizing bs with
+  | nil => rfl
+  | cons r rs ih =>
+    cases bs with
+    | nil => rfl
+    | cons b bs =>
+      cases b
+      · exact ih bs
+      exact congrArg (List.cons (r.arg (kind f))) (ih bs)
+
+theorem params (h : Represented f q a host) :
+    parametersFor (method f) a = given f q q.columns.rows.val.length := by
+  rw [parametersFor,h.batch.source,h.flags,
+    ite_eq_right (show method f ≠ paramContexts.id by cases f <;> decide),
+    ite_eq_left (show method f = directUsed.id ∨ method f = stackedUsed.id by cases f <;> decide)]
+  simp only [RosterRun.Batch.values,fieldsOf,maskWire,arrayOf,List.map_map]
+  have proj : (fun v : V α => v.get 0) ∘ Row.item (kind f) = Row.arg (kind f) := by
+    funext r
+    cases f <;> rfl
+  rw [proj]
+  exact full (α := α) (f := f) q.columns.rows.val q.used.val
+
+theorem advance_list {rs : List Row} {bs : List Bool} {b : Bool}
+    (hit : rs[n]? = some r) (flag : bs[n]? = some b) :
+    takeActive (α := α) f rs bs (n+1) = takeActive f rs bs n ++
+      if b then [r.arg (kind f)] else [] := by
+  induction n generalizing rs bs with
+  | zero =>
+    cases rs <;> cases bs <;> try contradiction
+    cases hit
+    cases flag
+    simp only [takeActive]
+    split <;> rfl
+  | succ n ih =>
+    cases rs <;> cases bs <;> try contradiction
+    simp only [takeActive,ih hit flag]
+    split <;> rfl
+
+theorem active_at {rs : List Row} {bs : List Bool}
+    (hit : rs[n]? = some r) (flag : bs[n]? = some true) :
+    (takeActive (α := α) f rs bs rs.length)[(takeActive (α := α) f rs bs n).length]? =
+      some (r.arg (kind f)) := by
+  induction n generalizing rs bs with
+  | zero =>
+    cases rs <;> cases bs <;> try contradiction
+    cases hit
+    cases flag
+    rfl
+  | succ n ih =>
+    cases rs <;> cases bs <;> try contradiction
+    rename_i b bs
+    cases b <;> exact ih hit flag
+
+theorem payload (input : Represented f q a host) (hit : q.columns.rows.val[n]? = some r)
+    (flag : q.used.val[n]? = some true) :
+    (parametersFor (method f) a)[(history (α := α) f w q n).length]? = some (r.arg (kind f)) := by
+  rw [params input,history,List.length_map]
+  exact active_at hit flag
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.full
+#print axioms Native.StackRun.UsedRun.params
+#print axioms Native.StackRun.UsedRun.advance_list
+#print axioms Native.StackRun.UsedRun.active_at
+#print axioms Native.StackRun.UsedRun.payload
+end
+end RustMachine

@@ -315,7 +315,7 @@ def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
     ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
     j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id → j ≠ helper92.id →
     j ≠ commitRoots.id → j ≠ extensionPath.id → j ≠ stackDigest.id → j ≠ slotDigests.id →
-    ¬ RosterRun.uses j → j ≠ parentContexts.id → ¬ UniformRun.uses j → j ≠ helper17.id →
+    ¬ RosterRun.uses j → j ≠ parentContexts.id → ¬ UniformRun.uses j → j ≠ helper17.id → ¬ UsedRun.uses j →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -411,8 +411,14 @@ theorem Inside.report (exports : Exports api meaning)
     exact (GeometryRun.replay (meaning.geometry.mp decoded.result)).trans
       step.returned.frame.returned
   rw [ite_eq_right geometry]
+  by_cases used : UsedRun.uses j
+  · obtain ⟨f,rfl⟩ := UsedRun.which used
+    rw [ite_eq_left used]
+    exact (UsedRun.replay _ ((meaning.used f).mp decoded.result) f).trans
+      step.returned.frame.returned
+  rw [ite_eq_right used]
   exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stack₀ slots₀ coll parent
-    uniform geometry decoded.typed decoded.result
+    uniform geometry used decoded.typed decoded.result
     step.returned.frame.returned _
 end StackRun
 end Native

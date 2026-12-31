@@ -1,0 +1,221 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcUsedFrame (bound)
+open HayateRustUllbcUsedProperties (checked_valid)
+
+theorem unpack5 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 1 heap ph (.put 5 .any) post s left acc)
+    (eq : blockAt (method f) 2 = x.raw) (frame : RustFrame f m host x.before n (some 2)) :
+    tagOrBits (post (.localSlot 5)) = some (word m n 2 1) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | empty _ zero vec =>
+    rw [← eq] at prior
+    rw [← eq] at atPh
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack15 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 1 heap ph (.put 15 .any) post s left acc)
+    (eq : blockAt (method f) 12 = x.raw) (frame : RustFrame f m host x.before n (some 12)) :
+    tagOrBits (post (.localSlot 15)) = some (word m n 12 1) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | row _ val =>
+    rw [← eq,← overwrite val] at prior
+    rw [← eq] at atPh
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack19 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 7 heap ph (.put 19 .any) post s left acc)
+    (eq : blockAt (method f) 12 = x.raw) (frame : RustFrame f m host x.before n (some 12)) :
+    tagOrBits (post (.localSlot 19)) = some (word m n 12 7) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | row fr val =>
+    rw [← eq,← overwrite val,← overwrite fr.used] at prior
+    rw [← eq] at atPh
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack38 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 3 heap ph (.put 38 .any) post s left acc)
+    (eq : blockAt (method f) 32 = x.raw) (frame : RustFrame f m host x.before n (some 32)) :
+    tagOrBits (post (.localSlot 38)) = some (word m n 32 3) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | first fr =>
+    rw [← eq,← overwrite fr.context] at prior
+    rw [← eq] at atPh
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack48 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 1 heap ph (.put 48 .any) post s left acc)
+    (eq : blockAt (method f) 42 = x.raw) (frame : RustFrame f m host x.before n (some 42)) :
+    tagOrBits (post (.localSlot 48)) = some (word m n 42 1) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | «alias» fr val =>
+    rw [← eq,← overwrite val] at prior
+    rw [← eq] at atPh
+    change _ = some ((m.previous n).getD 0)
+    rw [fr.matchRoot]
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack55 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 9 heap ph (.put 55 .any) post s left acc)
+    (eq : blockAt (method f) 42 = x.raw) (frame : RustFrame f m host x.before n (some 42)) :
+    tagOrBits (post (.localSlot 55)) = some (word m n 42 9) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | «alias» fr val =>
+    rw [← eq,← overwrite val,← overwrite fr.vals] at prior
+    rw [← eq] at atPh
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack62 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 7 heap ph (.put 62 .any) post s left acc)
+    (eq : blockAt (method f) 46 = x.raw) (frame : RustFrame f m host x.before n (some 46)) :
+    tagOrBits (post (.localSlot 62)) = some (word m n 46 7) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  cases frame with
+  | right fr val =>
+    have start : ∀ (svc : HayateRustUllbcCall.Service) (mem : Heap),
+        ((phases (method f) (blockAt (method f) 46)).take 7).foldlM
+          (HayateRustUllbcBlock.tick svc) mem =
+        (HayateRustUllbcRvalue.step mem
+          (.assign (.slot 50 24035) (.ref .shared (.deref (.slot 51 42413) 2201)
+            (.copy (.metadata (.slot 51 42413) 827)))) >>=
+          (((phases (method f) (blockAt (method f) 46)).take 7).drop 1).foldlM
+            (HayateRustUllbcBlock.tick svc)) := by
+      intro svc mem
+      cases f <;> rfl
+    rw [← eq,start,HayateRustUllbcTableBorrows.reborrow val,← overwrite fr.number,
+      ← overwrite fr.vals] at prior
+    rw [← eq] at atPh
+    cases f <;> cases atPh <;> cases prior <;> cases ticked <;> rfl
+
+theorem unpack17 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x 0 heap ph (.put 17 .any) post s left acc)
+    (eq : blockAt (method f) 15 = x.raw) (frame : RustFrame f m host x.before n (some 15))
+    (st : Stored f m host) :
+    tagOrBits (post (.localSlot 17)) = some (word m n 15 0) := by
+  obtain ⟨ws,tail⟩ := spot.rest
+  have reads := spot.valid.ran.reads
+  rw [← eq] at reads tail
+  have stop : (phases (method f) (blockAt (method f) 15)).drop (0+1) = [] := by cases f <;> rfl
+  rw [stop] at tail
+  cases frame with
+  | mask fr val lt =>
+    have obs := HayateRustUllbcUsedTags.observed_mask st fr val lt reads
+    have same := (Prod.mk.inj (Option.some.inj tail)).2
+    rw [same]
+    have slot : x.segment.last (.localSlot 17) = .bits (active m n) := by
+      cases f <;> exact obs
+    rw [slot]
+    rfl
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.unpack5
+#print axioms Native.StackRun.UsedRun.unpack15
+#print axioms Native.StackRun.UsedRun.unpack19
+#print axioms Native.StackRun.UsedRun.unpack38
+#print axioms Native.StackRun.UsedRun.unpack48
+#print axioms Native.StackRun.UsedRun.unpack55
+#print axioms Native.StackRun.UsedRun.unpack62
+#print axioms Native.StackRun.UsedRun.unpack17
+end
+end RustMachine

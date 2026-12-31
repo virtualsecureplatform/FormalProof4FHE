@@ -1,0 +1,123 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+local notation "reduceWord" => HayateRustUllbcUsedServices.canonical
+open HayateRustUllbcUsedModel (EqualRows)
+open HayateRustUllbcUsedProperties (skip more earlier fresh found count checked_valid)
+open Aeneas.Std.core.result.Result (Ok)
+
+def normal (xs : Slice Raw) := xs.val.map fun x => reduceWord x.val
+
+theorem canonical_loop {lhs rhs : Slice Raw} (eq : normal lhs = normal rhs)
+    (i : Usize) :
+    tuples.consistent_source_loop tuples.datum lhs rhs i = ok true := by
+  have len : lhs.val.length = rhs.val.length := by
+    simpa only [normal,List.length_map] using congrArg List.length eq
+  induction dist : lhs.val.length - i.val using Nat.strong_induction_on generalizing i with
+  | ind d ih =>
+    rw [tuples.consistent_source_loop,loop.eq_1]
+    dsimp only [tuples.consistent_source_loop.body]
+    by_cases lt : i.val < lhs.val.length
+    · have right : i.val < rhs.val.length := lt.trans_eq len
+      have a := read_at (s := lhs) (i := i) (List.getElem?_eq_getElem lt)
+      have b := read_at (s := rhs) (i := i) (List.getElem?_eq_getElem right)
+      have same := congrArg (fun xs : List Nat => xs[i.val]?) eq
+      simp only [normal,List.getElem?_map,List.getElem?_eq_getElem lt,
+        List.getElem?_eq_getElem right,Option.map_some,Option.some.injEq] at same
+      have room := Slice.length_ineq lhs
+      have one : (1#usize).val = 1 := by decide
+      obtain ⟨j,step,inc⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+      rw [ite_eq_left (show i < lhs.len from lt),a,bind_tc_ok,b,bind_tc_ok,
+        same_word _ _ same,bind_tc_ok,ite_eq_right (by decide),step,bind_tc_ok]
+      exact ih (lhs.val.length - j.val) (by omega) j rfl
+    rw [ite_eq_right (show ¬i < lhs.len from lt)]
+
+theorem consistent {a b : Vec Raw}
+    (eq : (limbs a).map reduceWord = (limbs b).map reduceWord) :
+    tuples.consistent_source tuples.datum a.deref b.deref = ok true := by
+  have h : normal a.deref = normal b.deref := by
+    simp only [limbs,List.map_map] at eq
+    exact eq
+  have len : a.deref.len = b.deref.len := by
+    apply UScalar.eq_of_val_eq
+    change a.deref.val.length = b.deref.val.length
+    simpa only [normal,List.length_map] using congrArg List.length h
+  unfold tuples.consistent_source
+  rw [ite_eq_right (by simp [len])]
+  exact canonical_loop h _
+
+theorem rows {i j : Usize} (same : EqualRows (view f q w α) j.val i.val) :
+    ∃ a b, q.rows.index_usize j = ok a ∧ q.rows.index_usize i = ok b ∧
+      tuples.consistent_source tuples.datum a.deref b.deref = ok true := by
+  obtain ⟨a,b,old,new,eq⟩ := same
+  simp only [view,List.getElem?_map] at old new
+  obtain ⟨v,hit,rfl⟩ := Option.map_eq_some_iff.mp old
+  obtain ⟨u,get,rfl⟩ := Option.map_eq_some_iff.mp new
+  exact ⟨v,u,read_at hit,read_at get,consistent eq⟩
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.canonical_loop
+#print axioms Native.StackRun.UsedRun.consistent
+#print axioms Native.StackRun.UsedRun.rows
+end
+end RustMachine

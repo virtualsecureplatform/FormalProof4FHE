@@ -1,0 +1,179 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcUsedFrame (bound)
+open HayateRustUllbcUsedProperties (checked_valid)
+
+set_option maxHeartbeats 12500000 in
+theorem written (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x k heap ph (.put d rhs) post s left acc)
+    (frame : RustFrame f m host x.before n (some x.raw.number))
+    (adv : Advanced f m host n x.raw.number x.step) (st : Stored f m host) (all : Correct m) :
+    Written (method f) x.raw.number k d post (word m n x.raw.number k) := by
+  have pos := spot.pos
+  have hit := spot.valid.ran.source
+  simp only [Written,position hit pos]
+  split
+  · rename_i loc
+    have next := adv.2
+    rw [adv.1] at next
+    rw [HeapRun.commands_eq,← at_block hit] at pos
+    have eq := at_block hit
+    rcases loc with ⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|
+      ⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|
+      ⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩ <;>
+      rw [here] at eq pos next frame ⊢
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 2))[1]? = some (.put 5 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack5 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 9))[5]? = some (.put 11 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      rw [at_last spot here (by cases f <;> rfl) (by
+        intro cleanup mem pc out go
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived9 next
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 11))[4]? = some (.put 71 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      rw [at_last spot here (by cases f <;> rfl) (by
+        intro cleanup mem pc out go
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived11 next
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 12))[1]? = some (.put 15 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack15 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 12))[7]? = some (.put 19 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack19 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 15))[0]? = some (.put 17 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack17 spot eq frame st
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 31))[7]? = some (.put 32 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      rw [at_last spot here (by cases f <;> rfl) (by
+        intro cleanup mem pc out go
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived31 all next
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 32))[3]? = some (.put 38 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack38 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 39))[4]? = some (.put 40 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      rw [at_last spot here (by cases f <;> rfl) (by
+        intro cleanup mem pc out go
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived39 next
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 42))[1]? = some (.put 48 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack48 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 42))[9]? = some (.put 55 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack55 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 46))[7]? = some (.put 62 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      exact unpack62 spot eq frame
+    · have fixed₀ : (cmds (method f) (blockAt (method f) 49))[1]? = some (.put 49 .any) := by
+        cases f <;> rfl
+      cases Option.some.inj (fixed₀.symm.trans pos)
+      rw [at_last spot here (by cases f <;> rfl) (by
+        intro cleanup mem pc out go
+        cases f <;> exact (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived49 all next
+  rename_i off
+  exact ite_eq_right off
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.written
+end
+end RustMachine

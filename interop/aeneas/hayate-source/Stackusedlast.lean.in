@@ -1,0 +1,163 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcUsedFrame (bound)
+open HayateRustUllbcUsedProperties (checked_valid)
+theorem at_block (hit : lookup (method f) j = some bb) :
+    blockAt (method f) j = bb := by
+  change HayateRustUllbcConditions.source (method f) j = some bb at hit
+  rw [HayateRustUllbcFixedCalls.raw,hit]
+  rfl
+
+theorem at_last (spot : Spot (system.engine.handler w id fuel depth) system.cleanup (method f)
+      mark x k heap ph (.put d rhs) post s left acc)
+    (here : x.raw.number = j)
+    (nil : (phases (method f) (blockAt (method f) j)).drop (k+1) = [])
+    (direct : ∀ (cleanup : Dispose) (mem : Heap) (pc : Option Nat) (out : Heap),
+      HayateRustUllbcExit.leave cleanup (HayateRustUllbcExit.checked (method f))
+        (HayateRustUllbcBlock.beforeExit (method f) (blockAt (method f) j) mem)
+        (blockAt (method f) j).exit = some (pc,out) → mem = out) :
+    post = x.step.heap := by
+  obtain ⟨xs,tail⟩ := spot.rest
+  have go := (HayateRustUllbcCapture.captured spot.valid.ran.reads).2
+  rw [spot.valid.ran.result] at go
+  have hit := spot.valid.ran.source
+  rw [here] at hit
+  rw [← at_block hit,nil] at tail
+  cases tail
+  rw [← at_block hit] at go
+  exact direct _ _ _ _ go
+
+
+theorem arrived9 (fr : RustFrame f m host post n (some 10)) :
+    tagOrBits (post (.localSlot 11)) = some (word m n 9 5) := by
+  change _ = some (flag m n)
+  cases fr with
+  | more active₀ val =>
+    rw [flag,ite_eq_left (bound active₀.row),val]
+    rfl
+  | stop _ val last =>
+    rw [flag,ite_eq_right (Nat.not_lt.mpr (Nat.le_of_eq last.symm)),val]
+    rfl
+
+theorem arrived11 (fr : RustFrame f m host post n (some 14)) :
+    tagOrBits (post (.localSlot 71)) = some (word m n 11 4) := by
+  cases fr with
+  | test _ val => rw [val]; rfl
+
+theorem arrived31 (all : Correct m) (fr : RustFrame f m host post n (some 34)) :
+    tagOrBits (post (.localSlot 32)) = some (word m n 31 7) := by
+  cases fr with
+  | different curr val priorHit =>
+    have same := (checked_valid all curr.row curr.active).1 _ priorHit
+    rw [val,HayateRustUllbcRootCompare.different,same,decide_eq_true rfl]
+    rfl
+
+theorem arrived39 (fr : RustFrame f m host post n (some 41)) :
+    tagOrBits (post (.localSlot 40)) = some (word m n 39 4) := by
+  change _ = some (previous m n)
+  cases fr with
+  | decide _ val =>
+    rw [val,previous]
+    cases m.previous n <;> rfl
+
+theorem arrived49 (all : Correct m) (fr : RustFrame f m host post n (some 50)) :
+    tagOrBits (post (.localSlot 49)) = some (word m n 49 1) := by
+  cases fr with
+  | answer a val lhs rhs =>
+    obtain ⟨u,v,h₁,h₂,h⟩ := (checked_valid all a.row a.active).2 _ a.matchRoot
+    cases lhs.symm.trans h₁
+    cases rhs.symm.trans h₂
+    rw [val,decide_eq_true h]
+    rfl
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.at_block
+#print axioms Native.StackRun.UsedRun.at_last
+#print axioms Native.StackRun.UsedRun.arrived9
+#print axioms Native.StackRun.UsedRun.arrived11
+#print axioms Native.StackRun.UsedRun.arrived31
+#print axioms Native.StackRun.UsedRun.arrived39
+#print axioms Native.StackRun.UsedRun.arrived49
+end
+end RustMachine

@@ -1,0 +1,208 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+theorem old {r u : Nat} (ne : d ≠ r) (was : Known m u s r) :
+    Known m u (assign f m n j k a s d rhs) r := by
+  simpa only [Known,assign,Release.put,Locals.update,HayateRustProjectTags.nextTag,HayateRustMir.set,
+    HayateRustTagOrigins.update,HayateRustTagOrigins.write,Ne.symm ne,ite_false] using was
+
+theorem past : (assign f m n j k a s d rhs).returns = s.returns := by
+  simp only [assign,Release.put,Locals.update,List.append_nil]
+
+theorem stationary {late : Bool} {ds : List Nat} (off : d ∉ ds)
+    (h : Saved m n s late ds) : Saved m n (assign f m n j k a s d rhs) late ds := by
+  induction ds with
+  | nil => trivial
+  | cons r ds ih =>
+    rw [List.mem_cons,not_or] at off
+    exact ⟨old off.1 h.1,ih off.2 h.2⟩
+
+theorem set_5 (frame : RustFrame f m host heap n (some 2)) :
+    Known m n (assign f m n 2 1 a s 5 .any) 5 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 2 1 a s = expected m n 5 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  have eq : n = 0 := by cases frame with | empty _ zero => exact zero
+  subst n
+  cases f <;> rfl
+
+theorem set_11 :
+    Known m n (assign f m n 9 5 a s 11 .any) 11 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 9 5 a s = expected m n 11 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_71 :
+    Known m n (assign f m n 11 4 a s 71 .any) 71 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 11 4 a s = expected m n 71 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_15 :
+    Known m n (assign f m n 12 1 a s 15 .any) 15 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 12 1 a s = expected m n 15 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_19 :
+    Known m n (assign f m n 12 7 a s 19 .any) 19 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 12 7 a s = expected m n 19 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_17 :
+    Known m n (assign f m n 15 0 a s 17 .any) 17 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 15 0 a s = expected m n 17 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_32 :
+    Known m n (assign f m n 31 7 a s 32 .any) 32 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 31 7 a s = expected m n 32 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_38 :
+    Known m n (assign f m n 32 3 a s 38 .any) 38 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 32 3 a s = expected m n 38 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_40 :
+    Known m n (assign f m n 39 4 a s 40 .any) 40 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 39 4 a s = expected m n 40 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_48 :
+    Known m n (assign f m n 42 1 a s 48 .any) 48 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 42 1 a s = expected m n 48 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_55 :
+    Known m n (assign f m n 42 9 a s 55 .any) 55 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 42 9 a s = expected m n 55 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_62 :
+    Known m n (assign f m n 46 7 a s 62 .any) 62 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 46 7 a s = expected m n 62 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+theorem set_49 :
+    Known m n (assign f m n 49 1 a s 49 .any) 49 := by
+  refine ⟨?_,by cases f <;> rfl⟩
+  suffices eq₀ : localWord f m n 49 1 a s = expected m n 49 by cases f <;> exact eq₀
+  rw [read_word (by cases f <;> decide +kernel)]
+  cases f <;> rfl
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.old
+#print axioms Native.StackRun.UsedRun.past
+#print axioms Native.StackRun.UsedRun.stationary
+#print axioms Native.StackRun.UsedRun.set_5
+#print axioms Native.StackRun.UsedRun.set_11
+#print axioms Native.StackRun.UsedRun.set_71
+#print axioms Native.StackRun.UsedRun.set_15
+#print axioms Native.StackRun.UsedRun.set_19
+#print axioms Native.StackRun.UsedRun.set_17
+#print axioms Native.StackRun.UsedRun.set_32
+#print axioms Native.StackRun.UsedRun.set_38
+#print axioms Native.StackRun.UsedRun.set_40
+#print axioms Native.StackRun.UsedRun.set_48
+#print axioms Native.StackRun.UsedRun.set_55
+#print axioms Native.StackRun.UsedRun.set_62
+#print axioms Native.StackRun.UsedRun.set_49
+end
+end RustMachine

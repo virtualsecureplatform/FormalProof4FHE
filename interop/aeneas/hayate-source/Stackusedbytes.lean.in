@@ -1,0 +1,87 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α : Type} {post : Heap} {v : V α}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+
+abbrev uses (i : Nat) := i = directUsed.id ∨ i = stackedUsed.id
+
+def backend (i : Nat) : Backend :=
+  if i = directUsed.id then .direct else .stacked
+
+theorem which {i : Nat} (h : uses i) : ∃ f, i = method f := by
+  rcases h with rfl | rfl
+  · exact ⟨.direct,rfl⟩
+  exact ⟨.stacked,rfl⟩
+
+def Collected (post : Heap) (v : V α) :=
+  ∃ js, post (.localSlot 0) = packedIds js ∧ v = .fields (js.map .word)
+
+def observe (seen : List (V α)) : Option Reply := do
+  let v ← seen.getLast?
+  return ⟨packedIds ((fieldsOf v).map (fun e => e.num)),[]⟩
+
+theorem replay (seen : List (V α)) {mem : Heap} {vs : List Datum}
+    (h : Collected post v) (f : Backend) :
+    observe (seen ++ [v]) =
+      HayateRustUllbcWriteback.reply (method f) mem vs post := by
+  obtain ⟨js,slot,rfl⟩ := h
+  rw [HayateRustUllbcUsedLoads.exported slot]
+  simp [observe,fieldsOf,Function.comp_def,Value.num]
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.which
+#print axioms Native.StackRun.UsedRun.replay
+end
+end RustMachine

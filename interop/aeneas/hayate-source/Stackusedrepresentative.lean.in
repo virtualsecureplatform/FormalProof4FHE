@@ -1,0 +1,129 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+local notation "reduceWord" => HayateRustUllbcUsedServices.canonical
+open HayateRustUllbcUsedModel (EqualRows)
+open HayateRustUllbcUsedProperties (skip more earlier fresh found count checked_valid)
+open Aeneas.Std.core.result.Result (Ok)
+
+/-- The copied iterator returns the first matching representative, in insertion order. -/
+theorem representative_loop {P : Type} {x : Model} {n : Nat} {xs : Slice Usize}
+    {src : Slice (tuples.Oracle Digest P)}
+    (reads : ∀ j ∈ xs.val, ∃ row, src.val[j.val]? = some row ∧ row.commitment = x.roots j.val)
+    (k : Nat) :
+    ∃ ans, tuples.source_representative_loop (tuples.compares Digest) ⟨xs,k⟩ src
+      (x.roots n) = ok ans ∧ ans.map (fun u => u.val) =
+        x.find n ((xs.val.drop k).map fun u => u.val) := by
+  induction dist : xs.val.length - k using Nat.strong_induction_on generalizing k with
+  | ind d ih =>
+    rw [tuples.source_representative_loop,loop.eq_1]
+    dsimp only [tuples.source_representative_loop.body,core.slice.iter.IteratorSliceIter.next]
+    by_cases lt : k < xs.val.length
+    · rw [dite_eq_left (show k < xs.len from lt),bind_tc_ok,List.drop_eq_getElem_cons lt]
+      dsimp only
+      obtain ⟨row,get,eq⟩ := reads xs[k] (List.getElem_mem ..)
+      erw [read_at (s := src) (i := xs[k]) get,bind_tc_ok]
+      dsimp only [tuples.compares]
+      rw [bind_tc_ok,eq]
+      by_cases h : x.roots xs[k].val = x.roots n
+      · refine ⟨some xs[k],?_,?_⟩
+        · rw [ite_eq_left (decide_eq_true h)]
+          rfl
+        have val : x.roots xs.val[k].val = x.roots n := h
+        simp only [HayateRustUllbcUsedModel.Data.find,List.map_cons,List.find?_cons,
+          decide_eq_true val]
+        rfl
+      have ne := decide_eq_false h
+      rw [ne,ite_eq_right (by decide)]
+      have val : x.roots xs.val[k].val ≠ x.roots n := h
+      simp only [HayateRustUllbcUsedModel.Data.find,List.map_cons,List.find?_cons,
+        decide_eq_false val]
+      exact ih (xs.val.length - (k+1)) (by omega) (k+1) rfl
+    rw [dite_eq_right (show ¬k < xs.len from lt),bind_tc_ok,
+      List.drop_eq_nil_of_le (Nat.le_of_not_lt lt)]
+    exact ⟨none,rfl,rfl⟩
+
+theorem representative {P : Type} {x : Model} {n : Nat} {xs : Vec Usize}
+    {src : Slice (tuples.Oracle Digest P)}
+    (rows₀ : ∀ j : Usize, j.val < x.size →
+      ∃ row, src.val[j.val]? = some row ∧ row.commitment = x.roots j.val)
+    (le : n ≤ x.size) (held : xs.val.map (fun u => u.val) = x.reps n) :
+    ∃ ans, tuples.source_representative (tuples.shared Digest) (tuples.compares Digest) src
+      xs.deref (x.roots n) = ok ans ∧ ans.map (fun u => u.val) = x.previous n := by
+  have reads : ∀ j ∈ xs.deref.val, ∃ row, src.val[j.val]? = some row ∧
+      row.commitment = x.roots j.val := by
+    intro j mem
+    apply rows₀
+    apply Nat.lt_of_lt_of_le _ le
+    apply HayateRustUllbcUsedProperties.earlier (x := x)
+    rw [← held]
+    exact List.mem_map.mpr ⟨j,mem,rfl⟩
+  obtain ⟨v,run,eq⟩ := representative_loop (x := x) (n := n) reads 0
+  refine ⟨v,run,?_⟩
+  rw [HayateRustUllbcUsedModel.Data.previous,← held]
+  exact eq
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.representative_loop
+#print axioms Native.StackRun.UsedRun.representative
+end
+end RustMachine

@@ -1,0 +1,193 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+
+/-- The live operands needed by subsequent checks. Slot 5 stores the
+    discriminant of the optional common context. -/
+def expected (m : Model) (n : Nat) : Nat → Nat
+  | 5 | 30 => present m n
+  | 11 | 14 => flag m n
+  | 15 | 18 | 61 => n
+  | 17 => active m n
+  | 19 => m.used.length
+  | 20 | 38 | 49 | 56 | 63 => 1
+  | 40 | 47 => previous m n
+  | 48 | 54 => (m.previous n).getD 0
+  | 55 | 62 => m.rows.length
+  | 71 => (m.reps n).length
+  | _ => 0
+
+def Known (m : Model) (n : Nat) (s : Locals α) (d : Nat) :=
+  s.reg d = expected m n d ∧ s.origins d = none
+
+def Saved (m : Model) (n : Nat) (s : Locals α) (later : Bool) : List Nat → Prop
+  | [] => True
+  | d :: ds =>
+    Known m (if d = 5 ∧ later then n+1 else n) s d ∧ Saved m n s later ds
+
+def guards (j k : Nat) : List Nat :=
+  match j with
+  | 0 => []
+  | 2 => if k ≤ 1 then [] else [5]
+  | 4 => [5]
+  | 7 => [5]
+  | 8 => [5]
+  | 9 => if k ≤ 5 then [5] else [11,5]
+  | 10 => if k ≤ 0 then [11,5] else [14,5]
+  | 11 => if k ≤ 4 then [] else [71]
+  | 12 => if k ≤ 1 then [5] else if k ≤ 6 then [15,5] else if k ≤ 7 then [18,15,5] else if k ≤ 8 then [19,18,15,5] else [20,15,5]
+  | 14 => if k ≤ 0 then [71] else [70]
+  | 15 => if k ≤ 0 then [15,5] else [17,15,5]
+  | 17 => if k ≤ 2 then [] else [0]
+  | 18 => if k ≤ 7 then [15,5] else [24,15,5]
+  | 19 => [5]
+  | 21 => if k ≤ 0 then [24,15,5] else [23,15,5]
+  | 23 => if k ≤ 0 then [23,15,5] else [22,15,5]
+  | 25 => if k ≤ 0 then [22,15,5] else [26,22,15,5]
+  | 26 => if k ≤ 3 then [22,15,5] else [79,15,5]
+  | 28 => if k ≤ 0 then [15,5] else [30,15,5]
+  | 31 => if k ≤ 7 then [15,5] else [32,15,5]
+  | 32 => if k ≤ 3 then [15] else if k ≤ 4 then [38,15] else [15,5]
+  | 34 => [32,15,5]
+  | 35 => [15,5]
+  | 38 => [15,5]
+  | 39 => if k ≤ 4 then [15,5] else [40,15,5]
+  | 41 => if k ≤ 0 then [40,15,5] else [47,15,5]
+  | 42 => if k ≤ 1 then [15,5] else if k ≤ 8 then [48,15,5] else if k ≤ 9 then [54,15,5] else if k ≤ 10 then [55,54,15,5] else [56,15,5]
+  | 43 => [5]
+  | 44 => [15,5]
+  | 45 => [5]
+  | 46 => if k ≤ 6 then [15,5] else if k ≤ 7 then [61,5] else if k ≤ 8 then [62,61,5] else [63,5]
+  | 47 => [5]
+  | 48 => [5]
+  | 49 => if k ≤ 1 then [5] else [49,5]
+  | 50 => [49,5]
+  | 51 => [5]
+  | _ => []
+
+inductive Stage where
+  | current
+  | advanced
+  | done
+  deriving DecidableEq
+
+def stage (j k : Nat) : Stage :=
+  if j = 17 ∧ 3 < k then .done else if 19 ≤ j ∨ j = 18 ∧ 7 < k then .advanced else .current
+
+def later (j k : Nat) := decide (j = 19 ∨ 34 ≤ j ∨ j = 32 ∧ 4 < k)
+
+def atK (j k : Nat) := (stage j k,later j k,guards j k)
+
+def arriving : Option Nat → Stage × Bool × List Nat
+  | some j => atK j 0
+  | none => (.done,false,[0])
+
+def Trace (f : Backend) (q : Layout) (w : World) (n : Nat) (vs : List (V α)) : Stage → Prop
+  | .current => vs = history f w q n
+  | .advanced => vs = history f w q (n+1)
+  | .done => ∃ marker, vs = history f w q q.columns.rows.val.length ++ [marker]
+
+def Holds (f : Backend) (q : Layout) (w : World) (n : Nat) (s : Locals α) (acc : List (V α))
+    (p : Stage × Bool × List Nat) :=
+  acc = [] ∧ Trace f q w n s.returns p.1 ∧ Saved (view f q w α) n s p.2.1 p.2.2
+
+def special := [(2,1),(9,5),(10,0),(11,4),(12,1),(12,6),(12,7),(12,8),(14,0),(15,0),(17,2),
+  (21,0),(23,0),(25,0),(26,3),(28,0),(31,7),(32,3),(32,4),(39,4),(41,0),(42,1),
+  (42,8),(42,9),(42,10),(46,6),(46,7),(46,8),(49,1)]
+
+def preserves (j k : Nat) : Instruction → Bool
+  | .put d _ => decide ((j,k) ∈ special) ||
+      (decide (d ∉ guards j k) && decide (atK j k = atK j (k+1)))
+  | _ => true
+
+def assignments (f : Backend) (bb : BasicBlock) :=
+  if bb.number ∈ route then
+    (List.range (cmds (method f) bb).length).all fun k =>
+      ((cmds (method f) bb)[k]?).all (preserves bb.number k)
+  else true
+
+set_option maxHeartbeats 16000000 in
+theorem checked : (sourceBody (method f)).blocks.all (assignments f) = true := by
+  cases f <;> decide +kernel
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.checked
+end
+end RustMachine

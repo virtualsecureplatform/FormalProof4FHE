@@ -1,0 +1,187 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace UsedRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcUsedModel (Backend method kind child Stored)
+local notation "packedIds" => HayateRustUllbcUsedModel.packed
+open HayateRustUllbcRosterFrame (Entry)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open Runtime.Packets (fieldsOf)
+open WhirMultiProof (Raw)
+open Aeneas.Std.alloc.vec (Vec)
+local notation "Correct" => HayateRustUllbcUsedModel.Valid
+local notation "Model" => HayateRustUllbcUsedModel.Data
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcUsedState.Phase
+local notation "Advanced" => HayateRustUllbcUsedState.Advanced
+variable {f : Backend} {e : Entry} {ds es : List Entry}
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcUsedSites (visits no_trailer invokes)
+open HayateRustUllbcUsedTags (Required)
+open HayateRustUllbcUsedState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+variable {m : Model}
+open HayateRustUllbcUsedTags (flag active present previous)
+theorem decode (s : Locals α) :
+    Ordinary.readResult (Fallible.plain a).source (method f) a s [] =
+      closedCode (method f) a s.returns := by
+  change Ordinary.resolve fixed (method f) a s.returns = _
+  have routine : procedureTable (α := α) fixed (method f) =
+      some {compute := closedCode (method f), supply := supplyParameter} := by cases f <;> rfl
+  rw [Ordinary.resolve,routine]
+
+theorem same_receiver
+    (valid : x.Valid (system.engine.handler w id fuel depth) system.cleanup (method f)) :
+    x.step.state = x.state := by
+  exact HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (by cases f <;> decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+def Boundary (meaning : Interpretation α G) (f : Backend) (q : Layout) (w : World)
+    (host : Heap) (pc : Option Nat) (heap : Heap) (state : G) (s : Locals α)
+    (left : Session) (acc : List (V α)) :=
+  meaning.state state left ∧ ∃ n,
+    RustFrame f (view f q w α) host heap n pc ∧ Holds f q w n s.fresh acc (arriving pc)
+
+def During (meaning : Interpretation α G) (f : Backend) (q : Layout) (w : World)
+    (host : Heap) (x : StepData G) (k : Nat) (_ : Heap) (s : Locals α)
+    (left : Session) (acc : List (V α)) :=
+  meaning.state x.state left ∧ ∃ n,
+    RustFrame f (view f q w α) host x.before n (some x.raw.number) ∧
+    Advanced f (view f q w α) host n x.raw.number x.step ∧
+    Holds f q w n s acc (atK x.raw.number k)
+
+theorem recover (entering : (convention enc meaning).entering (method f) a left heap state)
+    (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      (method f) fuel (some 0) heap state = some (post,t))
+    (out : meaning.output (method f) a post v) :
+    ∃ host q, Represented f q a host ∧ Correct (view f q w α) ∧
+      Boundary meaning f q w host (some 0) heap state (PublicRun.initial (method f) a) left [] := by
+  obtain ⟨host,vs,_,_,_,rfl,input,session⟩ := entering
+  have ctx : Arguments f a host vs := by cases f <;> exact input.data
+  obtain ⟨q,rfl,h⟩ := ctx
+  have good : HayateRustUllbcExit.success (post (.localSlot 0)) = true := by
+    obtain ⟨_,slot,_⟩ := (meaning.used f).mp out
+    rw [slot]
+    rfl
+  have result := value (system := system) (w := w) (id := id) (fuel := fuel)
+    (depth := depth) (state := state) (post := post) (t := t) h exec good
+  refine ⟨host,q,h,result.2,session,0,?_,rfl,?_,trivial⟩
+  · rw [← args_eq q f w α]
+    exact HayateRustUllbcUsedState.start _ _ _
+  change [] = history (α := α) f w q 0
+  simp [history,given,takeActive]
+
+theorem exact_value {js : List Nat} (h : Collected post v)
+    (zero : post (.localSlot 0) = packedIds js) : v = .fields (js.map .word) := by
+  obtain ⟨ks,slot,rfl⟩ := h
+  have same := (List.cons.inj (Datum.data.inj (slot.symm.trans zero)).2.2).1
+  have inj : Function.Injective Datum.bits := fun _ _ eq => Datum.bits.inj eq
+  rw [show ks = js from List.map_injective_iff.mpr inj (Datum.vector.inj same)]
+
+theorem done (input : Represented f q a host)
+    (out : meaning.output (method f) a post v) (view₀ : meaning.state state right)
+    (stop : Boundary meaning f q w host none post state s left acc) :
+    left = right ∧ Ordinary.readResult (Fallible.plain a).source (method f) a s acc = some v := by
+  obtain ⟨session,n,frame,rfl,⟨marker,prior⟩,_⟩ := stop
+  have eq : some left = some right := session.symm.trans view₀
+  cases frame with
+  | done zero all =>
+    have same := exact_value ((meaning.used f).mp out) zero
+    change s.returns = _ at prior
+    rw [decode,prior,compute input all,same]
+    exact ⟨Option.some.inj eq,rfl⟩
+
+theorem edges (input : Represented f q a host) (all : Correct (view f q w α)) :
+    Edges (platform system enc api) w id children (method f) a (system.engine.handler w id fuel depth)
+      (Boundary meaning f q w host) (During meaning f q w host) := by
+  constructor
+  · intro x s left acc valid start
+    obtain ⟨session,n,frame,hold⟩ := start
+    have adv := HayateRustUllbcUsedExecution.step_frame
+      (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+      (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+      (read := system.readHash w) (env := system.other w id) (depth := depth) (fuel := fuel)
+      (s := x.state) (r := x.step) (cleanup := system.cleanup) system.safe (captured input w)
+      (UsedRun.children (system := system) (id := id) input)
+      all frame valid.ran.source valid.ran.run
+    exact ⟨session,n,frame,adv,hold⟩
+  · intro x s left acc point
+    obtain ⟨_,_,frame,_,hold⟩ := point.reached
+    exact HayateRustUllbcUsedGuards.agree (captured input w) all point.valid.ran.source frame point.valid.ran.reads
+      (selected_end point.valid.ran.source frame hold)
+  · intro x s left acc point _
+    obtain ⟨session,n,frame,adv,hold⟩ := point.reached
+    have eq := same_receiver (system := system) point.valid
+    refine ⟨eq.symm ▸ session,cursor n x.raw.number,adv.2,?_⟩
+    rw [adv.1]
+    exact next all point.valid.ran.source frame hold
+  intro x s left acc ref n point tr
+  exact (no_trailer point.valid.ran.source (live point.reached.2.choose_spec.1) tr.label).elim
+
+end UsedRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.UsedRun.decode
+#print axioms Native.StackRun.UsedRun.same_receiver
+#print axioms Native.StackRun.UsedRun.recover
+#print axioms Native.StackRun.UsedRun.exact_value
+#print axioms Native.StackRun.UsedRun.done
+#print axioms Native.StackRun.UsedRun.edges
+end
+end RustMachine
