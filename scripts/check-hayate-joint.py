@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceResultSteps"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceControlPath"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -541,6 +541,16 @@ THEOREMS = [
     "Caller.MachineCode.Results.read", "Caller.MachineCode.Results.applied", "Caller.MachineCode.Results.result_tag", "Caller.MachineCode.Results.receiver_value",
     "Caller.MachineCode.Results.check", "Caller.MachineCode.Results.consistent", "Caller.MachineCode.Results.unhandled", "Caller.MachineCode.Results.recognized",
     "Caller.MachineCode.Results.monitored", "Caller.MachineCode.Results.outcome", "Caller.MachineCode.Results.steps",
+    "Caller.MachineCode.invoked", "Caller.MachineCode.block_parts", "Caller.MachineCode.ran", "Caller.MachineCode.child_iff",
+    "Caller.MachineCode.poll_bit", "Caller.MachineCode.private_modes", "Caller.MachineCode.result_call", "Caller.MachineCode.returned",
+    "Caller.MachineCode.simple_mode", "Caller.MachineCode.no_report", "Caller.MachineCode.report_reference", "Caller.MachineCode.reports",
+    "Caller.MachineCode.Tracks.poll", "Caller.MachineCode.simple_steps", "Caller.MachineCode.InvocationAt.plumbing", "Caller.MachineCode.InvocationAt.steps",
+    "Caller.MachineCode.observed", "Caller.MachineCode.Observed.unique", "Caller.MachineCode.Observed.steps", "Caller.MachineCode.Observed.visible",
+    "Caller.MachineCode.Observed.absent", "Caller.MachineCode.Observed.executed", "Caller.MachineCode.Passage.recover", "Caller.MachineCode.Passage.Valid.executed",
+    "Caller.MachineCode.Passage.Valid.unique", "Caller.MachineCode.recorded", "Caller.MachineCode.Execution.checked", "Caller.MachineCode.run_iff",
+    "Caller.MachineCode.Execution.unique", "Caller.MachineCode.Execution.end_state", "Caller.MachineCode.long_enough", "Caller.MachineCode.Frame.trace",
+    "Caller.MachineCode.together", "Caller.MachineCode.instructions", "Caller.MachineCode.Passage.Valid.projected", "Caller.MachineCode.Passage.Valid.next_step",
+    "Caller.MachineCode.Execution.walk", "Caller.MachineCode.Frame.walk",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
