@@ -1,6 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointPackedReadDriver
-public import FormalProof4FHE.HasteBoots.HayateJointPackedReadBanks
+public import FormalProof4FHE.HasteBoots.HayateJointPackedReadLimits
 
 @[expose] public section
 /-! Combine key preparation, both native verifier programs, and the final receipt. The second circuit starts with the output of the first verifier. -/
@@ -99,8 +98,8 @@ structure Ran (e : Pair cfg a w) (bs bs' : Bytes) : Prop where
   secondary : b.rightCtx = e.header.x.1.2.2.1
   first : (b.first (keyRoots e)).returns w (Side.beginAt e.left bs) e.left.calls
   second : (b.second (keyRoots e) (Side.output e.left)).returns w (Side.beginAt e.right bs') e.right.calls
-  left : Side.domain e.left L
-  right : Side.domain e.right L
+  left : Side.Bounds e.left L
+  right : Side.Bounds e.right L
 
 end Submission
 

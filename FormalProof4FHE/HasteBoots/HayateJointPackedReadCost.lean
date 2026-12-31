@@ -65,6 +65,7 @@ variable (b : Submission L m s D E) {e : Pair cfg a w}
 
 variable {b} (ran : b.Ran e bs bs')
     (ok : e.Checked pk (shown L e []) claim xs bs bs')
+    (limit : 2^27 + L < TranscriptFrame.lengthLimit)
 
 def allowed (e : Pair cfg a w) (pk : HayateStatementWords.Key) := price e pk ≤ 2^40
 
@@ -101,11 +102,11 @@ theorem estimate_tokens :
   have all := estimate ok
   omega
 
-include ran
+include ran limit
 
 theorem Ran.exposed (cap : allowed e pk) (bad : wrong claim) :
     falseAcceptance cfg pk a w (actual L pk e) :=
-  ⟨claim,xs,bs,bs',e,same_check ok _,ran.recorded,fits cap,bad⟩
+  ⟨claim,xs,bs,bs',e,same_check ok _,ran.recorded ok limit,fits cap,bad⟩
 
 end Submission
 

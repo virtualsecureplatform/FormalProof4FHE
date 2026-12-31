@@ -65,6 +65,7 @@ variable (b : Submission L m s D E) {e : Pair cfg a w}
 
 variable {b} (ran : b.Ran e bs bs')
     (ok : e.Checked pk (shown L e []) claim xs bs bs')
+    (limit : 2^27 + L < TranscriptFrame.lengthLimit)
 
 def price (e : Pair cfg a w) (pk : HayateStatementWords.Key) :=
   2113565 + (Side.priceOf e.left + (Side.priceOf e.right + (e.inputs pk).length))
@@ -80,19 +81,22 @@ theorem Ran.prepare :
   rw [eq]
   exact prepare_ok (Range.public_keys _ _ _ _)
 
+include limit
+
 theorem Ran.pair :
     (b.pair a (keyRoots e) (e.prepare (pk := pk))).Gives w (some (actual L pk e))
       (Side.priceOf e.left + (Side.priceOf e.right + (e.inputs pk).length)) := by
+  obtain ⟨left,right⟩ := (Range.domains ok limit ran.first ran.second).mpr ⟨ran.left,ran.right⟩
   rw [Submission.pair]
-  refine then_ok (Side.execute_ok e.left ok.rotation ran.left ran.first)
+  refine then_ok (Side.execute_ok e.left ok.rotation left ran.first)
     (j := Side.priceOf e.right + (e.inputs pk).length) ?_
-  exact then_ok (Side.execute_ok e.right ok.switching ran.right ran.second) ran.captured
+  exact then_ok (Side.execute_ok e.right ok.switching right ran.second) (ran.captured ok limit)
 
 theorem Ran.result : (b.execute a pk).Gives w (actual L pk e) (price e pk) := by
   rw [execute,price]
   refine (ran.prepare ok).bind
     (j := Side.priceOf e.left + (Side.priceOf e.right + (e.inputs pk).length)) ?_
-  exact Program.Gives.map _ (ran.pair ok)
+  exact Program.Gives.map _ (ran.pair ok limit)
 
 end Submission
 

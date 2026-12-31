@@ -65,14 +65,16 @@ variable (b : Submission L m s D E) {e : Pair cfg a w}
 
 variable {b} (ran : b.Ran e bs bs')
     (ok : e.Checked pk (shown L e []) claim xs bs bs')
+    (limit : 2^27 + L < TranscriptFrame.lengthLimit)
 
 def actual (L : ℕ) (pk : HayateStatementWords.Key) (e : Pair cfg a w) :=
   shown L e (receipt w (keys L (e.inputs pk)))
 
-include ran in
+include ran ok limit in
 theorem Ran.all : writable L (e.inputs pk) := by
   rw [Pair.inputs,writable.merge,writable.merge]
-  exact ⟨⟨(Range.public_keys _ _ _ _),ran.left.1⟩,ran.right.1⟩
+  obtain ⟨a,b⟩ := (Range.domains ok limit ran.first ran.second).mpr ⟨ran.left,ran.right⟩
+  exact ⟨⟨Range.public_keys _ _ _ _,a.1⟩,b.1⟩
 
 theorem projected (log : TraceLog L) :
     (shown L e log).keys = log.map (fun q => q.1) := rfl
@@ -81,11 +83,11 @@ theorem rekey (L : ℕ) : (actual L pk e).keys = keys L (e.inputs pk) := by
   rw [actual,projected,receipt,List.map_map]
   exact List.map_id _
 
-include ran in
+include ran ok limit in
 theorem Ran.recorded : e.Recorded pk (actual L pk e) := by
   refine ⟨rfl,rfl,?_,?_⟩
   · rw [rekey]
-    exact (capture_ok (ran.all (pk := pk)) w).1
+    exact (capture_ok (ran.all ok limit) w).1
   rw [rekey]
   rfl
 
@@ -99,13 +101,13 @@ theorem same_check {r : Report L m s} (h : e.Checked pk r claim xs bs bs')
   rw [eq]
   exact h.switching
 
-include ran in
+include ran ok limit in
 theorem Ran.captured :
     Program.Gives (L := L)
       (finish (e.prepare (pk := pk)) (Side.output e.left) (Side.output e.right)) w
         (some (actual L pk e)) (e.inputs pk).length := by
   unfold finish
-  exact Program.Gives.map _ (capture_ok (ran.all (pk := pk)) w).2
+  exact Program.Gives.map _ (capture_ok (ran.all ok limit) w).2
 
 end Submission
 

@@ -79,11 +79,12 @@ def checks : After.Readers L R m s :=
   fun d u a _ z => (submit a z).execute a (key a) d u
 
 omit [Fintype R] [DecidableEq R] in
-theorem covered : After.covered cfg key (checks key submit) (failure cfg key submit) := by
+theorem covered (limit : 2^27 + L < TranscriptFrame.lengthLimit) :
+    After.covered cfg key (checks key submit) (failure cfg key submit) := by
   intro a w z h
   obtain ⟨c,⟨page,rot,sw,e,pass,ran,bound⟩,bad⟩ := h
-  have seen := ran.exposed pass bound bad
-  have read := (ran.result pass).weaken bound
+  have seen := ran.exposed pass limit bound bad
+  have read := (ran.result pass limit).weaken bound
   filter_upwards [read] with d ok
   refine ⟨ok.2,?_⟩
   change falseAcceptance cfg (key a) a w
@@ -96,11 +97,11 @@ theorem envelope (limit : 2^27+L < TranscriptFrame.lengthLimit) (hq : q ≤ 2^64
     (∀ a w, mass (cut (failure cfg key submit a w)
       (HayateWide.Reversible.run (adv a) (oracle L n w) q)) ≤ u a w) ∧
     (mean fun a => ∫ w, u a w ∂law) ≤ 1 / (2:ℝ)^128 :=
-  After.unbounded_envelope cfg key (checks key submit) adv q limit hq (covered cfg key submit)
+  After.unbounded_envelope cfg key (checks key submit) adv q limit hq (covered cfg key submit limit)
 
 theorem sound (limit : 2^27+L < TranscriptFrame.lengthLimit) (hq : q ≤ 2^64) :
     risk adv q (failure cfg key submit) ≤ 1 / (2:ℝ)^128 :=
-  After.unbounded cfg key (checks key submit) adv q limit hq (covered cfg key submit)
+  After.unbounded cfg key (checks key submit) adv q limit hq (covered cfg key submit limit)
 
 end Submission
 

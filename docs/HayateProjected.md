@@ -34,7 +34,9 @@ length. `complete` covers all byte inputs of length below 2⁶⁴.
 even for an arbitrary predicate on executions. The verifier budget
 is 2⁴⁰ queries. For C circuit calls and H logged digest inputs the
 charge is C + 2H + 130, at most 3C + 19,304,748. The second pass over
-the inputs recovers the receipt. See `HayateJointPackedReadCost`.
+the inputs recovers the receipt. The receipt only includes a circuit
+input if it starts with a zero byte and is outside the challenge
+domain. All circuit queries still count toward C. See `HayateJointPackedReadCost`.
 
 ### What counts as acceptance
 
@@ -55,10 +57,12 @@ requires all three of the following.
   [Packing.lean.in](../interop/aeneas/hayate-source/Packing.lean.in)
   discharges that last requirement from the translated Rust call.
 * `Submission.Ran` requires executions of the two supplied readers
-  with those exact requests, bytes, cursors and call lists. Digest
-  inputs must have the prescribed address representation and
-  consumed lengths must fit the recorded frames. Lean derives the
-  address bounds for both evaluation key banks from their layouts.
+  with those exact requests, bytes, cursors and call lists. For each
+  role the fork and finish inputs and the BatchFold field receipts
+  must fit the byte limit. [`Range.domains`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadLimits.lean)
+  proves these length checks are equivalent to full address coverage
+  on checked runs. Lean derives domain separation, the seed address
+  and all bounds for the key banks, directory and projected opening.
 * `Submission.allowed` checks the verifier charge above.
 
 The theorem quantifies over arbitrary submitted proof bytes satisfying
