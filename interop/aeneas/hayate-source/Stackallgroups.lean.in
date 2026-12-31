@@ -1,0 +1,106 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+/-- Recover the same table after relocation into the dispatcher and the
+    worker. Both children are actual frames of this group. -/
+def Selected (system : System G) (w : World) (id : Block) (fuel depth : Nat)
+    (state : G) (d : Tables.Data) (k : Nat) :=
+  ∃ n u ix root ms proof, depth = n + 2 ∧ u.index = k ∧
+    Tables.Chosen u d ix root ms proof ∧ Frames (system.library w id) system.cleanup fuel n state u
+
+theorem identify (stored : Tables.Stored heap l data₀)
+    (bound : HayateRustUllbcTableEnvironment.Bound heap l.params host)
+    (small : k < 2^64)
+    (frame : Group Tables.eval system.std system.orders (system.readHash w)
+      (system.other w id) system.cleanup fuel depth state host l k) :
+    Selected system w id fuel depth state data₀ k := by
+  obtain ⟨n,after,last,ms₀,ds,lower,im,fit,_,frames,_⟩ := frame
+  let x : Witness := ⟨after,l.shift.shift,k,ms₀,ds⟩
+  have entry : Tables.Stored x.base x.layout data₀ := (stored.shift bound.same.outer).shift im
+  obtain ⟨ix,r,m,p,sel,values,len,_⟩ := entry.selection fit small
+  have queries := entry.checked_queries (p := HayateRustUllbcFixedServices.install Tables.fixedCodec
+    system.nodeHelpers) (orders := system.orders) (env := system.support w id) frames len
+  exact ⟨n,x,ix,r,m,p,lower,rfl,⟨entry,sel,values,len,queries⟩,frames⟩
+
+/-- Empty tables require no worker. For a nonempty table, any successful
+    execution covers every group index, independent of scheduling order. -/
+theorem all_groups (stored : Tables.Stored host l data₀)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id gas (some 0) (enter tablePaths.id host l.params) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    t = state ∧ ∀ k, k < data₀.table.groups.val.length →
+      Selected system w id fuel depth state data₀ k := by
+  obtain ⟨eq,small,_,_,mem,_,bound,_,all⟩ := HayateRustUllbcTableVerified.batch
+    (p := system.std) (orders := system.orders) (read := system.readHash w)
+    (env := system.other w id) (eval := Tables.eval) (fuel := fuel) (depth := depth)
+    system.safe (by intro _ _ _ _ pass; exact Tables.no_changes pass) stored.header run
+    (by intro _ _; rw [yes]; rfl)
+  refine ⟨eq,?_⟩
+  intro k lt
+  rw [Tables.length stored.groups] at lt
+  exact identify stored bound (lt.trans small) (all k lt).2
+
+theorem group_checked (width : ReleaseWidth)
+    (sel : Selected system w id fuel depth state data₀ k) :
+    ∃ ix root ms proof ds, Tables.Selection data₀ k ix root ms proof ∧
+      WhirMultiProof.check (hashes w) root data₀.depth.val (branches.keys data₀.ids)
+        ds proof.aux_hashes.val = true := by
+  obtain ⟨n,u,ix,r,m,p,_,rfl,c,frames⟩ := sel
+  exact ⟨ix,r,m,p,u.outputs,c.selected,
+    group_path width frames c.stored c.selected c.count⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.identify
+#print axioms Native.StackRun.TableRun.all_groups
+#print axioms Native.StackRun.TableRun.group_checked
+end
+end RustMachine

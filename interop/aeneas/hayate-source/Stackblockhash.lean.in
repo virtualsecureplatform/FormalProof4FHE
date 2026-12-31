@@ -1,0 +1,114 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+local notation "BodyFrame" => HayateRustUllbcStack.Frame
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardColumns (column)
+local notation "HasTag" => HayateRustUllbcForwardColumns.Tagged
+open HayateRustUllbcForwardFrames (Held args initial)
+open HayateRustUllbcForwardResult (Called)
+open HayateRustUllbcRelocate (address push)
+open Runtime.Packets (packet fixedBytes fixed_result baseValue columnValue columnInput baseInput)
+open WhirMultiProof (Raw)
+open ProofMemory (digest digest_inj)
+variable {p q : Address} {ctx : Digest} {idx width₀ : Usize} {lifted : Bool}
+    {blk : Slice Raw} {answer : HayateRustUllbcCall.Reply} {last mem : Heap} {msg : Input}
+    {gas : Nat}
+
+variable {m : Nat}
+
+theorem block_slot (refs : Tables.BlockRefs Tables.field host ctx blk p q)
+    (small : m < 2^64)
+    (ran : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tableBlock.id gas (some 0)
+      (enter tableBlock.id host (args lifted.toNat p idx.val m q blk.val.length))
+      state = some (post,t)) :
+    post (.localSlot 0) = digest (HayateOracleSetup.hash w
+      (tablescan.address lifted ctx m idx.val blk.val)) := by
+  obtain ⟨cur,held,called⟩ := HayateRustUllbcForwardRoute.table
+    (lib := system.library w id) (fuel := fuel) (depth := depth) system.safe small ran
+  cases lifted with
+  | true =>
+    obtain ⟨req,after,n,last,ans,s',t',_,call,frame,out⟩ := called
+    obtain ⟨eq,im⟩ := HayateRustUllbcForwardBorrows.lift held call
+    rw [eq] at frame
+    have result := lift_result (system := system) (idx := idx)
+      (refs.shift Tables.fixed_field im) frame
+    rw [column_message true m (by intro h; contradiction)] at result
+    exact out.trans result
+  | false =>
+    by_cases single : m = 1
+    · subst m
+      obtain ⟨req,after,n,last,ans,s',t',_,call,frame,out⟩ := called
+      obtain ⟨eq,im⟩ := HayateRustUllbcForwardBorrows.base_block held call
+      rw [eq] at frame
+      have result := base_result (system := system) (idx := idx)
+        (refs.shift Tables.fixed_field im) frame
+      rw [base_message] at result
+      exact out.trans result
+    simp only [HayateRustUllbcForwardRoute.step,HayateRustUllbcForwardRoute.target,
+      Bool.false_eq_true,ite_false,ite_eq_right single] at called
+    obtain ⟨req,after,n,last,ans,s',t',_,call,frame,out⟩ := called
+    obtain ⟨tag,im⟩ := HayateRustUllbcForwardColumns.grouped held (Tables.size_bound idx) call
+    have result := column_bytes (system := system) (lifted := false) (idx := idx)
+      (refs.shift Tables.fixed_field im) tag frame
+    rw [column_message false m (fun _ => single)] at result
+    exact out.trans result
+
+theorem block_result {d : Digest} (refs : Tables.BlockRefs Tables.field host ctx blk p q)
+    (small : m < 2^64)
+    (frame : BodyFrame (system.library w id) system.cleanup fuel depth tableBlock.id state
+      host (args lifted.toNat p idx.val m q blk.val.length) post ⟨digest d,[]⟩ t) :
+    PathCheck.hashes w (tablescan.address lifted ctx m idx.val blk.val) = some d := by
+  have got := block_slot (system := system) (w := w) (id := id) (fuel := fuel) (depth := depth)
+    (lifted := lifted) (idx := idx) refs small frame.executed
+  have output : digest d = _ := reply_digest (system := system) (by decide +kernel) frame got
+  exact congrArg some (digest_inj output.symm)
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.block_slot
+#print axioms Native.StackRun.TableRun.block_result
+end
+end RustMachine

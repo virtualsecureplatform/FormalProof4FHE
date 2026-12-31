@@ -1,0 +1,115 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+local notation "BodyFrame" => HayateRustUllbcStack.Frame
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcForwardArguments (AtCall liftArgs blockArgs)
+open HayateRustUllbcForwardColumns (column)
+local notation "HasTag" => HayateRustUllbcForwardColumns.Tagged
+open HayateRustUllbcForwardFrames (Held args initial)
+open HayateRustUllbcForwardResult (Called)
+open HayateRustUllbcRelocate (address push)
+open Runtime.Packets (packet fixedBytes fixed_result baseValue columnValue columnInput baseInput)
+open WhirMultiProof (Raw)
+open ProofMemory (digest digest_inj)
+variable {p q : Address} {ctx : Digest} {idx width₀ : Usize} {lifted : Bool}
+    {blk : Slice Raw} {answer : HayateRustUllbcCall.Reply} {last mem : Heap} {msg : Input}
+    {gas : Nat}
+
+theorem lift_result
+    (refs : Tables.BlockRefs Tables.field host ctx blk p q)
+    (frame : BodyFrame (system.library w id) system.cleanup fuel depth helper83.id state
+      host (liftArgs p idx.val q blk.val.length) post answer t) :
+    answer.value = digest (HayateOracleSetup.hash w
+      (tablescan.encodeColumn (columnInput true ctx idx blk))) := by
+  obtain ⟨req,after,n,last,ans,s',t',_,call,inner,out⟩ :=
+    HayateRustUllbcForwardRoute.lift system.safe frame.executed
+  obtain ⟨tag,im⟩ := HayateRustUllbcForwardColumns.lifted
+    (HayateRustUllbcForwardFrames.initial helper83.id host (liftArgs p idx.val q blk.val.length))
+    (Tables.size_bound idx) call
+  have encoded := column_bytes (system := system) (lifted := true) (idx := idx)
+    (refs.shift Tables.fixed_field im) tag inner
+  exact reply_digest (system := system) (by decide +kernel) frame (out.trans encoded)
+
+theorem base_result
+    (refs : Tables.BlockRefs Tables.field host ctx blk p q)
+    (frame : BodyFrame (system.library w id) system.cleanup fuel depth helper111.id state
+      host (blockArgs p 0 idx.val q blk.val.length) post answer t) :
+    answer.value = digest (HayateOracleSetup.hash w
+      (tablescan.encodeBase (baseInput ctx 0#usize idx blk))) := by
+  obtain ⟨req,after,n,last,ans,s',t',_,call,inner,out⟩ :=
+    HayateRustUllbcForwardRoute.base_block system.safe frame.executed
+  obtain ⟨tag,im⟩ := HayateRustUllbcForwardBlocks.base_block
+    (HayateRustUllbcForwardFrames.initial helper111.id host (blockArgs p 0 idx.val q blk.val.length))
+    (round := 0) (by decide) (Tables.size_bound idx) call
+  have encoded := base_bytes (system := system) (idx := idx)
+    (refs.shift Tables.fixed_field im) tag inner
+  exact reply_digest (system := system) (by decide +kernel) frame (out.trans encoded)
+
+theorem column_message (b : Bool) (m : Nat) (notBase : b = false → m ≠ 1) :
+    tablescan.encodeColumn (columnInput b ctx idx blk) =
+      tablescan.address b ctx m idx.val blk.val := by
+  have cast := stream.cast64 idx
+  cases b with
+  | true =>
+    simp only [columnInput,tablescan.encodeColumn,cast,ite_true]
+    rfl
+  | false =>
+    simp only [columnInput,tablescan.encodeColumn,tablescan.address,cast,notBase rfl,
+      Bool.false_eq_true,ite_false]
+    rfl
+
+theorem base_message :
+    tablescan.encodeBase (baseInput ctx 0#usize idx blk) =
+      tablescan.address false ctx 1 idx.val blk.val := by
+  simp only [baseInput,tablescan.encodeBase,stream.cast64 idx,UScalar.cast_val_eq]
+  rfl
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.lift_result
+#print axioms Native.StackRun.TableRun.base_result
+#print axioms Native.StackRun.TableRun.column_message
+#print axioms Native.StackRun.TableRun.base_message
+end
+end RustMachine

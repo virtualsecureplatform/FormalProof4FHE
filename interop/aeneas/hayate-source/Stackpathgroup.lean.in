@@ -1,0 +1,85 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+theorem group_path (width : ReleaseWidth)
+    (frames : Frames (system.library w id) system.cleanup fuel depth state u)
+    (stored : Tables.Stored u.base u.layout data₀)
+    (selection : Tables.Selection data₀ u.index ix root ms proof)
+    (size : u.outputs.length = data₀.ids.val.length) :
+    WhirMultiProof.check (hashes w) root data₀.depth.val (branches.keys data₀.ids)
+      u.outputs proof.aux_hashes.val = true := by
+  obtain ⟨n,post,after,_,im,leaves,frame⟩ := frames.path
+  have moved := stored.shift im
+  obtain ⟨commit,_,aux⟩ := moved.elements selection
+  let view := u.layout.shift
+  let ds : Slice Digest := ⟨u.outputs,by rw [size]; exact data₀.ids.property⟩
+  let input : PathCheck.View := ⟨root,data₀.depth,data₀.ids,ds,proof,view.root u.index,
+    view.queries,Layout.digests,view.proof u.index⟩
+  have valid : HayateRustUllbcPathData.Valid input.tree after := by
+    refine ⟨?_,commit,leaves,rfl,aux,fits proof.aux_hashes⟩
+    have get := moved.queries
+    rw [← Tables.length moved.queries] at get
+    exact Tables.merkle_valid get (fits ds)
+  have args : view.merkle u.index u.outputs.length = input.tree.layout.args := by
+    dsimp only [PathCheck.View.tree,input,ds]
+    rw [Layout.merkle,Tables.merkle_args,Tables.length moved.queries]
+    simp only [view,Layout.shift,stored.bits,Tables.word]
+  have run := frame.executed
+  have yes := HayateRustUllbcStackReturn.result frame
+  rw [args] at run
+  exact PathCheck.accepted (system := system) (w := w) (id := id) (depth := n)
+    (fuel := fuel) width valid run yes
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.group_path
+end
+end RustMachine
