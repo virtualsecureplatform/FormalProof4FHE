@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointRetention"]
+MODULES = ["JointLedger"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -21,6 +21,9 @@ THEOREMS = [
     "one_draw", "registered_quantum",
     "grove_read", "registered.restrict", "watched.capture", "capture",
     "retained_inner", "retained_selected", "retained_branch",
+    "ReplayJoint.captures", "ReplayJoint.retained", "ReplayJoint.cleared", "ReplayJoint.identified",
+    "ReplayJoint.recovered", "ReplayJoint.cheap", "ReplayJoint.detects", "ReplayJoint.measured",
+    "ReplayJoint.supported", "ReplayJoint.pq", "ReplayJoint.pq_double",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
