@@ -8049,6 +8049,8 @@ import FormalProof4FHE.HasteBoots.HayateJointEngineHashSlot
 import FormalProof4FHE.HasteBoots.HayateJointEngineHashBuffer
 import FormalProof4FHE.HasteBoots.HayateJointEngineHashShape
 import FormalProof4FHE.HasteBoots.HayateJointEngineHashReturn
+import FormalProof4FHE.HasteBoots.HayateJointResolverBodies
+import FormalProof4FHE.HasteBoots.HayateJointEngineResolveWidth
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

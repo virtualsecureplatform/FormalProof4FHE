@@ -52,6 +52,9 @@ BODIES = {
         470: ("slotDigest", "slot_digest"),
         696: ("digest", "digest"),
     },
+    "ResolverBodies": {
+        695: ("tableWidth", "impl::resolve::closure::impl::call_mut"),
+    },
 }
 FIELDS = {
     0: "Parameters geometry code context role",

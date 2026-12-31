@@ -194,7 +194,7 @@ python3 scripts/check-hayate-alternatives.py --paper ../HayateBoots-paper
 ```
 
 The joint checks build the Lean endpoints, audit theorem dependencies
-and compare 600 normal blocks and 211 declaration identities from the
+and compare 602 normal blocks and 212 declaration identities from the
 projected PBS library. Both source checks use the pinned Charon
 toolchain and an offline locked release build. The standalone check compares the
 170 normal blocks, accessor, call signatures and local source

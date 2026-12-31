@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointEngineHashReturn"]
+MODULES = ["JointPackedReadPQ", "JointEngineResolveWidth"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -330,6 +330,8 @@ THEOREMS = [
     "NativeBatch.Engine.DirectoryHash.length_written", "NativeBatch.Engine.DirectoryHash.read", "NativeBatch.Engine.DirectoryHash.next_word", "NativeBatch.Engine.DirectoryHash.done",
     "NativeBatch.Engine.DirectoryHash.all_words", "NativeBatch.Engine.DirectoryHash.written", "NativeBatch.Engine.DirectoryHash.group_tag", "NativeBatch.Engine.DirectoryHash.group_array",
     "NativeBatch.Engine.DirectoryHash.final_call", "NativeBatch.Engine.DirectoryHash.group_done", "NativeBatch.Engine.DirectoryHash.group_return", "NativeBatch.Engine.DirectoryHash.commitment_eq",
+    "NativeBatch.Engine.Resolution.integers_eq", "NativeBatch.Engine.Resolution.check", "NativeBatch.Engine.Resolution.at_width", "NativeBatch.Engine.Resolution.invalid_width",
+    "NativeBatch.Engine.Resolution.selected_eq",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
