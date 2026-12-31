@@ -7905,6 +7905,9 @@ import FormalProof4FHE.HasteBoots.HayateJointEngineScript
 import FormalProof4FHE.HasteBoots.HayateJointEnginePaper
 import FormalProof4FHE.HasteBoots.HayateJointEngineSchedule
 import FormalProof4FHE.HasteBoots.HayateJointInvocation
+import FormalProof4FHE.HasteBoots.HayateJointRuntime
+import FormalProof4FHE.HasteBoots.HayateJointRealized
+import FormalProof4FHE.HasteBoots.HayateJointDeferredPQ
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
