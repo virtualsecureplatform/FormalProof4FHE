@@ -7982,6 +7982,9 @@ import FormalProof4FHE.HasteBoots.HayateJointPackedBill
 import FormalProof4FHE.HasteBoots.HayateJointPackedVerified
 import FormalProof4FHE.HasteBoots.HayateJointPackedFailure
 import FormalProof4FHE.HasteBoots.HayateJointPackedPQ
+import FormalProof4FHE.HasteBoots.HayateJointPackedAfterRead
+import FormalProof4FHE.HasteBoots.HayateJointPackedAfterCoherent
+import FormalProof4FHE.HasteBoots.HayateJointPackedAfterBound
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

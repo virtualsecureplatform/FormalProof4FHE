@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedPQ"]
+MODULES = ["JointPackedAfterBound"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -272,6 +272,9 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.Pair.Checked.cap", "ByteOracle.Xof.Deferred.Packed.Pair.of_tokens", "ByteOracle.Xof.Deferred.Packed.Pair.verified_of_pair", "ByteOracle.Xof.Deferred.Packed.normal_iff",
     "ByteOracle.Xof.Deferred.Packed.included", "ByteOracle.Xof.Deferred.Packed.envelope", "ByteOracle.Xof.Deferred.Packed.sound", "ByteOracle.Xof.Deferred.Packed.protocol16",
     "ByteOracle.Xof.Deferred.Packed.protocol17", "ByteOracle.Xof.Deferred.Packed.one16", "ByteOracle.Xof.Deferred.Packed.one17",
+    "ByteOracle.Xof.Deferred.Packed.After.address", "ByteOracle.Xof.Deferred.Packed.After.pointwise", "ByteOracle.Xof.Deferred.Packed.After.expose", "ByteOracle.Xof.Deferred.Packed.After.included",
+    "ByteOracle.Xof.Deferred.Packed.After.compare", "ByteOracle.Xof.Deferred.Packed.After.fixed", "ByteOracle.Xof.Deferred.Packed.After.bound", "ByteOracle.Xof.Deferred.Packed.After.envelope",
+    "ByteOracle.Xof.Deferred.Packed.After.sound",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
