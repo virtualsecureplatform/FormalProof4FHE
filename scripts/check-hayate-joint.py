@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointIssued"]
+MODULES = ["JointBatchPrefix"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -31,6 +31,10 @@ THEOREMS = [
     "Seed.key_input", "Seed.read_key", "Seed.explicit_rows", "Seed.implicit_rows",
     "Seed.result_eq", "Seed.unique", "Seed.parse_key", "Seed.explicit",
     "Seed.uniform", "Verifier.Sent.parsed", "Verifier.Opening.issued.parsed", "Verifier.apply_extractor",
+    "Batch.candidates_bound", "Batch.bound", "Batch.bit_weights", "Batch.coefficient",
+    "Batch.eval", "Batch.count", "Batch.light", "Batch.recover",
+    "Batch.extract", "Batch.correct", "Batch.parent", "Batch.from_packet",
+    "Batch.prefix_eq", "Batch.causal", "Batch.count_all", "Batch.recorded",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

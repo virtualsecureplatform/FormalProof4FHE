@@ -7706,6 +7706,10 @@ import FormalProof4FHE.HasteBoots.HayateJointExtraction
 import FormalProof4FHE.HasteBoots.HayateJointSeedBytes
 import FormalProof4FHE.HasteBoots.HayateJointSeed
 import FormalProof4FHE.HasteBoots.HayateJointIssued
+import FormalProof4FHE.HasteBoots.HayateJointBatchRows
+import FormalProof4FHE.HasteBoots.HayateJointBatch
+import FormalProof4FHE.HasteBoots.HayateJointParent
+import FormalProof4FHE.HasteBoots.HayateJointBatchPrefix
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
