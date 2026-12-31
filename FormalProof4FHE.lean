@@ -7930,6 +7930,13 @@ import FormalProof4FHE.HasteBoots.HayateJointFlowLinks
 import FormalProof4FHE.HasteBoots.HayateJointFlowPages
 import FormalProof4FHE.HasteBoots.HayateJointFlowRequests
 import FormalProof4FHE.HasteBoots.HayateJointFlowTrace
+import FormalProof4FHE.HasteBoots.HayateJointFlowResume
+import FormalProof4FHE.HasteBoots.HayateJointFlowPrefix
+import FormalProof4FHE.HasteBoots.HayateJointFrontRun
+import FormalProof4FHE.HasteBoots.HayateJointCircuitSide
+import FormalProof4FHE.HasteBoots.HayateJointRoleRun
+import FormalProof4FHE.HasteBoots.HayateJointPaired
+import FormalProof4FHE.HasteBoots.HayateJointChainedPQ
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointFlowTrace"]
+MODULES = ["JointChainedPQ"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -240,6 +240,12 @@ THEOREMS = [
     "CircuitFlow.Pages.append", "CircuitFlow.stayed", "CircuitFlow.only", "CircuitFlow.Reached.append",
     "CircuitFlow.bytes", "CircuitFlow.field", "CircuitFlow.step", "CircuitFlow.trace",
     "CircuitFlow.finished", "CircuitFlow.advanced",
+    "CircuitFlow.Regular.sealed", "CircuitFlow.preserves", "CircuitFlow.clean_start", "CircuitFlow.ready_start",
+    "CircuitFlow.page_prefix", "CircuitFlow.next_offset", "CircuitFlow.through", "CircuitFlow.offset_add",
+    "ByteOracle.Xof.Deferred.early_length", "ByteOracle.Xof.Deferred.frontRun.before_call", "ByteOracle.Xof.Deferred.Earlier.order", "ByteOracle.Xof.Deferred.Earlier.lookup",
+    "ByteOracle.Xof.Deferred.CircuitSide.register", "ByteOracle.Xof.Deferred.resumed", "ByteOracle.Xof.Deferred.transition.record", "ByteOracle.Xof.Deferred.replay",
+    "ByteOracle.Xof.Deferred.Chained.included", "ByteOracle.Xof.Deferred.Chained.envelope", "ByteOracle.Xof.Deferred.Chained.sound", "ByteOracle.Xof.Deferred.Chained.protocol16",
+    "ByteOracle.Xof.Deferred.Chained.protocol17", "ByteOracle.Xof.Deferred.Chained.one16", "ByteOracle.Xof.Deferred.Chained.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
