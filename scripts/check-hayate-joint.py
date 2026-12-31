@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointExecuted", "JointDeferredBodies"]
+MODULES = ["JointExecuted", "JointDeferredResolve"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -144,6 +144,14 @@ THEOREMS = [
     "Library.Release.Lane.worker", "Library.Release.Lane.parallel_eq", "Library.Release.Lane.evaluate_eq", "Library.Release.encoded_iff",
     "Library.Release.encoded_done", "ByteOracle.Xof.Executed.run_iff", "ByteOracle.Xof.Executed.same", "ByteOracle.Xof.Executed.sound",
     "ByteOracle.Xof.Executed.protocol16", "ByteOracle.Xof.Executed.protocol17", "ByteOracle.Xof.Executed.one16", "ByteOracle.Xof.Executed.one17",
+    "Library.Deferred.add_eq", "Library.Deferred.total_eq", "Library.Deferred.count_eq", "Library.Deferred.slice_eq",
+    "Library.Deferred.split_eq", "Library.Deferred.opened_eq", "Library.Deferred.unavailable", "Library.Deferred.failure",
+    "Library.Deferred.fail_before", "Library.Deferred.sends.pass", "Library.Deferred.sends.stop", "Library.Deferred.guard.trans",
+    "Library.Deferred.reading", "Library.Deferred.writing", "Library.Deferred.begin_call", "Library.Deferred.err",
+    "Library.Deferred.begin_err", "Library.Deferred.prepared", "Library.Deferred.whir", "Library.Deferred.summed",
+    "Library.Deferred.guard_false", "Library.Deferred.rounds", "Library.Deferred.matched", "Library.Deferred.same_total",
+    "Library.Deferred.targets", "Library.Deferred.dimensions", "Library.Deferred.resolve", "Library.Deferred.resolve_err",
+    "Library.Deferred.resolved",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
