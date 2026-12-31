@@ -7723,6 +7723,13 @@ import FormalProof4FHE.HasteBoots.HayateJointDomains
 import FormalProof4FHE.HasteBoots.HayateJointBudget
 import FormalProof4FHE.HasteBoots.HayateJointShared
 import FormalProof4FHE.HasteBoots.HayateJointSupport
+import FormalProof4FHE.HasteBoots.HayateJointScripts
+import FormalProof4FHE.HasteBoots.HayateJointGuides
+import FormalProof4FHE.HasteBoots.HayateJointSchedule
+import FormalProof4FHE.HasteBoots.HayateJointSpec
+import FormalProof4FHE.HasteBoots.HayateJointAdmit
+import FormalProof4FHE.HasteBoots.HayateJointJudge
+import FormalProof4FHE.HasteBoots.HayateJointPQ
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
