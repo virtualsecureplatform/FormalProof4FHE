@@ -1,0 +1,98 @@
+module
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcNodeExecution
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcFixedExecution
+public import FormalProof4FHE.HasteBoots.NativeTranscript
+
+@[expose] public section
+/-!
+# Standard bincode and parameter-label calls in the release hash functions
+-/
+namespace FormalProof4FHE.HasteBoots.HayateRustUllbcParameterServices
+
+open HayateRustSource
+open HayateRustUllbc (BasicBlock Invocation End Step Place Operand)
+open HayateRustUllbcHeap (Heap Datum Address Root)
+open HayateRustUllbcConditions (source source_mem source_number)
+open HayateRustUllbcDriver (Handler Receipt Next block invoke answer call run)
+open HayateRustUllbcCall (Service Request Reply prepare)
+open HayateRustUllbcExit (Dispose leave checked)
+open HayateRustUllbcHashState (Bytes Output encode digest owner update Read)
+open HayateRustUllbcHashCall (executed)
+open HayateRustUllbcGuardTail (SafeDrop)
+open HayateRustUllbcLocalLibrary (Local library local_call replay)
+open HayateRustUllbcTableServices (helpers)
+open HayateRustUllbcWorkerInputs (producing)
+open HayateRustUllbcWorkerLibrary (libraryFor)
+open HayateRustUllbcParallel (Order)
+open HayateRustUllbcStack (handler Imports)
+open HayateRustUllbcEffects (effects)
+open HayateRustUllbcStore (write replace store load_store root_eq)
+open HayateRustUllbcGroupFields (edit)
+open HayateRustUllbcRvalue (step)
+open HayateRustUllbcReplay (completed)
+open HayateRustUllbcResultCall (assigned)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (enter Mirror mirror)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcCallSites (primary)
+open HayateRustUllbcFixedServices (Codec Buffers standard owned range writeBytes lengthResult)
+open NativeTranscript (utf8)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 24500
+set_option exponentiation.threshold 1024
+
+variable {S : Type} {i j k d n t u l fuel gas depth : Nat}
+    {mem after post out base cur changed : Heap} {r : Next S} {s s' : S}
+    {bb : BasicBlock} {inv : Invocation} {req : Request} {ans : Reply}
+    {h env : Handler S} {read : Read} {p : Local} {orders : Order S} {cleanup : Dispose}
+    {lib : Imports S} {eval : HayateRustUllbcTableServices.Eval}
+    {ev : Option Receipt} {vs xs : List Datum} {v y : Datum} {a b : Address}
+    {msg data : Bytes} {pc : Option Nat}
+variable {codec full : Codec} {buf : Buffers} {len : Option Nat} {z : Output}
+
+def stringValue (s : String) :=
+  Datum.data 18 none [.vector ((utf8 s).map fun b => .bits b.val)]
+
+def decimal (mem : Heap) : List Datum → Option Reply
+  | [.pointer a none] => do
+    let .bits n ← a.load mem | none
+    return ⟨stringValue (toString n),[]⟩
+  | _ => none
+
+def arrayView (n : Nat) : List Datum → Option Reply
+  | [.pointer a none] => some ⟨.pointer a (some n),[]⟩
+  | _ => none
+
+def stack (codec : Codec) (i : Nat) (mem : Heap) : List Datum → Option Reply
+  | [.pointer a none,.pointer _ (some 2048),.data 123 none []] => do
+    let (len,data) ← (← codec i mem a).stack
+    return writeBytes len data
+  | _ => none
+
+def vector (codec : Codec) (i : Nat) (mem : Heap) : List Datum → Option Reply
+  | [.pointer a none,.data 123 none []] => do
+    return ⟨owned (← (← codec i mem a).vector),[]⟩
+  | _ => none
+
+/-- The two WHIR parameter formats take different encoder configurations.
+    Only the ordinary format and the matrix context use these standard calls. -/
+def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
+  match i,j,req.func,req.values with
+  | 123,0,.direct 2576,vs => arrayView 29 vs
+  | 71,0,.direct 1102,vs => arrayView 34 vs
+  | 123,2,.direct 46,vs | 133,0,.direct 46,vs => decimal mem vs
+  | 71,2,.direct 53,[] | 142,2,.direct 53,[] | 142,12,.direct 53,[] => some ⟨standard,[]⟩
+  | 71,4,.direct 1103,vs | 142,15,.direct 2839,vs => vector codec i mem vs
+  | 142,4,.direct 2837,vs => stack codec i mem vs
+  | 142,8,.direct 2838,vs => range vs
+  | _,_,_,_ => p.functions i j mem req
+
+def install (codec : Codec) (p : Local) : Local := {p with functions := service codec p}
+
+def libraryAt (codec full : Codec) (eval : HayateRustUllbcTableServices.Eval) (p : Local)
+    (orders : Order S) (read : Read) (env : Handler S) :=
+  HayateRustUllbcNodeServices.libraryAt full eval (install codec p) orders read env
+end
+end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterServices

@@ -1,0 +1,92 @@
+module
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcParameterServices
+
+@[expose] public section
+/-!
+# Evaluate all external calls of the ordinary and matrix context digests
+-/
+namespace FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls
+
+open HayateRustSource
+open HayateRustUllbc (BasicBlock Invocation End Step Place Operand)
+open HayateRustUllbcHeap (Heap Datum Address Root)
+open HayateRustUllbcConditions (source source_mem source_number)
+open HayateRustUllbcDriver (Handler Receipt Next block invoke answer call run)
+open HayateRustUllbcCall (Service Request Reply prepare)
+open HayateRustUllbcExit (Dispose leave checked)
+open HayateRustUllbcHashState (Bytes Output encode digest owner update Read)
+open HayateRustUllbcHashCall (executed)
+open HayateRustUllbcGuardTail (SafeDrop)
+open HayateRustUllbcLocalLibrary (Local library local_call replay)
+open HayateRustUllbcTableServices (helpers)
+open HayateRustUllbcWorkerInputs (producing)
+open HayateRustUllbcWorkerLibrary (libraryFor)
+open HayateRustUllbcParallel (Order)
+open HayateRustUllbcStack (handler Imports)
+open HayateRustUllbcEffects (effects)
+open HayateRustUllbcStore (write replace store load_store root_eq)
+open HayateRustUllbcGroupFields (edit)
+open HayateRustUllbcRvalue (step)
+open HayateRustUllbcReplay (completed)
+open HayateRustUllbcResultCall (assigned)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (enter Mirror mirror)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcCallSites (primary)
+open HayateRustUllbcFixedServices (Codec Buffers standard owned range writeBytes lengthResult)
+open NativeTranscript (utf8)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 24500
+set_option exponentiation.threshold 1024
+
+variable {S : Type} {i j k d n t u l fuel gas depth : Nat}
+    {mem after post out base cur changed : Heap} {r : Next S} {s s' : S}
+    {bb : BasicBlock} {inv : Invocation} {req : Request} {ans : Reply}
+    {h env : Handler S} {read : Read} {p : Local} {orders : Order S} {cleanup : Dispose}
+    {lib : Imports S} {eval : HayateRustUllbcTableServices.Eval}
+    {ev : Option Receipt} {vs xs : List Datum} {v y : Datum} {a b : Address}
+    {msg data : Bytes} {pc : Option Nat}
+variable {codec full : Codec} {buf : Buffers} {len : Option Nat} {z : Output}
+
+open HayateRustUllbcFixedCalls (site raw)
+open HayateRustUllbcFixedSteps (moves)
+open HayateRustUllbcParameterServices (service libraryAt)
+
+def sites : List (Nat × Nat) :=
+  [(71,0),(71,2),(71,4),(71,6),(71,8),(71,10),(71,13),(71,15),
+    (123,0),(123,2),(133,0),(142,0),(142,2),(142,4),(142,8),(142,11),
+    (142,12),(142,15),(142,17),(142,18),(142,19),(142,22)]
+
+def decl (i j : Nat) : Nat :=
+  match (site i j).func with
+  | .direct d _ => d
+  | _ => 0
+
+def request (i j : Nat) (vs : List Datum) : Request :=
+  ⟨site i j,.direct (decl i j),vs⟩
+
+def response (codec : Codec) (p : Local) (read : Read) (s : S)
+    (i j : Nat) (mem : Heap) (vs : List Datum) : Option (Reply × S) :=
+  match decl i j with
+  | 57 => (HayateRustUllbcHashState.eval read mem .shake .new vs).map fun x => (x,s)
+  | 62 => (HayateRustUllbcHashState.eval read mem .shake .update vs).map fun x => (x,s)
+  | 64 => (HayateRustUllbcHashState.eval read mem .shake .reset vs).map fun x => (x,s)
+  | 55 => (HayateRustUllbcResult.eval p.payload 55 (.expect 121) mem vs).map fun x => (⟨x,[]⟩,s)
+  | 60 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
+  | _ => (service codec p i j mem (request i j vs)).map fun x => (x,s)
+
+set_option maxHeartbeats 9000000 in
+theorem answering (loc : (i,j) ∈ sites) :
+    answer (handler (libraryAt codec full eval p orders read env) cleanup fuel depth)
+      i j s mem (request i j vs) =
+      (do let (r,u) ← response codec p read s i j mem vs
+          return (r,u,some ⟨mem,request i j vs,r⟩)) := by
+  simp only [sites,List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at loc
+  rcases loc with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
+end
+end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls
