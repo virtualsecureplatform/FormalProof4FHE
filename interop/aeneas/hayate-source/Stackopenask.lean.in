@@ -1,0 +1,108 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open TableRun (Opening OpenArgs OpenCertificate realOpening output_size output_at)
+open Schedule (Answers Computes outcome)
+open Aeneas.Std.core.result.Result (Ok Err)
+open Aeneas.Std.alloc.vec (Vec)
+open HayateLeaves (Sextic)
+open HayateRustUllbcOpenStage (leaves)
+open HayateOracleSetup (hash)
+open Runtime.Packets (leafInput)
+open ProofMemory (sextic digest)
+open RustPack (sizes)
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth gas n j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+    {u : Opening} {v : opening.Data} {reader : OpeningReader} {fault : Option Error}
+    {pos ix : Usize} {acc : Vec Digest} {more : List Digest} {b : Vec Sextic}
+
+def digests (u : Opening) (w : World) (n : Nat) : List (V α) :=
+  (leaves (u.leaf w) n).map dig
+
+theorem next (cert : OpenCertificate u w v) {ev : Event} {rest : List Event}
+    (eq : plan u w v = past u w n ++ ev :: rest) :
+    Probe.next (query u) readOpen (digests (α := α) u w n) = some ev.1 := by
+  have comp : Computes (query u) (plan u w v) (Ok v) := schedule cert
+  have unique := independent cert
+  rw [eq] at comp unique
+  rw [digests,← outputs]
+  refine Schedule.next_key ?_ comp unique
+  intro e h
+  exact read_all (u := u) (w := w) (v := v) e (by rw [eq]; exact List.mem_append_left _ h)
+
+theorem next_leaf (cert : OpenCertificate u w v) (lt : n < u.ids.val.length) :
+    Probe.next (query u) readOpen (digests (α := α) u w n) = some (.inl (block u n)) := by
+  refine next (ev := leaf u w n) (rest :=
+    (List.range' (n+1) (u.ids.val.length - (n+1))).map (leaf u w) ++ [check u w v]) cert ?_
+  have split₀ : List.range u.ids.val.length =
+      List.range n ++ n :: List.range' (n+1) (u.ids.val.length - (n+1)) := by
+    rw [List.range_eq_range',List.range_eq_range']
+    have eq : List.range' 0 n ++ List.range' n (u.ids.val.length - n) =
+        List.range' 0 u.ids.val.length := by
+      simpa [Nat.add_sub_of_le (Nat.le_of_lt lt)] using
+        (List.range'_append_1 (s := 0) (m := n) (n := u.ids.val.length - n))
+    rw [← eq,show u.ids.val.length - n = (u.ids.val.length - (n+1))+1 by omega,List.range'_succ]
+  rw [plan,past,past,split₀,List.map_append,List.map_cons,List.append_assoc,List.cons_append]
+
+theorem next_check (cert : OpenCertificate u w v) :
+    Probe.next (query u) readOpen (digests (α := α) u w u.ids.val.length) =
+      some (.inr (u.root,u.height,u.ids,u.output w,v.multiproof.aux_hashes)) :=
+  next (ev := check u w v) (rest := []) cert rfl
+
+theorem result (args : OpenArgs u a) (cert : OpenCertificate u w v) (last : V α) :
+    openCode a (digests u w u.ids.val.length ++ [.flag true,last]) = some (openingValue v) := by
+  have done₀ := Schedule.finish (α := α) (output := encoded)
+    (decode := readOpen) read_all (schedule cert) (independent cert)
+  rw [plan,List.map_append,List.map_singleton,outputs] at done₀
+  have split₀ : digests (α := α) u w u.ids.val.length ++ [.flag true,last] =
+      (digests u w u.ids.val.length ++ [.flag true]) ++ [last] := by rw [List.append_assoc]; rfl
+  rw [openCode,program args,split₀,List.dropLast_concat]
+  change Probe.finish (query u) readOpen (digests u w u.ids.val.length ++ [.flag true]) =
+    some (Ok v) at done₀
+  simp only [Option.bind_eq_bind,Option.bind_some,done₀]
+  rfl
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.next
+#print axioms Native.StackRun.OpenRun.next_leaf
+#print axioms Native.StackRun.OpenRun.next_check
+#print axioms Native.StackRun.OpenRun.result
+end
+end RustMachine

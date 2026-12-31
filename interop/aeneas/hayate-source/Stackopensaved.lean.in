@@ -1,0 +1,172 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+open HayateRustUllbcOpenCompare (different different_eq)
+open HayateRustUllbcOpenStage (Prefix)
+variable {lib : HayateRustUllbcStack.Imports G} {z : Locals α}
+local notation "AtNext" => HayateRustUllbcOpenStage.Advanced
+local notation "Here" => HayateRustUllbcOpenStage.Reached
+
+def LeafFields (a : C α) (s : Locals α) : Prop :=
+  s.bank 37 = some (.plain (a.arg 0)) ∧ s.bank 38 = some (.plain (a.arg 1))
+
+def PathFields (a : C α) (s : Locals α) : Prop :=
+  s.bank 52 = some (.plain (a.arg 2)) ∧ s.bank 53 = some (.plain (a.arg 3)) ∧
+    s.bank 54 = some (.plain (a.arg 5))
+
+def Saved (a : C α) (u : Opening) (n : Nat) (s : Locals α) : Option Nat → Prop
+  | some 4 => s.reg 13 = u.raw.ids.length ∧ s.origins 13 = none
+  | some 6 => s.reg 13 = u.raw.ids.length ∧ s.reg 15 = u.raw.ids.length ∧
+      s.origins 13 = none ∧ s.origins 15 = none
+  | some 16 => s.reg 23 = n ∧ s.reg 24 = u.raw.ids.length ∧
+      s.origins 23 = none ∧ s.origins 24 = none
+  | some 23 => s.reg 31 = u.raw.width ∧ s.origins 31 = none
+  | some 24 => s.reg 47 = u.raw.ids.length ∧ s.reg 48 = u.raw.ids.length ∧
+      s.origins 47 = none ∧ s.origins 48 = none
+  | some 29 | some 32 => LeafFields a s
+  | some 31 => PathFields a s
+  | some 34 => verdict method s 51 = 1
+  | some 39 => verdict method s 0 = 0
+  | _ => True
+
+theorem leaf_fields (p : Pinned a s) : LeafFields a (whole a u w n s 26) := by
+  obtain ⟨ctx,round,_⟩ := p
+  constructor
+  · let t := prefixState a u w n 26 s 5
+    have h : t.bank 1 = some (.plain (a.arg 0)) := ctx
+    change calculate env a t.bank (.fields []) (.unary .shared (.unary .deref (.reg 1))) = _
+    simp only [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,
+      List.mem_singleton,forall_eq,h,Option.isSome_some,ite_true]
+    rfl
+  · let t := prefixState a u w n 26 s 7
+    have h : t.bank 2 = some (.plain (a.arg 1)) := round
+    change calculate env a t.bank (.fields []) (.reg 2) = _
+    simp only [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,
+      List.mem_singleton,forall_eq,h,Option.isSome_some,ite_true]
+    rfl
+
+theorem path_fields (p : Pinned a s) : PathFields a (whole a u w n s 28) := by
+  obtain ⟨_,_,root,ht,ids,_⟩ := p
+  refine ⟨?_,?_,?_⟩
+  · let t := prefixState a u w n 28 s 2
+    have h : t.bank 3 = some (.plain (a.arg 2)) := root
+    change calculate env a t.bank (.fields []) (.unary .shared (.unary .deref (.reg 3))) = _
+    simp only [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,
+      List.mem_singleton,forall_eq,h,Option.isSome_some,ite_true]
+    rfl
+  · let t := prefixState a u w n 28 s 4
+    have h : t.bank 4 = some (.plain (a.arg 3)) := ht
+    change calculate env a t.bank (.fields []) (.reg 4) = _
+    simp only [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,
+      List.mem_singleton,forall_eq,h,Option.isSome_some,ite_true]
+    rfl
+  · let t := prefixState a u w n 28 s 6
+    have h : t.bank 6 = some (.plain (a.arg 5)) := ids
+    change calculate env a t.bank (.fields []) (.unary .shared (.unary .deref (.reg 6))) = _
+    simp only [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,
+      List.mem_singleton,forall_eq,h,Option.isSome_some,ite_true]
+    rfl
+
+theorem correct_tag (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    verdict method (whole a u w n s 31) 51 = 1 := by
+  rfl
+
+theorem success_tag (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    verdict method (whole a u w n s 36) 0 = 0 := by
+  rfl
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.leaf_fields
+#print axioms Native.StackRun.OpenRun.path_fields
+#print axioms Native.StackRun.OpenRun.correct_tag
+#print axioms Native.StackRun.OpenRun.success_tag
+end
+end RustMachine

@@ -1,0 +1,170 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+open HayateRustUllbcOpenCompare (different different_eq)
+open HayateRustUllbcOpenStage (Prefix)
+variable {lib : HayateRustUllbcStack.Imports G} {z : Locals α}
+local notation "AtNext" => HayateRustUllbcOpenStage.Advanced
+local notation "Here" => HayateRustUllbcOpenStage.Reached
+
+theorem full_count (cert : OpenCertificate u w v₀) :
+    u.raw.rows.length = u.raw.ids.length := by
+  rw [TableRun.id_count]
+  have values : u.data = v₀.blocks.val := by rw [Opening.data,cert.given]; rfl
+  change (u.data.map (fun b => b.val.map ProofMemory.sextic)).length = _
+  rw [List.length_map,values,cert.count]
+
+theorem full_width (cert : OpenCertificate u w v₀) (lt : n < u.raw.ids.length) :
+    (u.raw.rows[n]?.getD []).length = u.raw.width := by
+  rw [TableRun.id_count] at lt
+  obtain ⟨b,hit,len⟩ := cert.widths n lt
+  have values : u.data = v₀.blocks.val := by rw [Opening.data,cert.given]; rfl
+  simp only [Opening.raw,values,List.getElem?_map,hit,Option.map_some,Option.getD_some,
+    List.length_map,len]
+
+theorem saved (cert : OpenCertificate u w v₀) (p : Pinned a s) (counter : Counter n s (some j))
+    (st : At lib dis fuel u.raw host (u.leaf w) heap n (some j))
+    (prev : Saved a u n s (some j)) :
+    Saved a u (nextIndex j n) (whole a u w n s j) (nextPC u.raw n j) := by
+  have here := live st
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> try exact True.intro
+  · exact ⟨(length13 a u w n s).trans (full_count cert),rfl⟩
+  · change s.reg 13 = u.raw.ids.length ∧ s.origins 13 = none at prev
+    exact ⟨prev.1,length15 a u w n s,prev.2,rfl⟩
+  · change s.reg 21 = n ∧ s.origins 21 = none at counter
+    exact ⟨counter.1,length24 a u w n s,counter.2,rfl⟩
+  · rw [HayateRustUllbcOpenStage.target]
+    split <;> trivial
+  · cases st with
+    | picked _ lt _ =>
+      exact ⟨(length31 a u w n s).trans (full_width cert lt),rfl⟩
+  · change s.reg 21 = n ∧ s.origins 21 = none at counter
+    cases st with
+    | exit₀ _ eq => exact ⟨counter.1.trans eq,length48 a u w n s,counter.2,rfl⟩
+  · exact leaf_fields p
+  · exact path_fields p
+  · exact prev
+  · exact correct_tag a u w n s
+  exact success_tag a u w n s
+
+theorem required (ok : Stored u.raw host) (args : OpenArgs u a) (cert : OpenCertificate u w v₀)
+    (p : Pinned a s) (count : Counter n s (some j))
+    (stage : Here lib dis fuel u.raw host (u.leaf w) heap n (some j))
+    (record : Saved a u n s (some j)) :
+    Required u.raw n j (whole a u w n s j).reg (verdict method (whole a u w n s j)) := by
+  obtain ⟨pre,st⟩ := stage
+  have here := live st
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> try exact True.intro
+  · exact present args cert p.2.2.2.2.2.1
+  · rw [Saved] at record
+    exact equal_counts ok record.1 record.2.1 record.2.2.1 record.2.2.2
+  · rw [Saved] at record
+    have pref : HayateRustUllbcOpenStage.Prefix u.raw n := pre
+    exact more ok pref.le record.1 record.2.1 record.2.2.1 record.2.2.2
+  · rw [Saved] at record
+    exact equal_width ok args record.1 record.2 p.2.2.2.2.2.2
+  · rw [Saved] at record
+    exact equal_processed ok record.1 record.2.1 record.2.2.1 record.2.2.2
+  · change s.reg 21 = n ∧ s.origins 21 = none at count
+    cases st with
+    | verified _ lt _ _ _ _ => exact bounded ok lt count.1 count.2
+  · exact record
+  exact record
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.full_count
+#print axioms Native.StackRun.OpenRun.full_width
+#print axioms Native.StackRun.OpenRun.saved
+#print axioms Native.StackRun.OpenRun.required
+end
+end RustMachine

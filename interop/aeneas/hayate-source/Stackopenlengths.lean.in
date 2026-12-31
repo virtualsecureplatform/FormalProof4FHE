@@ -1,0 +1,169 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+
+theorem restored (a : C α) (s : Locals α) (d i : Nat) (written : s.origins d = some i) :
+    scalar a s d = HayateRustWordEval.initial a i := by
+  change HayateRustWordEval.raw a s.origins
+    (HayateRustTagOrigins.replace TagState.zero s.origins s.reg) d = _
+  rw [HayateRustWordEval.restored,HayateRustWordEval.raw,HayateRustTagOrigins.replace,written]
+  rfl
+
+theorem zero (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (whole a u w n s 13).reg 21 = 0 := by
+  change localWord a u.raw n 13 1 (prefixState a u w n 13 s 1) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem advance_counter (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α)
+    (written : s.origins 21 = none) (small : s.reg 21 + 1 < 2^64) :
+    (whole a u w n s 38).reg 21 = s.reg 21 + 1 := by
+  change localWord a u.raw n 38 0 s.fresh = _
+  rw [read_word (by decide +kernel)]
+  change (BitVec.ofNat 64 (scalar a s 21) + BitVec.ofNat 64 1).toNat = _
+  rw [scalar_eq a s 21 written,BitVec.toNat_add,BitVec.toNat_ofNat,BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (show s.reg 21 < 2^64 by omega),
+    Nat.mod_eq_of_lt (show 1 < 2^64 by decide),Nat.mod_eq_of_lt small]
+
+theorem length13 (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (whole a u w n s 1).reg 13 =
+      u.raw.rows.length := by
+  change localWord a u.raw n 1 6 (prefixState a u w n 1 s 6) = _
+  rw [read_word (by decide +kernel),word,ite_eq_left (by unfold watches; decide)]
+  rfl
+
+theorem length15 (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (whole a u w n s 4).reg 15 =
+      u.raw.ids.length := by
+  change localWord a u.raw n 4 3 (prefixState a u w n 4 s 3) = _
+  rw [read_word (by decide +kernel),word,ite_eq_left (by unfold watches; decide)]
+  rfl
+
+theorem length24 (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (whole a u w n s 14).reg 24 =
+      u.raw.ids.length := by
+  change localWord a u.raw n 14 6 (prefixState a u w n 14 s 6) = _
+  rw [read_word (by decide +kernel),word,ite_eq_left (by unfold watches; decide)]
+  rfl
+
+theorem length31 (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (whole a u w n s 21).reg 31 =
+      (u.raw.rows[n]?.getD []).length := by
+  change localWord a u.raw n 21 5 (prefixState a u w n 21 s 5) = _
+  rw [read_word (by decide +kernel),word,ite_eq_left (by unfold watches; decide)]
+  rfl
+
+theorem length48 (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (whole a u w n s 22).reg 48 =
+      u.raw.ids.length := by
+  change localWord a u.raw n 22 6 (prefixState a u w n 22 s 6) = _
+  rw [read_word (by decide +kernel),word,ite_eq_left (by unfold watches; decide)]
+  rfl
+
+theorem length41 (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α) :
+    (prefixState a u w n 26 s 12).reg 41 =
+      u.raw.ids.length := by
+  change localWord a u.raw n 26 11 (prefixState a u w n 26 s 11) = _
+  rw [read_word (by decide +kernel),word,ite_eq_left (by unfold watches; decide)]
+  rfl
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.restored
+#print axioms Native.StackRun.OpenRun.zero
+#print axioms Native.StackRun.OpenRun.advance_counter
+#print axioms Native.StackRun.OpenRun.length13
+#print axioms Native.StackRun.OpenRun.length15
+#print axioms Native.StackRun.OpenRun.length24
+#print axioms Native.StackRun.OpenRun.length31
+#print axioms Native.StackRun.OpenRun.length48
+#print axioms Native.StackRun.OpenRun.length41
+end
+end RustMachine

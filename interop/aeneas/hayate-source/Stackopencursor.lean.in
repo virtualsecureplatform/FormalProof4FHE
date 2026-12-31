@@ -1,0 +1,162 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+open HayateRustUllbcOpenCompare (different different_eq)
+open HayateRustUllbcOpenStage (Prefix)
+variable {lib : HayateRustUllbcStack.Imports G} {z : Locals α}
+local notation "AtNext" => HayateRustUllbcOpenStage.Advanced
+local notation "Here" => HayateRustUllbcOpenStage.Reached
+
+def Pinned (a : C α) (s : Locals α) : Prop :=
+  s.bank 1 = some (.plain (a.arg 0)) ∧ s.bank 2 = some (.plain (a.arg 1)) ∧
+  s.bank 3 = some (.plain (a.arg 2)) ∧ s.bank 4 = some (.plain (a.arg 3)) ∧
+  s.bank 6 = some (.plain (a.arg 5)) ∧ s.bank 7 = some (.plain (a.arg 6)) ∧
+  s.origins 5 = some 5
+
+def Counter (n : Nat) (s : Locals α) : Option Nat → Prop
+  | some 0 | some 1 | some 4 | some 6 | some 8 | some 11 | some 13 => n = 0
+  | _ => s.reg 21 = n ∧ s.origins 21 = none
+
+def History (u : Opening) (w : World) (n : Nat) (s : Locals α) : Option Nat → Prop
+  | some 35 | some 38 => s.returns = digests u w (n+1)
+  | some 34 | some 36 | some 39 => s.returns = digests u w n ++ [.flag true]
+  | none => ∃ last, s.returns = digests u w n ++ [.flag true,last]
+  | _ => s.returns = digests u w n
+
+theorem pinned (here : j ∈ route) (prev : Pinned a s) :
+    Pinned a (whole a u w n s j) := by
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    exact prev
+
+theorem counted (ok : Stored u.raw host) (stage : At lib dis fuel u.raw host (u.leaf w) heap n (some j))
+    (prev : Counter n s (some j)) :
+    Counter (nextIndex j n) (whole a u w n s j) (nextPC u.raw n j) := by
+  have here := live stage
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    try exact prev
+  · exact ⟨(zero a u w n s).trans prev.symm,rfl⟩
+  · rw [HayateRustUllbcOpenStage.target]
+    split <;> exact prev
+  cases stage with
+  | advanced _ lt _ _ _ =>
+    change s.reg 21 = n ∧ s.origins 21 = none at prev
+    have small : s.reg 21 + 1 < 2^64 := by
+      rw [prev.1]
+      exact lt_of_le_of_lt lt ok.length
+    exact ⟨(advance_counter a u w n s prev.2 small).trans (congrArg Nat.succ prev.1),rfl⟩
+
+theorem history (here : j ∈ route) (prev : History u w n s (some j)) :
+    History u w (nextIndex j n) (whole a u w n s j) (nextPC u.raw n j) := by
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at here
+  rcases here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    try exact prev
+  · rw [HayateRustUllbcOpenStage.target]
+    split <;> exact prev
+  · change s.returns ++ [.flag true] = digests u w n ++ [.flag true]
+    exact congrArg (· ++ [.flag true]) prev
+  · change s.returns ++ [dig (u.leaf w n)] = digests u w (n+1)
+    change s.returns = digests u w n at prev
+    rw [prev,digests,digests,HayateRustUllbcOpenStage.append,List.map_append,List.map_singleton]
+  let last := (argument method a 39 0 s.fresh).out
+  refine ⟨last,?_⟩
+  change s.returns ++ [last] = _
+  change s.returns = digests u w n ++ [.flag true] at prev
+  rw [prev,List.append_assoc]
+  rfl
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.pinned
+#print axioms Native.StackRun.OpenRun.counted
+#print axioms Native.StackRun.OpenRun.history
+end
+end RustMachine

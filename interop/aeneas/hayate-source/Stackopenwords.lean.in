@@ -1,0 +1,161 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+def word (x : HayateRustUllbcOpenFrame.Packet) (n j k : Nat) :=
+  if watches j k then wordAt x n j else 0
+
+def liveSlots (b : BasicBlock) :=
+  (List.range (HayateRustUllbcPhases.instructions method b).length).filter fun n =>
+    decide (access method b.number n = .word) &&
+    !(Checked.formula method b.number n).isSome &&
+    !(HayateRustLiveWords.discard method b.number n)
+
+def slotsAt : Nat → List Nat
+  | 1 => [6]
+  | 4 => [3]
+  | 14 => [6]
+  | 21 => [5]
+  | 22 => [6]
+  | 26 => [11]
+  | _ => []
+
+set_option maxHeartbeats 28000000 in
+theorem slots_checked : (sourceBody method).blocks.all (fun b =>
+    !(b.number ∈ route) || liveSlots b == slotsAt b.number) = true := by decide +kernel
+
+theorem positions : k ∈ slotsAt j ↔ watches j k := by
+  unfold slotsAt watches
+  split <;> simp_all
+
+theorem positions_iff (hit : raw ∈ (sourceBody method).blocks) (live : raw.number ∈ route)
+    (pos : (HayateRustUllbcPhases.instructions method raw)[k]? = some op) :
+    LiveCode.input method raw.number k = .word ↔ watches raw.number k := by
+  have checked₀ := List.all_eq_true.mp slots_checked raw hit
+  simp only [live,decide_true,Bool.not_true,Bool.false_or,beq_iff_eq] at checked₀
+  have off : ¬(Direct.driven method raw.number ∨ Direct.guarded method raw.number) := by
+    rw [Direct.driven,ite_eq_right (by unfold roundDriver; decide +kernel)]
+    simp only [Direct.guarded,show ¬ visiting method by unfold visiting gateDriver; decide +kernel]
+    simp [method,extensionPath.id,helper92.id,helper105.id,helper39.id,helper54.id]
+  rw [← positions,← checked₀,liveSlots,List.mem_filter,List.mem_range,LiveCode.kept,
+    Checked.input,Direct.demand,ite_eq_right (fun h => off h.2)]
+  have lt := (List.getElem?_eq_some_iff.mp pos).choose
+  cases access method raw.number k <;> cases Checked.formula method raw.number k <;>
+    simp [Checked.reduce,lt]
+
+theorem dead (bad : ¬ watches j k) : word x n j k = 0 := by
+  exact ite_eq_right bad
+
+theorem written (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method mark
+      x₀ k heap ph (.put d rhs) post s left acc) (live : x₀.raw.number ∈ route)
+    (at₀ : At (system.library w id) system.cleanup fuel x host f x₀.before n (some x₀.raw.number))
+    (next : HayateRustUllbcOpenStage.Advanced (system.library w id) system.cleanup fuel x host f n x₀.raw.number x₀.step) :
+    Written method x₀.raw.number k d post (word x n x₀.raw.number k) := by
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have hit := spot.valid.ran.source
+  have matchSlot := positions_iff (source_mem hit) live pos
+  rw [Written]
+  split
+  · rename_i kept
+    obtain ⟨xs,tail⟩ := spot.rest
+    have go := (HayateRustUllbcCapture.captured spot.valid.ran.reads).2
+    rw [spot.valid.ran.result] at go
+    have stage := next.2.2
+    rw [next.1] at stage
+    rw [word,ite_eq_left (matchSlot.mp kept)]
+    exact HayateRustUllbcOpenLive.value (r := x₀.step) hit at₀ stage spot.prior spot.ticked
+      spot.phase tail go pos (matchSlot.mp kept)
+  rename_i dropped
+  rw [matchSlot] at dropped
+  exact dead dropped
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.slots_checked
+#print axioms Native.StackRun.OpenRun.positions
+#print axioms Native.StackRun.OpenRun.positions_iff
+#print axioms Native.StackRun.OpenRun.dead
+#print axioms Native.StackRun.OpenRun.written
+end
+end RustMachine
