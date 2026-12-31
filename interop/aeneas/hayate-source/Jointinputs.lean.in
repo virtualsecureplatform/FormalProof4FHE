@@ -1,0 +1,32 @@
+
+namespace ProjectedInputs
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustCalls
+open RustKernels
+open wiring wiring.Concrete
+
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 28000
+
+theorem lengths {α : Type} (cfg : Config) (m : M α) :
+    Caller.Adaptation (bindInput cfg m) where
+  map := by
+    intro c call width
+    change maps cfg c at call
+    obtain ⟨ss,ts,arg,data,_,run,ret⟩ := call
+    rw [arg] at width
+    have n := (nand cfg ss ts (Value.word.inj width) run).1
+    rw [ret,data]
+    change (ts.val.map _).length = (ss.val.map _).length
+    rw [List.length_map,List.length_map,n]
+  wire := by
+    intro c call
+    change resolves cfg c at call
+    obtain ⟨q,zs,ss,prog,_,_,run,ret⟩ := call
+    have n := (validation goldEq q zs goldCopy cfg.lwe ss run).2.1
+    rw [prog,ret,wireProgram_length]
+    exact (List.length_map _).trans n
+
+#print axioms lengths
+end ProjectedInputs
