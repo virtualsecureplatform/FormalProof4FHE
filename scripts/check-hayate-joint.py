@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointCapacity", "JointPrediction"]
+MODULES = ["JointCapacity", "JointRegistered"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -64,6 +64,14 @@ THEOREMS = [
     "Early.Preview.unique", "Early.Preview.few", "Early.Preview.retain", "Early.Preview.recover",
     "Early.Preview.reveal", "Early.Preview.entry", "Early.Preview.ready", "Early.Preview.group_anchor",
     "Early.Preview.cover", "Early.Preview.visible",
+    "PublicRows.count", "PublicRows.original", "Circuit.Replay.loop_same", "Circuit.Replay.last_same",
+    "Circuit.Replay.Invariant.same", "Circuit.Replay.Spec.run_same", "Circuit.Replay.Spec.fused_independent", "Circuit.Replay.Spec.prefixed_independent",
+    "Circuit.Replay.Spec.switching_independent", "Circuit.Replay.Spec.single16_independent", "Circuit.Replay.Spec.single17_independent", "Circuit.Replay.Spec.singleSwitch_independent",
+    "Circuit.Replay.Sheet.same_row", "Circuit.Replay.Sheet.located", "Circuit.Replay.Spec.Paper.replay", "Circuit.Replay.Spec.shows",
+    "Journal.present", "Journal.restore", "Journal.Written.readback", "Early.Display.shows",
+    "Early.Recorded.recover", "Circuit.Replay.Screen.earlier", "Circuit.Replay.Spec.Scanner.decoded", "Circuit.Replay.Spec.Scanner.current",
+    "Circuit.Replay.Spec.Scanner.unique", "Circuit.Replay.Spec.Scanner.fresh", "Circuit.Replay.Spec.Scanner.displayed", "Circuit.Replay.PacketAt.depth",
+    "Circuit.Replay.PacketAt.aligned", "Circuit.Replay.Spec.Scanner.admit",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
