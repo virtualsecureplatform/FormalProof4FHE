@@ -1,0 +1,128 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open HayateRustUllbcHeap (Datum Heap Root)
+open Caller.MachineCode
+open wiring (WireRef WiredProgram Goldilocks)
+namespace PublicMemory
+open Storage (cipher cipher_injective gold gold_injective)
+
+open NativeTranscript (utf8)
+open HayateRustUllbcHeap (Address)
+open InputIndexedOracle (Input)
+open RustMachine.Rates (Matrix Spec InputBundle)
+open RustMachine
+open HayateRustParameters (matrixParams)
+
+open Caller.Inventory (preimage suffix Labels derive)
+open HayatePayload (ordinal)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+
+def queryField (i : Nat) (xs : List Nat) := xs.set 2 (draws i).val
+
+theorem query_edit (i : Nat) (r : profile.Role) :
+    roleNumbers (changeQueries i r) = queryField i (roleNumbers r) := by
+  simp only [queryField,changeQueries,roleNumbers,List.cons_append,List.nil_append]
+  rfl
+
+variable {q : profile.ClassicalProfile} {g : Original}
+
+theorem role_edits (ok : RustMachine.Descriptor .b4_unitCol q) :
+    (projected q).specification.roles.val.map roleNumbers = Caller.Inventory.roles := by
+  obtain ⟨m,h,s,t,list⟩ := List.length_eq_four.mp q.specification.roles.property
+  have table := ok.roles
+  rw [list] at table
+  simp only [List.map_cons,List.map_nil,List.cons.injEq,and_true] at table
+  change (q.specification.roles.val.mapIdx changeQueries).map roleNumbers = _
+  rw [list]
+  change [roleNumbers (changeQueries 0 m),roleNumbers (changeQueries 1 h),
+    roleNumbers (changeQueries 2 s),roleNumbers (changeQueries 3 t)] = _
+  rw [query_edit,query_edit,query_edit,query_edit,table.1,table.2.1,table.2.2.1,table.2.2.2]
+  rfl
+
+theorem base_bytes (ok : RustMachine.Descriptor .b4_unitCol q) :
+    descriptorBytes (projected q) = Caller.Inventory.base := by
+  unfold descriptorBytes
+  dsimp only
+  rw [specBytes,role_edits ok]
+  simp only [projected,ok.version,ok.backend,ok.blowup,ok.ordinary,ok.prime,ok.degree,
+    ok.basis,basis_ordinals,HayateProfileBytes.count,ok.merkle,suite_bytes,ok.work,ok.clear]
+  rfl
+
+/-- The fixed-sized digest pair follows the discriminant for Some.
+The baseline descriptor fields do not include this optional field. -/
+def Material.encode (m : Material) := descriptorBytes m.profile ++ suffix m.tags
+
+theorem encode_converted (ok : g.Checked) (t : Tags) (ctx : Fin 4 → Digest) :
+    (g.convert t ctx).encode = Caller.Inventory.descriptor t := by
+  have d : RustMachine.Descriptor .b4_unitCol (Rates.descriptorFields g.profile) :=
+    (selected (α := Unit) ok).descriptor
+  rw [Material.encode,Original.convert,Caller.Inventory.descriptor]
+  dsimp only
+  rw [base_bytes d]
+
+def Original.setup (g : Original) (y : Labels) : Material := g.convert y.tags y.contexts
+
+theorem profile_hash (ok : g.Checked) (a : Setup) (w : World) :
+    let y := derive (hash w) a
+    hash w (HayateProfileBytes.tag ++ (g.setup y).encode) = y.id := by
+  dsimp only
+  rw [Original.setup,encode_converted ok]
+  rfl
+
+theorem roles_bound (ok : g.Checked) (a : Setup) (w : World) :
+    let y := derive (hash w) a
+    let m := g.setup y
+    let id := hash w (HayateProfileBytes.tag ++ m.encode)
+    m.main.context = hash w (Caller.Inventory.context id m.tags 0) ∧
+    m.helper.context = hash w (Caller.Inventory.context id m.tags 1) ∧
+    m.switching.context = hash w (Caller.Inventory.context id m.tags 2) ∧
+    m.last.context = hash w (Caller.Inventory.context id m.tags 3) := by
+  dsimp only
+  rw [profile_hash ok]
+  exact ⟨rfl,rfl,rfl,rfl⟩
+
+#print axioms query_edit
+#print axioms role_edits
+#print axioms base_bytes
+#print axioms encode_converted
+#print axioms profile_hash
+#print axioms roles_bound
+end PublicMemory
+
+end
+end ProjectedTyped
