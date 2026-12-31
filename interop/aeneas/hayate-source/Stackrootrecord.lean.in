@@ -1,0 +1,77 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+theorem roots_observed {seen : List (V α)} (args : RootArguments x a)
+    (checked : AllRoots w x) (replies : seen.dropLast = rootReplies x) :
+    rootsCode a seen = some (roots x.raw.cs) := by
+  obtain ⟨out,run,eq⟩ := roots_replay rfl (reader_checks args (root_checks checked))
+  apply roots_exact.mpr
+  exact ⟨x.lift,x.ctx,x.cs,x.ts,x.slots,x.counts,out,args.mode,args.context,args.committed,
+    args.treeRoots,args.positions,args.sizes,by rw [eq],by rw [replies]; exact run⟩
+
+theorem row_reply (args : RootArguments x a) (checked : AllRoots w x)
+    (lt : n < x.cs.val.length) (slot : RootSlot a n tree ix size) :
+    ∃ d, (rootReplies (α := α) x)[n]? = some (dig d) ∧
+      computeRoot x.lift (rootHash w) x.ctx tree ix size = ok d := by
+  obtain ⟨cl,t,i,k,item,computed⟩ := root_checks checked n lt
+  obtain ⟨rfl,rfl,rfl⟩ := unique_root_slot slot (root_location args item)
+  exact ⟨_,replies_hit item,computed⟩
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.roots_observed
+#print axioms Native.StackRun.TableRun.row_reply
+end
+end RustMachine

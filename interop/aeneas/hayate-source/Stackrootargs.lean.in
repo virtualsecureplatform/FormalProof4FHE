@@ -1,0 +1,96 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+structure RootArguments (x : RootBatch) (a : C α) : Prop where
+  mode : a.arg 0 = .flag x.lift
+  context : a.arg 1 = dig x.ctx
+  committed : a.arg 2 = commitments x.cs
+  treeRoots : a.arg 3 = leavesOf x.ts
+  positions : a.arg 4 = groupWords x.slots
+  sizes : a.arg 5 = groupWords x.counts
+
+theorem root_location (args : RootArguments x a) (item : RootItem x n cl tree ix size) :
+    RootSlot a n tree ix size := by
+  unfold RootSlot
+  rw [args.treeRoots,args.positions,args.sizes]
+  simp only [leavesOf,roots,groupWords,words,Value.get,List.getElem?_map,
+    item.treeAt,item.slotAt,item.sizeAt,Option.map_some,Option.getD_some,and_self]
+
+theorem unique_root_slot {tree' : Digest} {ix' size' : U32}
+    (one : RootSlot a n tree ix size) (two : RootSlot a n tree' ix' size') :
+    tree = tree' ∧ ix = ix' ∧ size = size' :=
+  ⟨digest_injective (one.1.symm.trans two.1),
+    UScalar.eq_of_val_eq (Value.word.inj (one.2.1.symm.trans two.2.1)),
+    UScalar.eq_of_val_eq (Value.word.inj (one.2.2.symm.trans two.2.2))⟩
+
+def rootReplies (x : RootBatch) : List (V α) := x.raw.cs.map dig
+
+theorem replies_length (x : RootBatch) :
+    (rootReplies (α := α) x).length = x.cs.val.length := by
+  simp only [rootReplies,RootBatch.raw,List.length_map]
+
+theorem replies_hit (item : RootItem x n cl tree ix size) :
+    (rootReplies (α := α) x)[n]? = some (dig cl.root) := by
+  simp only [rootReplies,RootBatch.raw,List.getElem?_map,item.commitment,Option.map_some]
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.root_location
+#print axioms Native.StackRun.TableRun.unique_root_slot
+#print axioms Native.StackRun.TableRun.replies_length
+#print axioms Native.StackRun.TableRun.replies_hit
+end
+end RustMachine

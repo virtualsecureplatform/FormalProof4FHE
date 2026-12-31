@@ -1,0 +1,105 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+/-- The reader takes the first matching triple. All positions with the same
+    triple have identical answers even when commitments repeat. -/
+theorem lookup_root (args : RootArguments x a) (checks : RootChecks x (rootHash w))
+    (lt : n < x.cs.val.length) (slot : RootSlot a n tree ix size) :
+    observedRoot a (rootReplies x) tree ix size =
+      computeRoot x.lift (rootHash w) x.ctx tree ix size := by
+  unfold observedRoot
+  split
+  next missing =>
+    have mem : n ∈ List.range (rootReplies (α := α) x).length := by
+      rw [replies_length]
+      exact List.mem_range.mpr lt
+    have no := List.find?_eq_none.mp missing n mem
+    simp [slot] at no
+  next j found =>
+    have test := List.find?_some found
+    have ok : RootSlot a j tree ix size := of_decide_eq_true test
+    have bound := List.mem_range.mp (List.mem_of_find?_eq_some found)
+    rw [replies_length] at bound
+    obtain ⟨cl,t,i,k,item,computed⟩ := checks j bound
+    obtain ⟨rfl,rfl,rfl⟩ := unique_root_slot ok (root_location args item)
+    rw [replies_hit item,computed]
+    rfl
+
+theorem reader_checks (args : RootArguments x a) (checks : RootChecks x (rootHash w)) :
+    RootChecks x (rootReader a (rootReplies x)) := by
+  intro n lt
+  obtain ⟨cl,tree,ix,size,item,computed⟩ := checks n lt
+  have got := (lookup_root args checks lt (root_location args item)).trans computed
+  refine ⟨cl,tree,ix,size,item,?_⟩
+  cases mode : x.lift with
+  | true =>
+    rw [computeRoot,ite_eq_left rfl,observed_lift]
+    exact got
+  | false =>
+    rw [computeRoot,ite_eq_right (by decide)]
+    by_cases singleton : size = 1#u32 ∧ ix = 0#u32
+    · obtain ⟨rfl,rfl⟩ := singleton
+      rw [mode] at computed
+      exact computed
+    rw [observed_plain singleton]
+    exact got
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.lookup_root
+#print axioms Native.StackRun.TableRun.reader_checks
+end
+end RustMachine
