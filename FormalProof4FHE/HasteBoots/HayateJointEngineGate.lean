@@ -70,7 +70,7 @@ theorem lift_step (mode : p.layout.lift = true) :
     c.machine.leads c.atBranch (site 69 ((106,passed c.admissible c.physical.cell)::
       liftState c.ready c.start c.layout 3)) := by
   have start := physical_rows c.service c.ready Record.initial c.start c.layout 3
-    (f := empty) (by change inner p = _; rw [inner,mode]; rfl)
+    (f := liftFields) (by change inner p = _; rw [inner,mode]; rfl)
     (by change c.layouts = _; rw [layouts,mode]; rfl)
   apply start.pass (y := (passed c.admissible c.physical.cell,.initial))
   change c.read 19 c.physicalArgs .initial = _

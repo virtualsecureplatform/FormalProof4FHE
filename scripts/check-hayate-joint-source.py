@@ -55,11 +55,17 @@ BODIES = {
 }
 FIELDS = {
     0: "Parameters geometry code context role",
+    1: ("Parameters logical_vars width lane_vars base_modulus extension_degree "
+        "basis_products zk_blinding inner batchfold"),
     5: "Code _",
+    9: "Commitment root",
+    10: "DeferredStageClaim table_indices queries values_per_table ntt_poly_size",
+    12: "LiftRowLayout phys_rows row_map",
     13: "Proof directory physical rounds targets authentication",
     28: "Pending queries values layouts explicit counts child",
     40: "Group root rows",
     43: "Directory trees slots sizes",
+    48: "LiftParameters total_vars lift_vars num_rows inner zk_tail_len",
     56: "Claim seed groups point targets",
     60: "Authentication answers base roots extensions final_table",
     63: "Setup stages tag",
@@ -107,7 +113,8 @@ def check_layout(c):
     for i, d in enumerate(c.types):
         if not d:
             continue
-        expected = {"core::option::Option": ["None", "Some"],
+        expected = {"pcs::matrix_weighted::whir::InnerParams": ["Plain", "Lifted"],
+                    "core::option::Option": ["None", "Some"],
                     "core::ops::control_flow::ControlFlow": ["Continue", "Break"],
                     "core::result::Result": ["Ok", "Err"]}.get(path(d))
         if expected:

@@ -57,7 +57,6 @@ inductive Item where
   | scalar (s : Sextic)
   | field (x : K)
   | question (q : Question)
-  | tableMap (l : HayateDeferredBytes.Layout)
   | term (table row : ℕ) (scale : K)
   | auth (u : Vectors.Authentication)
 
@@ -90,9 +89,14 @@ def packed (v : Vectors.Authentication) : Slot :=
 
 def empty : ℕ → Slot := fun _ => .empty
 
+def root (d : Digest) : Slot := .data 0 fun i => if i = 0 then bytes64 d else .empty
+def liftRow (l : HayateDeferredBytes.Layout) : Slot :=
+  .pair (.word l.1.val) (items optional l.2).cell
+def liftFields : ℕ → Slot := fun i => if i = 2 then .word 8 else .empty
+
 def logical (p : HayateReadRows.Plan r) := if p.layout.lift then 18 else 8
 def inner (p : HayateReadRows.Plan r) : Slot :=
-  if p.layout.lift then Deferred.lifted 3 empty else .absent
+  if p.layout.lift then Deferred.lifted 3 liftFields else .absent
 
 namespace Context
 variable (c : Context p)
@@ -108,7 +112,7 @@ def stageAt (j : HayateDeferredStages.Slot c.input) : Slot :=
     | _ => .empty
 
 def layout : ArrayView := match c.u.layouts with
-  | some maps => ofList (Cell.custom ∘ Item.tableMap) (List.ofFn maps)
+  | some maps => ofList liftRow (List.ofFn maps)
   | none => ⟨0,empty⟩
 
 def layouts : Slot := if p.layout.lift then .present c.layout.cell else .absent

@@ -45,7 +45,7 @@ def job : Job Item where
   code := .code c.setup p.layout.lift
   context := bytes64 c.u.ctx
   role := c.role
-  roots := ofList bytes64 (List.ofFn p.layout.commit)
+  roots := ofList root (List.ofFn p.layout.commit)
   stages := ofList id (List.ofFn c.stageAt)
   supplied := c.suggested
   directory := dir c.pf.directory
