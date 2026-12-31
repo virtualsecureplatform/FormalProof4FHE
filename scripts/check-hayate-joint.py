@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointCallLog"]
+MODULES = ["JointFlowTrace"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -232,6 +232,14 @@ THEOREMS = [
     "NativeBatch.write_size", "NativeBatch.before_fork", "NativeBatch.Path.fits", "NativeBatch.Path.fits_logged",
     "ByteOracle.Xof.Deferred.reported.stored", "ByteOracle.Xof.Deferred.CircuitLog.recorded", "ByteOracle.Xof.Deferred.CircuitLog.fits", "ByteOracle.Xof.Deferred.CircuitLog.registration",
     "ByteOracle.Xof.Deferred.acceptedCall.run", "ByteOracle.Xof.Deferred.acceptedCall.exit",
+    "CircuitFlow.Regular.start", "CircuitFlow.Regular.frame", "CircuitFlow.Regular.extended", "CircuitFlow.Regular.quiet",
+    "CircuitFlow.Regular.draw", "CircuitFlow.Active.head", "CircuitFlow.Active.page", "CircuitFlow.Active.more",
+    "CircuitFlow.Active.quiet", "CircuitFlow.Active.draw", "CircuitFlow.Watching.frame", "CircuitFlow.Watching.parent",
+    "CircuitFlow.Watching.quiet", "CircuitFlow.Watching.draw", "CircuitFlow.Regular.fork", "CircuitFlow.Regular.link",
+    "CircuitFlow.Watching.fork", "CircuitFlow.Watching.finish", "CircuitFlow.Pages.empty", "CircuitFlow.Pages.one",
+    "CircuitFlow.Pages.append", "CircuitFlow.stayed", "CircuitFlow.only", "CircuitFlow.Reached.append",
+    "CircuitFlow.bytes", "CircuitFlow.field", "CircuitFlow.step", "CircuitFlow.trace",
+    "CircuitFlow.finished", "CircuitFlow.advanced",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

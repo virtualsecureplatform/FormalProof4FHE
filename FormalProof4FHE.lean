@@ -7924,6 +7924,12 @@ import FormalProof4FHE.HasteBoots.HayateJointEngineUnique
 import FormalProof4FHE.HasteBoots.HayateJointNativeFit
 import FormalProof4FHE.HasteBoots.HayateJointCircuitLog
 import FormalProof4FHE.HasteBoots.HayateJointCallLog
+import FormalProof4FHE.HasteBoots.HayateJointFlowRoot
+import FormalProof4FHE.HasteBoots.HayateJointFlowBranch
+import FormalProof4FHE.HasteBoots.HayateJointFlowLinks
+import FormalProof4FHE.HasteBoots.HayateJointFlowPages
+import FormalProof4FHE.HasteBoots.HayateJointFlowRequests
+import FormalProof4FHE.HasteBoots.HayateJointFlowTrace
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
