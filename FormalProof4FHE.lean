@@ -7997,6 +7997,9 @@ import FormalProof4FHE.HasteBoots.HayateJointQueryDirectory
 import FormalProof4FHE.HasteBoots.HayateJointQuerySlots
 import FormalProof4FHE.HasteBoots.HayateJointQueryCheck
 import FormalProof4FHE.HasteBoots.HayateJointQueryBytes
+import FormalProof4FHE.HasteBoots.HayateJointQueryTree
+import FormalProof4FHE.HasteBoots.HayateJointQueryBank
+import FormalProof4FHE.HasteBoots.HayateJointQueryPrepare
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

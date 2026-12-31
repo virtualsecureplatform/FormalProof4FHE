@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointQueryBytes"]
+MODULES = ["JointQueryPrepare"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -283,6 +283,8 @@ THEOREMS = [
     "Vectors.reader_spec", "Vectors.rerun",
     "Directory.reader_spec", "Directory.again", "Vectors.checkTree_eq", "Vectors.checkTree_pass",
     "Vectors.checkTree_again", "Vectors.readBytes_eq",
+    "PublicRows.input_again", "PublicRows.tree_again", "PublicRows.readTree_ok", "PublicRows.Bank.read",
+    "PublicRows.Bank.again", "PublicRows.prepare_ok", "PublicRows.prepare_again",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
