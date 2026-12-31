@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointDeferredPQ", "JointNativeFork"]
+MODULES = ["JointDeferredPQ", "JointEngineObserved"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -220,6 +220,14 @@ THEOREMS = [
     "NativeBatch.rounds_listed", "NativeBatch.lineage_start", "NativeBatch.Path.via", "NativeBatch.Path.listed",
     "NativeBatch.History.quiet", "NativeBatch.History.fork", "NativeBatch.History.parked", "NativeBatch.Path.written",
     "NativeBatch.Path.page_keys",
+    "NativeBatch.Lineage.seeded", "NativeBatch.Lineage.closing", "NativeBatch.append_link", "NativeBatch.History.closed",
+    "NativeBatch.Path.continued", "NativeBatch.Path.completed_keys", "NativeBatch.select_map", "NativeBatch.select_none",
+    "NativeBatch.Path.hidden", "NativeBatch.Path.filtered", "NativeBatch.Path.parent_next", "NativeBatch.Path.other_role",
+    "NativeBatch.Engine.Context.bounded_seed", "NativeBatch.Manifest.rebuild", "NativeBatch.Manifest.claim_at", "NativeBatch.Manifest.heights_at",
+    "NativeBatch.Manifest.read", "NativeBatch.Engine.Context.invert", "NativeBatch.Engine.Context.report_at", "NativeBatch.Engine.Context.recorded",
+    "NativeBatch.Engine.Context.alignment", "NativeBatch.Engine.Context.ordered", "NativeBatch.Engine.Context.resize_self", "NativeBatch.Engine.Context.viewed",
+    "NativeBatch.Engine.Context.later", "NativeBatch.Engine.Context.parsed_last", "NativeBatch.Engine.Context.earlier", "NativeBatch.Engine.Context.prefixLength",
+    "NativeBatch.Engine.Context.in_suffix", "NativeBatch.Engine.Context.scanned",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
