@@ -575,7 +575,19 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathSingleton",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathZero",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathRoot",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathExecution"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathExecution",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathBits",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathScalar",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathChanges",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathReplies",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathInvoke",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathPositions",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathObserved",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathReflect",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathDepart",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathLive",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathHistory"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
