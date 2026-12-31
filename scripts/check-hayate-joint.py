@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedAfterLimit"]
+MODULES = ["JointPackedReadVectors"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -292,6 +292,11 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.After.both_eq", "ByteOracle.Xof.Deferred.Packed.After.conditioned", "ByteOracle.Xof.Deferred.Packed.After.joint_measurable", "ByteOracle.Xof.Deferred.Packed.After.measured",
     "ByteOracle.Xof.Deferred.Packed.After.integrate", "ByteOracle.Xof.Deferred.Packed.After.prefix_bound", "ByteOracle.Xof.Deferred.Packed.After.point", "ByteOracle.Xof.Deferred.Packed.After.unbounded_envelope",
     "ByteOracle.Xof.Deferred.Packed.After.unbounded",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Program.pure", "ByteOracle.Xof.Deferred.Packed.Adaptive.Program.Gives.weaken", "ByteOracle.Xof.Deferred.Packed.Adaptive.Program.Gives.bind", "ByteOracle.Xof.Deferred.Packed.Adaptive.Program.Gives.map",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.fetch_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.get_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.field_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.read_hash",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.read_feed", "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.merge", "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.agree", "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.length",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.writable.list", "ByteOracle.Xof.Deferred.Packed.Adaptive.collect_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.capture_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.addresses_eq",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.verify_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.prepare_ok",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
