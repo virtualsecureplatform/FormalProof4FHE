@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Build the joint projected-code proofs and audit their trusted axioms."""
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
+MODULES = ["JointQuantum"]
+NAMESPACE = PREFIX + "Switch.Joint."
+THEOREMS = [
+    "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
+    "arithmetic", "points", "scales", "descent", "known_row", "recover",
+    "success.encoded_all", "opening_bound", "protected_program", "random_setup",
+    "linked_quantum", "quantum",
+]
+ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def main():
+    modules = [PREFIX + name for name in MODULES]
+    subprocess.run(["lake", "build", *modules], check=True, cwd=ROOT)
+    source = ["import " + module for module in modules]
+    source.extend("#print axioms " + NAMESPACE + name for name in THEOREMS)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "JointAudit.lean"
+        path.write_text("\n".join(source) + "\n")
+        result = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT,
+                                stdout=subprocess.PIPE, text=True)
+        if result.returncode:
+            print(result.stdout)
+            result.check_returncode()
+    for name in THEOREMS:
+        full = re.escape(NAMESPACE + name)
+        match = re.search(rf"'{full}' depends on axioms:\s*\[(.*?)\]", result.stdout, re.S)
+        if not match:
+            if re.search(rf"'{full}' does not depend on any axioms", result.stdout):
+                continue
+            raise ValueError(f"Missing axiom report for {name}\n{result.stdout}")
+        extra = {item.strip() for item in match[1].split(",")} - ALLOWED
+        if extra:
+            raise ValueError(f"Unexpected axioms for {name} {extra}")
+    print(f"Checked the axiom sets of {len(THEOREMS)} joint opening theorems.")
+
+
+if __name__ == "__main__":
+    main()
