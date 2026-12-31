@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointSinglePBS"]
+MODULES = ["JointSupport", "JointSinglePBS"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -43,6 +43,11 @@ THEOREMS = [
     "Circuit.protocol16", "Circuit.protocol17", "Circuit.Single.plain", "Circuit.Single.Fused.map",
     "Circuit.Single.Fused.recover", "Circuit.Single.Prefixed.map", "Circuit.Single.Prefixed.recover", "Circuit.Single.Switching.map",
     "Circuit.Single.Switching.recover", "Circuit.Single.protocol16", "Circuit.Single.protocol17",
+    "Experiment.update_pcs", "Experiment.update_outer", "Experiment.first_cheap", "Experiment.second_cheap",
+    "Experiment.first_hit", "Experiment.second_hit", "Experiment.expand_loss", "Experiment.ordinary",
+    "Experiment.doubled", "Experiment.searched", "Experiment.uncharged", "Experiment.no_mark",
+    "Experiment.measured", "Experiment.on_support", "Experiment.transfer", "Experiment.measured_cache",
+    "Experiment.extraction", "Experiment.pq", "Experiment.pq_double",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
