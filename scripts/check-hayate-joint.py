@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceTable", "JointSurfaceBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -372,6 +372,49 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.framed_key", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.fork", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.seed", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.closing",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.of_domain", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.bounded", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.auth_keys", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.domain_of",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.parent", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.framed", "ByteOracle.Xof.Deferred.Packed.Adaptive.Side.continued", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.domains",
+    "Caller.v16.sequence", "Caller.v16.tests", "Caller.batch16.sequence", "Caller.batch16.tests",
+    "Caller.wired.sequence", "Caller.v17.sequence", "Caller.general.sequence", "Caller.general.tests",
+    "Caller.direct.sequence", "Caller.direct.layouts", "Caller.direct.scheduled", "Caller.direct.routed",
+    "Caller.fused.sequence", "Caller.fused.tests", "Caller.fused.layouts", "Caller.fused.scheduled",
+    "Caller.fused.numDigits", "Caller.fused.decomposed", "Caller.fused.routed", "Caller.prefixed.sequence",
+    "Caller.prefixed.tests", "Caller.prefixed.layouts", "Caller.prefixed.scheduled", "Caller.prefixed.numDigits",
+    "Caller.prefixed.decomposed", "Caller.prefixed.routed", "Caller.hadamard.sequence", "Caller.relation.sequence",
+    "Caller.relation.order", "Caller.relation.tests", "Caller.accumulator.sequence", "Caller.monomial.sequence",
+    "Caller.monomial.order", "Caller.prefixMono.sequence", "Caller.prefixMono.order", "Caller.prefixMono.tests",
+    "Caller.pair.sequence", "Caller.pair.order", "Caller.pair.tests", "Caller.batchPair.sequence",
+    "Caller.batchPair.order", "Caller.batchPair.tests", "Caller.single.sequence", "Caller.single.order",
+    "Caller.single.tests", "Caller.batchSingle.sequence", "Caller.batchSingle.order", "Caller.batchSingle.tests",
+    "Caller.handoff.sequence", "Caller.handoffs.sequence", "Caller.key.sequence", "Caller.key.scheduled",
+    "Caller.key.routed", "Caller.keyBatch.sequence", "Caller.keyBatch.tests", "Caller.keyBatch.scheduled",
+    "Caller.keyBatch.numDigits", "Caller.keyBatch.routed", "Caller.lookup.sequence", "Caller.lookup.order",
+    "Caller.stacked.sequence", "Caller.stacked.order", "Caller.algebra.sequence", "Caller.algebra.directOrder",
+    "Caller.algebra.linearOrder", "Caller.algebra.tests", "Caller.stackedAlgebra.sequence", "Caller.stackedAlgebra.directOrder",
+    "Caller.stackedAlgebra.linearOrder", "Caller.stackedAlgebra.tests", "Caller.zero.sequence", "Caller.packedRounds.sequence",
+    "Caller.packedRounds.tests", "Caller.packedVisits.sequence", "Caller.round.sequence", "Caller.zeroRounds.sequence",
+    "Caller.checks.sequence", "Caller.callDirect.sequence", "Caller.callBatch.sequence", "Caller.callPrefix.sequence",
+    "Caller.callWired.sequence", "Caller.plainEntry.sequence", "Caller.liftEntry.sequence", "Caller.profileHash.sequence",
+    "Caller.trustedParent.sequence", "Caller.trustedParent.columnsOrder", "Caller.helper2.sequence", "Caller.helper2.tests",
+    "Caller.helper3.sequence", "Caller.parentContexts.sequence", "Caller.parentContexts.order", "Caller.mainOracles.sequence",
+    "Caller.mainOracles.order", "Caller.taus.sequence", "Caller.rotationLoop.sequence", "Caller.helper8.sequence",
+    "Caller.paramContexts.sequence", "Caller.virtualBind.sequence", "Caller.virtualBind.order", "Caller.virtualBind.tests",
+    "Caller.accBind.sequence", "Caller.accBind.order", "Caller.helper12.sequence", "Caller.helper12.tests",
+    "Caller.rotationStep.sequence", "Caller.rotationStep.order", "Caller.matrixPoint.sequence", "Caller.helper15.sequence",
+    "Caller.helper16.sequence", "Caller.helper17.sequence", "Caller.helper18.sequence", "Caller.helper18.tests",
+    "Caller.helper19.sequence", "Caller.helper20.sequence", "Caller.inputBind.sequence", "Caller.inputBind.order",
+    "Caller.knownPoint.sequence", "Caller.knownPoint.order", "Caller.switchOracles.sequence", "Caller.switchOracles.order",
+    "Caller.stackDigest.sequence", "Caller.stackDigest.order", "Caller.slotDigests.sequence", "Caller.helper26.sequence",
+    "Caller.helper26.tests", "Caller.knownLoop.sequence", "Caller.extractLoop.sequence", "Caller.directPreflight.sequence",
+    "Caller.directPreflight.order", "Caller.directPreflight.tests", "Caller.multChild.sequence", "Caller.multChild.order",
+    "Caller.topProducts.sequence", "Caller.startProducts.sequence", "Caller.productLayers.sequence", "Caller.lookupFinish.sequence",
+    "Caller.lookupFinish.order", "Caller.lookupFinish.classicalOrder", "Caller.directUsed.sequence", "Caller.helper36.sequence",
+    "Caller.helper36.tests", "Caller.helper37.sequence", "Caller.helper38.sequence", "Caller.stackedPreflight.sequence",
+    "Caller.stackedPreflight.order", "Caller.stackedPreflight.tests", "Caller.stackedUsed.sequence", "Caller.knownStep.sequence",
+    "Caller.knownStep.order", "Caller.extractStep.sequence", "Caller.extractStep.order", "Caller.directIssue.sequence",
+    "Caller.lookupChild.sequence", "Caller.lookupChild.order", "Caller.lookupChild.classicalOrder", "Caller.repeatProducts.sequence",
+    "Caller.productLayer.sequence", "Caller.helper47.sequence", "Caller.helper48.sequence", "Caller.stackedIssue.sequence",
+    "Caller.directBind.sequence", "Caller.directBind.order", "Caller.directBind.tests", "Caller.tupleDraw.sequence",
+    "Caller.productCubics.sequence", "Caller.stackedBind.sequence", "Caller.stackedBind.order", "Caller.stackedBind.tests",
+    "Caller.helper54.sequence",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

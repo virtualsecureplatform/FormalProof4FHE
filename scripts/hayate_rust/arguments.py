@@ -595,7 +595,9 @@ class Operands:
                 disabled = self.f.key == "beep"
                 value = self.payload(disabled)
                 return [("zeroResult" if disabled else "result", value)], None
-            if self.f.key in {"plainCube", "liftCube", "hiddenCube", "helper18", "helper19"}:
+            if self.f.key in {"plainCube", "liftCube", "hiddenCube"} or self.f.full_name in {
+                    "snarks::packed_pbs::canonical_setup::br_oracles",
+                    "snarks::packed_pbs::canonical_setup::ks_oracles"}:
                 # The cube closures return final_cube directly. br_oracles
                 # and ks_oracles map only the error of public_oracles.
                 value = self.value(0)

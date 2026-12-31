@@ -76,10 +76,21 @@ part of this boundary.
 | --- | --- |
 | `Opening`, `Groups`, `Binding`, `Slots` | Independent coefficients bind rows across authenticated trees. |
 | `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
+| `SurfaceTable`, `SurfaceForwards` | Kernel-checked control paths for the four projected PBS entry points and their callees. |
 | `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
 | `EngineInitCalls`, `EngineResolveExecuted`, `NoticeResolved` | Transcript initialization and directory resolution run inside the extracted verifier. |
 | `NoticeChecked`, `PackedPair`, `PackedVerified` | Accepted circuit traces and deferred calls give a registered packed verification. |
 | `PackedAfterLimit`, `PackedReadDriver`, `PackedReadOutput` | Adaptive verification after measurement recomputes the complete report. |
+
+The caller check extracts `vfhe/examples/hayate_projected_verifiers.rs`
+and the projected PCS library with Charon, using release settings.
+It validates the four concrete Goldilocks, sextic and SHAKE instances.
+For each of the 20 nested verifier bodies, the ULLBC encoding in the
+caller extraction must reproduce the checked library encoding after
+one consistent renaming of crate-local symbols. Locals, field accesses,
+variant numbers, branches and literals stay fixed. This comparison
+runs in Python. Lean checks the control-path certificates and reasons
+about the resulting program representations.
 
 ## Single weighted opening
 
@@ -200,6 +211,7 @@ sibling repositories, run
 ```sh
 python3 scripts/check-hayate-joint.py
 python3 scripts/check-hayate-joint-source.py
+python3 scripts/check-hayate-joint-surface.py
 (cd ../HasteBoots && cargo test --locked --offline --release -p pcs --features projected-pbs --lib projected)
 lake build FormalProof4FHE.HasteBoots.HayateSwitchXofTotal FormalProof4FHE.HasteBoots.HayateSwitchFrameReplay
 python3 scripts/check-hayate-projected-source.py
@@ -208,7 +220,8 @@ python3 scripts/check-hayate-alternatives.py --paper ../HayateBoots-paper
 
 The joint checks build the Lean endpoints, audit theorem dependencies
 and compare 602 normal blocks and 212 declaration identities from the
-projected PBS library. Both source checks use the pinned Charon
+projected PBS library. The caller check covers 5,009 normal blocks
+across 92 methods. The source checks use the pinned Charon
 toolchain and an offline locked release build. The standalone check compares the
 170 normal blocks, accessor, call signatures and local source
 fingerprints, checks the associated degree and audits the theorem

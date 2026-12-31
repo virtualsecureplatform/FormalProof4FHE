@@ -5,6 +5,7 @@ blocks and unwind targets. The kernel projection uses the syntax and
 the site labels separately. Region arguments and spans are omitted.
 """
 
+from contextvars import ContextVar
 import json
 
 from . import dispatch, effects, mir
@@ -22,6 +23,17 @@ def nat(x):
     return str(x)
 
 
+# Crate-local numbers are the only symbols that can change when Charon
+# extracts the same body as part of another release call graph. Record
+# their positions separately from literal values, locals and block labels.
+symbol_map = ContextVar("symbol_map", default=None)
+
+
+def symbol(space, x):
+    convert = symbol_map.get()
+    return nat(convert(space, x) if convert else x)
+
+
 def flag(b):
     require(type(b) is bool, "Boolean", b)
     return str(b).lower()
@@ -34,7 +46,7 @@ def variant(x):
 def ty(t):
     tag, x = single(t)
     require(tag in ("HashConsedValue", "Deduplicated"), "type reference", tag)
-    return nat(x[0] if tag == "HashConsedValue" else x)
+    return symbol("type", x[0] if tag == "HashConsedValue" else x)
 
 
 def uint(bits):
@@ -57,7 +69,7 @@ def natural(x):
 
 
 def function(fn):
-    return nat(fn["kind"]["Fun"]["Regular"])
+    return symbol("function", fn["kind"]["Fun"]["Regular"])
 
 
 def literal(c):
@@ -95,7 +107,7 @@ def place(p):
     if tag == "Local":
         return f"(.slot {nat(x)} {t})"
     if tag == "Global":
-        return f"(.global {nat(x['id'])} {t})"
+        return f"(.global {symbol('global', x['id'])} {t})"
     require(tag == "Projection", "place", tag)
     root, projection = x
     base = place(root)
@@ -114,7 +126,7 @@ def place(p):
     else:
         require(key == "Adt", "field shape", layout)
         decl, case = form
-        kind = f".adt {nat(decl)} {variant(case)}"
+        kind = f".adt {symbol('adt', decl)} {variant(case)}"
     return f"(.field {base} ({kind}) {nat(slot)} {t})"
 
 
@@ -181,7 +193,7 @@ def aggregate(obj):
     if ident == "Tuple":
         require(x[1] is None, "tuple with variant", obj)
         return ".tuple"
-    return f".data {nat(ident['Adt'])} {variant(x[1])}"
+    return f".data {symbol('adt', ident['Adt'])} {variant(x[1])}"
 
 
 def value(obj):
@@ -237,7 +249,7 @@ def target(c, call):
     if "Trait" in x["kind"]:
         ref, i = x["kind"]["Trait"]
         decl = c.resolve(ref)["trait_decl_ref"]["skip_binder"]["id"]
-        return f".trait {nat(decl)} {nat(i)} {name}"
+        return f".trait {symbol('trait', decl)} {nat(i)} {name}"
     return f".direct {function(x)} {name}"
 
 
@@ -322,7 +334,7 @@ def body(c, f, decl):
         require(v["index"] == d, f.key, "local renumbering", d)
         slots.append(ty(v["ty"]))
     blocks = [block(c, f, j) for j in reachable(f)]
-    return (f"⟨{nat(decl['def_id'])},{nat(f.arity)},[{','.join(slots)}],\n"
+    return (f"⟨{symbol('function', decl['def_id'])},{nat(f.arity)},[{','.join(slots)}],\n"
             "  [" + ",\n   ".join(blocks) + "]⟩")
 
 

@@ -107,12 +107,14 @@ def render_sites(f, selected, operands, index):
     yield '  | _ => ⟨.foreign "", false, false, []⟩'
 
 
-def layout_entry(key, edges, guards, names, selected):
+def layout_entry(key, edges, guards, names, selected, projected=False):
     if key not in {"direct", "fused", "prefixed", "key", "keyBatch"}:
         return []
     lines, subgraph, code = [], edges, "code"
     if key in {"direct", "fused", "prefixed"}:
-        tag = ("field", 7, ("field", 0, ("arg", 0)))
+        params = ("field", 0, ("arg", 0))
+        geometry = ("field", 0, params) if projected else params
+        tag = ("field", 7, geometry)
         blocked = {(i, j) for i, j, v, pos, tags in guards if v == tag and (1 in tags) != pos}
         require(len(blocked) == (2 if key == "prefixed" else 1), key, blocked, "lift_logical_rows")
         subgraph = [e for e in edges if (e[0], e[2]) not in blocked]
@@ -554,7 +556,7 @@ def specialized(key, edges, guards, names):
         ]
 
 
-def section(f, edges, plan, selected, names, operands, guards, index):
+def section(f, edges, plan, selected, names, operands, guards, index, *, projected=False):
     key, full_name = f.key, f.full_name
     mark = certificate(edges, plan, names)
     rows = defaultdict(list)
@@ -587,7 +589,7 @@ def section(f, edges, plan, selected, names, operands, guards, index):
               *sequence_plan(key, edges, plan, names),
               *specialized(key, edges, guards, names),
               *necessary(edges, guards),
-              *layout_entry(f.key, edges, guards, names, selected),
+              *layout_entry(f.key, edges, guards, names, selected, projected),
               *ordinary_masks(key, edges, guards),
               *extended(key, edges, plan, names, guards),
               *first_round(key, edges, plan, names, guards, selected),

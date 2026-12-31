@@ -266,21 +266,28 @@ def le_bytes(c, f, i):
     require(path(c.mod["global_decls"][ident]) == "algebra::goldilocks::impl::FIXED_LE_BYTES", ident)
 
 
-def selection(c, start):
+def selection(c, start, *, boundary=None):
     impls = methods(c)
+    leaves = {boundary, boundary.removesuffix("verify_deferred") + "context"} if boundary else set()
     trace, inverse = defaultdict(set), defaultdict(set)
     direct, calls = set(), {}
     for f in c.functions:
         if not f or "Unstructured" not in f["body"]:
             continue
-        if path(f).split("::")[0] not in {"hayate_verifiers", "snarks", "pcs", "sumcheck"}:
+        if path(f).split("::")[0] not in {c.mod["crate_name"], "snarks", "pcs", "sumcheck"}:
+            continue
+        # The nested projected verifier interprets all calls below its
+        # entry. The profile and both forwarding methods run above it.
+        if boundary and path(f).startswith("pcs::") and not (
+                path(f).startswith("pcs::classical_profile::") or
+                path(f).startswith(boundary + "_multi_root")):
             continue
         k = f["def_id"]
         calls[k] = {}
         for i, j, name in source_calls(c, impls, f):
             if name == PARALLEL:
                 j = parallel(c, f, j)
-            if name in HASH_OPS or name in {ALT_DIGEST, CUBE}:
+            if name in HASH_OPS or name in {ALT_DIGEST, CUBE} or name in leaves:
                 direct.add(k)
             calls[k][i] = j, name
             if name.startswith(TRANSCRIPT):
@@ -328,14 +335,14 @@ def selection(c, start):
             rotation_base = name in {BASIS, ENCODE_BASE} and path(c.functions[k]).endswith((
                 "::verify_virtual_gkr_inner", "::verify_batch_virtual_gkr_inner",
                 "::verify_prefix_virtual_gkr_inner"))
-            if (rotation_base or terminal or gate or digits or name in SHAPES or j in active or name in HELPERS or name in HASH_OPS or name == ALT_DIGEST or observer or
+            if (rotation_base or terminal or gate or digits or name in SHAPES or j in active or name in HELPERS or name in HASH_OPS or name == ALT_DIGEST or name in leaves or observer or
                     (name.startswith(TRANSCRIPT) and name[len(TRANSCRIPT):] in MESSAGES)):
                 chosen[k][i] = j, name
     return chosen
 
 
-def extend(c, rust, bodies, keys, start, source, visitor):
-    chosen = selection(c, start)
+def extend(c, rust, bodies, keys, start, source, visitor, *, boundary=None):
+    chosen = selection(c, start, boundary=boundary)
     instances = {key: c.functions[i] for i, key in keys.items()}
     seen = Counter(path(c.functions[k]) for k in chosen)
     lookup_names = {}
@@ -360,7 +367,8 @@ def extend(c, rust, bodies, keys, start, source, visitor):
             [(target, label)] = links.values()
             require(label in formats, label)
             lookup_names[k], lookup_names[target] = formats.pop(label)
-    require(not formats, "missing WHIR context", formats)
+    if not boundary:
+        require(not formats, "missing WHIR context", formats)
     names = {b.full_name for b in bodies.values()}
     # Follow the FnMut edge by the trait implementation ID. The two
     # key-switch closures have the same path and different argument types.
@@ -393,7 +401,7 @@ def extend(c, rust, bodies, keys, start, source, visitor):
     extension = [dst for src, events in chosen.items()
                  if path(c.functions[src]) == "pcs::whir::hash_ext_block"
                  for dst, method in events.values() if method == "pcs::whir::hash_value_fixed"]
-    require(len(extension) == 1, "extension leaf hash specialization", extension)
+    require(len(extension) == (0 if boundary else 1), "extension leaf hash specialization", extension)
     for k in sorted(set(chosen) - set(keys)):
         f = c.functions[k]
         label = path(f)
@@ -406,7 +414,7 @@ def extend(c, rust, bodies, keys, start, source, visitor):
                 step = visitor(c, f, instances)
                 require(keys[subs[0]] == step, label)
                 label += "<" + step + ">"
-        key = "extensionFixed" if k == extension[0] else TAGGED.get(label, "helper" + str(len(additions)))
+        key = "extensionFixed" if k in extension else TAGGED.get(label, "helper" + str(len(additions)))
         key = lookup_names.get(k, key)
         require(key not in bodies, key, label)
         if label in names or seen[label] > 1:

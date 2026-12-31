@@ -126,7 +126,10 @@ def check_layout(c):
 
 
 def render(file):
-    c = Crate(file)
+    return render_crate(Crate(file))
+
+
+def render_crate(c):
     check_layout(c)
     rebase_types(c, 0)
     seen = set()
