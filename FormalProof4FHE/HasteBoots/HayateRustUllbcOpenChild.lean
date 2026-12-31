@@ -78,7 +78,9 @@ variable {x : Packet} {f : Nat → List Datum → Output}
 
 open HayateRustUllbcTargets (route resolved)
 
-def Called (lib : Imports S) (cleanup : Dispose) (fuel depth j k : Nat) (mem : Heap)
+namespace DirectCall
+
+def Called (method : Nat) (lib : Imports S) (cleanup : Dispose) (fuel depth j k : Nat) (mem : Heap)
     (s : S) (r : Next S) : Prop :=
   ∃ req after d final ans,
     depth = d+1 ∧ AtCall method j mem req after ∧
@@ -87,16 +89,16 @@ def Called (lib : Imports S) (cleanup : Dispose) (fuel depth j k : Nat) (mem : H
     (∀ v, ans = ⟨v,[]⟩ →
       r.heap = replace after (.localSlot (dst method j)) v)
 
-def link (j k l : Nat) :=
+def link (method j k l : Nat) :=
   match (raw method j).exit with
   | .call inv nxt _ => (inv.dest.direct == some (dst method j) && route method j inv.func == some k) &&
       nxt == l
   | _ => false
 
-theorem child (ok : link j k l = true)
+theorem child {method : Nat} (top : method < count) (ok : link method j k l = true)
     (hit : source method j = some (raw method j))
     (ran : block (handler lib cleanup fuel depth) cleanup method (raw method j) mem s = some r) :
-    Called lib cleanup fuel depth j k mem s r ∧ r.pc = some l := by
+    Called method lib cleanup fuel depth j k mem s r ∧ r.pc = some l := by
   have num := source_number hit
   rw [link] at ok
   obtain ⟨cur,out,body,called,exit⟩ := completed ran
@@ -116,7 +118,7 @@ theorem child (ok : link j k l = true)
   have dst : inv.dest.direct = some (dst method j) := beq_iff_eq.mp slot
   rw [← num] at target
   obtain ⟨d,last,changed,answer,ret⟩ := HayateRustUllbcStackReturn.performed
-    (by decide) (source_mem hit) term used target called
+    top (source_mem hit) term used target called
   refine ⟨⟨a,m,d,last,answer,ret.lower,⟨cur,inv,nxt,err,body,term,used⟩,
     ret.frame,ret.record,?_⟩,pc₀.symm.trans (congrArg some (beq_iff_eq.mp done))⟩
   intro v val
@@ -124,6 +126,17 @@ theorem child (ok : link j k l = true)
   rw [val] at changes
   cases changes
   rw [← out₀,HayateRustUllbcFixedResponses.local_write dst ret.assigned,val]
+
+end DirectCall
+
+abbrev Called (lib : Imports S) := DirectCall.Called method lib
+abbrev link := DirectCall.link method
+
+theorem child (ok : link j k l = true)
+    (hit : source method j = some (raw method j))
+    (ran : block (handler lib cleanup fuel depth) cleanup method (raw method j) mem s = some r) :
+    Called lib cleanup fuel depth j k mem s r ∧ r.pc = some l := by
+  exact DirectCall.child (by decide) ok hit ran
 
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcOpenChild
