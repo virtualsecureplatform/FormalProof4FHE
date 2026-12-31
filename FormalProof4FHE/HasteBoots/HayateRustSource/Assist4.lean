@@ -20,8 +20,8 @@ set_option maxHeartbeats 6500000
 namespace plainCube
 
 /- pcs::matrix_weighted::whir::batchfold::verify_plain::impl::call_once
-  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L1343/bb2)
-  2 visit mir::return (L1343/bb4)
+  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L1408/bb2)
+  2 visit mir::return (L1408/bb4)
 -/
 
 def id : Nat := 119
@@ -108,8 +108,8 @@ end variableStep
 namespace liftCube
 
 /- pcs::matrix_weighted::whir::batchfold::verify::impl::call_once
-  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L871/bb2)
-  2 visit mir::return (L871/bb4)
+  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L909/bb2)
+  2 visit mir::return (L909/bb4)
 -/
 
 def id : Nat := 121
@@ -154,8 +154,8 @@ end liftCube
 namespace hiddenCube
 
 /- pcs::matrix_weighted::whir::batchfold::verify_zk::impl::call_once
-  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L1228/bb2)
-  2 visit mir::return (L1228/bb4)
+  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L1266/bb2)
+  2 visit mir::return (L1266/bb4)
 -/
 
 def id : Nat := 122

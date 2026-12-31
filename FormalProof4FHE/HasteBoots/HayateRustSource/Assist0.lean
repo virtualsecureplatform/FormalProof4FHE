@@ -20,14 +20,14 @@ set_option maxHeartbeats 6500000
 namespace profileHash
 
 /- pcs::classical_profile::impl::id
-  1 visit pcs::utils::hash::Hash::new (L769/bb10)
-  2 visit pcs::utils::hash::Hash::new<Blake3Hash> (L774/bb11)
-  3 visit digest::digest::impl::digest (L778/bb12)
-  4 visit pcs::utils::hash::impl::update_hash_value (L770/bb18)
-  5 visit pcs::utils::hash::impl::update_hash_value<Blake3Hash> (L775/bb20)
-  6 visit pcs::utils::hash::impl::output_reset (L771/bb22)
-  7 visit pcs::utils::hash::impl::output_reset<Blake3Hash> (L776/bb24)
-  8 visit mir::return (L780/bb29)
+  1 visit pcs::utils::hash::Hash::new (L795/bb10)
+  2 visit pcs::utils::hash::Hash::new<Blake3Hash> (L800/bb11)
+  3 visit digest::digest::impl::digest (L804/bb12)
+  4 visit pcs::utils::hash::impl::update_hash_value (L796/bb18)
+  5 visit pcs::utils::hash::impl::update_hash_value<Blake3Hash> (L801/bb20)
+  6 visit pcs::utils::hash::impl::output_reset (L797/bb22)
+  7 visit pcs::utils::hash::impl::output_reset<Blake3Hash> (L802/bb24)
+  8 visit mir::return (L806/bb29)
 -/
 
 def id : Nat := 55
@@ -80,18 +80,18 @@ end profileHash
 namespace trustedParent
 
 /- pcs::classical_profile::impl::parent_transcript
-  1 visit pcs::classical_profile::impl::id (L725/bb11)
-  2 visit helper::transcript::impl::new_classical_atomic_columns (L725/bb14)
-  3 visit pcs::classical_profile::impl::id (L727/bb15)
-  4 visit helper::transcript::impl::new_classical_atomic_zerocheck (L727/bb20)
-  5 visit pcs::classical_profile::impl::id (L729/bb21)
-  6 visit helper::transcript::impl::append_message (L735/bb23)
-  7 visit helper::transcript::impl::new_classical_atomic_phases (L729/bb27)
-  8 visit pcs::classical_profile::impl::id (L731/bb28)
-  9 visit pcs::classical_profile::impl::id (L733/bb29)
-  10 visit helper::transcript::impl::new_classical_atomic_ntt (L731/bb36)
-  11 visit helper::transcript::impl::new_classical (L733/bb38)
-  12 visit mir::return (L741/bb9, L741/bb31)
+  1 visit pcs::classical_profile::impl::id (L751/bb11)
+  2 visit helper::transcript::impl::new_classical_atomic_columns (L751/bb14)
+  3 visit pcs::classical_profile::impl::id (L753/bb15)
+  4 visit helper::transcript::impl::new_classical_atomic_zerocheck (L753/bb20)
+  5 visit pcs::classical_profile::impl::id (L755/bb21)
+  6 visit helper::transcript::impl::append_message (L761/bb23)
+  7 visit helper::transcript::impl::new_classical_atomic_phases (L755/bb27)
+  8 visit pcs::classical_profile::impl::id (L757/bb28)
+  9 visit pcs::classical_profile::impl::id (L759/bb29)
+  10 visit helper::transcript::impl::new_classical_atomic_ntt (L757/bb36)
+  11 visit helper::transcript::impl::new_classical (L759/bb38)
+  12 visit mir::return (L767/bb9, L767/bb31)
 -/
 
 def id : Nat := 56
@@ -523,8 +523,8 @@ end rotationLoop
 namespace matrixContext
 
 /- pcs::matrix_weighted::whir::impl::context
-  1 visit pcs::matrix_weighted::whir::impl::context_digest (L5546/bb0)
-  2 visit mir::return (L5547/bb2)
+  1 visit pcs::matrix_weighted::whir::impl::context_digest (L5570/bb0)
+  2 visit mir::return (L5571/bb2)
 -/
 
 def id : Nat := 63

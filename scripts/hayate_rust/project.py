@@ -70,9 +70,18 @@ def rebase_types(crate, first):
     require(crate.ids and type(first) is int and first >= 0, "invalid type table")
     shift = first - min(crate.ids)
 
+    relabel_types(crate, {i: i + shift for i in crate.ids})
+
+
+def relabel_types(crate, numbering):
+    """Relabel only interned types and require a bijection on their domain."""
+    require(crate.ids.keys() == numbering.keys() and
+            len(set(numbering.values())) == len(crate.ids) and
+            all(type(n) is int and n >= 0 for n in numbering.values()), "invalid type renaming")
+
     def move(i):
         require(type(i) is int and i in crate.ids, "unresolved interned type", i)
-        return i + shift
+        return numbering[i]
 
     def visit(obj):
         if isinstance(obj, list):

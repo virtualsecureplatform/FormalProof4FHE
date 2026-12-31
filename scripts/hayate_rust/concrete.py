@@ -5,13 +5,15 @@ inherent methods, and instances with different type parameters the
 same printed path. Resolve regular calls by their ULLBC definition IDs.
 """
 from collections import defaultdict
+import hashlib
+import json
 from pathlib import Path
 
 from . import assertions, assignments, borrow_paths, dispatch, entry_abi, foreign, indexing, initialized, literals, loans, messages, mir, proof_memory, proofs, return_needs, return_types, static_data, support, switches, tag_reads, ullbc, values as registers, words
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
-from .project import Crate, Function, graph, path, pick, require
+from .project import Crate, Function, graph, path, pick, relabel_types, require
 
 
 GOLD = "algebra::goldilocks::Goldilocks"
@@ -312,5 +314,25 @@ def concrete(c, rust):
     return modules
 
 
+def verifier_types(c):
+    """Retain the type numbering used by the checked WHIR instruction sites.
+
+    Shared Rust helpers changed two gaps in Charon's sparse intern table.
+    Check the entire original type table after the bijection, including
+    all nested references. Declaration IDs, layouts, literals and locals
+    are outside the renaming.
+    """
+    expected = "9ad14a60b6245049177a68f1c5e0b5c0f70e13a47631ce1b903633cc7b585c91"
+
+    def digest():
+        return hashlib.sha256(json.dumps(c.ids, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    if digest() != expected:
+        relabel_types(c, {i: i - (4 if i >= 18929 else 3 if i >= 2735 else 0) for i in c.ids})
+    require(digest() == expected, "changed WHIR verifier type table")
+
+
 def extract(file, rust):
-    return concrete(Crate(Path(file)), Path(rust).resolve())
+    c = Crate(Path(file))
+    verifier_types(c)
+    return concrete(c, Path(rust).resolve())

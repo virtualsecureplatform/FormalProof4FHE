@@ -755,15 +755,15 @@ end liftGamma
 namespace helper44
 
 /- pcs::matrix_weighted::whir::batchfold::verify_zk
-  1 visit helper::transcript::impl::get_challenge (L1166/bb22)
-  2 visit helper::transcript::impl::append_message (L1169/bb28)
-  3 visit helper::transcript::impl::get_challenge (L1173/bb31)
-  4 visit pcs::matrix_weighted::whir::batchfold::verify_point (L1175/bb35)
-  5 visit helper::transcript::impl::append_message (L1198/bb56)
-  6 visit helper::transcript::impl::get_challenge (L1199/bb59)
-  7 call pcs::whir::verify_zk (L1212/bb109)
-  8 call pcs::whir::lift_verify_multi_root<helper59> (L1222/bb120)
-  9 visit mir::return (L1230/bb8, L1230/bb126)
+  1 visit helper::transcript::impl::get_challenge (L1204/bb22)
+  2 visit helper::transcript::impl::append_message (L1207/bb28)
+  3 visit helper::transcript::impl::get_challenge (L1211/bb31)
+  4 visit pcs::matrix_weighted::whir::batchfold::verify_point (L1213/bb35)
+  5 visit helper::transcript::impl::append_message (L1236/bb56)
+  6 visit helper::transcript::impl::get_challenge (L1237/bb59)
+  7 call pcs::whir::verify_zk (L1250/bb109)
+  8 call pcs::whir::lift_verify_multi_root<helper59> (L1260/bb120)
+  9 visit mir::return (L1268/bb8, L1268/bb126)
 -/
 
 def id : Nat := 99

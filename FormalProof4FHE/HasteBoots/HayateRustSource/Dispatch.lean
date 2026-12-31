@@ -20,7 +20,7 @@ set_option maxHeartbeats 6500000
 namespace plainEntry
 
 /- pcs::matrix_weighted::whir::impl::verify_deferred_multi_root
-  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_inner (L2642/bb0)
+  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_inner (L2666/bb0)
 -/
 
 def id : Nat := 41
@@ -55,7 +55,7 @@ end plainEntry
 namespace liftEntry
 
 /- pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_with_layouts
-  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_inner (L2654/bb0)
+  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_inner (L2678/bb0)
 -/
 
 def id : Nat := 42
@@ -90,36 +90,36 @@ end liftEntry
 namespace dispatch
 
 /- pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_inner
-  1 visit pcs::matrix_weighted::whir::deferred::commitments (L2671/bb12)
-  2 call pcs::matrix_weighted::whir::impl::canonical_stage_queries (L2672/bb14)
-  3 call pcs::matrix_weighted::whir::map_queries (L2673/bb25)
-  4 call pcs::matrix_weighted::whir::deferred::registered_values (L2678/bb42)
-  5 visit pcs::matrix_weighted::whir::deferred::index_sets (L2679/bb50)
-  6 call pcs::matrix_weighted::whir::deferred_lift_layouts (L2838/bb91)
-  7 call pcs::matrix_weighted::whir::deferred::physical_rows (L2846/bb134)
-  8 visit pcs::matrix_weighted::whir::impl::begin_deferred_transcript (L2687/bb110, L2718/bb109, L2857/bb183)
-  9 visit pcs::matrix_weighted::whir::deferred::plain_gamma (L2695/bb115)
-  10 visit pcs::matrix_weighted::whir::deferred::lift_gamma (L2865/bb205)
-  11 call pcs::matrix_weighted::whir::batchfold::verify_plain (L2696/bb137)
-  12 call pcs::matrix_weighted::whir::batchfold::verify (L2874/bb235)
-  13 call pcs::matrix_weighted::whir::batchfold::verify_zk (L2885/bb243)
-  14 call pcs::whir::verify_shared_multi_root_zk<helper45> (L2803/bb276)
-  15 call pcs::whir::verify_shared_multi_root<plainOutsideFold> (L2812/bb277)
-  16 call pcs::whir::lift_verify_multi_root<liftOutsideFold> (L2953/bb400)
-  17 visit helper::transcript::impl::is_classical (L2707/bb151)
-  18 visit helper::transcript::impl::is_classical (L2821/bb318)
-  19 visit helper::transcript::impl::is_classical (L2878/bb252)
-  20 visit helper::transcript::impl::is_classical (L2889/bb262)
-  21 visit helper::transcript::impl::is_classical (L2984/bb407)
-  22 call helper::transcript::impl::finish_classical_child (L2708/bb166, L2822/bb336, L2879/bb269, L2890/bb281, L2985/bb415)
-  23 visit mir::return (L2993/bb10, L2993/bb108)
-  24 visit pcs::matrix_weighted::whir::impl::context_digest (L2670/bb9)
-  25 visit helper::transcript::impl::get_challenge (L2733/bb136)
-  26 visit helper::transcript::impl::append_message (L2731/bb143)
-  27 visit helper::transcript::impl::append_message (L2746/bb179)
-  28 visit helper::transcript::impl::get_challenge (L2747/bb185)
-  29 visit helper::transcript::impl::append_message (L2915/bb333)
-  30 visit helper::transcript::impl::get_challenge (L2916/bb341)
+  1 visit pcs::matrix_weighted::whir::deferred::commitments (L2695/bb12)
+  2 call pcs::matrix_weighted::whir::impl::canonical_stage_queries (L2696/bb14)
+  3 call pcs::matrix_weighted::whir::map_queries (L2697/bb25)
+  4 call pcs::matrix_weighted::whir::deferred::registered_values (L2702/bb42)
+  5 visit pcs::matrix_weighted::whir::deferred::index_sets (L2703/bb50)
+  6 call pcs::matrix_weighted::whir::deferred_lift_layouts (L2862/bb91)
+  7 call pcs::matrix_weighted::whir::deferred::physical_rows (L2870/bb134)
+  8 visit pcs::matrix_weighted::whir::impl::begin_deferred_transcript (L2711/bb110, L2742/bb109, L2881/bb183)
+  9 visit pcs::matrix_weighted::whir::deferred::plain_gamma (L2719/bb115)
+  10 visit pcs::matrix_weighted::whir::deferred::lift_gamma (L2889/bb205)
+  11 call pcs::matrix_weighted::whir::batchfold::verify_plain (L2720/bb137)
+  12 call pcs::matrix_weighted::whir::batchfold::verify (L2898/bb235)
+  13 call pcs::matrix_weighted::whir::batchfold::verify_zk (L2909/bb243)
+  14 call pcs::whir::verify_shared_multi_root_zk<helper45> (L2827/bb276)
+  15 call pcs::whir::verify_shared_multi_root<plainOutsideFold> (L2836/bb277)
+  16 call pcs::whir::lift_verify_multi_root<liftOutsideFold> (L2977/bb400)
+  17 visit helper::transcript::impl::is_classical (L2731/bb151)
+  18 visit helper::transcript::impl::is_classical (L2845/bb318)
+  19 visit helper::transcript::impl::is_classical (L2902/bb252)
+  20 visit helper::transcript::impl::is_classical (L2913/bb262)
+  21 visit helper::transcript::impl::is_classical (L3008/bb407)
+  22 call helper::transcript::impl::finish_classical_child (L2732/bb166, L2846/bb336, L2903/bb269, L2914/bb281, L3009/bb415)
+  23 visit mir::return (L3017/bb10, L3017/bb108)
+  24 visit pcs::matrix_weighted::whir::impl::context_digest (L2694/bb9)
+  25 visit helper::transcript::impl::get_challenge (L2757/bb136)
+  26 visit helper::transcript::impl::append_message (L2755/bb143)
+  27 visit helper::transcript::impl::append_message (L2770/bb179)
+  28 visit helper::transcript::impl::get_challenge (L2771/bb185)
+  29 visit helper::transcript::impl::append_message (L2939/bb333)
+  30 visit helper::transcript::impl::get_challenge (L2940/bb341)
 -/
 
 def id : Nat := 43
@@ -479,7 +479,7 @@ end dispatch
 namespace plainEntryTrait
 
 /- pcs::matrix_weighted::whir::impl::verify_deferred_multi_root<plainEntryTrait>
-  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root (L5937/bb0)
+  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root (L5961/bb0)
 -/
 
 def id : Nat := 44
@@ -514,7 +514,7 @@ end plainEntryTrait
 namespace liftEntryTrait
 
 /- pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_with_layouts<liftEntryTrait>
-  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_with_layouts (L5948/bb0)
+  1 call pcs::matrix_weighted::whir::impl::verify_deferred_multi_root_with_layouts (L5972/bb0)
 -/
 
 def id : Nat := 45

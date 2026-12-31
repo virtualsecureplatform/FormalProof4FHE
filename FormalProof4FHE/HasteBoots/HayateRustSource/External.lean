@@ -780,7 +780,7 @@ def decl107 : Declaration :=
    "pcs::whir::resolve_lift_groups<pcs::utils::hash::Digest512>",
    ["&[pcs::utils::hash::Digest512]", "&[u32]", "&[u32]"],
    "core::result::Result<alloc::vec::Vec<(pcs::utils::hash::Digest512,alloc::vec::Vec<usize,alloc::alloc::Global>),alloc::alloc::Global>,pcs::whir::Error>",
-   .result,false,some "db3bec7e3f4eaddd465f8a5dd2d193381334c84b4d61b47c1f610ca273bd7f06"⟩
+   .result,false,some "bfaf112986e1ed0240e0c3564c044ede53dc3b5616c75bb3cfaf629ac72c7f89"⟩
 
 def decl108 : Declaration :=
   ⟨"helper::transcript::impl::append_message",

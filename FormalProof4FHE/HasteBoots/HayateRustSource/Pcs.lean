@@ -20,16 +20,16 @@ set_option maxHeartbeats 6500000
 namespace batchFold
 
 /- pcs::matrix_weighted::whir::batchfold::verify
-  1 call mir::dimension (L844/bb2)
-  2 call mir::dimension (L844/bb9)
-  3 visit helper::transcript::impl::get_challenge (L848/bb18)
-  4 visit pcs::matrix_weighted::whir::batchfold::statement (L849/bb22)
-  5 visit pcs::matrix_weighted::whir::batchfold::verify_point (L850/bb28)
-  6 call pcs::matrix_weighted::whir::batchfold::sparse_weights (L852/bb33)
-  7 visit pcs::matrix_weighted::whir::batchfold::sparse_terminal (L861/bb48)
-  8 call core::cmp::PartialEq::ne<GoldilocksExtension6> (L862/bb50)
-  9 call pcs::whir::lift_verify_multi_root (L865/bb55)
-  10 call pcs::matrix_weighted::whir::batchfold::verify_opening_sizes (L847/bb13)
+  1 call mir::dimension (L882/bb2)
+  2 call mir::dimension (L882/bb9)
+  3 visit helper::transcript::impl::get_challenge (L886/bb18)
+  4 visit pcs::matrix_weighted::whir::batchfold::statement (L887/bb22)
+  5 visit pcs::matrix_weighted::whir::batchfold::verify_point (L888/bb28)
+  6 call pcs::matrix_weighted::whir::batchfold::sparse_weights (L890/bb33)
+  7 visit pcs::matrix_weighted::whir::batchfold::sparse_terminal (L899/bb48)
+  8 call core::cmp::PartialEq::ne<GoldilocksExtension6> (L900/bb50)
+  9 call pcs::whir::lift_verify_multi_root (L903/bb55)
+  10 call pcs::matrix_weighted::whir::batchfold::verify_opening_sizes (L885/bb13)
 -/
 
 def id : Nat := 31
@@ -132,15 +132,15 @@ end batchFold
 namespace batchFoldPlain
 
 /- pcs::matrix_weighted::whir::batchfold::verify_plain
-  1 call mir::dimension (L1317/bb2)
-  2 call mir::dimension (L1317/bb9)
-  3 visit helper::transcript::impl::get_challenge (L1320/bb11)
-  4 visit pcs::matrix_weighted::whir::batchfold::plain_statement (L1322/bb13)
-  5 visit pcs::matrix_weighted::whir::batchfold::verify_point (L1323/bb17)
-  6 call pcs::matrix_weighted::whir::batchfold::sparse_weights (L1324/bb22)
-  7 visit pcs::matrix_weighted::whir::batchfold::sparse_terminal (L1333/bb38)
-  8 call core::cmp::PartialEq::ne<GoldilocksExtension6> (L1334/bb40)
-  9 call pcs::whir::verify_shared_multi_root (L1337/bb45)
+  1 call mir::dimension (L1382/bb2)
+  2 call mir::dimension (L1382/bb9)
+  3 visit helper::transcript::impl::get_challenge (L1385/bb11)
+  4 visit pcs::matrix_weighted::whir::batchfold::plain_statement (L1387/bb13)
+  5 visit pcs::matrix_weighted::whir::batchfold::verify_point (L1388/bb17)
+  6 call pcs::matrix_weighted::whir::batchfold::sparse_weights (L1389/bb22)
+  7 visit pcs::matrix_weighted::whir::batchfold::sparse_terminal (L1398/bb38)
+  8 call core::cmp::PartialEq::ne<GoldilocksExtension6> (L1399/bb40)
+  9 call pcs::whir::verify_shared_multi_root (L1402/bb45)
 -/
 
 def id : Nat := 32

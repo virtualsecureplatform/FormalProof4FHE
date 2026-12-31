@@ -509,9 +509,9 @@ end variablePoint
 namespace stageWeights
 
 /- pcs::matrix_weighted::whir::batchfold::sparse_weights
-  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L749/bb32)
-  2 call pcs::matrix_weighted::whir::batchfold::final_cube (L752/bb58)
-  3 visit mir::return (L783/bb27, L783/bb55, L783/bb89)
+  1 call pcs::matrix_weighted::whir::batchfold::final_cube (L787/bb32)
+  2 call pcs::matrix_weighted::whir::batchfold::final_cube (L790/bb58)
+  3 visit mir::return (L821/bb27, L821/bb55, L821/bb89)
 -/
 
 def id : Nat := 112
