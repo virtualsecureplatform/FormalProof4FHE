@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceRequiredGroup"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoaded"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -445,6 +445,17 @@ THEOREMS = [
     "Caller.Span.Valid.keys", "Caller.group_called", "Caller.early_count", "Caller.later_ne_zero",
     "Caller.Span.Valid.digit_count", "Caller.Span.Valid.loaded_count", "Caller.Span.Valid.late_count", "Caller.Span.Valid.group",
     "Caller.direct.shortCircuit", "Caller.key.shortCircuit",
+    "Caller.Values.word_injective", "Caller.Values.digest_injective", "Caller.Values.scalar_injective", "Caller.Values.pair_injective",
+    "Caller.Values.vec_injective", "Caller.Values.vec_length", "Caller.Values.directory_injective", "Caller.Values.base_injective",
+    "Caller.Values.extension_injective", "Caller.Values.authentication_injective", "Caller.Values.physical_injective", "Caller.Values.opening_injective",
+    "Caller.Values.opening_read", "Caller.Group.success", "Caller.Span.Valid.group_executed", "Caller.Values.item_injective",
+    "Caller.Values.roots_injective", "Caller.Values.points_length", "Caller.Values.points_get", "Caller.Values.points_equal",
+    "Caller.Values.requested", "Caller.Values.registered", "Caller.RowCounts.read", "Caller.RowCounts.count",
+    "Caller.RowCounts.physical", "Caller.RowCounts.supplied", "Caller.RowCounts.absent", "Caller.Profiled.direct_entry",
+    "Caller.Profiled.prefixFlag", "Caller.Span.Valid.active_check", "Caller.Span.Valid.census", "Caller.Values.optional_injective",
+    "Caller.Values.row_injective", "Caller.Values.height_native", "Caller.Values.map_native", "Caller.Census.shape",
+    "Caller.Loaded.mode", "Caller.Loaded.limit", "Caller.Loaded.ctx", "Caller.Admitted.supplied",
+    "Caller.Span.Valid.admit",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
