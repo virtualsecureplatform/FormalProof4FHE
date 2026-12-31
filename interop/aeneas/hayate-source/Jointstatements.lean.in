@@ -1,0 +1,117 @@
+
+namespace ProjectedPublic
+
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls HayateRustEntry
+open HayateRustAccepted (Surface Prepared)
+open RustKernels
+open wiring wiring.Concrete
+open HayateStatementWords (Key value)
+open HayateTransform (Pair)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2300000
+set_option maxRecDepth 28000
+
+variable {α T : Type} {m : M α} {bundle : Bundle α} {cfg : Config} {s : Surface}
+    {x : RustKernels.Public s} {p : Proof α s} {setup : V α} {c : C α}
+    {e : Caller.Trace (Item α) T} {fx : HayateRustRun.Effects (Item α) T} {first last : T}
+
+theorem inputs (width : cfg.lwe.val = 728) (args : API s bundle setup x p c)
+    (ok : e.Accepted (model cfg bundle m) fx s c first last) :
+    RustKernels.Inputs s x p e.left.call := by
+  have start := ok.input
+  rw [args.2.2.1,args.2.2.2] at start
+  cases s with
+  | direct16 | batch16 => exact start
+  | nand17 =>
+    obtain ⟨ts,pass,ret⟩ := mapped (ss := x) (cfg := cfg) (m := publicCalls bundle m) start
+    exact ⟨ts,ret,nand cfg x ts width pass⟩
+  | wired17 =>
+    obtain ⟨out,hr,hc⟩ := start
+    obtain ⟨ss,pass,rfl⟩ := resolution (q := x) (zs := p.1) hr
+    obtain ⟨ts,call,ret⟩ := mapped hc
+    have ns := (validation goldEq x p.1 goldCopy cfg.lwe ss pass).2.1
+    have nt := (nand cfg ss ts width call).1
+    refine ⟨ts,ret,nt.trans ns,?_⟩
+    intro key handoff
+    obtain ⟨_,cc,hh,v,ch,valid,all⟩ :=
+      program_nand x p.1 cfg ss ts width pass call key handoff
+    refine ⟨cc,hh,v,ch,valid,?_⟩
+    intro g
+    obtain ⟨a,t,_,ht,_,sent⟩ := all g
+    exact ⟨t,ht,sent⟩
+
+open RustMachine (gateCount GivenGate submittedGate submittedAccumulator PostedClaim
+  SubmittedInputs SourceCorrect from_inputs)
+open HayateStatementWords (Acc handoff)
+open HayateRustSchedule (branch)
+open RustPack (residue arrayOf arrayVec)
+open Notice.Headers (Session)
+open WhirMultiProof (Raw)
+
+variable {pk : Key} {claim : Circuit.Statement (gateCount s x)}
+    {h : Session (branch s.kind) (gateCount s x)}
+
+/-- The visible words of one final accumulator. -/
+def row (a : Acc) : V α := arrayOf residue (List.ofFn a)
+
+theorem accumulator (a : Acc) :
+    ∃ v : Vec Raw, row (α := α) a = arrayVec residue v ∧
+      v.val.length = 2048 ∧ curves.AccWords v.val (handoff a) := by
+  let v : Vec Raw := ⟨List.ofFn a,by rw [List.length_ofFn]; scalar_tac⟩
+  refine ⟨v,rfl,List.length_ofFn,?_⟩
+  intro b j
+  let i : Fin 2048 := HayateLocations.coordinate b j
+  have atI : (List.ofFn a)[i.val]? = some (a i) := by
+    rw [List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact i.isLt),List.getElem_ofFn]
+    rfl
+  change WhirMultiProof.baseValue (((List.ofFn a)[i.val]?).getD 0) = _
+  rw [atI]
+  cases b <;> rfl
+
+theorem unique {i : Entry} {v : V α} {g g' : HayateStatementWords.Gate (branch i)}
+    (one : GivenGate i v g) (two : GivenGate i v g') : g = g' := by
+  cases one <;> cases two <;> rfl
+
+/-- Only field equalities, with gates read from the actual rotation call
+and the accumulators read directly from the submitted payload. -/
+structure Fields (s : Surface) (x : RustKernels.Public s) (p : Proof α s) (inner : C α)
+    (h : Session (branch s.kind) (gateCount s x)) : Prop where
+  gates : ∀ i, GivenGate s.kind (submittedGate s.kind inner i.val) (h.x.2.2.1 i)
+  words : ∀ i, submittedAccumulator s p i.val = row (h.x.2.2.2.2.2.2 i)
+
+theorem posted (reads : Fields s x p e.left.call h)
+    (source : RustKernels.Inputs s x p e.left.call) (pk : Key) :
+    ∃ claim, PostedClaim pk s x p claim ∧ h.represents pk claim := by
+  obtain ⟨z,given⟩ := from_inputs source pk (handoff ∘ h.x.2.2.2.2.2.2)
+  refine ⟨z,⟨?_,given.key_eq,given.stride,?_⟩,given.stride,given.key_eq,?_⟩
+  · rw [given.hand]
+    exact given.claim
+  · intro i
+    rw [reads.words i,given.hand]
+    exact accumulator _
+  intro i
+  obtain ⟨g,present,sent,answer⟩ := given.gates i
+  have eq := unique present (reads.gates i)
+  subst g
+  exact ⟨sent,(congrFun given.hand i).symm,answer⟩
+
+theorem represents (width : cfg.lwe.val = 728) (args : API s bundle setup x p c)
+    (ok : e.Accepted (model cfg bundle m) fx s c first last)
+    (reads : Fields s x p e.left.call h) (sent : PostedClaim pk s x p claim) :
+    h.represents pk claim := by
+  obtain ⟨z,source,valid⟩ := posted reads (inputs width args ok) pk
+  rw [sent.unique source]
+  exact valid
+
+#print axioms inputs
+#print axioms accumulator
+#print axioms unique
+#print axioms posted
+#print axioms represents
+end
+end ProjectedPublic

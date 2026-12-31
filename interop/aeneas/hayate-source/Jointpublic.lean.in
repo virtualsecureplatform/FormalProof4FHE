@@ -37,10 +37,7 @@ theorem parameters (h : Configured bundle) {v : V α}
   rw [result]
   exact ⟨h.rotation _ projected.main,h.switching _ projected.key⟩
 
-def count : (s : Surface) → RustKernels.Public s → Nat
-  | .direct16, _ => 1
-  | .batch16, xs | .nand17, xs => xs.val.length
-  | .wired17, q => q.gates.val.length
+abbrev count := RustMachine.gateCount
 
 theorem size (s : Surface) (x : RustKernels.Public s) :
     Caller.size s (argument (α := α) s x) = count s x := by
