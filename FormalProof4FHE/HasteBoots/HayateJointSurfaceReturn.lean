@@ -115,6 +115,21 @@ def Port (obj : Setup → Bool → Value α) (a : Setup) (w : World)
   ∀ c u z, m.primitive verifyProjected c → fx.leaf verifyProjected c u z →
     ∃ n, ∃ o : Opening n, o.Returned obj a w view c u z
 
+theorem Span.Valid.verified {o : Opening n} (ok : f.Valid m fx b i)
+    (methods : Settings m) (cfg : Columns.Public b (setup b f.call))
+    (select : Profiled i v k) (small : k ≤ 1024) (num : gates b i f.call = k)
+    (ps : Parameters b (f.pcs.arg 0))
+    (h : o.Returned obj a w view f.pcs f.beforePCS f.stop) :
+    o.Verified obj a w view b v k f := by
+  have admitted := ok.admit methods cfg select small num ps h.args h.raw
+  have ret := (methods.schedule _ ok.check.returns.primitive_call b v k
+    (ok.active_check methods cfg select small num ps.cap)).1
+  refine ⟨h,admitted,?_,?_⟩
+  · rw [← h.args.roots,ok.roots,ret]
+    rfl
+  rw [← h.args.stages,ok.claims,ret]
+  split <;> rfl
+
 theorem Span.Valid.opened (ok : f.Valid m fx b i)
     (methods : Settings m) (cfg : Columns.Public b (setup b f.call))
     (select : Profiled i v k) (small : k ≤ 1024) (num : gates b i f.call = k)
@@ -122,15 +137,7 @@ theorem Span.Valid.opened (ok : f.Valid m fx b i)
     (reader : RoleReader v b task) (statement : Circuit.Statement k) :
     ∃ o : Opening task.r, o.Verified obj a w view b v k f := by
   obtain ⟨n,o,h⟩ := port _ _ _ ok.verify.returns.primitive_call (leaf ok.verify)
-  have admitted := ok.admit methods cfg select small num ps h.args h.raw
-  have ret := (methods.schedule _ ok.check.returns.primitive_call b v k
-    (ok.active_check methods cfg select small num ps.cap)).1
-  have valid : o.Verified obj a w view b v k f := by
-    refine ⟨h,admitted,?_,?_⟩
-    · rw [← h.args.roots,ok.roots,ret]
-      rfl
-    rw [← h.args.stages,ok.claims,ret]
-    split <;> rfl
+  have valid := ok.verified methods cfg select small num ps h
   cases valid.size reader statement
   exact ⟨o,valid⟩
 
