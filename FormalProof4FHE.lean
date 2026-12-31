@@ -7946,6 +7946,10 @@ import FormalProof4FHE.HasteBoots.HayateJointNoticeLayout
 import FormalProof4FHE.HasteBoots.HayateJointNoticeUnbatched
 import FormalProof4FHE.HasteBoots.HayateJointNoticeBatched
 import FormalProof4FHE.HasteBoots.HayateJointNoticeVisible
+import FormalProof4FHE.HasteBoots.HayateJointNoticeBorrow
+import FormalProof4FHE.HasteBoots.HayateJointNoticeHeader
+import FormalProof4FHE.HasteBoots.HayateJointNoticeSession
+import FormalProof4FHE.HasteBoots.HayateJointNoticeTransfer
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
