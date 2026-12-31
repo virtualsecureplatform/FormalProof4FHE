@@ -8248,6 +8248,8 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceQueryReplay
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceCallLog
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceReview
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceReturnedLog
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceObserved
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceObservedPQ
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
