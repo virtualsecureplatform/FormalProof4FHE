@@ -1,0 +1,139 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+/-- Use only the typed argument and return clauses of the table verifier.
+    No fallback method has an entry or a result in this interpretation. -/
+def typed (α G : Type) : Interpretation α G where
+  arguments _ _ _ _ := False
+  view _ := some .empty
+  result _ _ _ _ := False
+
+/-- The generic services are disabled. The installed platform supplies
+    the table workers, authenticated results and hash calls. -/
+def base (α : Type) (system : System G) : Platform α where
+  layout _ _ := none
+  library _ _ _ _ _ := none
+  cleanup := system.cleanup
+  marshal _ _ _ := none
+  workers _ _ _ := none
+
+theorem no_exports : Exports api (typed α G) := by
+  intro i b j req mem post c v ans _ unit₀ path digest₀ leaves _ out
+  rw [Interpretation.output,ite_eq_right unit₀,ite_eq_right path,ite_eq_right digest₀,
+    ite_eq_right leaves] at out
+  exact False.elim out
+
+theorem supported
+    (sel : ¬ HayateRustUllbcUnitSites.Selected i) (group₀ : i ≠ tableWorker.id)
+    (leaf : i ≠ tableLeaves.id) (fw : ¬ HayateRustUllbcForwardSites.Selected i)
+    (fx : ¬ HayateRustUllbcFixedServices.Selected i)
+    (node : i ≠ internalNode.id) (path : i ≠ multiPath.id)
+    (h : (convention enc (typed α G)).entering i a left heap state) : False := by
+  obtain ⟨_,_,_,_,_,_,input,_⟩ := h
+  have data := input.data
+  have fixed₀ : i ∉ Tables.serializers := mt Tables.serializer_iff.mp fx
+  unfold HayateRustUllbcForwardSites.Selected at fw
+  rw [Interpretation.inputs,ite_eq_right (fun h => sel (.inr h)),ite_eq_right group₀,
+    ite_eq_right (fun h => sel (.inl h)),ite_eq_right leaf,ite_eq_right path,ite_eq_right fw,
+    ite_eq_right fixed₀,ite_eq_right node] at data
+  exact data
+
+theorem batch_input (batch : Tables.Batch a host vals) : TableInput a host vals := by
+  refine ⟨?_,?_,batch⟩
+  · obtain ⟨_,_,rfl,_⟩ := batch
+    rfl
+  obtain ⟨l,data,rfl,stored,p⟩ := batch
+  intro n bound word₀
+  change n < 4 at bound
+  have atNum : n = 2 ∨ n = 3 := by
+    have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+    rcases this with rfl|rfl|rfl|rfl <;> first | contradiction | simp
+  rcases atNum with rfl|rfl
+  · exact ⟨_,Tables.size_bound data.depth,by rw [← stored.bits]; rfl,p.bits⟩
+  exact ⟨_,Tables.size_bound data.width,by rw [← stored.size]; rfl,p.size⟩
+
+/-- Pass the concrete caller image with the typed arguments. -/
+def bind (enc : Encoding α) (a : C α) (host : Heap) (vals : List Datum) : C α :=
+  { a with info := .user (enc.pack (image host vals)) }
+
+theorem tables (batch : Tables.Batch a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id fuel (some 0) (enter tablePaths.id host vals) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    stackCalls system enc (typed α G) w id fuel (depth+1)
+      tablePaths.id (bind enc a host vals) .empty (.fields []) .empty := by
+  have input := batch_input batch
+  refine ⟨⟨_,state,post,t,⟨host,vals,by decide +kernel,input.arity,rfl,rfl,
+    ⟨input.words,?_⟩,rfl⟩,run,?_,⟨yes,rfl⟩,rfl⟩,fun h => by contradiction⟩
+  · change Tables.Batch _ _ _
+    obtain ⟨l,d,values,stored,p⟩ := batch
+    exact ⟨l,d,values,stored,p.input,p.queries,p.bits,p.size⟩
+  intro _ _
+  rw [yes]
+  rfl
+
+theorem paths (input : Tables.PathInput a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      multiPath.id fuel (some 0) (enter multiPath.id host vals) state = some (post,t))
+    (yes : post (.localSlot 0) = .bits 1) :
+    stackCalls system enc (typed α G) w id fuel (depth+1)
+      multiPath.id (bind enc a host vals) .empty (.flag true) .empty := by
+  have len : vals.length = (sourceBody multiPath.id).arity := by
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,rfl,_⟩ := input
+    rfl
+  refine ⟨⟨_,state,post,t,⟨host,vals,by decide +kernel,len,rfl,rfl,
+    ⟨input.words,?_⟩,rfl⟩,run,?_,⟨true,yes,rfl⟩,rfl⟩,fun _ => rfl⟩
+  · change Tables.PathInput _ _ _
+    obtain ⟨root,h,xs,ds,proof,p,q,r,y,v,rest⟩ := input
+    exact ⟨root,h,xs,ds,proof,p,q,r,y,⟨v.commitment,v.bits,v.queries,v.leaves,v.aux⟩,rest⟩
+  intro _ h
+  contradiction
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.no_exports
+#print axioms Native.StackRun.TableRun.supported
+#print axioms Native.StackRun.TableRun.batch_input
+#print axioms Native.StackRun.TableRun.tables
+#print axioms Native.StackRun.TableRun.paths
+end
+end RustMachine

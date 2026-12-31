@@ -1,0 +1,65 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {v : V α} {right : Session} {pre : Store α}
+
+/-- Record an arbitrary successful run of the partial machine.
+    Neither the fuel nor the depth increases in this conversion. -/
+theorem record (run : RawRun.tree api w id fuel depth i a pre.receiver v right) :
+    let src := (Stateful.replay (Fallible.close (computer api))).source
+    ∃ out, out.receiver = right ∧ src.tree w id fuel depth i a pre v out := by
+  rw [RawRun.tree_eq] at run
+  have total := Fallible.tree_forward (fallback := Fallible.unused) fuel depth run
+  change Stateful.tree (Fallible.close (computer api)) w id fuel depth i a pre.receiver v right at total
+  rw [Stateful.tree_eq,Ullbc.tree_eq] at total
+  have release := Checked.release_tree _ _ _ _ _ _ total
+  rw [← Ullbc.Program.source_eq] at release
+  let point : Sequential.Point Unit :=
+    ⟨((),[]),⟨⟨[],⟨List.replicate 64 0#u8,by rw [List.length_replicate]; rfl⟩⟩,
+      none,0,0⟩,0,[],[],[]⟩
+  exact (Release.tree_corresponds point fuel depth).recordCall release
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.record
+end
+end RustMachine

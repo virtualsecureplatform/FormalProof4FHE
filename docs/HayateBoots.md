@@ -1166,8 +1166,8 @@ derives the private poll and the child return condition.
 At the 14 private calls to `check_multi`, `Inside.merkle` derives
 the true Boolean reply from the returning continuation and slot zero.
 It also proves that the child leaves caller memory and receiver state
-unchanged. This determines the reply. The computation of the Merkle
-path still needs a proof of the local rules for its body.
+unchanged. The path rules below connect that reply to the body of
+the Rust method.
 
 ### How the block reply is recovered
 
@@ -1454,13 +1454,43 @@ register so an initial value cannot replace the computed one.
 and replies. The owner in slot 5 holds the accumulated bytes and
 reset records the digest before the return marker.
 
-`StackRun.node_rules` gives the local execution proof. Together
-with the two dispatchers, group worker, leaf loop, six digest
-wrappers and seven fixed serializers, Lean now supplies local
-execution rules for 18 of 183 methods. The caller still has to
-establish the arguments of every node call in `check_multi`.
-The other method bodies, public entry rules and remaining conversions
-also require implementation proofs.
+`StackRun.node_rules` gives the local execution proof. The path
+rules below establish the arguments for each call from `check_multi`.
+
+### Accepted Merkle paths and table authentication
+
+`StackRun.path_rules` covers the remaining node calls in
+`check_multi`. The proof first obtains an ordered plan and a walk
+through the executed blocks. The plan checks the sorted indices,
+the consumption of siblings and the final root. The walk identifies
+the heap values and the private call receipts that implement that plan.
+`PathCheck.advance_put` preserves the live registers, including the
+origin of the depth argument and the nonempty query test.
+`PathCheck.decoded` supplies the level, node index and both digests
+from the unique next query. It matches them to the Rust operands and
+the two borrowed digests. The emitted return adds one final marker.
+
+`PathCheck.ReleaseWidth` states that Aeneas uses a 64-bit `usize`
+as in the pinned release. The validation bound permits depth 32.
+The proof uses the target width when shifting by that depth.
+
+`StackRun.PrivateLaws` separates the recursive obligations from
+public entry. `TableRun.rules` instantiates those obligations on the
+19 methods with local rules, including all the table dependencies. `TableRun.typed` admits only the
+explicitly decoded argument and return types. The fallback platform
+in `TableRun.base` supplies no answers. An attempt to use a missing
+method would therefore require a proof of an impossible entry.
+
+`TableRun.table` starts with a typed caller heap, an actual returning
+table run and its successful unit result. It constructs a call tree
+for the extracted source with the same block budget and child depth.
+`TableRun.path` does the same for a true path result.
+The caller image is encoded by a reversible pair of functions.
+`StackRun.encoding` provides one concrete instance.
+
+These statements cover 19 of the 183 methods in the verifier.
+The general theorem still requires the other method bodies, the
+public entry rules and the remaining value conversions.
 
 ### Receiver state during digest computation
 

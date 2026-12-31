@@ -301,11 +301,10 @@ theorem path_rules {view : PathCheck.View} {es : List HayateRustUllbcPathPlan.Ev
   ⟨PathCheck.calls width given plan,PathCheck.parallel,PathCheck.external given plan,
     PathCheck.edges⟩
 
-/-- Local invariants for the remaining private methods and the public
-    submissions. The dispatchers, group worker, leaf loop, six
+/-- Local invariants for the remaining private methods. The dispatchers, group worker, leaf loop, six
     digest wrappers, seven fixed serializers, internal node hash and path verifier
     already have local rules. -/
-structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
+structure PrivateLaws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
   width : PathCheck.ReleaseWidth
   exports : Exports api meaning
@@ -320,6 +319,11 @@ structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
       ∀ {post t v right last q ws},
         meaning.output i a post v → meaning.state t right → R none post t last q ws →
           q = right ∧ Ordinary.readResult (Fallible.plain a).source i a last ws = some v
+
+/-- The public entry has a separate proof obligation from the recursive
+    calls. A closed family of private calls can be used on its own. -/
+structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
+    (meaning : Interpretation α G) : Prop extends PrivateLaws system enc api meaning where
   root : ∀ {w r keys bundle},
     preparation.Prepared.new (Assembly.configure keys w (PublicCodecs.bincode (α := α))) bundle =
       ok (.Ok r) →
@@ -332,7 +336,7 @@ structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
           system.start (PublicRun.initial i a) .empty []
 /-- Choose the local invariant for an actual call. In the closure,
     the Rust continuation gives the exact unit result of the group. -/
-theorem Laws.for_call (law : Laws system enc api meaning)
+theorem PrivateLaws.for_call (law : PrivateLaws system enc api meaning)
     (entering : (convention enc meaning).entering i a left heap state)
     (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
       i fuel (some 0) heap state = some (post,state'))
@@ -378,7 +382,7 @@ theorem Laws.for_call (law : Laws system enc api meaning)
     exact ⟨_,_,path_rules law.width given plan,PathCheck.begin_run input session walk,
       fun out stop done => PathCheck.done law.width given plan out stop done⟩
   exact law.methods (i := i) sel group₀ leaf₀ fw fx node path entering w id fuel depth
-theorem Laws.descend (law : Laws system enc api meaning) :
+theorem PrivateLaws.descend (law : PrivateLaws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
   induction depth with
@@ -392,10 +396,29 @@ theorem Laws.descend (law : Laws system enc api meaning) :
       ⟨start,origin entering,origin_bank _ _⟩ exec good
       (fun _ _ _ done => (endRule output receiver done.1).2)
     exact (endRule output receiver final.1).1 ▸ tree
+theorem Laws.for_call (law : Laws system enc api meaning)
+    (entering : (convention enc meaning).entering i a left heap state)
+    (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      i fuel (some 0) heap state = some (post,state'))
+    (output : meaning.output i a post val) (vote : i = multiPath.id → val.tag = 1) :
+    ∃ R mark,
+      LocalRules system enc api meaning w id fuel depth i a R mark ∧
+      R (some 0) heap state (PublicRun.initial i a) left [] ∧
+      ∀ {post t v right last q ws},
+        meaning.output i a post v → meaning.state t right → R none post t last q ws →
+          q = right ∧ Ordinary.readResult (Fallible.plain a).source i a last ws = some v :=
+  law.toPrivateLaws.for_call entering exec output vote
+
+theorem Laws.descend (law : Laws system enc api meaning) :
+    SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
+      (stackCalls system enc meaning w id fuel depth) :=
+  law.toPrivateLaws.descend
 end StackRun
 end Native
 
 #print axioms Native.StackRun.LocalRules.ordinary
+#print axioms Native.StackRun.PrivateLaws.for_call
+#print axioms Native.StackRun.PrivateLaws.descend
 #print axioms Native.StackRun.Laws.descend
 
 #print axioms Native.StackRun.dispatch_rules

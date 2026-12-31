@@ -1,0 +1,89 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+/-- No method correctness or export contract is needed outside this family. -/
+theorem rules (width : PathCheck.ReleaseWidth) :
+    PrivateLaws system enc api (typed α G) := by
+  refine ⟨width,no_exports,?_⟩
+  intro i a left heap state sel group₀ leaf fw fx node path entry
+  exact (supported sel group₀ leaf fw fx node path entry).elim
+
+def source (system : System G) (enc : Encoding α) :=
+  (Stateful.replay (Fallible.close
+    (computer (platform system enc (base α system))))).source
+
+/-- The private input is reconstructed from just the typed arguments and
+    caller heap. The transcript starts empty and records all nested calls. -/
+def Recorded (system : System G) (enc : Encoding α) (w : World) (id : Block)
+    (fuel depth i : Nat) (a : C α) (host : Heap) (vals : List Datum) (v : V α) :=
+  ∃ out : Store α, out.receiver = .empty ∧
+    (source system enc).tree w id fuel (depth+1) i (bind enc a host vals) Store.initial v out
+
+theorem project {v : V α} (width : PathCheck.ReleaseWidth)
+    (call : stackCalls system enc (typed α G) w id fuel (depth+1)
+      i (bind enc a host vals) .empty v .empty) :
+    Recorded system enc w id fuel depth i a host vals v := by
+  have raw := (rules (api := base α system) width).descend call
+  exact record (pre := Store.initial) raw
+
+theorem table (width : PathCheck.ReleaseWidth) (batch : Tables.Batch a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id fuel (some 0) (enter tablePaths.id host vals) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    Recorded system enc w id fuel depth tablePaths.id a host vals (.fields []) :=
+  project width (tables batch run yes)
+
+theorem path (width : PathCheck.ReleaseWidth) (input : Tables.PathInput a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      multiPath.id fuel (some 0) (enter multiPath.id host vals) state = some (post,t))
+    (yes : post (.localSlot 0) = .bits 1) :
+    Recorded system enc w id fuel depth multiPath.id a host vals (.flag true) :=
+  project width (paths input run yes)
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.rules
+#print axioms Native.StackRun.TableRun.project
+#print axioms Native.StackRun.TableRun.table
+#print axioms Native.StackRun.TableRun.path
+end
+end RustMachine
