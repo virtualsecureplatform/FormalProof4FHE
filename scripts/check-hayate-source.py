@@ -530,6 +530,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcContextFrame",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcContextMove",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcContextRoute",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMatrixWrapper",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMatrixEvents",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardBorrows",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardColumns",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardBlocks",

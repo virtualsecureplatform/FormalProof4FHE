@@ -518,6 +518,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcContextFrame",
             "HayateRustUllbcContextMove",
             "HayateRustUllbcContextRoute",
+            "HayateRustUllbcMatrixWrapper",
+            "HayateRustUllbcMatrixEvents",
             "HayateRustUllbcForwardBorrows",
             "HayateRustUllbcForwardColumns",
             "HayateRustUllbcForwardBlocks",
