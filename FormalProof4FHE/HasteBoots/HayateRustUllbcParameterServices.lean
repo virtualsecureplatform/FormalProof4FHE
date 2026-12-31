@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcBulkServices
 public import FormalProof4FHE.HasteBoots.HayateRustUllbcNodeExecution
 public import FormalProof4FHE.HasteBoots.HayateRustUllbcFixedExecution
 public import FormalProof4FHE.HasteBoots.NativeTranscript
@@ -85,6 +86,7 @@ def unequal (mem : Heap) (vs : List Datum) : Option Reply := do
     Only the ordinary format and the matrix context use these standard calls. -/
 def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
   match i,j,req.func,req.values with
+  | 159,_,_,_ => HayateRustUllbcBulkServices.service p j mem req
   | 126,22,.direct 23,vs => unequal mem vs
   | 147,5,.direct 2873,vs => arrayView 35 vs
   | 160,3,.direct 3097,vs => arrayView 33 vs
