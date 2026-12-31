@@ -1,0 +1,178 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+open HayateRustUllbcOpenCompare (different different_eq)
+open HayateRustUllbcOpenStage (Prefix)
+variable {lib : HayateRustUllbcStack.Imports G} {z : Locals α}
+local notation "AtNext" => HayateRustUllbcOpenStage.Advanced
+local notation "Here" => HayateRustUllbcOpenStage.Reached
+
+structure Ready (a : C α) (u : Opening) (w : World) (n : Nat) (s : Locals α)
+    (pc : Option Nat) : Prop where
+  args : Pinned a s
+  count : Counter n s pc
+  calls : History u w n s pc
+  prior : Saved a u n s pc
+
+theorem Ready.next (ok : Stored u.raw host) (cert : OpenCertificate u w v₀)
+    (st : At lib dis fuel u.raw host (u.leaf w) heap n (some j))
+    (r : Ready a u w n s (some j)) :
+    Ready a u w (nextIndex j n) (whole a u w n s j) (nextPC u.raw n j) :=
+  ⟨pinned (live st) r.args,counted ok st r.count,history (live st) r.calls,
+    saved cert r.args r.count st r.prior⟩
+
+def Boundary (system : System G) (meaning : Interpretation α G) (w : World) (id : Block)
+    (fuel depth : Nat) (a : C α) (u : Opening) (host : Heap)
+    (pc : Option Nat) (heap : Heap) (state : G) (s : Locals α) (left : Session)
+    (acc : List (V α)) : Prop :=
+  meaning.state state left ∧ acc = [] ∧
+    Accept (system.engine.handler w id fuel depth) system.cleanup pc heap state ∧
+    ∃ n, Here (system.library w id) system.cleanup fuel u.raw host (u.leaf w) heap n pc ∧
+      Ready a u w n s pc
+
+structure AtStep (system : System G) (meaning : Interpretation α G) (w : World) (id : Block)
+    (fuel depth : Nat) (a : C α) (u : Opening) (host : Heap)
+    (x₀ : StepData G) (k : Nat) (s : Locals α) (left : Session) (acc : List (V α))
+    (n : Nat) (cursor : Locals α) : Prop where
+  session : meaning.state x₀.state left
+  empty : acc = []
+  tail : Accept (system.engine.handler w id fuel depth) system.cleanup
+    x₀.step.pc x₀.step.heap x₀.step.state
+  stage : Here (system.library w id) system.cleanup fuel u.raw host (u.leaf w)
+    x₀.before n (some x₀.raw.number)
+  next : AtNext (system.library w id) system.cleanup fuel u.raw host (u.leaf w)
+    n x₀.raw.number x₀.step
+  ready : Ready a u w n cursor (some x₀.raw.number)
+  locals : s = prefixState a u w n x₀.raw.number cursor k
+
+def During (system : System G) (meaning : Interpretation α G) (w : World) (id : Block)
+    (fuel depth : Nat) (a : C α) (u : Opening) (host : Heap)
+    (x₀ : StepData G) (k : Nat) (_ : Heap) (s : Locals α) (left : Session) (acc : List (V α)) :=
+  ∃ n cursor, AtStep system meaning w id fuel depth a u host x₀ k s left acc n cursor
+
+theorem start (session : meaning.state state left)
+    (accepted : Accept (system.engine.handler w id fuel depth) system.cleanup
+      (some 0) (enter method host u.raw.args) state) :
+    Boundary system meaning w id fuel depth a u host (some 0) (enter method host u.raw.args)
+      state (PublicRun.initial method a) left [] :=
+  ⟨session,rfl,accepted,0,⟨rfl,.initial (HayateRustUllbcOpenFrame.first _)⟩,
+    ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,trivial⟩
+
+theorem same_receiver
+    (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup method) :
+    x₀.step.state = x₀.state := by
+  exact HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (by decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+theorem progress (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method
+    (During system meaning w id fuel depth a u host) x₀ k heap ph op post s left acc)
+    (h : AtStep system meaning w id fuel depth a u host x₀ k s left acc n cursor) :
+    During system meaning w id fuel depth a u host x₀ (k+1) post
+      (advance a u w n x₀.raw.number k s op) left acc :=
+  ⟨n,cursor,h.session,h.empty,h.tail,h.stage,h.next,h.ready,
+    increment spot.valid.ran.source spot.pos h.locals⟩
+
+theorem written_step (a : C α) (u : Opening) (w : World) (n : Nat) (j k : Nat) (s : Locals α)
+    (d : Nat) (rhs : Rhs) :
+    Release.put (Ullbc.constant (Ullbc.decode a .word (word u.raw n j k))).source.lower
+      method j k a s d rhs = advance a u w n j k s (.put d rhs) := by
+  simp only [advance,Release.put,Locals.update,List.append_nil]
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.Ready.next
+#print axioms Native.StackRun.OpenRun.start
+#print axioms Native.StackRun.OpenRun.same_receiver
+#print axioms Native.StackRun.OpenRun.progress
+#print axioms Native.StackRun.OpenRun.written_step
+end
+end RustMachine

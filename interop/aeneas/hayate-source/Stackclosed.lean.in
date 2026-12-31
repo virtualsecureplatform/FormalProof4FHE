@@ -42,8 +42,8 @@ variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : N
 theorem rules (width : PathCheck.ReleaseWidth) :
     PrivateLaws system enc api (typed α G) := by
   refine ⟨width,no_exports,?_⟩
-  intro i a left heap state sel group₀ leaf fw fx params bind₀ roots₀ bulk₀ matrix node path entry
-  exact (supported sel group₀ leaf fw fx params bind₀ roots₀ bulk₀ matrix node path entry).elim
+  intro i a left heap state sel group₀ leaf fw fx params bind₀ roots₀ bulk₀ opening₀ matrix node path entry
+  exact (supported sel group₀ leaf fw fx params bind₀ roots₀ bulk₀ opening₀ matrix node path entry).elim
 
 def source (system : System G) (enc : Encoding α) :=
   (Stateful.replay (Fallible.close

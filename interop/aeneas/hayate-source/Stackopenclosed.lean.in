@@ -1,0 +1,115 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcOpenFrame (Stored)
+open HayateRustUllbcExit (success)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateLeaves (Sextic)
+variable {u : Opening} {v : opening.Data} {n : Nat}
+
+theorem opening_words (stored : Stored u.raw host) (args : OpenArgs u a) :
+    Words extensionPath.id a u.raw.args := by
+  intro k bound word₀
+  change k < 8 at bound
+  have h : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> try contradiction
+  · exact ⟨_,stored.round,rfl,args.round⟩
+  · exact ⟨_,stored.height,rfl,args.height⟩
+  exact ⟨_,stored.width,rfl,args.width⟩
+
+theorem recorded_opening (width : PathCheck.ReleaseWidth)
+    (stored : Stored u.raw host) (args : OpenArgs u a)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      extensionPath.id fuel (some 0) (enter extensionPath.id host u.raw.args) state = some (post,t))
+    (yes : success (post (.localSlot 0)) = true) (given : u.sent = some v) :
+    Recorded system enc w id fuel depth extensionPath.id a host u.raw.args (openingValue v) := by
+  apply project width
+  let c := bind enc a host u.raw.args
+  have fields : OpenArgs u c :=
+    ⟨args.context,args.round,args.root,args.height,args.width,args.ids,args.submitted⟩
+  have input : OpenInput c host u.raw.args := ⟨u,rfl,stored,fields⟩
+  have same : c.arg 6 = optionOpening (some v) := by rw [fields.submitted,given]
+  refine ⟨⟨_,state,post,t,⟨host,u.raw.args,by decide +kernel,rfl,rfl,rfl,
+    ⟨opening_words stored fields,input⟩,rfl⟩,run,?_,
+    (Interpretation.opening (typed α G)).mpr ⟨yes,v,same,rfl⟩,rfl⟩,?_⟩
+  · exact fun _ _ => yes
+  intro h
+  contradiction
+
+/-- The submitted reference, final typed result, complete child trace
+    and authentication predicate describe one Rust execution. -/
+theorem opening_execution (width : PathCheck.ReleaseWidth)
+    (stored : u.StoredAt host) (args : OpenArgs u a)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      extensionPath.id fuel (some 0) (enter extensionPath.id host u.raw.args) state = some (post,t))
+    (yes : success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = u.raw.returned ∧ ∃ v, u.sent = some v ∧
+      Recorded system enc w id fuel depth extensionPath.id a host u.raw.args (openingValue v) ∧
+      opening.verify_ext_opening (realOpening w) u.ctx u.round u.root u.height u.width u.ids
+        u.sent ((),(),(),()) = ok (Ok v) ∧
+      ∃ ds, opening.Checked (PathCheck.hashes w) u.ctx u.root u.round.val u.height.val u.width.val
+        (branches.keys u.ids) (opening.rows v.blocks) v.multiproof.aux_hashes.val ds := by
+  obtain ⟨ret,v,cert,replay,checked⟩ := checked_opening width stored.stored run yes
+  exact ⟨ret,v,cert.given,recorded_opening width stored.stored args run yes cert.given,replay,checked⟩
+
+theorem authenticated_execution (width : PathCheck.ReleaseWidth) (stored : u.StoredAt host)
+    (args : OpenArgs u a) (size : u.width.val = 2 ^ n) (small : u.round.val < 2^32)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      extensionPath.id fuel (some 0) (enter extensionPath.id host u.raw.args) state = some (post,t))
+    (yes : success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = u.raw.returned ∧ ∃ v, u.sent = some v ∧
+      Recorded system enc w id fuel depth extensionPath.id a host u.raw.args (openingValue v) ∧
+      ∃ op : Nat → Fin (2 ^ n) → Sextic,
+        opening.rows v.blocks = (branches.keys u.ids).map (fun i => List.ofFn (op i)) ∧
+        WhirMultiProof.Verified (HayateLeaves.extension u.ctx u.round.val n).encode op
+          (PathCheck.hashes w) u.root u.height.val (branches.keys u.ids)
+          v.multiproof.aux_hashes.val := by
+  obtain ⟨ret,v,given,auth⟩ := verified_opening width stored size small run yes
+  exact ⟨ret,v,given,recorded_opening width stored.stored args run yes given,auth⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.opening_words
+#print axioms Native.StackRun.TableRun.recorded_opening
+#print axioms Native.StackRun.TableRun.opening_execution
+#print axioms Native.StackRun.TableRun.authenticated_execution
+end
+end RustMachine

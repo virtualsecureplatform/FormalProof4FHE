@@ -1,0 +1,170 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+open HayateRustUllbcOpenCompare (different different_eq)
+open HayateRustUllbcOpenStage (Prefix)
+variable {lib : HayateRustUllbcStack.Imports G} {z : Locals α}
+local notation "AtNext" => HayateRustUllbcOpenStage.Advanced
+local notation "Here" => HayateRustUllbcOpenStage.Reached
+
+theorem parallel :
+    ParallelRules system enc api w id fuel depth method a
+      (During system meaning w id fuel depth a u host) := by
+  constructor
+  intro z k heap ph ref d how job post s left acc oper after req inv j plan spot _
+  obtain ⟨_,_,h⟩ := spot.reached
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨_,_,_,_,_,off⟩ := HayateRustUllbcOpenSites.invokes spot.valid.ran.source
+    (live h.stage.2) pos
+  contradiction
+
+theorem visit_return :
+    Apply w id children method a bank returnSite free left mem free.out left mem free [] := by
+  refine ⟨⟨[],?_,rfl⟩,.primitive (n := "mir::return") rfl (Direct.return_marker _)⟩
+  rw [Runtime.operands,Runtime.Packets.write,ite_eq_right (by decide +kernel),
+    ite_eq_right (by decide +kernel)]
+  change HayateRustReturnValues.prepare powers env method a bank returnSite free = _
+  simp only [HayateRustReturnValues.prepare]
+  split
+  · rfl
+  · rename_i h
+    exact (h (fun _ => rfl)).elim
+
+theorem external (pack : Packets (platform system enc api)) :
+    ExternalRules (platform system enc api) w id children method a
+      (system.engine.handler w id fuel depth)
+      (During system meaning w id fuel depth a u host) := by
+  constructor
+  · intro z k heap ph d rhs post s left acc spot
+    obtain ⟨n,cursor,h⟩ := spot.reached
+    refine ⟨_,written (system := system) spot (live h.stage.2) h.stage.2 h.next,?_⟩
+    rw [written_step a u w]
+    exact progress spot h
+  · intro z k heap ph d post s left acc oper after spot _
+    obtain ⟨_,_,h⟩ := spot.reached
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    have off := HayateRustUllbcOpenSites.step spot.valid.ran.source (live h.stage.2) pos
+    contradiction
+  · intro z k heap ph ref post s left acc oper after fn target₀ spot ev
+    obtain ⟨n,cursor,h⟩ := spot.reached
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    rcases HayateRustUllbcOpenSites.visits spot.valid.ran.source (live h.stage.2) pos with
+      ⟨_,_,rfl⟩|⟨loc,rfl,rfl⟩
+    · rw [show target method leafSite = .body extensionHash.id from rfl] at target₀
+      contradiction
+    have emit := HayateRustUllbcOpenSites.marker39 spot.valid.ran.source loc spot.phase
+    cases ev with
+    | visit shape => rw [emit] at shape; contradiction
+    | result =>
+      let free := argument method a z.raw.number 0 s
+      refine ⟨Ullbc.decode a .args (blank α),free.out,left,s.memory,free,[],pack.marker _ _ _ _ _,visit_return,?_,?_⟩
+      · intro _ impossible
+        contradiction
+      rw [List.append_nil]
+      exact progress spot h
+  intro z k heap ph ref d how post s left acc oper after fn target₀ spot _
+  obtain ⟨_,_,h⟩ := spot.reached
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨_,_,rfl,_,_,_⟩ := HayateRustUllbcOpenSites.invokes spot.valid.ran.source
+    (live h.stage.2) pos
+  rw [show target method checkSite = .body multiPath.id from rfl] at target₀
+  contradiction
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.parallel
+#print axioms Native.StackRun.OpenRun.visit_return
+#print axioms Native.StackRun.OpenRun.external
+end
+end RustMachine

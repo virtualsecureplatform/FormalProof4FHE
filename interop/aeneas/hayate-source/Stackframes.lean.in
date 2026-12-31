@@ -265,7 +265,7 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
         ctx.method = internalNode.id ∨ ctx.method = commitRoots.id ∨ ctx.method = matrixContext.id ∨
         ctx.method ∈ HayateRustUllbcParameterSites.family ∨
         ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family ∨
-        ctx.method ∈ HayateRustUllbcBindSites.family then some (blank α)
+        ctx.method ∈ HayateRustUllbcBindSites.family ∨ ctx.method = extensionPath.id then some (blank α)
     else if ctx.method = helper104.id then
       if ctx.block = 6 then some (HayateRustMarshal.store (blank α) 3 ((ctx.args.arg 2).get 0))
       else some (blank α)
@@ -362,6 +362,14 @@ def observeShake (seen : List (V α)) : Service := fun mem req =>
     | _ => none
   | _ => none
 
+/-- The successful opening result borrows the payload of the caller's
+    seventh argument. Its address is recovered before entering the callee. -/
+def observeOpening (values : List Datum) : Option Reply :=
+  match (values[6]? : Option Datum) with
+  | some (Datum.pointer addr none) =>
+    some ⟨.data 1115 (some 0) [.pointer (.field addr (.adt 95 (some 1)) 0) none],[]⟩
+  | _ => none
+
 /-- Reconstruct replies with a fixed representation. The raw evaluator
     has already executed the callee before this observation. -/
 def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service :=
@@ -375,6 +383,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = matrixContext.id then observeMatrix seen
       else if k = helper92.id then observeDigest seen
       else if k = commitRoots.id then observeLeaves seen
+      else if k = extensionPath.id then observeOpening req.values
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req

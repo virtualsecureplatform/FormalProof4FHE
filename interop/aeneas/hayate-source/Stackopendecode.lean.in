@@ -1,0 +1,174 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace OpenRun
+open HayateRustUllbcOpenFrame (method Stored)
+open HayateRustUllbcOpenStage (At Reached Advanced route nextIndex live)
+open HayateRustUllbcOpenSites (leafSite checkSite returnSite)
+open HayateRustUllbcOpenGuards (Required)
+open HayateRustUllbcOpenLive (watches wordAt)
+local notation "nextPC" => HayateRustUllbcOpenStage.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open RustMachine.Runtime (supplied)
+open TableRun (Opening OpenArgs OpenCertificate)
+open HayateRustUllbcOpenSuccess (Accept)
+open HayateRustUllbcExit (success)
+open PathCheck (ReleaseWidth)
+variable {x : HayateRustUllbcOpenFrame.Packet} {u : Opening} {gas : Nat} {v₀ : opening.Data}
+    {f : Nat → Digest} {val : V α}
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+open FixedRun (argument)
+open HayateRustUllbcHeap (Address)
+open RustPack (sizes)
+variable {q₀ : Locals α}
+open HayateRustUllbcOpenCompare (different different_eq)
+open HayateRustUllbcOpenStage (Prefix)
+variable {lib : HayateRustUllbcStack.Imports G} {z : Locals α}
+local notation "AtNext" => HayateRustUllbcOpenStage.Advanced
+local notation "Here" => HayateRustUllbcOpenStage.Reached
+open Aeneas.Std.alloc.vec (Vec)
+open HayateLeaves (Sextic)
+open ProofMemory (sextic)
+open HayateRustUllbcRelocate (address push)
+variable {ix : Usize} {b : Vec Sextic}
+
+theorem at_leaf (stored : Stored u.raw host) (args : OpenArgs u a)
+    (cert : OpenCertificate u w v₀) (prog : Program α)
+    (h : AtStep system meaning w id fuel depth a u host x₀ 1 s left acc n cursor)
+    (here : x₀.raw.number = 32) (called : AtCall method 32 x₀.before req after) :
+    ∃ c, Runtime.operands method a s.bank leafSite
+        ((prog.source.lower.operands method a x₀.raw.number 1 s).free []) s.memory = some (c,[]) ∧
+      Inputs meaning extensionHash.id c after req.values := by
+  have loc := h.locals
+  have r := h.ready
+  have st := h.stage.2
+  rw [here] at loc r st
+  have fields : LeafFields a s := by rw [loc]; exact r.prior
+  have seen : s.returns = digests u w n := by rw [loc]; exact r.calls
+  cases st with
+  | child idx row fr lt key hit _ =>
+    obtain ⟨vals,cur,_⟩ := HayateRustUllbcOpenLeaf.sent fr called
+    obtain ⟨ix,b,k,at₀,rfl,rfl⟩ := TableRun.keyed (u := u) key hit
+    have refs := TableRun.open_refs stored cur.some₀ cur.im at₀
+    have data : u.data = v₀.blocks.val := by rw [Opening.data,cert.given]; rfl
+    rw [TableRun.id_count] at lt
+    rw [data] at at₀
+    exact leaf_args args cert lt k at₀ fields seen vals refs prog
+
+theorem at_check (stored : Stored u.raw host) (args : OpenArgs u a)
+    (cert : OpenCertificate u w v₀) (prog : Program α)
+    (h : AtStep system meaning w id fuel depth a u host x₀ 5 s left acc n cursor)
+    (here : x₀.raw.number = 31) (called : AtCall method 31 x₀.before req after) :
+    ∃ c, Runtime.operands method a s.bank checkSite
+        ((prog.source.lower.operands method a x₀.raw.number 5 s).free []) s.memory = some (c,[]) ∧
+      Inputs meaning multiPath.id c after req.values := by
+  have loc := h.locals
+  have r := h.ready
+  have st := h.stage.2
+  rw [here] at loc r st
+  have fields : PathFields a s := by rw [loc]; exact r.prior
+  have seen : s.returns = digests u w n := by rw [loc]; exact r.calls
+  cases st with
+  | path₀ fr done =>
+    obtain ⟨vals,_,refs⟩ := HayateRustUllbcOpenPath.sent stored fr
+      ((HayateRustUllbcOpenStage.length _ _).trans done) called
+    rw [done] at vals refs
+    rw [done,TableRun.id_count] at seen
+    exact check_args args cert fields seen vals refs prog
+
+theorem leaf_digest (hit : lookup method x₀.raw.number = some x₀.raw)
+    (here : x₀.raw.number = 32)
+    (step : Inside system w id fuel depth method extensionHash.id x₀ heap ph
+      oper after req inv gas lastHeap changed answer)
+    (reply : answer.value = digest dg)
+    (next : AtNext (system.library w id) system.cleanup fuel u.raw host (u.leaf w)
+      n x₀.raw.number x₀.step) : dg = u.leaf w n := by
+  obtain ⟨l,r,term,_⟩ := step.term
+  have direct : inv.dest.direct = some 36 := by
+    have same : HayateRustUllbcConditions.source method 32 = some x₀.raw := by
+      rw [← here]
+      exact hit
+    have known : HayateRustUllbcConditions.source method 32 = some (blockAt method 32) := rfl
+    rw [Option.some.inj (same.symm.trans known)] at term
+    cases term
+    rfl
+  have res := (HayateRustUllbcResultCall.assigned direct step.returned.assigned).trans reply
+  have st := next.2.2
+  rw [next.1,here] at st
+  cases st with
+  | hashed fr _ _ _ _ => exact ProofMemory.digest_inj (res.symm.trans fr.answer)
+
+end OpenRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.OpenRun.at_leaf
+#print axioms Native.StackRun.OpenRun.at_check
+#print axioms Native.StackRun.OpenRun.leaf_digest
+end
+end RustMachine

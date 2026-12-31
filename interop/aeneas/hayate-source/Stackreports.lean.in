@@ -266,6 +266,28 @@ theorem completed (top : i < count)
   · exact (HayateRustUllbcPending.done todo).elim
   simp only [platform,HayateRustUllbcLocalLibrary.observer,label] at known
   exact known
+/-- The return address is fixed by the submitted Option in this very
+    frame. The typed value alone does not carry an address. -/
+theorem Inside.opening_reply
+    (step : Inside system w id fuel depth i extensionPath.id x₀ heap ph oper after req inv
+      n₀ lastHeap changed answer)
+    (input : Inputs meaning extensionPath.id c after req.values)
+    (out : meaning.output extensionPath.id c lastHeap val) :
+    observeOpening req.values = some answer := by
+  have ok : TableRun.OpenInput c after req.values := input.data
+  obtain ⟨u,values,stored,_⟩ := ok
+  have yes := (meaning.opening.mp out).1
+  have run := step.returned.frame.executed
+  have reply₀ := step.returned.frame.returned
+  rw [values] at run reply₀ ⊢
+  obtain ⟨_,slot,_⟩ := HayateRustUllbcOpenExecution.execute
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) system.safe stored
+    (TableRun.opening_child (system := system) (w := w) (id := id) stored) run yes
+  rw [HayateRustUllbcOpenExecution.reply_ok slot] at reply₀
+  exact reply₀
+
 /-- A world-independent conversion between a typed private output
     and the Rust return value and mutable writeback. This law is
     independent of the caller's program counter within the block,
@@ -274,7 +296,7 @@ def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
   ∀ ⦃i b j⦄ ⦃req : HayateRustUllbcCall.Request⦄ ⦃mem post c v ans⦄, implementation i b req.func = some j →
     ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
     j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id → j ≠ helper92.id →
-    j ≠ commitRoots.id →
+    j ≠ commitRoots.id → j ≠ extensionPath.id →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -330,7 +352,12 @@ theorem Inside.report (exports : Exports api meaning)
     rw [ite_eq_left rfl]
     exact (replay_roots _ (meaning.roots.mp decoded.result)).trans step.returned.frame.returned
   rw [ite_eq_right roots₀]
-  exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ decoded.typed decoded.result
+  by_cases opening₀ : j = extensionPath.id
+  · subst j
+    rw [ite_eq_left rfl]
+    exact step.opening_reply decoded.typed decoded.result
+  rw [ite_eq_right opening₀]
+  exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ decoded.typed decoded.result
     step.returned.frame.returned _
 end StackRun
 end Native
@@ -340,6 +367,7 @@ end Native
 #print axioms Native.StackRun.advance_record
 #print axioms Native.StackRun.reported
 #print axioms Native.StackRun.completed
+#print axioms Native.StackRun.Inside.opening_reply
 #print axioms Native.StackRun.Inside.report
 end
 end RustMachine

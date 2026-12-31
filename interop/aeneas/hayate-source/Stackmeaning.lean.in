@@ -313,7 +313,12 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j ∈ HayateRustUllbcBindSites.family then RootInput j c mem values
   else if j = commitRoots.id then TableRun.RootsInput c mem values
   else if j = helper104.id then TableRun.BulkInput c mem values
+  else if j = extensionPath.id then TableRun.OpenInput c mem values
   else model.arguments j c mem values
+
+def OpeningOutput (c : C α) (post : Heap) (v : V α) : Prop :=
+  HayateRustUllbcExit.success (post (.localSlot 0)) = true ∧
+    ∃ op : opening.Data, c.arg 6 = optionOpening (some op) ∧ v = openingValue op
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
     (post : Heap) (v : V α) : Prop :=
@@ -325,6 +330,7 @@ def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = matrixContext.id then MatrixOutput post v
   else if j = helper92.id then DigestOutput post v
   else if j = commitRoots.id then LeafOutput post v
+  else if j = extensionPath.id then OpeningOutput c post v
   else model.result j c post v
 
 theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
@@ -357,6 +363,10 @@ theorem Interpretation.matrix (model : Interpretation α G) {c : C α} {mem : He
 
 theorem Interpretation.roots (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
     model.output commitRoots.id c mem v ↔ LeafOutput mem v := by
+  rfl
+
+theorem Interpretation.opening (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
+    model.output extensionPath.id c mem v ↔ OpeningOutput c mem v := by
   rfl
 
 theorem Interpretation.path (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α}
@@ -442,6 +452,7 @@ end Native
 
 #print axioms Native.StackRun.Interpretation.merkle
 #print axioms Native.StackRun.Interpretation.roots
+#print axioms Native.StackRun.Interpretation.opening
 #print axioms Native.StackRun.Interpretation.path
 
 #print axioms Native.StackRun.Interpretation.digest

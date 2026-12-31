@@ -105,7 +105,7 @@ theorem packet (sel : Chosen i)
       oper after .args = some ans := by
   rw [step.read]
   simp only [marshal,site,platform,argumentsFor,step.selected,Option.bind_eq_bind,
-    show i ∈ family from sel,or_true,ite_true]
+    show i ∈ family from sel,true_or,or_true,ite_true]
   exact ⟨_,rfl⟩
 
 theorem external (sel : Chosen i) :
@@ -146,7 +146,7 @@ theorem external (sel : Chosen i) :
       obtain ⟨c,seen⟩ := visit_return (w := w) (id := id) (children := children)
         (a := a) (free := free) (left := left) (mem := s.memory) (bank := s.bank) mark target₀
       refine ⟨ans,free.out,left,s.memory,c,_,?_,seen,?_,session,?_⟩
-      · simp only [marshal,site,platform,argumentsFor,show i ∈ family from sel,or_true,ite_true]
+      · simp only [marshal,site,platform,argumentsFor,show i ∈ family from sel,true_or,or_true,ite_true]
         rfl
       · intro _ impossible
         contradiction
