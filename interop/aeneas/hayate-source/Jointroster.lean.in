@@ -1,0 +1,107 @@
+
+namespace ProjectedRoster
+
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint hiding roots
+open NativeRootMessage (Digest)
+open HayateRustCalls
+open RustKernels (M V C)
+open RustPack (arrayOf arrayVec)
+open Caller.Values (item roots elements)
+open Caller.Roster (commitments gate)
+open support (CanonicalVerifierOracle)
+open ProjectedColumns (oracle KeyColumns)
+open coordinates (plainCopy)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 28000
+
+variable {α : Type} {m : M α} {c : C α}
+
+def wrap {T : Type} (f : T → V α) : Option T → V α
+  | none => .variant 0 []
+  | some v => .variant 1 [f v]
+
+theorem keys (os : List (CanonicalVerifierOracle Digest (V α))) :
+    commitments (arrayOf oracle os) = (os.map (·.commitment)).map item := by
+  simp only [commitments,elements,arrayOf,List.map_map]
+  rfl
+
+theorem columns (h : KeyColumns c) :
+    commitments c.out = elements (c.arg 1) := by
+  obtain ⟨ds,os,inp,ret,run⟩ := h
+  rw [inp,ret,arrayVec,keys,support.columns_list run,List.map_map,List.map_map]
+  rfl
+
+def Single (c : C α) :=
+  ∃ (ds : Slice Digest) (acc : Option Digest)
+      (os : Slice (CanonicalVerifierOracle Digest (V α))) (bs : Slice Digest) (v : Vec Digest),
+    c.arg 0 = roots ds.val ∧ c.arg 1 = wrap item acc ∧
+    c.arg 2 = arrayOf oracle os.val ∧ c.arg 3 = roots bs.val ∧ c.out = roots v.val ∧
+    support.direct_roots (plainCopy _) ds acc os bs = ok v
+
+theorem single (h : Single c) :
+    c.out = Caller.Roster.direct (c.arg 0) (c.arg 1) (c.arg 2) (c.arg 3) := by
+  obtain ⟨ds,acc,os,bs,v,p,q,r,s,t,run⟩ := h
+  rw [t,p,q,r,s,support.direct_list run,Caller.Roster.direct,keys]
+  cases acc <;> simp [roots,elements,Caller.Roster.unwrap,wrap]
+
+def nested (cs : Slice (Vec Digest)) : V α :=
+  arrayOf (arrayVec item) cs.val
+
+def inputs := wrap (α := α) (fun (ds : Slice Digest) => roots ds.val)
+
+def Multiple (c : C α) :=
+  ∃ (k stride : Usize) (cs : Slice (Vec Digest)) (is : Option (Slice Digest))
+      (br : Slice (Vec Digest)) (os : Slice (CanonicalVerifierOracle Digest (V α))) (v : Vec Digest),
+    c.arg 0 = .word k.val ∧ c.arg 1 = .word stride.val ∧ c.arg 2 = nested cs ∧
+    c.arg 3 = inputs is ∧ c.arg 4 = nested br ∧ c.arg 5 = arrayOf oracle os.val ∧
+    c.out = roots v.val ∧ support.batch_roots (plainCopy _) k stride cs is br os = ok (Ok v)
+
+theorem extracted (xs : Slice (Vec Digest)) (i : Nat) :
+    elements ((nested (α := α) xs).get i) =
+      (((xs.val[i]?).map Subtype.val).getD []).map item := by
+  simp only [nested,arrayOf,Value.get,List.getElem?_map]
+  cases xs.val[i]? <;> rfl
+
+theorem acc (xs : Option (Slice Digest)) (i : Nat) :
+    ((elements ((inputs (α := α) xs).get 0))[i]?).toList =
+      ((xs.bind fun ds => ds.val[i]?).toList).map item := by
+  cases xs
+  · simp [inputs,wrap,Value.get,elements]
+  simp only [inputs,wrap,Value.get,List.getElem?_cons_zero,Option.getD_some,elements,roots,
+    List.getElem?_map,Option.bind_some,Option.toList_map]
+
+theorem one_gate (cs : Slice (Vec Digest)) (is : Option (Slice Digest)) (br : Slice (Vec Digest))
+    (i : Nat) :
+    (support.atGate cs is br i).map (item (α := RustKernels.Item α)) =
+      gate (nested cs) (inputs is) (nested br) i := by
+  rw [gate,extracted,extracted,acc,support.atGate,List.map_append,List.map_append]
+
+theorem multiple (h : Multiple c) :
+    c.out = Caller.Roster.batch (c.arg 0).num (c.arg 2) (c.arg 3) (c.arg 4) (c.arg 5) := by
+  obtain ⟨k,stride,cs,is,br,os,v,g,_,p,q,r,s,t,run⟩ := h
+  rw [t,p,q,r,s,g,(support.batch_list run).2,Caller.Roster.batch,keys,roots,List.map_append,
+    List.map_flatMap]
+  simp only [one_gate,Value.num]
+
+theorem methods (h : ProjectedColumns.Calls m)
+    (one : ∀ c, m.primitive Caller.Roster.directCall c → Single c)
+    (many : ∀ c, m.primitive Caller.Roster.batchCall c → Multiple c) :
+    Caller.Roster.Methods m :=
+  ⟨fun _ p => columns (h.columns _ p),fun _ call => single (one _ call),
+    fun _ call => multiple (many _ call)⟩
+
+#print axioms keys
+#print axioms columns
+#print axioms single
+#print axioms extracted
+#print axioms acc
+#print axioms one_gate
+#print axioms multiple
+#print axioms methods
+end
+end ProjectedRoster
