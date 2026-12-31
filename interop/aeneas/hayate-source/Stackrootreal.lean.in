@@ -1,0 +1,91 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+theorem real_binders (stored : Stored x.raw host) :
+    Binders (system.library w id) system.cleanup fuel x.raw host (RootBatch.compute w x) := by
+  intro n tree i k after d s final ans t inputs im frame
+  obtain ⟨ix,size,_,_,rfl,rfl⟩ := typed_words inputs
+  have given := from_slices stored inputs im
+  have run := frame.executed
+  rw [RootBatch.compute,asU32_val,asU32_val]
+  have eq : binder x.raw = if x.lift then 146 else 147 := rfl
+  rw [eq] at run
+  cases mode : x.lift with
+  | false =>
+    rw [mode] at run
+    exact plain_root_slot (system := system) (w := w) (id := id) (fuel := fuel) (depth := d)
+      (u := x.view after n tree ix size) (f := .vacant) (g := .vacant) given run
+  | true =>
+    rw [mode] at run
+    exact lift_wrapper_slot (system := system) (w := w) (id := id) (fuel := fuel) (depth := d)
+      (u := x.view after n tree ix size) (f := .vacant) (g := .vacant) given run
+
+def AllRoots (w : World) (x : RootBatch) :=
+  HayateRustUllbcRootRows.Prefix x.raw (RootBatch.compute w x) x.raw.cs.length
+
+theorem scan_roots (stored : Stored x.raw host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method gas (some 0) (enter method host x.raw.args) state = some (post,t))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = HayateRustUllbcRootFrame.result x.raw.cs ∧ AllRoots w x := by
+  exact HayateRustUllbcRootExecution.scan
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (fuel := fuel) (depth := depth)
+    system.safe stored (real_binders (system := system) (w := w) (id := id) stored) run good
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.real_binders
+#print axioms Native.StackRun.TableRun.scan_roots
+end
+end RustMachine

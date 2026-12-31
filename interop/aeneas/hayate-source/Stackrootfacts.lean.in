@@ -1,0 +1,100 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+structure RootItem (x : RootBatch) (n : Nat) (cl : binding.Commitment Digest)
+    (tree : Digest) (ix size : U32) : Prop where
+  commitment : x.cs.val[n]? = some cl
+  treeAt : x.ts.val[n]? = some tree
+  slotAt : x.slots.val[n]? = some ix
+  sizeAt : x.counts.val[n]? = some size
+
+def RootChecks (x : RootBatch) (f : binding.Hash Unit Digest) :=
+  ∀ n, n < x.cs.val.length → ∃ cl tree ix size, RootItem x n cl tree ix size ∧
+    computeRoot x.lift f x.ctx tree ix size = ok cl.root
+
+theorem root_checks (all : AllRoots w x) : RootChecks x (rootHash w) := by
+  intro n lt
+  have len : x.raw.cs.length = x.cs.val.length := List.length_map binding.Commitment.root
+  obtain ⟨d,got,tree,i,k,inputs,eq⟩ := all n (by rw [len]; exact lt)
+  obtain ⟨ix,size,slotAt,sizeAt,rfl,rfl⟩ := typed_words inputs
+  simp only [RootBatch.raw,List.getElem?_map,Option.map_eq_some_iff] at got
+  obtain ⟨cl,pos,rfl⟩ := got
+  refine ⟨cl,tree,ix,size,⟨pos,inputs.treeAt,slotAt,sizeAt⟩,?_⟩
+  rw [RootBatch.compute,asU32_val,asU32_val] at eq
+  rw [← eq]
+  exact bound_computed w x.lift (x.view (fun _ => .vacant) 0 tree ix size)
+
+theorem item_linked (all : AllRoots w x) (lt : n < x.cs.val.length) :
+    ∃ cl tree ix size, RootItem x n cl tree ix size ∧
+      HayateRoots.linked x.lift x.ctx cl.root (PathCheck.hashes w) (binding.desc tree ix size) := by
+  obtain ⟨cl,tree,ix,size,item,computed⟩ := root_checks all n lt
+  refine ⟨cl,tree,ix,size,item,?_⟩
+  let u := x.view (fun _ => .vacant) 0 tree ix size
+  have eq := Result.ok.inj (computed.symm.trans (bound_computed w x.lift u))
+  rw [eq]
+  exact bound_linked w x.lift u
+
+theorem root_read {A : Type} {s : Slice A} {i : Usize} {v : A}
+    (got : s.val[i.val]? = some v) : s.index_usize i = ok v := by
+  have lt := List.getElem?_eq_some_iff.mp got
+  obtain ⟨x,run,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec s i lt.choose)
+  rw [run,hx,lt.choose_spec]
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.root_checks
+#print axioms Native.StackRun.TableRun.item_linked
+#print axioms Native.StackRun.TableRun.root_read
+end
+end RustMachine

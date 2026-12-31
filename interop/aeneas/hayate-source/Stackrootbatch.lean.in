@@ -1,0 +1,119 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+
+/-- The slice bounds come from the Rust types. The four lengths are independent. -/
+structure RootBatch where
+  lift : Bool
+  ctx : Digest
+  cs : binding.Commitments
+  ts : Slice Digest
+  slots : Slice U32
+  counts : Slice U32
+  context : Address
+  commitments : Address
+  trees : Address
+  indices : Address
+  sizes : Address
+  mismatch : Datum
+
+def RootBatch.raw (x : RootBatch) : Batch :=
+  ⟨x.lift,x.ctx,x.cs.val.map binding.Commitment.root,x.ts.val,
+    x.slots.val.map UScalar.val,x.counts.val.map UScalar.val,
+    x.context,x.commitments,x.trees,x.indices,x.sizes,x.mismatch⟩
+
+def RootBatch.view (x : RootBatch) (host : Heap) (n : Nat)
+    (tree : Digest) (ix size : U32) : View :=
+  ⟨host,address push x.context,element x.trees x.ts.val.length n,x.ctx,tree,ix,size⟩
+
+def bindingArgs (u : View) : C Unit :=
+  ⟨fun
+    | 0 => dig u.ctx
+    | 1 => dig u.tree
+    | 2 => .word u.idx.val
+    | _ => .word u.size.val,.fields [],.mapper⟩
+
+/-- This conversion is used only after identifying a word in a typed slice. -/
+def asU32 (n : Nat) : U32 :=
+  if h : ∃ x : U32, x.val = n then h.choose else 0#u32
+
+theorem asU32_val (x : U32) : asU32 x.val = x := by
+  have h : ∃ y : U32, y.val = x.val := ⟨x,rfl⟩
+  rw [asU32,dite_eq_left h]
+  exact UScalar.eq_of_val_eq h.choose_spec
+
+def RootBatch.compute (w : World) (x : RootBatch) : Compute :=
+  fun tree i k => boundRoot w x.lift
+    (x.view (fun _ => .vacant) 0 tree (asU32 i) (asU32 k))
+
+variable {x : RootBatch} {u v : Nat}
+
+theorem typed_words (given : HayateRustUllbcRootRows.Inputs x.raw n tree u v) :
+    ∃ ix size : U32, x.slots.val[n]? = some ix ∧ x.counts.val[n]? = some size ∧
+      u = ix.val ∧ v = size.val := by
+  have a := given.slotAt
+  have b := given.sizeAt
+  simp only [RootBatch.raw,List.getElem?_map,Option.map_eq_some_iff] at a b
+  obtain ⟨i,p,rfl⟩ := a
+  obtain ⟨k,q,rfl⟩ := b
+  exact ⟨i,k,p,q,rfl,rfl⟩
+
+theorem from_slices (stored : Stored x.raw host)
+    (given : HayateRustUllbcRootRows.Inputs x.raw n tree ix.val size.val)
+    (im : HayateRustUllbcMirror.Mirror host heap) :
+    Given (x.view heap n tree ix size) (bindingArgs (x.view heap n tree ix size)) :=
+  ⟨load_context stored im,load_tree stored im given.treeAt,rfl,rfl,rfl,rfl⟩
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.asU32_val
+#print axioms Native.StackRun.TableRun.typed_words
+#print axioms Native.StackRun.TableRun.from_slices
+end
+end RustMachine

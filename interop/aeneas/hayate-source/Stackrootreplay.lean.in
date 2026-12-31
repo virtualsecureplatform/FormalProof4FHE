@@ -1,0 +1,107 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+variable {pos : Usize} {acc : Vec Digest}
+
+/-- Replay the exact extracted loop with a verified prefix, including the empty case. -/
+theorem roots_loop (eq : f₀.corecmpPartialEqInst = _root_.group.digestEq)
+    (checked : RootChecks x f₀) (le : pos.val ≤ x.cs.val.length)
+    (seen : acc.val = x.raw.cs.take pos.val) :
+    ∃ out, binding.verify_table_roots_loop f₀ x.lift x.ctx x.cs x.ts x.slots x.counts ()
+      acc pos = ok (Ok out) ∧ out.val = x.raw.cs := by
+  have len : x.raw.cs.length = x.cs.val.length := List.length_map binding.Commitment.root
+  induction dist : x.cs.val.length - pos.val using Nat.strong_induction_on generalizing pos acc with
+  | ind l ih =>
+    by_cases lt : pos.val < x.cs.val.length
+    · obtain ⟨cl,tree,ix,size,item,computed⟩ := checked pos.val lt
+      have bound : x.cs.val.length ≤ Usize.max := x.cs.property
+      obtain ⟨j,inc,eq₀⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := pos) (y := 1#usize) (by change pos.val + 1 ≤ _; omega))
+      have succ : j.val = pos.val + 1 := eq₀
+      have room : acc.val.length < Usize.max := by
+        rw [seen,List.length_take]
+        omega
+      obtain ⟨next,pushed,added⟩ := WP.spec_imp_exists (Vec.push_spec acc cl.root room)
+      have step := loop_step eq lt item computed pushed inc
+      have valid : pos.val < x.raw.cs.length := len.symm ▸ lt
+      have got : x.raw.cs[pos.val]? = some cl.root := by
+        simp only [RootBatch.raw,List.getElem?_map,item.commitment,Option.map_some]
+      have next₀ : next.val = x.raw.cs.take j.val := by
+        rw [added,seen,succ,List.take_succ_eq_append_getElem valid]
+        rw [List.getElem?_eq_getElem valid] at got
+        rw [Option.some.inj got]
+      obtain ⟨out,done,last⟩ := ih (x.cs.val.length - j.val) (by omega)
+        (pos := j) (acc := next) (by omega) next₀ rfl
+      refine ⟨out,?_,last⟩
+      rw [binding.verify_table_roots_loop,loop.eq_1]
+      simp only [step]
+      exact done
+    refine ⟨acc,?_,seen.trans (List.take_of_length_le (by omega))⟩
+    rw [binding.verify_table_roots_loop,loop.eq_1]
+    simp only [loop_done (Nat.le_of_not_gt lt)]
+
+theorem roots_replay (eq : f₀.corecmpPartialEqInst = _root_.group.digestEq)
+    (checked : RootChecks x f₀) :
+    ∃ out, binding.verify_table_roots f₀ x.lift x.ctx x.cs x.ts x.slots x.counts () =
+      ok (Ok out) ∧ out.val = x.raw.cs :=
+  roots_loop (pos := 0#usize) (acc := Vec.new Digest) eq checked (Nat.zero_le _) rfl
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.roots_loop
+#print axioms Native.StackRun.TableRun.roots_replay
+end
+end RustMachine

@@ -1,0 +1,88 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+variable {pos j₀ : Usize} {acc next : Vec Digest}
+
+theorem loop_step (eq : f₀.corecmpPartialEqInst = _root_.group.digestEq)
+    (lt : pos.val < x.cs.val.length) (item : RootItem x pos.val cl tree ix size)
+    (computed : computeRoot x.lift f₀ x.ctx tree ix size = ok cl.root)
+    (push₀ : Vec.push acc cl.root = ok next)
+    (inc : pos + 1#usize = ok j₀) :
+    binding.verify_table_roots_loop.body f₀ x.lift x.ctx x.cs x.ts x.slots x.counts ()
+      acc pos = ok (cont (next,j₀)) := by
+  have rt := root_read item.treeAt
+  have ci := root_read item.commitment
+  have si := root_read item.slotAt
+  have sz := root_read item.sizeAt
+  have test : f₀.corecmpPartialEqInst.ne cl.root cl.root = ok false := by
+    simp [eq,_root_.group.digestEq]
+  rw [binding.verify_table_roots_loop.body,ite_eq_left (show pos < x.cs.len from lt)]
+  cases mode : x.lift <;>
+    simp only [computeRoot,mode,Bool.false_eq_true,ite_true,ite_false] at computed <;>
+    simp only [rt,ci,si,sz,bind_tc_ok,Bool.false_eq_true,ite_true,ite_false,computed,test,push₀,inc]
+
+theorem loop_done (le : x.cs.val.length ≤ pos.val) :
+    binding.verify_table_roots_loop.body f₀ x.lift x.ctx x.cs x.ts x.slots x.counts ()
+      acc pos = ok (done (Ok acc)) := by
+  have stop : ¬ pos < x.cs.len := Nat.not_lt.mpr le
+  rw [binding.verify_table_roots_loop.body,ite_eq_right stop]
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.loop_step
+#print axioms Native.StackRun.TableRun.loop_done
+end
+end RustMachine
