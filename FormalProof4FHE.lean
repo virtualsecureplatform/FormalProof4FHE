@@ -7703,6 +7703,9 @@ import FormalProof4FHE.HasteBoots.HayateJointTransition
 import FormalProof4FHE.HasteBoots.HayateJointCertified
 import FormalProof4FHE.HasteBoots.HayateJointDecoded
 import FormalProof4FHE.HasteBoots.HayateJointExtraction
+import FormalProof4FHE.HasteBoots.HayateJointSeedBytes
+import FormalProof4FHE.HasteBoots.HayateJointSeed
+import FormalProof4FHE.HasteBoots.HayateJointIssued
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

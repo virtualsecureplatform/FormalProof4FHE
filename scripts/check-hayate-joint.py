@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointExtraction"]
+MODULES = ["JointIssued"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -28,6 +28,9 @@ THEOREMS = [
     "Verifier.Packet.columns", "Verifier.Packet.transition_ok", "Verifier.Packet.opening", "Verifier.Packet.choice",
     "Verifier.charge", "Verifier.Opening.sound", "Verifier.Opening.accepted.or_charge", "Verifier.uncharged",
     "Verifier.measured_output", "Verifier.extraction", "Verifier.pq", "Verifier.pq_double",
+    "Seed.key_input", "Seed.read_key", "Seed.explicit_rows", "Seed.implicit_rows",
+    "Seed.result_eq", "Seed.unique", "Seed.parse_key", "Seed.explicit",
+    "Seed.uniform", "Verifier.Sent.parsed", "Verifier.Opening.issued.parsed", "Verifier.apply_extractor",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
