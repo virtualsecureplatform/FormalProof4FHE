@@ -90,7 +90,7 @@ def directory (d : e.ctx.Dimensions) :=
   Directory.queries (Vectors.tables e.ctx.original e.proof) d.valid e.request.fit
     (Wire.Replay.Single.Xof.hash w)
 
-def sideCalls := e.calls.filter (fun key => decide (¬ HayateDomains.challenge key))
+def sideCalls := e.calls.filter (fun key => decide (CircuitFlow.retained key))
 def forkKey := (Path.forkKey e.request.stages e.request.parent).input
 def finishKey := e.path.finishKey e.result.state
 
@@ -99,7 +99,7 @@ def inputs : List Bytes :=
     ++ e.result.queries ++ [e.finishKey]
 
 structure Reported (L : ℕ) (keys : List (Hash L)) : Prop where
-  beforeCall : ∀ key ∈ e.calls, ¬HayateDomains.challenge key → reported L keys key
+  beforeCall : ∀ key ∈ e.calls, CircuitFlow.retained key → reported L keys key
   fork : reported L keys e.forkKey
   tables : ∀ d, hits L keys (e.directory d)
   opening : hits L keys e.result.queries

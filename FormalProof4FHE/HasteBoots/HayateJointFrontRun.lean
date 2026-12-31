@@ -77,7 +77,7 @@ def frontRun (main : Bool) {task : Spec (Vectors.index main) k goal}
   y.parent = none ∧ y.children < 4 ∧
     ∃ (ts : List Token) (xs : List Bytes), Trace w x ts y xs ∧
       (∀ t ∈ ts, misses parentLabel t) ∧
-      (∀ k ∈ xs, ¬HayateDomains.challenge k → reported L keys k) ∧
+      (∀ k ∈ xs, CircuitFlow.retained k → reported L keys k) ∧
       HayateCallList.effective xs = (early draw).map (outer L)
 
 structure Earlier (main : Bool) {task : Spec (Vectors.index main) k goal}

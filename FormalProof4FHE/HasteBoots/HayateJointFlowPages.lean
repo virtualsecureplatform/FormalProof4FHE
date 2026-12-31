@@ -68,8 +68,12 @@ theorem append (h : Pages enc log here xs) (g : Pages enc log (here ++ xs) ys) :
 
 end Pages
 
+/-- Only framed digest calls can link history pages. Other circuit
+inputs still count toward the verifier's query budget. -/
+def retained (key : Bytes) := key.head? = some 0 ∧ ¬challenge key
+
 def Logged (enc : X ↪ Bytes) (log : Log X) (W : World) (xs : List Bytes) :=
-  ∀ key ∈ xs, ¬challenge key → Journal.held enc log key (block W key 0 64)
+  ∀ key ∈ xs, retained key → Journal.held enc log key (block W key 0 64)
 
 abbrev Seen (enc : X ↪ Bytes) (log : Log X) (x : Cursor) (here : List Bytes) :=
   Watching enc log x.children x.parent x.current here

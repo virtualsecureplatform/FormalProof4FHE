@@ -52,10 +52,18 @@ theorem step (call : HayateRustTokens.Event W x token y xs)
   | field _ _ _ fit _ _ read => exact field h fit read
   | fork a b fit len empty space =>
     have no := HayateDomains.seed h.frame fit len
-    exact only (h.fork empty space fit len (record _ List.mem_cons_self no)) no
+    have kept : retained (seedInput x.current a b) := by
+      refine ⟨?_,no⟩
+      simp only [seedInput,requestInput,absorb,List.head?_append,h.frame.1]
+      rfl
+    exact only (h.fork empty space fit len (record _ List.mem_cons_self kept)) no
   | finish u a active =>
     have no := HayateDomains.finish h.frame
-    exact only (h.finish active (record _ List.mem_cons_self no)) no
+    have kept : retained (finishInput x.current) := by
+      refine ⟨?_,no⟩
+      simp only [finishInput,requestInput,absorb,List.head?_append,h.frame.1]
+      rfl
+    exact only (h.finish active (record _ List.mem_cons_self kept)) no
 
 theorem trace (run : Trace W x ts y xs) (h : Seen enc log x here)
     (record : Logged enc log W xs) : Reached enc log y here xs := by

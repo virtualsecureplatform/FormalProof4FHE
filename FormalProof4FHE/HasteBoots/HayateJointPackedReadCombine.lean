@@ -90,7 +90,7 @@ def finish (a : Setup) (b : Start r) (calls : List Bytes)
     match run.2 with
     | .done s =>
       (close z pf s.state).map fun done =>
-        let ks := calls.filter (fun x => decide (¬ HayateDomains.challenge x))
+        let ks := calls.filter (fun x => decide (CircuitFlow.retained x))
         let fork := (Path.forkKey q.stages q.parent).input
         some ⟨resume q b.stop done.1,s.names,HayateCallList.effective calls ++ z.calls.map Prod.fst,
           ks ++ [fork] ++ run.1 ++ s.queries ++ [done.2]⟩
