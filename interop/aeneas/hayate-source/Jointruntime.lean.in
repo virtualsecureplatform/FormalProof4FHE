@@ -1,0 +1,134 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+/-- The inputs of the recursive release evaluator. Only the key roots,
+initial state and imported operations can depend on the byte world. -/
+structure Runtime (T : Type) where
+  source : Original
+  tags : Tags
+  contexts : Fin 4 → Digest
+  id : Digest
+  imports : World → Imports T
+  start : World → T
+
+def Runtime.tables (rt : Runtime T) := rt.source.convert rt.tags rt.contexts
+
+def Runtime.bank (rt : Runtime T) : Caller.Contexts := ⟨rt.contexts 0,rt.contexts 2⟩
+
+def Runtime.returns (rt : Runtime T) (α : Type) (t : Submission k)
+    (a : Setup) (pk : Key) (w : World) (z : T) :=
+  ran α (rt.imports w) rt.tables rt.id (rt.bank.data a w pk) t.api t.input t.proof (rt.start w) z
+
+def Runtime.accepts (rt : Runtime T) (α : Type) (t : Submission k)
+    (a : Setup) (pk : Key) (w : World) := ∃ z, rt.returns α t a pk w z
+
+/-- All proof-side objects are kept outside the public success event. -/
+structure Semantics (α T : Type) where
+  base : World → M α
+  effects : World → HayateRustRun.Effects (Item α) T
+  view : World → View (Item α) T
+
+def Runtime.verifier (rt : Runtime T) (code : Bool → V α) (sem : Semantics α T) : Verifier α T :=
+  ⟨RustMachine.nativeConfig,rt.tables.bundle code,rt.id,rt.bank,sem.base,sem.effects,rt.start⟩
+
+def Runtime.call (rt : Runtime T) (code : Bool → V α) (t : Submission k)
+    (a : Setup) (pk : Key) (w : World) : C α :=
+  entry rt.tables code rt.id (rt.bank.data a w pk) t.api t.input t.proof
+
+def Runtime.Local (rt : Runtime T) (code : Bool → V α) (sem : Semantics α T)
+    (a : Setup) (pk : Key) (w : World) :=
+  (PublicMemory.adapt rt.tables code rt.id (rt.bank.data a w pk) (sem.view w)).Local
+    (rt.imports w) ((rt.verifier code sem).semantics w) (sem.effects w)
+
+variable {rt : Runtime T} {code : Bool → V α} {sem : Semantics α T} {t : Submission k}
+
+theorem api (rt : Runtime T) (code : Bool → V α) (sem : Semantics α T) (t : Submission k)
+    (a : Setup) (pk : Key) (w : World) :
+    (rt.verifier code sem).args t.ticket a pk w (rt.call code t a pk w) :=
+  PublicMemory.public_args _ _
+
+theorem profile (ok : rt.source.Checked) :
+    Configured (rt.verifier code sem).bundle :=
+  PublicMemory.configured ok code
+
+theorem simulated (laws : rt.Local code sem a pk w) (got : rt.returns α t a pk w z) :
+    HayateRustRun.Run Caller.library ((rt.verifier code sem).semantics w) (sem.effects w)
+      (.body (Caller.rootId t.api)) (rt.call code t a pk w) (rt.start w) z :=
+  (PublicMemory.graphs laws got).1
+
+theorem accepted (laws : rt.Local code sem a pk w) (pass : rt.accepts α t a pk w) :
+    t.accepts (rt.verifier code sem) a pk w := by
+  obtain ⟨z,ok⟩ := pass
+  exact ⟨_,z,api rt code sem t a pk w,simulated laws ok⟩
+
+theorem header (checked : rt.source.Checked) (laws : rt.Local code sem a pk w)
+    (pass : rt.accepts α t a pk w) : Header t.api t.input t.proof rt.id :=
+  Submission.header (profile checked) (accepted laws pass)
+
+structure Domain (t : Submission k) (cfg : Suite l r) : Prop where
+  version : HayateRustSchedule.branch t.api.kind = cfg.version
+  batch : t.api = .batch16 → 1 < k
+
+theorem ready (checked : rt.source.Checked) (laws : rt.Local code sem a pk w)
+    (admitted : Domain t cfg) (pass : rt.accepts α t a pk w) :
+    (rt.verifier code sem).Profile t.ticket cfg :=
+  ⟨profile checked,rfl,admitted.version,(header checked laws pass).count.trans_eq t.count,
+    admitted.batch⟩
+
+#print axioms api
+#print axioms profile
+#print axioms simulated
+#print axioms accepted
+#print axioms header
+#print axioms ready
+end Execution
+end
+end ProjectedTyped
