@@ -47,10 +47,18 @@ requires all three of the following.
   registered circuit messages at each draw and pass the packed
   circuit checks. Each deferred proof must parse completely and
   return normally with the claimed parent and child transcripts.
+  The run includes the nested transcript initialization and directory
+  resolver. The resolver checks the lengths, slot offsets, row order,
+  tree digests and commitments. The supplied grouping result must
+  follow the LiftWHIR insertion algorithm. The Aeneas proof
+  `packing.projected.executed` in
+  [Packing.lean.in](../interop/aeneas/hayate-source/Packing.lean.in)
+  discharges that last requirement from the translated Rust call.
 * `Submission.Ran` requires executions of the two supplied readers
   with those exact requests, bytes, cursors and call lists. Digest
   inputs must have the prescribed address representation and
-  consumed lengths must fit the recorded frames.
+  consumed lengths must fit the recorded frames. Lean derives the
+  address bounds for both evaluation key banks from their layouts.
 * `Submission.allowed` checks the verifier charge above.
 
 The theorem quantifies over arbitrary submitted proof bytes satisfying
@@ -65,6 +73,7 @@ part of this boundary.
 | `Opening`, `Groups`, `Binding`, `Slots` | Independent coefficients bind rows across authenticated trees. |
 | `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
 | `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
+| `EngineInitCalls`, `EngineResolveExecuted`, `NoticeResolved` | Transcript initialization and directory resolution run inside the extracted verifier. |
 | `NoticeChecked`, `PackedPair`, `PackedVerified` | Accepted circuit traces and deferred calls give a registered packed verification. |
 | `PackedAfterLimit`, `PackedReadDriver`, `PackedReadOutput` | Adaptive verification after measurement recomputes the complete report. |
 

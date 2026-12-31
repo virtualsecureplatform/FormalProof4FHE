@@ -63,7 +63,7 @@ variable {cfg : Suite m s}
 namespace Submission
 variable (b : Submission L m s D E) {e : Pair cfg a w}
 
-variable {b} (ran : b.Ran e pk bs bs')
+variable {b} (ran : b.Ran e bs bs')
     (ok : e.Checked pk (shown L e []) claim xs bs bs')
 
 def allowed (e : Pair cfg a w) (pk : HayateStatementWords.Key) := price e pk ≤ 2^40

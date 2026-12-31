@@ -360,6 +360,9 @@ THEOREMS = [
     "NativeBatch.Engine.Resolution.Index.seen", "NativeBatch.Engine.Resolution.Index.spent", "NativeBatch.Engine.Resolution.Index.covered", "NativeBatch.Engine.Resolution.Index.canonical",
     "NativeBatch.Engine.Context.indexed", "NativeBatch.Engine.Context.executed_of", "NativeBatch.Engine.Context.executed_accepts", "NativeBatch.Engine.Context.executed_iff",
     "Notice.RoleReader.heights", "Notice.Execution.nested_accepts", "Notice.Execution.nested_iff", "Notice.Execution.Checked.opening",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.encodable", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.list", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.column", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.node",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.group", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.slot", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.tree", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.bank",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.public_keys", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.directory",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

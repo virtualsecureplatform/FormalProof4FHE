@@ -70,7 +70,7 @@ variable (cfg : Suite m s) (key : Setup → HayateStatementWords.Key)
 def accepts (pk : HayateStatementWords.Key) (a : Setup) (w : World) (claim : Circuit.Statement k) :=
   ∃ (page : Stream) (rotation switching : Bytes) (call : Pair cfg a w),
     call.Checked pk (shown L call []) claim page rotation switching ∧
-    b.Ran call pk rotation switching ∧ allowed call pk
+    b.Ran call rotation switching ∧ allowed call pk
 
 def failure : Event L R := fun a w z =>
   ∃ c, (submit a z).accepts cfg (key a) a w c ∧ wrong c

@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateJointPackedReadDriver
+public import FormalProof4FHE.HasteBoots.HayateJointPackedReadBanks
 
 @[expose] public section
 /-! Combine key preparation, both native verifier programs, and the final receipt. The second circuit starts with the output of the first verifier. -/
@@ -93,12 +94,11 @@ def execute (a : Setup) (pk : HayateStatementWords.Key) : Program L (Report L m 
   (prepare L a pk b.leftCtx b.rightCtx).bind fun data =>
     (b.pair a data.1 data.2).map fun x => x.getD (After.emptyReport L m s)
 
-structure Ran (e : Pair cfg a w) (pk : HayateStatementWords.Key) (bs bs' : Bytes) : Prop where
+structure Ran (e : Pair cfg a w) (bs bs' : Bytes) : Prop where
   primary : b.leftCtx = e.header.x.1.2.1
   secondary : b.rightCtx = e.header.x.1.2.2.1
   first : (b.first (keyRoots e)).returns w (Side.beginAt e.left bs) e.left.calls
   second : (b.second (keyRoots e) (Side.output e.left)).returns w (Side.beginAt e.right bs') e.right.calls
-  prep : writable L (e.prepare (pk := pk))
   left : Side.domain e.left L
   right : Side.domain e.right L
 

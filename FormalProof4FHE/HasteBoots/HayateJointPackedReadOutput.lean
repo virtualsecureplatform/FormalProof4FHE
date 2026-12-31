@@ -63,7 +63,7 @@ variable {cfg : Suite m s}
 namespace Submission
 variable (b : Submission L m s D E) {e : Pair cfg a w}
 
-variable {b} (ran : b.Ran e pk bs bs')
+variable {b} (ran : b.Ran e bs bs')
     (ok : e.Checked pk (shown L e []) claim xs bs bs')
 
 def price (e : Pair cfg a w) (pk : HayateStatementWords.Key) :=
@@ -78,7 +78,7 @@ theorem Ran.prepare :
   have eq : keyRoots e = PublicRows.roots a (Single.Xof.hash w) pk
       e.header.x.1.2.1 e.header.x.1.2.2.1 := Prod.ext ok.bank.1 ok.bank.2
   rw [eq]
-  exact prepare_ok ran.prep
+  exact prepare_ok (Range.public_keys _ _ _ _)
 
 theorem Ran.pair :
     (b.pair a (keyRoots e) (e.prepare (pk := pk))).Gives w (some (actual L pk e))
