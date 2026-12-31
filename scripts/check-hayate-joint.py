@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointNoticeUsage"]
+MODULES = ["JointPackedPQ"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -268,6 +268,10 @@ THEOREMS = [
     "Verifier.Packet.transition_cost", "Verifier.Packet.run_cost", "Verifier.Packet.packet_cost", "Verifier.base_cost",
     "Verifier.Opening.cost", "Vectors.role_cost", "Vectors.cost", "Notice.Execution.few",
     "Notice.Execution.dir_cost", "Notice.Execution.price", "Notice.Execution.side_bound", "Notice.Execution.token_cost",
+    "ByteOracle.Xof.Deferred.Packed.Pair.Recorded.hits_all", "ByteOracle.Xof.Deferred.Packed.Pair.Recorded.roles", "ByteOracle.Xof.Deferred.Packed.Pair.Checked.authentic", "ByteOracle.Xof.Deferred.Packed.Pair.Checked.cost",
+    "ByteOracle.Xof.Deferred.Packed.Pair.Checked.cap", "ByteOracle.Xof.Deferred.Packed.Pair.of_tokens", "ByteOracle.Xof.Deferred.Packed.Pair.verified_of_pair", "ByteOracle.Xof.Deferred.Packed.normal_iff",
+    "ByteOracle.Xof.Deferred.Packed.included", "ByteOracle.Xof.Deferred.Packed.envelope", "ByteOracle.Xof.Deferred.Packed.sound", "ByteOracle.Xof.Deferred.Packed.protocol16",
+    "ByteOracle.Xof.Deferred.Packed.protocol17", "ByteOracle.Xof.Deferred.Packed.one16", "ByteOracle.Xof.Deferred.Packed.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
