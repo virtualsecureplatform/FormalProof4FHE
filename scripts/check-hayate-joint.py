@@ -421,6 +421,16 @@ THEOREMS = [
     "Caller.Raw.lift_layout", "Caller.Raw.operands", "Caller.Raw.afterCall", "Caller.Raw.forward",
     "Caller.Raw.parent_write", "Caller.Raw.maps_arg", "Caller.Raw.entry_eq", "Caller.Raw.call_iff",
     "Caller.Raw.transcript", "Caller.Raw.executed_iff", "Caller.Raw.lifted_layout", "Caller.Raw.stored",
+    "Caller.Raw.Group.Requires.change", "Caller.Raw.Group.Requires.trans", "Caller.Raw.Group.Requires.yields", "Caller.Raw.Group.check",
+    "Caller.Raw.Group.Args.positive", "Caller.Raw.Group.Args.enough", "Caller.Raw.Group.Args.keyFit", "Caller.Raw.Group.Args.remaining",
+    "Caller.Raw.Group.Args.slotsFit", "Caller.Raw.Group.Args.countsFit", "Caller.Raw.Group.Args.lengths", "Caller.Raw.Group.Args.size_le",
+    "Caller.Raw.Group.Args.position_lt", "Caller.Raw.Group.Args.entered", "Caller.Raw.Group.Args.loop_guard", "Caller.Raw.Group.Args.ended",
+    "Caller.Raw.Group.Args.index_guard", "Caller.Raw.Group.Args.selected", "Caller.Raw.Group.Args.tree_lt", "Caller.Raw.Group.Args.reference_lt",
+    "Caller.Raw.Group.Args.equality", "Caller.Raw.Group.Args.failed_at", "Caller.Raw.Group.Args.same", "Caller.Raw.Group.Args.validated",
+    "Caller.Raw.Group.Args.slots_lt", "Caller.Raw.Group.Args.slots_read", "Caller.Raw.Group.Args.counts_lt", "Caller.Raw.Group.Args.counts_read",
+    "Caller.Raw.Group.enter", "Caller.Raw.Group.Args.advance", "Caller.Raw.Group.Args.iteration", "Caller.Raw.Group.Args.rest_step",
+    "Caller.Raw.Group.Args.scan", "Caller.Raw.Group.Args.passed", "Caller.Raw.Group.loaded", "Caller.Raw.Group.witness_iff",
+    "Caller.Raw.Group.slices", "Caller.Raw.Group.adapter_iff", "Notice.Execution.grouped_iff", "Notice.Execution.Checked.order",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

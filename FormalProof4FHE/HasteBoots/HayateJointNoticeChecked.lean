@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointNoticeResolved
+public import FormalProof4FHE.HasteBoots.HayateJointNoticeGrouped
 
 @[expose] public section
 /-! Separate the source call, checked registry and packed-circuit
@@ -99,7 +99,7 @@ structure Checked (p : RoleReader v rotate s) (small : k ≤ 1024) (h : Session 
   cap : e.request.plan.layout.cap = if rotate then 8 else 1
   context : e.request.stages.ctx = e.request.plan.layout.ctx
   layouts : e.request.plan.layout.lift = true → e.request.stages.explicit = true
-  order : h.ordered rotate e.request e.proof
+  groups : e.grouped h
   stages : RoleReader.scheduled v k rotate e.request e.proof
   draws : e.challenges = (List.ofFn addr).map (outer L)
   messages : h.informed small p.parser addr a w x e.tokens e.body xs
@@ -111,6 +111,8 @@ variable {p e}
 namespace Checked
 variable (pass : e.Checked p small h claim xs bs x addr)
 include pass
+
+theorem order : h.ordered rotate e.request e.proof := (e.grouped_iff h).mp pass.groups
 
 theorem opening : e.accepts bs :=
   e.nested_accepts bs pass.shape pass.cap pass.run

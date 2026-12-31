@@ -51,8 +51,11 @@ requires all three of the following.
   return normally with the claimed parent and child transcripts.
   The run enters through the plain or lifted forwarding method,
   including the parent reborrow, nested transcript initialization and
-  directory resolver. The resolver checks the lengths, slot offsets, row order,
-  tree digests and commitments. The supplied grouping result must
+  directory resolver. Direct v16 also runs the witness-group check
+  on both proof directories. That scan skips the public-key interval
+  and compares the early and late commitments, slots and group sizes.
+  The resolver checks lengths, slot offsets, row order, tree digests
+  and commitments. The supplied grouping result must
   follow the LiftWHIR insertion algorithm. The Aeneas proof
   `packing.projected.executed` in
   [Packing.lean.in](../interop/aeneas/hayate-source/Packing.lean.in)
@@ -81,6 +84,7 @@ part of this boundary.
 | `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
 | `SurfaceGet`, `SurfaceLift`, `SurfaceExecuted` | Execute the parameter accessors, lift test, row projection and both forwarding methods. |
 | `EngineInitCalls`, `EngineResolveExecuted`, `NoticeResolved` | Transcript initialization and directory resolution run inside the extracted verifier. |
+| `SurfaceGroupResult`, `SurfaceGroupCall`, `NoticeGrouped` | The direct witness-group test agrees with the delayed header condition. |
 | `NoticeChecked`, `PackedPair`, `PackedVerified` | Accepted circuit traces and deferred calls give a registered packed verification. |
 | `PackedAfterLimit`, `PackedReadDriver`, `PackedReadOutput` | Adaptive verification after measurement recomputes the complete report. |
 

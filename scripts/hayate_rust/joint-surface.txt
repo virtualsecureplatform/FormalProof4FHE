@@ -65,6 +65,7 @@ link tableWidth pcs 695 vfhe 2978
 396 snarks::packed_monomial::canonical::bind_virtual_cmux 39f1621d071a2f93ed95b56dfd896b5293efcb9eacdefaa22e72018d34940025
 409 sumcheck::packed_zero::verify 60aab097ebe8e5a473568fce547d5dbbe4ff861de2e24b21f3a57f9d04491cfd
 420 pcs::matrix_weighted::whir::impl::lift_parameters 8eedc6107e5b550e85b0bca3146de2df30b29672b6104bf7b184fa5bad09fec8
+434 pcs::matrix_weighted::whir::witness_group 6dcfb0ff844cc154839e723cf7bfe8f04adbedabf54e91596ded11d26567c612
 460 snarks::packed_key_switch::canonical::protocol::verify_virtual_deferred_gkr_inner 463fae438e7f053df5f2a3bfa928785b399130d7785100219f9afd5fce50638f
 467 snarks::packed_pbs::canonical::verify_batch_virtual_gkr_inner::impl::call_mut 686efec9023a2d6206b086e15ed9dc82cee9fc2265134008c1e11662a6605f1f
 506 snarks::packed_extension_lookup::canonical::mult_gkr::verify_stacked_virtual 17f20e3609e7fcb865bdd65c6ccc092b0ecbe5f71b1036eb0fcce59b6a1f0acd

@@ -24,6 +24,7 @@ HELPERS = {
     148: ("lift", ENTRY + "_multi_root_with_layouts"),
     287: ("storedContext", IMPL + "context"),
     420: ("liftParameters", "pcs::matrix_weighted::whir::impl::lift_parameters"),
+    434: ("witness", "pcs::matrix_weighted::whir::witness_group"),
     863: ("numRows", IMPL + "lift_logical_rows::impl::call_once"),
 }
 
