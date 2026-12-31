@@ -1,0 +1,90 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Tables
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push value map_eq)
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured rootAt view)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open HayateRustUllbcMatrixFrame (tag pair)
+open NativeTranscript (utf8)
+open Rates (Spec Matrix)
+open ProofMemory (digest gold)
+open Runtime.Packets (complete packet)
+variable {α G : Type} {a : C α} {mem base : Heap} {ptr addr : Address} {buf : Buffers}
+    {vals : List Datum} {z : Spec} {m : Matrix} {msg : Input}
+
+open HayateRustUllbcContextFrame (Globals Carry Work modulus_value)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustParameters (ordinaryTuple liftedTuple)
+variable {c : C α} {req : HayateRustUllbcCall.Request} {after : Heap}
+
+theorem ordinary_child (input : PlainContext a base vals)
+    (carry : Carry base mem plainContext.id vals (some 4))
+    (moved : AtCall plainContext.id 4 mem req after)
+    (arg : c.arg 0 = ordinaryTuple (a.arg 0)) :
+    StandardInput c after req.values := by
+  obtain ⟨g,z,p,rfl,source,schedule⟩ := input
+  change ∀ q, [Datum.pointer p none] = [.pointer q none] → Work plainContext.id base q (some 4) mem at carry
+  obtain ⟨args,body,label,vis⟩ := HayateRustUllbcContextMove.plain g (carry p rfl) moved
+  rw [HayateRustUllbcContextMove.payload,modulus_value] at body
+  have got := vis.load schedule
+  rw [fixed_standard z] at got
+  exact ⟨z,rootAt 4,rootAt 12,address push p,args,arg.trans (congrArg _ source),body,label,got⟩
+
+theorem raised_child (input : LiftContext a base vals)
+    (carry : Carry base mem liftContext.id vals (some 2))
+    (moved : AtCall liftContext.id 2 mem req after)
+    (arg : c.arg 0 = liftedTuple (a.arg 0)) :
+    ParametersTuple c after req.values := by
+  obtain ⟨g,z,p,rfl,source,schedule⟩ := input
+  change ∀ q, [Datum.pointer p none] = [.pointer q none] → Work liftContext.id base q (some 2) mem at carry
+  obtain ⟨args,body,label,vis⟩ := HayateRustUllbcContextMove.raised g (carry p rfl) moved
+  rw [HayateRustUllbcContextMove.payload,modulus_value] at body
+  have got := vis.load schedule
+  rw [fixed_schedule z] at got
+  refine ⟨z,address push p,arg.trans (congrArg _ source),
+    ⟨rootAt 4,rootAt 9,args,body,?_⟩,got⟩
+  exact label
+
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.ordinary_child
+#print axioms Native.StackRun.Tables.raised_child
+end
+end RustMachine

@@ -52,7 +52,9 @@ variable {base init cur : Heap} {xs : List Datum} {p q : Address} {mode size idx
 def raw (i j : Nat) := (source i j).getD ⟨j,[],.ret⟩
 
 def gate (i : Nat) (bb : BasicBlock) :=
-  i == tableBlock.id && (bb.number == 0 || bb.number == 2)
+  (i == tableBlock.id && (bb.number == 0 || bb.number == 2)) ||
+    ((i == plainContext.id && (bb.number == 0 || bb.number == 2)) ||
+      (i == liftContext.id && bb.number == 0))
 
 def plain : End → Bool
   | .bool .. | .check .. | .switchInt .. => false
@@ -64,17 +66,27 @@ def beforeCall (i : Nat) (b : BasicBlock) :=
 theorem gates : family.all (fun i => (sourceBody i).blocks.all (beforeCall i)) = true := by
   decide +kernel
 
+/-- The non-forwarding prefix branches on the table dimensions or
+    prepares the context tuple with a borrowed label and decimal field. -/
+def Prefix (i : Nat) (bb : BasicBlock) :=
+  (i = tableBlock.id ∧ (bb = raw i 0 ∨ bb = raw i 2)) ∨
+  (i = plainContext.id ∧ (bb = raw i 0 ∨ bb = raw i 2)) ∨
+  (i = liftContext.id ∧ bb = raw i 0)
+
 theorem branches (sel : Selected i) (hit : source i bb.number = some bb) :
-    (i = tableBlock.id ∧ (bb = raw i 0 ∨ bb = raw i 2)) ∨
+    Prefix i bb ∨
     (sends i bb (instructions i bb).length = true ∧ plain bb.exit = true) := by
   have ok := List.all_eq_true.mp (List.all_eq_true.mp gates i sel) bb (source_mem hit)
   simp only [beforeCall,gate,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
   refine ok.imp_left ?_
-  rintro ⟨rfl,eq|eq⟩
-  · rw [eq] at hit
-    exact ⟨rfl,.inl (by rw [raw,hit]; rfl)⟩
-  rw [eq] at hit
-  exact ⟨rfl,.inr (by rw [raw,hit]; rfl)⟩
+  have same {n : Nat} (eq : bb.number = n) : bb = raw i n := by
+    rw [eq] at hit
+    rw [raw,hit]
+    rfl
+  rintro (⟨h,eq⟩|⟨h,eq⟩|⟨h,eq⟩)
+  · exact .inl ⟨h,eq.imp same same⟩
+  · exact .inr (.inl ⟨h,eq.imp same same⟩)
+  exact .inr (.inr ⟨h,same eq⟩)
 
 /-- All calls are made while the five original input slots and the
     older frames are still available. -/
@@ -136,15 +148,18 @@ theorem two (held : Held base mem tableBlock.id (args mode p idx size q len))
   refine Eq.trans ?_ (held.image root)
   cases root <;> rfl
 
-theorem next (sel : Selected i) (hit : source i bb.number = some bb)
+theorem next (ordinary : i ≠ plainContext.id ∧ i ≠ liftContext.id)
+    (sel : Selected i) (hit : source i bb.number = some bb)
     (held : Held base mem i xs) (layout : Layout i xs)
     (ran : block h cleanup i bb mem s = some r)
     (later : sends i bb (instructions i bb).length = false) : Held base r.heap i xs := by
-  rcases branches sel hit with ⟨rfl,b⟩|⟨off,_⟩
+  rcases branches sel hit with (⟨rfl,b⟩|⟨e,_⟩|⟨e,_⟩)|⟨off,_⟩
   · obtain ⟨_,_,_,_,_,_,rfl⟩ := layout rfl
     rcases b with rfl|rfl
     · exact zero held ran
     exact two held ran
+  · exact (ordinary.1 e).elim
+  · exact (ordinary.2 e).elim
   rw [off] at later
   contradiction
 end

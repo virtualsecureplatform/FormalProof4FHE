@@ -1,0 +1,87 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace Tables
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push value map_eq)
+open HayateRustUllbcFixedServices (Buffers)
+open HayateRustUllbcFixedFrame (Captured rootAt view)
+open HayateRustUllbcFixedVisible (Visible Encoded)
+open HayateRustUllbcMatrixFrame (tag pair)
+open NativeTranscript (utf8)
+open Rates (Spec Matrix)
+open ProofMemory (digest gold)
+open Runtime.Packets (complete packet)
+variable {α G : Type} {a : C α} {mem base : Heap} {ptr addr : Address} {buf : Buffers}
+    {vals : List Datum} {z : Spec} {m : Matrix} {msg : Input}
+
+open HayateRustUllbcContextFrame (Globals)
+variable {i : Nat}
+
+/-- A context call receives a borrowed schedule. The modulus and
+    extension degree are the two globals used by this Rust method. -/
+def PlainContext (c : C α) (mem : Heap) (vals : List Datum) :=
+  Globals mem ∧ ∃ (z : Spec) (p : Address), vals = [.pointer p none] ∧
+    c.arg 0 = Rates.plain z ∧ p.load mem = some (KeyMemory.schedule z)
+
+def LiftContext (c : C α) (mem : Heap) (vals : List Datum) :=
+  Globals mem ∧ ∃ (z : LiftParams) (p : Address), vals = [.pointer p none] ∧
+    c.arg 0 = Rates.raised z ∧ p.load mem = some (KeyMemory.liftSchedule z)
+
+def ForwardData (i : Nat) (c : C α) (mem : Heap) (vals : List Datum) :=
+  if i = plainContext.id then PlainContext c mem vals
+  else if i = liftContext.id then LiftContext c mem vals
+  else ForwardInput i c mem vals
+
+theorem ForwardData.globals (ok : ForwardData i a mem vals)
+    (context : i = plainContext.id ∨ i = liftContext.id) : Globals mem := by
+  rcases context with rfl|rfl
+  · exact (show PlainContext _ _ _ from ok).1
+  exact (show LiftContext _ _ _ from ok).1
+
+theorem ForwardData.layout (ok : ForwardData i a mem vals) :
+    HayateRustUllbcForwardFrames.Layout i vals := by
+  intro eq
+  subst i
+  exact ForwardInput.layout (i := tableBlock.id) (c := a) (mem := mem) ok rfl
+
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.ForwardData.globals
+#print axioms Native.StackRun.Tables.ForwardData.layout
+end
+end RustMachine

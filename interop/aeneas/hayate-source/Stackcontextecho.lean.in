@@ -1,0 +1,118 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ForwardRun
+open HayateRustUllbcForwardSites (family sends)
+open HayateRustUllbcForwardArguments (AtCall)
+local notation "Chosen" => HayateRustUllbcForwardSites.Selected
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustReturnValues (privateInput)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open NativeTranscript (utf8)
+open HayateRustUllbcContextFrame (Carry)
+variable {α G : Type} {a : C α} {i j k : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vs₀ : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+
+open HayateRustUllbcLength (targets destination)
+
+def repeats (i : Nat) := i == plainContext.id || i == liftContext.id
+
+/-- A visit saves the returned digest in the last-value field. The next
+    instruction copies it to register zero. -/
+def delayed (i j k : Nat) :=
+  (i == plainContext.id && j == 4 && k == 6) ||
+  (i == liftContext.id && j == 2 && k == 10)
+
+def reported (i j k : Nat) :=
+  (i == plainContext.id && j == 9 && k == 1) ||
+  (i == liftContext.id && j == 7 && k == 1)
+
+def eventAt (i : Nat) (b : BasicBlock) (k : Nat) : Instruction → Bool
+  | .put d _ =>
+    !reported i b.number k && !reported i b.number (k+1) &&
+    (!sends i b k || !repeats i || (delayed i b.number k && d == 0))
+  | .visit _ =>
+    !delayed i b.number k && !reported i b.number k &&
+    (delayed i b.number (k+1) == (repeats i && !sends i b k)) &&
+    (reported i b.number (k+1) == (repeats i && sends i b k))
+  | _ => false
+
+def expected (i : Nat) (b : BasicBlock) :=
+  let code := cmds i b
+  !delayed i b.number code.length &&
+    (targets b.exit).all (fun next => reported i b.number code.length == (repeats i && next.isNone)) &&
+    (List.range code.length).all fun k => (code[k]?).all (eventAt i b k)
+
+set_option maxHeartbeats 8000000 in
+theorem return_sites : family.all (fun i => (sourceBody i).blocks.all (expected i)) = true := by
+  decide +kernel
+
+theorem return_step (sel : Chosen i) (hit : lookup i raw.number = some raw)
+    (pos : (cmds i raw)[k]? = some op) : eventAt i raw k op = true := by
+  have h := List.all_eq_true.mp (List.all_eq_true.mp return_sites i sel) raw (source_mem hit)
+  have cert₀ := (Bool.and_eq_true _ _).mp h
+  have checkedOp := List.all_eq_true.mp cert₀.2 k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [pos] at checkedOp
+  exact checkedOp
+
+theorem return_edge (sel : Chosen i) (hit : lookup i raw.number = some raw)
+    (ran : HayateRustUllbcDriver.block handler dis i raw heap state = some step₀) :
+    delayed i raw.number (cmds i raw).length = false ∧
+      reported i raw.number (cmds i raw).length = (repeats i && step₀.pc.isNone) := by
+  have h := List.all_eq_true.mp (List.all_eq_true.mp return_sites i sel) raw (source_mem hit)
+  obtain ⟨_,_,_,_,go⟩ := HayateRustUllbcReplay.completed ran
+  simp only [expected,Bool.and_eq_true,Bool.not_eq_true',List.all_eq_true,beq_iff_eq] at h
+  exact ⟨h.1.1,h.1.2 _ (destination go)⟩
+
+theorem forward_zero (sent : delayed i j k = true) (n : Nat) :
+    (Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower
+      i j k a s 0 rhs).bank 0 = some (.plain s.last) ∧ delayed i j (k+1) = false := by
+  simp only [delayed,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at sent
+  rcases sent with ⟨⟨rfl,rfl⟩,rfl⟩|⟨⟨rfl,rfl⟩,rfl⟩ <;> exact ⟨rfl,rfl⟩
+
+end ForwardRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ForwardRun.return_sites
+#print axioms Native.StackRun.ForwardRun.return_step
+#print axioms Native.StackRun.ForwardRun.return_edge
+#print axioms Native.StackRun.ForwardRun.forward_zero
+end
+end RustMachine

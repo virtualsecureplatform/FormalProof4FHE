@@ -237,22 +237,22 @@ open Runtime.Packets (typed_lift typed_base typed_column)
 open RustPack (sizes)
 variable {childId pc₁ : Nat} {blk : Slice Raw} {ix round : Usize} {ds : Digest}
 theorem top (sel : Chosen i) : i < count := by
-  rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> decide +kernel
+  rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide +kernel
 
 theorem written_digest (sel : Chosen i) (fw : forwardsDigest i ref.letter = true) :
     Runtime.writes i ref v [] = [v] := by
   have other : i ≠ profileHash.id := by
-    rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> decide +kernel
+    rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide +kernel
   simp only [Runtime.writes,Runtime.digestWrites,fw,Bool.or_true,ite_true,
     Borrowed.returned,ite_eq_right other]
 
 theorem recover (sel : Chosen i)
     (entering : (convention enc meaning).entering i a left heap state) :
-    ∃ host vs₀, Tables.ForwardInput i a host vs₀ ∧
+    ∃ host vs₀, Tables.ForwardData i a host vs₀ ∧
       Boundary meaning i a host vs₀ (some 0) heap state (PublicRun.initial i a) left [] := by
   obtain ⟨host,vals,_,_,_,rfl,typed,session⟩ := entering
   refine ⟨host,vals,?_,initial sel session⟩
-  rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> exact typed.data
+  rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact typed.data
 theorem destination (step : Inside system w id fuel depth i j x₀ heap ph
       oper after req inv n₀ lastHeap changed answer)
     (slot : slotZero x₀.raw.exit = true) :
@@ -262,7 +262,7 @@ theorem destination (step : Inside system w id fuel depth i j x₀ heap ph
   exact HayateRustUllbcResultCall.assigned slot step.returned.assigned
 /-- The caller receives the same digest as its child. The private
     step uses only facts recovered from the actual invocation. -/
-theorem calls (sel : Chosen i) (input : Tables.ForwardInput i a host vs₀) :
+theorem calls (sel : Chosen i) (input : Tables.ForwardData i a host vs₀) :
     PrivateRules system enc api meaning w id fuel depth i a (During meaning i a host vs₀) := by
   constructor
   · intro x k heap ph ref post s left acc j oper after req inv n lastHeap changed answer
@@ -285,9 +285,16 @@ theorem calls (sel : Chosen i) (input : Tables.ForwardInput i a host vs₀) :
     let dg := HayateOracleSetup.hash w msg
     refine ⟨ans,c,[],dig dg,left,⟨got,read,typed,session,eq.symm ▸ session,out⟩,session,?_⟩
     rw [ite_eq_left next]
-    refine ⟨dg,?_,?_⟩
+    have rule := return_step sel hit pos
+    simp only [eventAt,before,Bool.not_false,Bool.and_true,Bool.and_false,
+      Bool.and_eq_true,beq_iff_eq] at rule
+    rw [rule.1.2,rule.2]
+    refine ⟨dg,?_,?_,?_⟩
     · rw [destination step slot,reply]
-    rw [empty,written_digest sel fw]
+    · rw [empty,written_digest sel fw]
+      rfl
+    intro context
+    rw [context]
     rfl
   intro x k heap ph ref d how post s left acc j oper after req inv n lastHeap changed answer
     spot _ _

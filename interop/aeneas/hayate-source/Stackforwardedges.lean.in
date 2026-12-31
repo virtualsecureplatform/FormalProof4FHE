@@ -233,28 +233,33 @@ variable {vs₀ : List Datum} {host : Heap} {dg : Digest}
 /-- Before the digest call, retain all original inputs and the
     projected local state. Afterwards, the only live value is the
     returned digest, already assigned to slot zero. -/
-def Completed (post : Heap) (acc : List (V α)) :=
-  ∃ d, post (.localSlot 0) = ProofMemory.digest d ∧ acc = [dig d]
+def Completed (i : Nat) (post : Heap) (s : Locals α) (acc : List (V α))
+    (pending emitted : Bool) :=
+  ∃ d, post (.localSlot 0) = ProofMemory.digest d ∧
+    acc = (if emitted then [dig d,dig d] else [dig d]) ∧
+    (repeats i = true → if pending then s.last = dig d else s.bank 0 = some (.plain (dig d)))
 
 def Boundary (meaning : Interpretation α G) (i : Nat) (a : C α)
     (host : Heap) (vs₀ : List Datum) (pc : Option Nat) (heap : Heap) (state : G)
     (s : Locals α) (left : Session) (acc : List (V α)) : Prop :=
   meaning.state state left ∧
-    if HayateRustUllbcDigestReturns.ready i pc then Completed heap acc
-    else Held host heap i vs₀ ∧ acc = [] ∧ s = entryAt i a pc
+    if HayateRustUllbcDigestReturns.ready i pc then
+      Completed i heap s acc false (repeats i && pc.isNone)
+    else HayateRustUllbcContextFrame.Carry host heap i vs₀ pc ∧ acc = [] ∧ s = entryAt i a pc
 
 def During (meaning : Interpretation α G) (i : Nat) (a : C α)
     (host : Heap) (vs₀ : List Datum) (x : StepData G) (k : Nat) (_ : Heap)
     (s : Locals α) (left : Session) (acc : List (V α)) : Prop :=
   meaning.state x.state left ∧
-    if sends i x.raw k then Completed x.step.heap acc
-    else Held host x.before i vs₀ ∧ acc = [] ∧ s = localAt i a x.raw.number k
+    if sends i x.raw k then
+      Completed i x.step.heap s acc (delayed i x.raw.number k) (reported i x.raw.number k)
+    else HayateRustUllbcContextFrame.Carry host x.before i vs₀ (some x.raw.number) ∧ acc = [] ∧ s = localAt i a x.raw.number k
 theorem initial (sel : Chosen i) (session : meaning.state state left) :
     Boundary meaning i a host vs₀ (some 0) (HayateRustUllbcMirror.enter i host vs₀)
       state (PublicRun.initial i a) left [] := by
   refine ⟨session,?_⟩
   rw [HayateRustUllbcForwardControl.initial sel]
-  exact ⟨HayateRustUllbcForwardFrames.initial _ _ _,rfl,rfl⟩
+  exact ⟨HayateRustUllbcContextFrame.initial,rfl,rfl⟩
 
 theorem done (sel : Chosen i)
     (out : meaning.output i a post val) (view : meaning.state state right)
@@ -262,11 +267,12 @@ theorem done (sel : Chosen i)
     left = right ∧ Ordinary.readResult (Fallible.plain a).source i a s acc = some val := by
   obtain ⟨start,last⟩ := stop
   have eq : some left = some right := Eq.trans (Eq.symm start) view
-  change Completed post acc at last
-  obtain ⟨d,got,rfl⟩ := last
+  change Completed i post s acc false (repeats i && true) at last
+  obtain ⟨d,got,rfl,_⟩ := last
   obtain ⟨z,read,rfl⟩ := (meaning.digest (HayateRustUllbcForwardSites.digest sel)).mp out
   cases ProofMemory.digest_inj (got.symm.trans read)
-  exact ⟨Option.some.inj eq,rfl⟩
+  refine ⟨Option.some.inj eq,?_⟩
+  split <;> rfl
 
 theorem same_receiver (sel : Chosen i)
     (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup i) :
@@ -276,7 +282,7 @@ theorem same_receiver (sel : Chosen i)
       (system.other w id) system.cleanup fuel depth)
     (HayateRustUllbcDigestReturns.family (HayateRustUllbcForwardSites.digest sel)).1
     (source_mem valid.ran.source) valid.ran.run
-theorem edges (sel : Chosen i) (input : Tables.ForwardInput i a host vs₀) :
+theorem edges (sel : Chosen i) (input : Tables.ForwardData i a host vs₀) :
     let h := system.engine.handler w id fuel depth
     Edges (platform system enc api) w id children i a h
       (Boundary meaning i a host vs₀) (During meaning i a host vs₀) := by
@@ -288,10 +294,13 @@ theorem edges (sel : Chosen i) (input : Tables.ForwardInput i a host vs₀) :
     rw [← eq] at begin₀
     split at begin₀ <;> rename_i h
     · rw [ite_eq_left h]
-      obtain ⟨d,ret,vals⟩ := begin₀
+      obtain ⟨d,ret,vals,reg⟩ := begin₀
       have keep := (HayateRustUllbcForwardTransfer.transition system.safe sel
         valid.ran.source valid.ran.run).2 h
-      exact ⟨d,keep.trans ret,vals⟩
+      rw [show delayed i x.raw.number 0 = false by simp [delayed],
+        show reported i x.raw.number 0 = false by simp [reported]]
+      simp only [Option.isNone,Bool.and_false] at vals
+      exact ⟨d,keep.trans ret,vals,reg⟩
     rw [ite_eq_right h]
     exact ⟨begin₀.1,begin₀.2.1,by rw [begin₀.2.2]; rfl⟩
   · intro x s left acc point
@@ -309,10 +318,15 @@ theorem edges (sel : Chosen i) (input : Tables.ForwardInput i a host vs₀) :
     rw [(HayateRustUllbcForwardTransfer.transition system.safe sel hit ran).1]
     split at status <;> rename_i h
     · rw [ite_eq_left h]
+      obtain ⟨delay,emit⟩ := return_edge sel hit ran
+      rw [delay,emit] at status
       exact status
     rw [ite_eq_right h]
     have early := Bool.eq_false_iff.mpr h
-    exact ⟨HayateRustUllbcForwardFrames.next sel hit status.1 input.layout ran early,
+    exact ⟨HayateRustUllbcContextMove.progress (codec := Tables.standardCodec)
+      (full := Tables.fixedCodec) (eval := Tables.eval) (p := system.extraLocal)
+      (orders := system.orders) (read := system.readHash w) (env := system.other w id)
+      (fuel := fuel) (depth := depth) sel hit input.globals input.layout status.1 ran early,
       status.2.1,finish sel hit ran early status.2.2⟩
   intro x s left acc ref n point tr
   exact (HayateRustUllbcForwardTransfer.no_trailer sel point.valid.ran.source tr.label).elim

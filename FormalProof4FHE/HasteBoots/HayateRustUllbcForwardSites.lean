@@ -4,7 +4,7 @@ public import FormalProof4FHE.HasteBoots.HayateRustUllbcLeafTests
 
 @[expose] public section
 /-!
-# Check the control and return sites of the six digest forwarding routines
+# Check the control and return sites of the table and parameter digest forwarding routines
 -/
 namespace FormalProof4FHE.HasteBoots.HayateRustUllbcForwardSites
 
@@ -34,19 +34,20 @@ variable {S : Type} {i j k n d u g z : Nat} {bb : BasicBlock} {inv : Invocation}
     {s t : S} {mem post after out : Heap} {r : Next S} {pc : Option Nat}
     {cleanup : Dispose} {h : Handler S} {ref job : SiteRef} {ph : Phase}
     {how : Poll} {op : Instruction} {name : String}
-def family : List Nat := [174,138,166,148,168,169]
+def family : List Nat := [174,138,166,148,168,169,123,133]
 def Selected (i : Nat) := i ∈ family
 
-theorem cases_of (sel : Selected i) : i = 174 ∨ i = 138 ∨ i = 166 ∨ i = 148 ∨ i = 168 ∨ i = 169 := by
+theorem cases_of (sel : Selected i) : i = 174 ∨ i = 138 ∨ i = 166 ∨ i = 148 ∨ i = 168 ∨ i = 169 ∨
+    i = 123 ∨ i = 133 := by
   simpa only [Selected,family,List.mem_cons,List.not_mem_nil,or_false] using sel
 
 theorem digest (sel : Selected i) : i ∈ HayateRustUllbcDigestReturns.methods := by
-  rcases cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> decide +kernel
+  rcases cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide +kernel
 
 theorem unchecked (sel : Selected i) : checked i = false := by
-  rcases cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  rcases cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 
-/-- The three table branches and five single-call wrappers, including
+/-- The table branches, single-call wrappers and both context builders, including
     their actual instruction offsets after removal of StorageDead. -/
 def Planned (i j k : Nat) (ref : SiteRef) (z : Nat) :=
   (i = 174 ∧ j = 1 ∧ k = 6 ∧ ref = ⟨1,0,2⟩ ∧ z = 138) ∨
@@ -56,7 +57,9 @@ def Planned (i j k : Nat) (ref : SiteRef) (z : Nat) :=
   (i = 166 ∧ j = 0 ∧ k = 23 ∧ ref = ⟨1,0,0⟩ ∧ z = 171) ∨
   (i = 148 ∧ j = 0 ∧ k = 23 ∧ ref = ⟨1,0,0⟩ ∧ z = 162) ∨
   (i = 168 ∧ j = 0 ∧ k = 7 ∧ ref = ⟨1,0,0⟩ ∧ z = 172) ∨
-  (i = 169 ∧ j = 0 ∧ k = 7 ∧ ref = ⟨1,0,0⟩ ∧ z = 161)
+  (i = 169 ∧ j = 0 ∧ k = 7 ∧ ref = ⟨1,0,0⟩ ∧ z = 161) ∨
+  (i = 123 ∧ j = 4 ∧ k = 5 ∧ ref = ⟨1,0,8⟩ ∧ z = 142) ∨
+  (i = 133 ∧ j = 2 ∧ k = 9 ∧ ref = ⟨1,0,4⟩ ∧ z = 150)
 
 local instance : DecidableEq SiteRef := by
   intro x y
@@ -69,7 +72,7 @@ def accepts (i j k : Nat) (ref : SiteRef) (z : Nat) : Bool :=
   @decide (Planned i j k ref z) (by unfold Planned; infer_instance)
 def sends (i : Nat) (bb : BasicBlock) (k : Nat) : Bool :=
   ready i (some bb.number) || match bb.exit with
-    | .call .. => (instructions i bb).length < k + 2
+    | .call inv .. => inv.dest.direct == some 0 && (instructions i bb).length < k + 2
     | _ => false
 
 def slotZero : End → Bool

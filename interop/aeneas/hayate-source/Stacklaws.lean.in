@@ -268,7 +268,7 @@ theorem leaf_rules {u : LeafRun.Witness} (sel : LeafRun.Selected a u) :
     prefix supplies the typed packet for each of their eight sites. -/
 theorem forward_rules {vs₀ : List Datum} {host : Heap}
     (sel : HayateRustUllbcForwardSites.Selected i)
-    (input : Tables.ForwardInput i a host vs₀) :
+    (input : Tables.ForwardData i a host vs₀) :
     LocalRules system enc api meaning w id fuel depth i a
       (ForwardRun.Boundary meaning i a host vs₀) (ForwardRun.During meaning i a host vs₀) :=
   ⟨ForwardRun.calls sel input,ForwardRun.parallel sel,ForwardRun.external sel,

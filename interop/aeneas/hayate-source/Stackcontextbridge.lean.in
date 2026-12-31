@@ -1,0 +1,93 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ForwardRun
+open HayateRustUllbcForwardSites (family sends)
+open HayateRustUllbcForwardArguments (AtCall)
+local notation "Chosen" => HayateRustUllbcForwardSites.Selected
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustReturnValues (privateInput)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open NativeTranscript (utf8)
+open HayateRustUllbcContextFrame (Carry)
+variable {α G : Type} {a : C α} {i j k : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vs₀ : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+
+theorem plain_tuple (input : Tables.PlainContext a host vs₀)
+    (held : Carry host heap plainContext.id vs₀ (some 4))
+    (call : AtCall plainContext.id 4 heap req after) :
+    TypedCall meaning plainContext.id a 4 5 ⟨1,0,8⟩ plainDigest.id req after := by
+  intro free
+  have skip : Runtime.Packets.write plainContext.id a ⟨1,0,8⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target plainContext.id ⟨1,0,8⟩) := by
+    change ¬(plainDigest.id = variablePoint.id ∨ plainDigest.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,plain_source,no,false_implies,ite_true]
+  refine ⟨_,rfl,?_,Tables.ordinary_child input held call rfl⟩
+  intro k lt word
+  change k < 1 at lt
+  have zero : k = 0 := by omega
+  subst k
+  contradiction
+
+theorem raised_tuple (input : Tables.LiftContext a host vs₀)
+    (held : Carry host heap liftContext.id vs₀ (some 2))
+    (call : AtCall liftContext.id 2 heap req after) :
+    TypedCall meaning liftContext.id a 2 9 ⟨1,0,4⟩ liftDigest.id req after := by
+  intro free
+  have skip : Runtime.Packets.write liftContext.id a ⟨1,0,4⟩ free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  have no : ¬privateInput (target liftContext.id ⟨1,0,4⟩) := by
+    change ¬(liftDigest.id = variablePoint.id ∨ liftDigest.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,raised_source,no,false_implies,ite_true]
+  exact ⟨_,rfl,ForwardRun.fixed (by decide +kernel) (Tables.raised_child input held call rfl)⟩
+
+end ForwardRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ForwardRun.plain_tuple
+#print axioms Native.StackRun.ForwardRun.raised_tuple
+end
+end RustMachine

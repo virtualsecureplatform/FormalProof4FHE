@@ -251,10 +251,10 @@ theorem fixed (sel : j ∈ Tables.serializers) (ok : Tables.FixedInput j c after
   simp only [Tables.serializers,List.mem_cons,List.not_mem_nil,or_false] at sel
   rcases sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ok
 
-theorem forwarded (sel : Chosen i) (ok : Tables.ForwardInput i c host vs₀)
+theorem forwarded (sel : Chosen i) (ok : Tables.ForwardData i c host vs₀)
     (words : Words i c vs₀) : Inputs meaning i c host vs₀ := by
   refine ⟨words,?_⟩
-  rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> exact ok
+  rcases HayateRustUllbcForwardSites.cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ok
 theorem lift_source (a : C α) :
     args₀ env tableBlock.id a (localAt tableBlock.id a 1 6).bank ⟨1,0,2⟩ =
       [.plain (a.arg 1),.plain (a.arg 2),.plain (a.arg 4)] := by

@@ -1,0 +1,92 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ForwardRun
+open HayateRustUllbcForwardSites (family sends)
+open HayateRustUllbcForwardArguments (AtCall)
+local notation "Chosen" => HayateRustUllbcForwardSites.Selected
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustReturnValues (privateInput)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open NativeTranscript (utf8)
+open HayateRustUllbcContextFrame (Carry)
+variable {α G : Type} {a : C α} {i j k : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vs₀ : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+
+variable {label : Input} {owner : Bank (Item α)} {cell : Cell (Item α)} {idx₀ ix₁ ix₂ : Nat}
+
+def scheduleCell (a : C α) (label : Input) : Cell (Item α) :=
+  .prepend (.plain (HayateRustParameters.raw label))
+    (.prepend (.plain (HayateRustParameters.raw HayateParameterLog.modulus))
+      (.pair (.plain (.word 6)) (.plain (a.arg 0))))
+
+theorem schedule_tuple (a : C α) (last : V α)
+    (tag : owner idx₀ = some (.plain (HayateRustParameters.raw label)))
+    (modulus : owner ix₁ = some (.plain (HayateRustParameters.raw HayateParameterLog.modulus)))
+    (schedule : owner ix₂ = some (.plain (a.arg 0))) :
+    calculate env a owner last (.binary .prepend (.reg idx₀)
+      (.binary .prepend (.reg ix₁) (.binary .pair (.size 6) (.reg ix₂)))) =
+        some (scheduleCell a label) := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,tag,modulus,schedule]
+  rfl
+
+theorem context_borrow (a : C α) (last : V α) (read : owner idx₀ = some cell) :
+    calculate env a owner last (.unary .shared (.reg idx₀)) = some cell := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,read]
+  rfl
+
+theorem context_ref (a : C α) (last : V α) (read : owner idx₀ = some cell) :
+    calculate env a owner last (.unary .shared (.unary .deref (.reg idx₀))) = some cell := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,read]
+  rfl
+
+theorem as_slice (a : C α) (last : V α) (read : owner idx₀ = some cell) :
+    calculate env a owner last (.unary .slice (.reg idx₀)) = some cell := by
+  simp [calculate,HayateRustAssignments.dependencies,HayateRustCells.compute,read]
+  rfl
+
+end ForwardRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ForwardRun.schedule_tuple
+#print axioms Native.StackRun.ForwardRun.context_borrow
+#print axioms Native.StackRun.ForwardRun.context_ref
+#print axioms Native.StackRun.ForwardRun.as_slice
+end
+end RustMachine

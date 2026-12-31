@@ -95,7 +95,7 @@ theorem quiet (sel : Selected i) (ok : plain e = true) : Agrees i mem reg tags e
 
 theorem only_before (sel : Selected i) (hit : source i bb.number = some bb)
     (before : sends i bb (instructions i bb).length = false) :
-    i = tableBlock.id ∧ (bb = raw i 0 ∨ bb = raw i 2) := by
+    HayateRustUllbcForwardFrames.Prefix i bb := by
   apply (branches sel hit).resolve_right
   rintro ⟨sent,_⟩
   rw [before] at sent
@@ -104,12 +104,11 @@ theorem only_before (sel : Selected i) (hit : source i bb.number = some bb)
 theorem after_call (sel : Selected i) (hit : source i bb.number = some bb)
     (sent : sends i bb (instructions i bb).length = true) :
     Agrees i mem reg tags bb.exit := by
-  rcases branches sel hit with ⟨rfl,rfl|rfl⟩|⟨_,ok⟩
-  · contradiction
-  · contradiction
+  rcases branches sel hit with
+    (⟨rfl,rfl|rfl⟩|⟨rfl,rfl|rfl⟩|⟨rfl,rfl⟩)|⟨_,ok⟩ <;> try contradiction
   exact quiet sel ok
 
 theorem initial (sel : Selected i) : ready i (some 0) = false := by
-  rcases cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  rcases cases_of sel with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcForwardControl

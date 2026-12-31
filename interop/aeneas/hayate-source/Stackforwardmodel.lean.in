@@ -275,14 +275,14 @@ def prefixState (i : Nat) (a : C α) (j : Nat) (s : Locals α) : Nat → Locals 
 def whole (i : Nat) (a : C α) (s : Locals α) (j : Nat) :=
   prefixState i a j s (codeAt i j).length
 
-/-- All calls lie in the first block, except for hash_table_block.
-    That routine tests the mode before testing the width. -/
+/-- Reconstruct the table tests and the context builder prefixes.
+    The plain context takes the path 0, 2, 4 and the lifted one takes 0, 2. -/
 def entryAt (i : Nat) (a : C α) (pc : Option Nat) :=
   let start := PublicRun.initial i a
   let mode := whole i a start 0
   match pc with
   | some 1 | some 2 => mode
-  | some 5 | some 6 => whole i a mode 2
+  | some 4 | some 5 | some 6 => whole i a mode 2
   | _ => start
 
 def localAt (i : Nat) (a : C α) (j k : Nat) :=

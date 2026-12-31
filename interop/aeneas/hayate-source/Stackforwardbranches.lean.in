@@ -254,13 +254,17 @@ theorem width (arg : a.arg 3 = RustPack.sizes size) :
   change (((mid.bank 11).getD .hole).value.tag == 1).toNat = _
   rw [copy,arg,HayateRustUllbcForwardControl.unit_eq (Tables.size_bound size)]
   rfl
-theorem agrees (sel : Chosen i) (input : Tables.ForwardInput i a host vs₀)
-    (held : Held host heap i vs₀) (hit : lookup i raw.number = some raw)
+theorem agrees (sel : Chosen i) (input : Tables.ForwardData i a host vs₀)
+    (held : HayateRustUllbcContextFrame.Carry host heap i vs₀ (some raw.number)) (hit : lookup i raw.number = some raw)
     (reads : HayateRustUllbcCapture.capture lib dis i raw heap = some seg)
     (before : sends i raw (cmds i raw).length = false)
     (locals : s = localAt i a raw.number (cmds i raw).length) :
     Agrees i (beforeExit i raw seg.last) s.reg (verdict i s) raw.exit := by
-  obtain ⟨rfl,b⟩ := HayateRustUllbcForwardControl.only_before sel hit before
+  rcases HayateRustUllbcForwardControl.only_before sel hit before with
+    ⟨rfl,b⟩ | ⟨rfl,rfl|rfl⟩ | ⟨rfl,rfl⟩
+  case inr.inl.inl => exact HayateRustUllbcForwardControl.quiet sel rfl
+  case inr.inl.inr => exact HayateRustUllbcForwardControl.quiet sel rfl
+  case inr.inr => exact HayateRustUllbcForwardControl.quiet sel rfl
   change Tables.BlockInput a host vs₀ at input
   obtain ⟨lifted,ctx,ix,size,blk,p,q,fields,rfl,_⟩ := input
   change Held host heap tableBlock.id (args lifted.toNat p ix.val size.val q blk.val.length) at held
@@ -276,7 +280,17 @@ theorem finish (sel : Chosen i) (hit : lookup i raw.number = some raw)
     (before : sends i raw (cmds i raw).length = false)
     (locals : s = localAt i a raw.number (cmds i raw).length) :
     s = entryAt i a step₀.pc := by
-  obtain ⟨rfl,b⟩ := HayateRustUllbcForwardControl.only_before sel hit before
+  have early := HayateRustUllbcForwardControl.only_before sel hit before
+  by_cases context : i = plainContext.id ∨ i = liftContext.id
+  · have next := HayateRustUllbcContextMove.position early context ran
+    rw [locals,next]
+    rcases early with ⟨rfl,_⟩|⟨rfl,rfl|rfl⟩|⟨rfl,rfl⟩
+    · rcases context with bad|bad <;> contradiction
+    all_goals rfl
+  obtain ⟨rfl,b⟩ := Or.resolve_right early (by
+    rintro (⟨same,_⟩|⟨same,_⟩)
+    · exact context (.inl same)
+    exact context (.inr same))
   obtain ⟨_,_,_,_,go⟩ := HayateRustUllbcReplay.completed ran
   rw [locals]
   rcases b with rfl|rfl

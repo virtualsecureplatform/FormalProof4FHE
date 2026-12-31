@@ -273,10 +273,13 @@ theorem group_tuple (input : Tables.GroupFnInput a host vs₀)
 /-- Exhaust the verified sites. The projected child inputs and the
     operands moved by Rust represent the same typed tuple or block. -/
 theorem every_call (plan : Planned i pc₁ k ref j)
-    (input : Tables.ForwardInput i a host vs₀) (held : Held host heap i vs₀)
+    (input : Tables.ForwardData i a host vs₀)
+    (held : HayateRustUllbcContextFrame.Carry host heap i vs₀ (some pc₁))
     (call : AtCall i pc₁ heap req after) :
     TypedCall meaning i a pc₁ k ref j req after := by
   rcases plan with ⟨rfl,rfl,rfl,rfl,rfl⟩|
+      ⟨rfl,rfl,rfl,rfl,rfl⟩|
+      ⟨rfl,rfl,rfl,rfl,rfl⟩|
       ⟨rfl,rfl,rfl,rfl,rfl⟩|
       ⟨rfl,rfl,rfl,rfl,rfl⟩|
       ⟨rfl,rfl,rfl,rfl,rfl⟩|
@@ -291,7 +294,9 @@ theorem every_call (plan : Planned i pc₁ k ref j)
   · exact base_tuple input held call
   · exact extension input held call
   · exact single_tuple input held call
-  exact group_tuple input held call
+  · exact group_tuple input held call
+  · exact plain_tuple input held call
+  exact raised_tuple input held call
 end ForwardRun
 end StackRun
 end Native

@@ -232,7 +232,8 @@ local notation "args₀" => HayateRustReturnValues.source
 variable {vs₀ : List Datum} {host : Heap} {dg : Digest}
 variable {name₀ : String}
 def returns : List (Nat × Nat × Nat × Nat) :=
-  [(174,4,0,8),(174,4,0,22),(138,2,0,4),(166,2,0,4),(148,2,0,4),(168,2,0,4),(169,2,0,4)]
+  [(174,4,0,8),(174,4,0,22),(138,2,0,4),(166,2,0,4),(148,2,0,4),(168,2,0,4),(169,2,0,4),
+    (123,2,0,18),(133,2,0,14)]
 
 def recorded (i : Nat) : Instruction → Bool
   | .visit ref => match target i ref with
@@ -251,10 +252,37 @@ theorem located (sel : Chosen i) (hit : lookup i raw.number = some raw)
     raw (source_mem hit)) _ (List.mem_of_getElem? pos)
   rw [recorded,foreign] at check
   exact List.contains_iff_mem.mp check
+
+theorem context_marker (which : (i = plainContext.id ∧ ref = ⟨2,0,18⟩) ∨
+      (i = liftContext.id ∧ ref = ⟨2,0,14⟩))
+    (seen : bank 0 = some (.plain v)) :
+    Apply w id children i a bank ref free left mem free.out left mem
+      (store free 0 (free.arg 0)) [v] := by
+  have read : args₀ env i a bank ref = [.result v] := by
+    rcases which with ⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;>
+      change [HayateRustCells.Cell.unary ((bank 0).getD .hole) .result] = _ <;>
+      rw [seen] <;> rfl
+  rcases which with ⟨rfl,rfl⟩|⟨rfl,rfl⟩
+  all_goals
+    refine ⟨⟨[v],?_,rfl⟩,.primitive (d := store free 0 (free.arg 0))
+      (n := "mir::return") rfl (Direct.return_marker _)⟩
+    rw [Runtime.operands,Runtime.Packets.write,ite_eq_right (by decide +kernel),
+      ite_eq_right (by decide +kernel)]
+    change HayateRustReturnValues.prepare powers env _ a bank _ free = _
+    simp only [HayateRustReturnValues.prepare,read]
+    split
+    · simp only [HayateRustReturnValues.fill,HayateRustMarshal.load,
+        HayateRustCells.Cell.value,ite_true,Option.bind_eq_bind,Option.bind_some]
+      rfl
+    rename_i h
+    exact (h (by rintro bad; contradiction)).elim
+
 theorem visit_return (sel : Chosen i)
     (hit : lookup i raw.number = some raw) (pos : (cmds i raw)[k]? = some (.visit ref))
-    (foreign : target i ref = .foreign name₀) :
-    Apply w id children i a bank ref free left mem free.out left mem free [] := by
+    (foreign : target i ref = .foreign name₀)
+    (reg : repeats i = true → bank 0 = some (.plain v)) :
+    ∃ c, Apply w id children i a bank ref free left mem free.out left mem c
+      (if repeats i then [v] else []) := by
   have here := located sel hit pos foreign
   rcases ref with ⟨l,f,p⟩
   simp only [returns,List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at here
@@ -264,9 +292,15 @@ theorem visit_return (sel : Chosen i)
       ⟨rfl,rfl,rfl,rfl⟩|
       ⟨rfl,rfl,rfl,rfl⟩|
       ⟨rfl,rfl,rfl,rfl⟩|
+      ⟨rfl,rfl,rfl,rfl⟩|
+      ⟨rfl,rfl,rfl,rfl⟩|
       ⟨rfl,rfl,rfl,rfl⟩
+  case inr.inr.inr.inr.inr.inr.inr.inl =>
+    exact ⟨_,context_marker (.inl ⟨rfl,rfl⟩) (reg rfl)⟩
+  case inr.inr.inr.inr.inr.inr.inr.inr =>
+    exact ⟨_,context_marker (.inr ⟨rfl,rfl⟩) (reg rfl)⟩
   all_goals
-    refine ⟨⟨[],?_,rfl⟩,.primitive (n := "mir::return") rfl (Direct.return_marker _)⟩
+    refine ⟨free,⟨[],?_,rfl⟩,.primitive (n := "mir::return") rfl (Direct.return_marker _)⟩
     rw [Runtime.operands,Runtime.Packets.write,ite_eq_right (by decide +kernel),
       ite_eq_right (by rintro ⟨_,e⟩; rw [foreign] at e; contradiction)]
     change HayateRustReturnValues.prepare powers env _ a bank _ free = _
@@ -289,6 +323,7 @@ end Native
 
 #print axioms Native.StackRun.ForwardRun.markers
 #print axioms Native.StackRun.ForwardRun.located
+#print axioms Native.StackRun.ForwardRun.context_marker
 #print axioms Native.StackRun.ForwardRun.visit_return
 #print axioms Native.StackRun.ForwardRun.parallel
 end

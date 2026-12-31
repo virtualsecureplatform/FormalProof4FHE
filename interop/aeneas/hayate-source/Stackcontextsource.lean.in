@@ -1,0 +1,108 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace ForwardRun
+open HayateRustUllbcForwardSites (family sends)
+open HayateRustUllbcForwardArguments (AtCall)
+local notation "Chosen" => HayateRustUllbcForwardSites.Selected
+local notation "args₀" => HayateRustReturnValues.source
+open HayateRustReturnValues (privateInput)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open NativeTranscript (utf8)
+open HayateRustUllbcContextFrame (Carry)
+variable {α G : Type} {a : C α} {i j k : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vs₀ : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+
+def plainLabel := utf8 "HasteBoots WHIR parameters v1"
+def liftedLabel := utf8 "HasteBoots LiftWHIR params v1"
+
+theorem plain_source (a : C α) :
+    args₀ env plainContext.id a (localAt plainContext.id a 4 5).bank ⟨1,0,8⟩ =
+      [scheduleCell a plainLabel] := by
+  let before := localAt plainContext.id a 0
+  let pos := localAt plainContext.id a 4
+  let label := HayateRustParameters.raw (α := Item α) plainLabel
+  have t : (before 10).bank 12 = some (.plain label) := rfl
+  have u : (before 11).bank 13 = some (.plain label) :=
+    context_borrow a (before 10).last t
+  have w : (before 12).bank 7 = some (.plain label) := LeafRun.copy a (before 11).last u
+  have v : (before 13).bank 6 = some (.plain label) := context_ref a (before 12).last w
+  have left : (pos 2).bank 5 = some (.plain label) := as_slice a (before 13).last v
+  have decimal : (pos 2).bank 8 = some
+      (.plain (HayateRustParameters.raw HayateParameterLog.modulus)) := rfl
+  have orig : (pos 1).bank 1 = some (.plain (a.arg 0)) := rfl
+  have schedule : (pos 2).bank 11 = some (.plain (a.arg 0)) := LeafRun.copy a (pos 1).last orig
+  have data₀ : (pos 3).bank 4 = some (scheduleCell a plainLabel) :=
+    schedule_tuple a (pos 2).last left decimal schedule
+  have ref₀ : (pos 4).bank 3 = some (scheduleCell a plainLabel) :=
+    context_borrow a (pos 3).last data₀
+  have read : (pos 5).bank 2 = some (scheduleCell a plainLabel) :=
+    context_ref a (pos 4).last ref₀
+  change [((pos 5).bank 2).getD .hole] = _
+  rw [read]
+  rfl
+
+theorem raised_source (a : C α) :
+    args₀ env liftContext.id a (localAt liftContext.id a 2 9).bank ⟨1,0,4⟩ =
+      [scheduleCell a liftedLabel] := by
+  let pos := localAt liftContext.id a 2
+  let label := HayateRustParameters.raw (α := Item α) liftedLabel
+  have t : (pos 5).bank 9 = some (.plain label) := rfl
+  have left : (pos 6).bank 10 = some (.plain label) := context_borrow a (pos 5).last t
+  have decimal : (pos 6).bank 5 = some
+      (.plain (HayateRustParameters.raw HayateParameterLog.modulus)) := rfl
+  have orig : (pos 1).bank 1 = some (.plain (a.arg 0)) := rfl
+  have schedule : (pos 6).bank 8 = some (.plain (a.arg 0)) := LeafRun.copy a (pos 1).last orig
+  have data₀ : (pos 7).bank 4 = some (scheduleCell a liftedLabel) :=
+    schedule_tuple a (pos 6).last left decimal schedule
+  have ref₀ : (pos 8).bank 3 = some (scheduleCell a liftedLabel) :=
+    context_borrow a (pos 7).last data₀
+  have read : (pos 9).bank 2 = some (scheduleCell a liftedLabel) :=
+    context_ref a (pos 8).last ref₀
+  change [((pos 9).bank 2).getD .hole] = _
+  rw [read]
+  rfl
+
+end ForwardRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.ForwardRun.plain_source
+#print axioms Native.StackRun.ForwardRun.raised_source
+end
+end RustMachine

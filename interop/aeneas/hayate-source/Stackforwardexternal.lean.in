@@ -243,7 +243,21 @@ theorem external (sel : Chosen i) :
     rw [HayateRustUllbcForwardTransfer.scalar sel hit pos]
     split at atStep <;> rename_i h
     · rw [ite_eq_left h]
-      exact atStep
+      have step₀ := return_step sel hit pos
+      simp only [eventAt,h,Bool.not_true,Bool.false_or,Bool.and_eq_true,
+        Bool.or_eq_true,Bool.not_eq_true',beq_iff_eq] at step₀
+      obtain ⟨⟨now,next⟩,copy⟩ := step₀
+      rw [now] at atStep
+      rw [next]
+      obtain ⟨dg,got,values,reg⟩ := atStep
+      refine ⟨dg,got,values,?_⟩
+      intro context
+      obtain ⟨pending,rfl⟩ := copy.resolve_left (by rw [context]; decide)
+      have late := reg context
+      rw [ite_eq_left pending] at late
+      obtain ⟨zero,off⟩ := forward_zero (a := a) (s := s) (rhs := rhs) pending 0
+      rw [off]
+      exact zero.trans (congrArg (fun v => some (HayateRustCells.Cell.plain v)) late)
     rw [ite_eq_right h]
     exact ⟨atStep.1,atStep.2.1,increment hit spot.pos atStep.2.2⟩
   · intro x k heap ph d post s left acc oper after spot _
@@ -262,16 +276,26 @@ theorem external (sel : Chosen i) :
     | result =>
       let ans := Ullbc.decode a .args (blank α)
       let free := ((Ullbc.constant ans).source.lower.operands i a x.raw.number k s).free []
-      refine ⟨ans,free.out,left,s.memory,free,[],?_,visit_return sel hit pos target₀,?_,?_⟩
+      have sites := return_step sel hit pos
+      simp only [eventAt,sent,Bool.not_true,Bool.and_false,Bool.and_true,
+        Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq] at sites
+      obtain ⟨⟨⟨now,off⟩,later⟩,then₀⟩ := sites
+      obtain ⟨session,atStep⟩ := spot.reached
+      rw [ite_eq_left sent,now,off] at atStep
+      obtain ⟨dg,got,values,reg⟩ := atStep
+      have banked : repeats i = true → s.bank 0 = some (.plain (dig dg)) := reg
+      obtain ⟨c,seen⟩ := visit_return (w := w) (id := id) (children := children)
+        (a := a) (free := free) (left := left) (mem := s.memory) sel hit pos target₀ banked
+      refine ⟨ans,free.out,left,s.memory,c,_,?_,seen,?_,session,?_⟩
       · simp only [marshal,site,platform,argumentsFor,show i ∈ family from sel,or_true,ite_true]
         rfl
       · intro _ impossible
         contradiction
-      obtain ⟨session,atStep⟩ := spot.reached
-      rw [ite_eq_left sent] at atStep
-      refine ⟨session,?_⟩
-      rw [ite_eq_left next,List.append_nil]
-      exact atStep
+      rw [ite_eq_left next,later,then₀]
+      refine ⟨dg,got,?_,?_⟩
+      · rw [values]
+        cases repeats i <;> rfl
+      exact banked
   intro x k heap ph ref d how post s left acc oper after fn target₀ spot _
   have pos := spot.pos
   rw [HeapRun.commands_eq] at pos
