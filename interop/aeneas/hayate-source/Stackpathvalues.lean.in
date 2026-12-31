@@ -1,0 +1,130 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open HayateRustUllbcPathLive (value)
+open HayateRustWordEval (raw)
+open HayateRustTagOrigins (replace write update)
+open HayateRustUllbcPathPositions (gone)
+
+def Queries (a : C α) (s : Locals α) (j k : Nat) :=
+  s.bank 3 = some (.plain (a.arg 2)) ∧
+  (j = 2 → k = 3 → s.bank 9 = some (.plain (a.arg 2)))
+
+theorem nonempty (given : view.matchesCall a) (plan : TreePlan view.tree es) :
+    (a.arg 2).len ≠ 0 := by
+  rw [given.queries,indices_len]
+  change view.ids.val.length ≠ 0
+  intro bad
+  have h : branches.keys view.ids ≠ [] := plan.1.nonempty
+  exact h (by rw [branches.keys,List.length_eq_zero_iff.mp bad,List.map_nil])
+
+theorem is_empty (q : s.bank 9 = some (.plain (a.arg 2))) (ok : (a.arg 2).len ≠ 0) :
+    putTag a s 2 3 n .any = 0 := by
+  change (HayateRustControlValues.read env a s.bank (.unary .length (.reg 9)) == 0).toNat = 0
+  simp only [HayateRustControlValues.read,HayateRustCells.compute,q,Option.getD_some]
+  change ((a.arg 2).len == 0).toNat = 0
+  simp [ok]
+
+theorem write_any (a : C α) (s : Locals α) (d m : Nat) :
+    raw a (HayateRustUllbcPathLive.origin s.origins d .any)
+      (HayateRustMir.set s.reg d m) d = m := by
+  simp only [raw,replace,HayateRustUllbcPathLive.origin,update,write,
+    HayateRustTagOrigins.source,HayateRustMir.set,ite_true,Option.map_none,Option.getD_none]
+
+theorem write_read (a : C α) (s : Locals α) (d r j k n : Nat) :
+    raw a (HayateRustUllbcPathLive.origin s.origins d (.read r))
+      (HayateRustMir.set s.reg d (putTag a s j k n (.read r))) d =
+      raw a s.origins s.reg r := by
+  simp only [raw,replace,HayateRustUllbcPathLive.origin,update,write,
+    HayateRustTagOrigins.source,HayateRustTagOrigins.read,HayateRustMir.set,ite_true,
+    putTag,HayateRustProjectTags.integer]
+
+theorem written (n : Nat) (hit : lookup method bb.number = some bb)
+    (pos : (cmds method bb)[k]? = some (.put d rhs)) (seen : Queries a s bb.number k)
+    (ok : (a.arg 2).len ≠ 0) (used : d ∈ need bb (k+1)) :
+    raw a (HayateRustUllbcPathLive.origin s.origins d rhs)
+      (HayateRustMir.set s.reg d (putTag a s bb.number k n rhs)) d =
+      value (raw a s.origins s.reg) n (kind bb k d rhs) := by
+  have eq := local_formula hit pos
+  generalize cat : kind bb k d rhs = mode at eq ⊢
+  cases mode with
+  | gone => exact (gone cat used).elim
+  | copy r =>
+    cases rhs <;> simp [examined] at eq
+    obtain ⟨_,rfl⟩ := eq
+    exact write_read _ _ _ _ _ _ _
+  | input =>
+    cases rhs <;> simp [examined,computes] at eq
+    obtain ⟨_,use,tag,kept,none₀⟩ := eq
+    simp only [write_any,putTag,tag,HayateRustProjectTags.integer,value,input_eq hit use none₀ kept]
+  | compute e =>
+    cases rhs <;> simp [examined,computes] at eq
+    obtain ⟨_,use,tag,found⟩ := eq
+    simp only [write_any,putTag,tag,HayateRustProjectTags.integer,value,computed hit use found]
+  | empty =>
+    cases rhs <;> simp [examined] at eq
+    obtain ⟨_,number,rfl⟩ := eq
+    rw [write_any,number,is_empty (seen.2 number rfl) ok]
+    rfl
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.nonempty
+#print axioms Native.StackRun.PathCheck.is_empty
+#print axioms Native.StackRun.PathCheck.write_any
+#print axioms Native.StackRun.PathCheck.write_read
+#print axioms Native.StackRun.PathCheck.written
+end
+end RustMachine

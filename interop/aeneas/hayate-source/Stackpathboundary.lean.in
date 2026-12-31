@@ -1,0 +1,104 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+theorem start_live (input : Tables.PathInput a host vals) :
+    let s := PublicRun.initial method a
+    Live a (start (some 0)) (HayateRustUllbcMirror.enter method host vals) s.origins s.reg := by
+  obtain ⟨root,height,ids,leaves,proof,p,q,r,t,fields,rfl,_⟩ := input
+  have slots : start (some 0) = [2] := by decide +kernel
+  rw [slots]
+  constructor
+  · intro d hd n h
+    obtain rfl := List.mem_singleton.mp hd
+    change Datum.bits height.val = .bits n at h
+    change (a.arg 1).num = n
+    rw [fields.bits]
+    exact Datum.bits.inj h
+  intro d hd tested₀
+  obtain rfl := List.mem_singleton.mp hd
+  exact (show tested 2 ≠ true by decide +kernel) tested₀ |>.elim
+
+theorem begin_run (input : Tables.PathInput a host vals) (session : meaning.state state left)
+    (walk : Walk handler dis (some 0) (HayateRustUllbcMirror.enter method host vals) state es) :
+    Boundary meaning handler dis a es (some 0) (HayateRustUllbcMirror.enter method host vals)
+      state (PublicRun.initial method a) left [] :=
+  ⟨session,rfl,[],es,rfl,walk,start_live input,rfl,rfl⟩
+
+theorem done (width : ReleaseWidth) (given : view.matchesCall a) (plan : TreePlan view.tree es)
+    (out : meaning.output method a post val) (state₀ : meaning.state state right)
+    (stop : Boundary meaning handler dis a es none post state s left acc) :
+    left = right ∧ Ordinary.readResult (Fallible.plain a).source method a s acc = some val := by
+  obtain ⟨session,rfl,past,rest,order,walk,_,_,seen⟩ := stop
+  have eq : some left = some right := Eq.trans (Eq.symm session) state₀
+  refine ⟨Option.some.inj eq,?_⟩
+  obtain ⟨b,read,rfl⟩ := meaning.merkle.mp out
+  cases walk with
+  | done vote =>
+    have true₀ := Datum.bits.inj (read.symm.trans vote)
+    obtain rfl : b = true := by cases b <;> first | rfl | contradiction
+    rw [List.append_nil] at order
+    subst es
+    obtain ⟨last,ret⟩ := (show ∃ last, s.returns = past.map output ++ [last] from seen)
+    change Ordinary.resolve fixed method a s.returns = _
+    rw [Ordinary.resolve,procedure,ret]
+    exact result_true width given plan last
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.start_live
+#print axioms Native.StackRun.PathCheck.begin_run
+#print axioms Native.StackRun.PathCheck.done
+end
+end RustMachine

@@ -1,0 +1,95 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open HayateRustUllbcPathReflect (Reflects)
+open HayateRustWordEval (raw)
+open HayateRustUllbcPathLive (value origin)
+
+theorem uses_word {mode : Kind} (ok : examined bb k rhs mode = true) :
+    LiveCode.input method bb.number k = .word ↔ mode = .input := by
+  rw [input_iff]
+  cases mode <;> simp only [examined,Bool.and_eq_true,Bool.not_eq_true'] at ok <;>
+    simp only [reduceCtorEq,iff_false,iff_true,Bool.not_eq_true] <;> tauto
+
+theorem supply {reg : Register} (hit : lookup method bb.number = some bb)
+    (pos : (cmds method bb)[k]? = some (.put d rhs))
+    (values : Reflects reg post d (kind bb k d rhs)) :
+    ∃ n, Written method bb.number k d post n ∧
+      (kind bb k d rhs = .input → post (.localSlot d) = .bits n) := by
+  have words := uses_word (local_formula hit pos)
+  by_cases h : kind bb k d rhs = .input
+  · rw [h] at values
+    obtain ⟨n,hn⟩ := values
+    exact ⟨n,by rw [Written,ite_eq_left (words.mpr h),hn]; rfl,fun _ => hn⟩
+  exact ⟨0,by rw [Written,ite_eq_right (mt words.mp h)],fun eq => (h eq).elim⟩
+
+def putTag (a : C α) (s : Locals α) (j k n : Nat) (rhs : Rhs) :=
+  HayateRustProjectTags.integer env a s.bank s.reg (producer method j k)
+    (argument a j k s n) rhs
+
+def adjusted (a : C α) (s : Locals α) (j k n d : Nat) (rhs : Rhs) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word n)).source.lower method j k a s d rhs
+
+theorem adjusted_regs (a : C α) (s : Locals α) (j k n d : Nat) (rhs : Rhs) :
+    (adjusted a s j k n d rhs).reg = HayateRustMir.set s.reg d (putTag a s j k n rhs) ∧
+    (adjusted a s j k n d rhs).origins = HayateRustUllbcPathLive.origin s.origins d rhs := ⟨rfl,rfl⟩
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.uses_word
+#print axioms Native.StackRun.PathCheck.supply
+#print axioms Native.StackRun.PathCheck.adjusted_regs
+end
+end RustMachine

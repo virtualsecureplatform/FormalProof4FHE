@@ -1,0 +1,100 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open HayateRustUllbcPathLive (value)
+open HayateRustWordEval (raw)
+
+theorem query_slot (hit : lookup method bb.number = some bb)
+    (pos : (cmds method bb)[2]? = some (.put d rhs)) (j₂ : bb.number = 2) : d = 9 := by
+  rw [j₂] at hit
+  have raw₀ : (lookup method 2).map (fun b => (cmds method b)[2]?) =
+      some (some (.put 9 .any)) := rfl
+  rw [hit,Option.map_some,pos] at raw₀
+  injection raw₀ with h
+  injection h with h
+  exact (HayateRustMir.Instruction.put.inj h).1
+
+theorem queries_put (n : Nat) (hit : lookup method bb.number = some bb)
+    (pos : (cmds method bb)[k]? = some (.put d rhs)) (seen : Queries a s bb.number k)
+    (keep : d ≠ 3) : Queries a (adjusted a s bb.number k n d rhs) bb.number (k+1) := by
+  constructor
+  · simp only [adjusted,Release.put,Runtime.Locals.update,HayateRustFrozen.assign,
+      HayateRustAssignments.output,ite_eq_right (Ne.symm keep)]
+    exact seen.1
+  intro j₂ k₃
+  obtain rfl : k = 2 := Nat.succ.inj k₃
+  obtain rfl := query_slot hit pos j₂
+  rw [j₂]
+  simp only [adjusted,Release.put,Runtime.Locals.update,HayateRustFrozen.assign,
+    HayateRustAssignments.output,ite_true]
+  have producer₂ : assignment method 2 2 = some (.unary .shared (.unary .deref (.reg 3))) := rfl
+  rw [producer₂,Option.bind_some]
+  exact LeafRun.share _ _ seen.1
+
+theorem same_receiver
+    (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup method) :
+    x₀.step.state = x₀.state :=
+  HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (i := method) (by decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.query_slot
+#print axioms Native.StackRun.PathCheck.queries_put
+#print axioms Native.StackRun.PathCheck.same_receiver
+end
+end RustMachine

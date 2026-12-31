@@ -1,0 +1,100 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open HayateRustMarshal (store)
+open HayateRustReturnValues (privateInput)
+open NodeRun (Parameters NodeInput)
+variable {q : HayateRustUllbcNodeFields.Args}
+
+def params (q : HayateRustUllbcNodeFields.Args) (ev : Event) : Parameters :=
+  ⟨byte ev.level,word32 ev.index,q.left,q.right,ev.left,ev.right⟩
+
+theorem release (level : q.level.val = ev.level % 256)
+    (index : q.index.val = ev.index % 2^32)
+    (l : q.first = ev.left) (r : q.second = ev.right) :
+    q = (params q ev).release := by
+  have l₀ : q.level = (params q ev).release.level := Fin.ext level
+  have i₀ : q.index = (params q ev).release.index := Fin.ext index
+  change q = ⟨(params q ev).release.level,(params q ev).release.index,q.left,q.right,
+    ev.left,ev.right⟩
+  rw [← l₀,← i₀,← l,← r]
+
+theorem parent_args (width : ReleaseWidth) (given : view.matchesCall a)
+    (plan : TreePlan view.tree (past ++ ev :: more)) (seen : s.returns = past.map output)
+    (references : (params q ev).release.references after) (prog : Program α) :
+    ∃ c, Runtime.operands method a s.bank HayateRustUllbcPathSites.parent
+      ((prog.source.lower.operands method a j k s).free []) s.memory = some (c,[]) ∧
+      NodeInput (params q ev) c after := by
+  obtain ⟨raw,got⟩ := feed prog a j k s []
+  rw [got,supplyTree,List.append_nil,seen,program given,Option.bind_some,
+    ask width plan,key]
+  have skip (v : C α) :
+      Runtime.Packets.write method a HayateRustUllbcPathSites.parent v = some v := by
+    unfold Runtime.Packets.write
+    rw [show target method HayateRustUllbcPathSites.parent = .body internalNode.id from rfl]
+    rfl
+  have no : ¬privateInput (target method HayateRustUllbcPathSites.parent) := by
+    change ¬(internalNode.id = variablePoint.id ∨ internalNode.id = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,no,false_implies,ite_true]
+  exact ⟨_,rfl,rfl,rfl,rfl,rfl,references⟩
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.release
+#print axioms Native.StackRun.PathCheck.parent_args
+end
+end RustMachine

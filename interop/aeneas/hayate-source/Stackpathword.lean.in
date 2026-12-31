@@ -1,0 +1,143 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open Direct (access)
+theorem procedure (svc : Services α) :
+    procedureTable svc method = some {compute := treeCode, supply := supplyTree} := rfl
+
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands method a j k s).word =
+      (prog.direct.erased.operands method a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).word = _
+  rw [Procedures.operand,procedure]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h =>
+      (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1)]
+  rfl
+
+theorem feed (prog : Program α) :
+    prog.source.lower.feeds method supplyTree := by
+  intro a j k s os
+  change ∃ c, (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).free os =
+      supplyTree method a (s.returns ++ os) c
+  rw [Procedures.operand,procedure]
+  exact ⟨_,rfl⟩
+
+theorem demand_iff :
+    Direct.demand method j k = .word ↔ access method j k = .word := by
+  refine Direct.word_iff.trans ⟨And.left,fun yes => ⟨yes,?_,?_⟩⟩
+  · rw [Direct.driven,ite_eq_right (by unfold roundDriver; decide +kernel)]
+    exact fun h => (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1
+  unfold Direct.guarded
+  simp [method,multiPath.id,helper92.id,helper105.id,helper39.id,helper54.id]
+
+theorem input_iff :
+    LiveCode.input method j k = .word ↔ word j k = true := by
+  simp only [word,Bool.and_eq_true,decide_eq_true_eq,Bool.not_eq_true',← demand_iff,
+    LiveCode.input,Checked.input]
+  cases Direct.demand method j k <;> cases Checked.formula method j k <;>
+    cases HayateRustLiveWords.discard method j k <;> simp [LiveCode.reduce,Checked.reduce]
+
+def argument (a : C α) (j k : Nat) (s : Locals α) (n : Nat) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word n)
+  (prog.source.lower.operands method a j k s).word
+
+theorem argument_eq (hit : lookup method bb.number = some bb)
+    (use : access method bb.number k = .word) :
+    argument a bb.number k s n =
+      let shape := HayateRustUllbcOperations.operation method bb k
+      let prog := Ullbc.constant (Ullbc.decode a .word n)
+      Ullbc.evaluate prog (site method a bb.number k s) (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard method bb.number k) := by
+  unfold argument
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [demand_iff.mpr use,Ullbc.calculation,hit]
+  rfl
+
+theorem input_eq (hit : lookup method bb.number = some bb)
+    (use : access method bb.number k = .word)
+    (none₀ : HayateRustUllbcOperations.operation method bb k = none)
+    (kept : HayateRustLiveWords.discard method bb.number k = false) :
+    argument a bb.number k s n = n := by
+  rw [argument_eq hit use]
+  simp only [none₀,kept]
+  rfl
+
+theorem computed {e : Words.Expr} (hit : lookup method bb.number = some bb)
+    (use : access method bb.number k = .word)
+    (found : HayateRustUllbcOperations.operation method bb k = some e) :
+    argument a bb.number k s n =
+      HayateRustWordEval.eval (HayateRustWordEval.raw a s.origins s.reg) e := by
+  rw [argument_eq hit use]
+  simp only [found]
+  rw [← HayateRustWordEval.restored a TagState.zero]
+  rfl
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.procedure
+#print axioms Native.StackRun.PathCheck.lower_word
+#print axioms Native.StackRun.PathCheck.feed
+#print axioms Native.StackRun.PathCheck.demand_iff
+#print axioms Native.StackRun.PathCheck.input_iff
+#print axioms Native.StackRun.PathCheck.argument_eq
+#print axioms Native.StackRun.PathCheck.input_eq
+#print axioms Native.StackRun.PathCheck.computed
+end
+end RustMachine

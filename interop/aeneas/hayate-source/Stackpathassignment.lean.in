@@ -1,0 +1,108 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+open HayateRustUllbcPathSites (siteOK)
+
+theorem position (spot : Spot handler dis method (During meaning handler dis a es)
+    x₀ k heap ph op post s left acc) : siteOK x₀.raw k ph op = true := by
+  obtain ⟨_,_,_,h⟩ := spot.reached
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  exact at_site spot.valid.ran.source (on h.facts) pos spot.phase
+
+theorem advance_put (given : view.matchesCall a) (plan : TreePlan view.tree es)
+    (spot : Monitor system w id fuel depth method
+      (During meaning (system.engine.handler w id fuel depth) system.cleanup a es)
+      x₀ k heap ph (.put d rhs) post s left acc) :
+    ∃ n, Written method x₀.raw.number k d post n ∧
+      During meaning (system.engine.handler w id fuel depth) system.cleanup a es
+        x₀ (k+1) post (adjusted a s x₀.raw.number k n d rhs) left acc := by
+  obtain ⟨past,here,more,h⟩ := spot.reached
+  have hit := spot.valid.ran.source
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have go := spot.valid.exit
+  rw [spot.valid.ran.target,spot.valid.ran.result] at go
+  obtain ⟨log,tail⟩ := spot.rest
+  obtain ⟨keep,reflect⟩ := HayateRustUllbcPathReflect.step_values
+    (codec := Tables.fixedCodec) (eval := Tables.eval) (p := system.auxiliary)
+    (orders := system.orders) (read := system.readHash w) (env := system.other w id)
+    (fuel := fuel) (depth := depth) (s := x₀.state)
+    hit h.facts pos spot.phase spot.prior spot.ticked tail go rfl h.live.1
+  obtain ⟨n,word₀,input⟩ := supply hit pos reflect
+  obtain ⟨diff,evs,done₀⟩ := HayateRustUllbcPathHistory.put hit (on h.facts) pos past here
+  refine ⟨n,word₀,past,here,more,h.session,h.empty,h.order,h.facts,h.emits,h.tail,?_,
+    queries_put n hit pos h.queries diff,?_⟩
+  · obtain ⟨reg,orig⟩ := adjusted_regs a s x₀.raw.number k n d rhs
+    rw [reg,orig]
+    exact h.live.put (position spot) keep reflect input (written n hit pos h.queries (nonempty given plan))
+  rw [evs,done₀]
+  simpa only [Seen,adjusted,Release.put,Runtime.Locals.update,List.append_nil] using h.seen
+
+theorem parallel :
+    ParallelRules system enc api w id fuel depth method a
+      (During meaning (system.engine.handler w id fuel depth) system.cleanup a es) := by
+  constructor
+  intro x k heap ph ref d how job post s left acc oper after req inv j plan spot _
+  have off := position spot
+  contradiction
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.position
+#print axioms Native.StackRun.PathCheck.advance_put
+#print axioms Native.StackRun.PathCheck.parallel
+end
+end RustMachine

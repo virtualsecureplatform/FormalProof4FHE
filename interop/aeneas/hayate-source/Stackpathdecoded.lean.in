@@ -1,0 +1,109 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+local notation "hashSite" => HayateRustUllbcPathSites.parent
+
+theorem decoded (width : ReleaseWidth) (given : view.matchesCall a)
+    (plan : TreePlan view.tree (past ++ ev :: more))
+    (spot : Monitor system w id fuel depth method
+      (During meaning (system.engine.handler w id fuel depth) system.cleanup a es)
+      x₀ 16 heap ph (.visit hashSite) post s left acc)
+    (step : Inside system w id fuel depth method internalNode.id x₀ heap ph
+      oper after req inv n lastHeap changed answer)
+    (packet : marshal (platform system enc api) (site method a x₀.raw.number 16 s)
+      oper after .args = some ans)
+    (session : meaning.state x₀.state left)
+    (seen : s.returns = past.map output) (recorded : HayateRustUllbcPathWalk.Recorded x₀.step ev) :
+    ∃ c, Decoded system enc api meaning method internalNode.id a
+      hashSite x₀ 16 s left oper after req lastHeap ans c [] (output ev) left := by
+  obtain ⟨mem,req₀,q,eq,fields,refs,l,i,first,second⟩ := recorded
+  rw [step.returned.record] at eq
+  obtain ⟨rfl,rfl,reply⟩ := HayateRustUllbcDriver.Receipt.mk.inj (Option.some.inj eq)
+  have params₀ := release l i first second
+  rw [params₀] at refs fields
+  obtain ⟨c,args,input⟩ := parent_args (j := x₀.raw.number) (k := 16)
+    width given plan seen refs (Ullbc.constant ans)
+  have same := same_receiver (system := system) spot.valid
+  refine ⟨c,packet,args,?_,session,same.symm ▸ session,?_⟩
+  · rw [fields]
+    have stored : NodeRun.Arguments c _ (params q ev).release.values :=
+      ⟨_,rfl,input⟩
+    exact ⟨input.words,stored⟩
+  have ret := HayateRustUllbcStackReturn.result step.returned.frame
+  rw [reply] at ret
+  exact (meaning.digest (i := internalNode.id) NodeRun.digest_method).mpr
+    ⟨ev.result,ret.trans (HayateRustUllbcDigestReturns.relocated _ _),rfl⟩
+
+theorem record_parent
+    (spot : Spot handler dis method (During meaning handler dis a es)
+      x₀ 16 heap ph (.visit hashSite) post s left acc)
+    (loc : x₀.raw.number = 103)
+    (h : AtStep meaning handler dis a es x₀ 16 heap s left acc past [ev] more) :
+    During meaning handler dis a es x₀ (16+1) post
+      (Release.receive method x₀.raw.number 16 a s hashSite (output ev) s.memory [])
+      left acc := by
+  refine ⟨past,[ev],more,h.session,h.empty,h.order,h.facts,h.emits,h.tail,
+    h.live.visit (position spot) spot.ticked,⟨h.queries.1,fun _ h => by contradiction⟩,?_⟩
+  have before := h.seen
+  rw [loc] at before ⊢
+  change s.returns ++ [output ev] = (past ++ [ev]).map output
+  rw [List.map_append,show s.returns = past.map output from before,List.map_singleton]
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.decoded
+#print axioms Native.StackRun.PathCheck.record_parent
+end
+end RustMachine

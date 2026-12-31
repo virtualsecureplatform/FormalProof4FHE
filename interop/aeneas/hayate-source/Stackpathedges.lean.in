@@ -1,0 +1,128 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMerkleEntry (method)
+open HayateRustUllbcPathPlan (Event TreePlan)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Emits)
+open HayateRustUllbcPathSites (start need finish tested kind Kind active parent)
+open HayateRustUllbcPathPositions (at_site at_put at_visit on)
+open HayateRustUllbcPathLive (Live)
+open HayateRustUllbcPathHistory (eventsAt finished)
+open HayateRustUllbcOperands (Operands)
+namespace PathCheck
+
+variable {α G : Type} {a c : C α} {s : Locals α} {acc vs : List (V α)}
+    {w : World} {id : Block} {fuel depth gas j k d n : Nat} {rhs : Rhs}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {meaning : Interpretation α G} {handler : Handler G} {dis : Dispose}
+    {children : BodyCall α} {view : View} {past here more es : List Event} {ev : Event}
+    {state : G} {heap host post after lastHeap changed : Heap} {vals : List Datum}
+    {x₀ : StepData G} {bb : BasicBlock} {ph : Phase} {ref : SiteRef} {op : Instruction}
+    {left right : Session} {val : V α} {oper : Operands} {inv : HayateRustUllbc.Invocation}
+    {req : HayateRustUllbcCall.Request} {answer : HayateRustUllbcCall.Reply} {ans : Fallible.Packet α}
+
+/-- The call history advances only at the parent computation and at the
+    emitted return. All other commands preserve the prefix. -/
+def Seen (s : Locals α) (past : List Event) (done : Bool) :=
+  if done then ∃ last, s.returns = past.map output ++ [last]
+  else s.returns = past.map output
+
+def Boundary (meaning : Interpretation α G) (h : Handler G) (dispose : Dispose)
+    (a : C α) (es : List Event) (pc : Option Nat) (heap : Heap) (state : G)
+    (s : Locals α) (left : Session) (acc : List (V α)) : Prop :=
+  meaning.state state left ∧ acc = [] ∧
+    ∃ past rest, es = past ++ rest ∧ Walk h dispose pc heap state rest ∧
+      Live a (start pc) heap s.origins s.reg ∧
+      s.bank 3 = some (.plain (a.arg 2)) ∧ Seen s past pc.isNone
+
+structure AtStep (meaning : Interpretation α G) (h : Handler G) (dispose : Dispose)
+    (a : C α) (es : List Event) (x : StepData G) (k : Nat) (heap : Heap) (s : Locals α)
+    (left : Session) (acc : List (V α)) (past here more : List Event) : Prop where
+  session : meaning.state x.state left
+  empty : acc = []
+  order : es = past ++ (here ++ more)
+  facts : Facts x.raw.number x.before x.step.heap
+  emits : HayateRustUllbcPathWalk.Emits x.raw.number x.step here
+  tail : Walk h dispose x.step.pc x.step.heap x.step.state more
+  live : Live a (need x.raw k) heap s.origins s.reg
+  queries : Queries a s x.raw.number k
+  seen : Seen s (eventsAt past here x.raw.number k) (finished x.raw.number k)
+
+def During (meaning : Interpretation α G) (h : Handler G) (dispose : Dispose)
+    (a : C α) (es : List Event) (x : StepData G) (k : Nat) (heap : Heap)
+    (s : Locals α) (left : Session) (acc : List (V α)) : Prop :=
+  ∃ past here more, AtStep meaning h dispose a es x k heap s left acc past here more
+
+theorem edges :
+    let h := system.engine.handler w id fuel depth
+    Edges (platform system enc api) w id children method a h
+      (Boundary meaning h system.cleanup a es) (During meaning h system.cleanup a es) := by
+  constructor
+  · intro x s left acc valid init
+    obtain ⟨session,empty,past,rest,order,walk,live,queries,seen⟩ := init
+    obtain ⟨facts,here,more,rfl,emits,tail⟩ :=
+      HayateRustUllbcPathWalk.uncons walk valid.ran.source valid.ran.run
+    refine ⟨past,here,more,session,empty,order,facts,emits,tail,
+      live.enter valid.ran.source facts,⟨queries,fun _ h => by contradiction⟩,?_⟩
+    obtain ⟨evs,done⟩ := HayateRustUllbcPathHistory.start_prefix x.raw.number past here
+    rw [evs,done]
+    exact seen
+  · intro x s left acc point
+    obtain ⟨_,_,_,h⟩ := point.reached
+    exact HayateRustUllbcPathLive.Live.branch (bb := x.raw) h.live point.valid.ran.source h.facts
+  · intro x s left acc point _
+    obtain ⟨past,here,more,h⟩ := point.reached
+    have eq := same_receiver (system := system) point.valid
+    have go := point.valid.exit
+    rw [point.valid.ran.target,point.valid.ran.result] at go
+    have ran := (HayateRustUllbcCapture.captured point.valid.ran.reads).1
+    have hit := point.valid.ran.source
+    obtain ⟨evs,done⟩ := HayateRustUllbcPathHistory.end_prefix hit (on h.facts)
+      (HayateRustUllbcLength.destination go) h.emits past
+    refine ⟨eq.symm ▸ h.session,h.empty,past ++ here,more,by rw [List.append_assoc,h.order],
+      h.tail,HayateRustUllbcPathLive.Live.next (bb := x.raw) h.live hit h.facts ran go,
+      h.queries.1,?_⟩
+    rw [← evs,← done]
+    exact h.seen
+  intro x s left acc ref n point tr
+  obtain ⟨_,_,_,h⟩ := point.reached
+  exact ((HayateRustUllbcPathPositions.checked point.valid.ran.source (on h.facts)).1
+    ref tr.label).elim
+
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.edges
+end
+end RustMachine

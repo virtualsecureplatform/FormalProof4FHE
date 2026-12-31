@@ -291,17 +291,28 @@ theorem node_rules {host : Heap} {info : NodeRun.Parameters}
       (NodeRun.Boundary meaning host info (system.readHash w))
       (NodeRun.During meaning host info (system.readHash w)) :=
   ⟨NodeRun.calls,NodeRun.parallel,NodeRun.external input,NodeRun.edges input⟩
+theorem path_rules {view : PathCheck.View} {es : List HayateRustUllbcPathPlan.Event}
+    (width : PathCheck.ReleaseWidth) (given : view.matchesCall a)
+    (plan : HayateRustUllbcPathPlan.TreePlan view.tree es) :
+    let h := system.engine.handler w id fuel depth
+    LocalRules system enc api meaning w id fuel depth multiPath.id a
+      (PathCheck.Boundary meaning h system.cleanup a es)
+      (PathCheck.During meaning h system.cleanup a es) :=
+  ⟨PathCheck.calls width given plan,PathCheck.parallel,PathCheck.external given plan,
+    PathCheck.edges⟩
+
 /-- Local invariants for the remaining private methods and the public
     submissions. The dispatchers, group worker, leaf loop, six
-    digest wrappers, seven fixed serializers and internal node hash
+    digest wrappers, seven fixed serializers, internal node hash and path verifier
     already have local rules. -/
 structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
+  width : PathCheck.ReleaseWidth
   exports : Exports api meaning
   methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
     i ≠ tableWorker.id → i ≠ tableLeaves.id →
     ¬ HayateRustUllbcForwardSites.Selected i →
-    ¬ HayateRustUllbcFixedServices.Selected i → i ≠ internalNode.id →
+    ¬ HayateRustUllbcFixedServices.Selected i → i ≠ internalNode.id → i ≠ multiPath.id →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
@@ -325,7 +336,7 @@ theorem Laws.for_call (law : Laws system enc api meaning)
     (entering : (convention enc meaning).entering i a left heap state)
     (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
       i fuel (some 0) heap state = some (post,state'))
-    (output : meaning.output i a post val) :
+    (output : meaning.output i a post val) (vote : i = multiPath.id → val.tag = 1) :
     ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
       R (some 0) heap state (PublicRun.initial i a) left [] ∧
@@ -358,7 +369,15 @@ theorem Laws.for_call (law : Laws system enc api meaning)
   · subst i
     obtain ⟨host,info,input,start⟩ := NodeRun.recover (read := system.readHash w) entering
     exact ⟨_,_,node_rules input,start,fun out stop done => NodeRun.done out stop done⟩
-  exact law.methods (i := i) sel group₀ leaf₀ fw fx node entering w id fuel depth
+  by_cases path : i = multiPath.id
+  · subst i
+    obtain ⟨host,vals,_,_,_,rfl,typed,session⟩ := entering
+    have input : Tables.PathInput a host vals := typed.data
+    have yes := (meaning.path output).trans (congrArg Datum.bits (vote rfl))
+    obtain ⟨view,es,given,plan,walk⟩ := PathCheck.recover (system := system) input exec yes
+    exact ⟨_,_,path_rules law.width given plan,PathCheck.begin_run input session walk,
+      fun out stop done => PathCheck.done law.width given plan out stop done⟩
+  exact law.methods (i := i) sel group₀ leaf₀ fw fx node path entering w id fuel depth
 theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -368,7 +387,7 @@ theorem Laws.descend (law : Laws system enc api meaning) :
     intro i a left v right ran
     obtain ⟨heap,state,post,t,entering,exec,good,output,receiver⟩ := ran.1
     obtain ⟨top,init⟩ := initial entering system api
-    obtain ⟨R,mark,rules,start,endRule⟩ := law.for_call entering exec output
+    obtain ⟨R,mark,rules,start,endRule⟩ := law.for_call entering exec output ran.2
     obtain ⟨last,q,ws,tree,final⟩ := ((rules.ordinary top law.exports).lift ih).child top init
       ⟨start,origin entering,origin_bank _ _⟩ exec good
       (fun _ _ _ done => (endRule output receiver done.1).2)
@@ -391,5 +410,6 @@ end Native
 #print axioms Native.StackRun.fixed_rules
 
 #print axioms Native.StackRun.node_rules
+#print axioms Native.StackRun.path_rules
 end
 end RustMachine
