@@ -254,6 +254,8 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j ∈ HayateRustUllbcForwardSites.family then Tables.ForwardInput j c mem values
   else if j ∈ Tables.serializers then Tables.FixedInput j c mem values
   else if j = internalNode.id then NodeRun.Arguments c mem values
+  else if j = plainDigest.id then Tables.StandardInput c mem values
+  else if j = matrixDigest.id then Tables.MatrixInput c mem values
   else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)

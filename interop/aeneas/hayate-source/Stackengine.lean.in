@@ -205,7 +205,7 @@ structure System (G : Type) where
   start : G
   cleanup : Dispose
   safe : HayateRustUllbcGuardTail.SafeDrop cleanup
-  auxiliary : HayateRustUllbcLocalLibrary.Local
+  extraLocal : HayateRustUllbcLocalLibrary.Local
   orders : HayateRustUllbcParallel.Order G
   blake : Input → Digest
   other : World → Block → Handler G
@@ -221,6 +221,11 @@ def System.hashes (system : System G) (w : World) : HayateRustUllbcDigestSites.D
 
 def System.support (system : System G) (w : World) (id : Block) : Handler G :=
   HayateRustUllbcDigestSites.separate (system.hashes w) (system.other w id)
+
+/-- Install both bincode configurations before handing any unhandled
+    local call to the external service. -/
+def System.auxiliary (system : System G) :=
+  HayateRustUllbcParameterServices.install Tables.standardCodec system.extraLocal
 
 def System.nodeHelpers (system : System G) :=
   HayateRustUllbcNodeServices.install system.auxiliary
