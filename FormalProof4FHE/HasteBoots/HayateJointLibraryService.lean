@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointLibraryCombined
+public import FormalProof4FHE.HasteBoots.HayateJointLibraryLanes
 
 @[expose] public section
 /-! A single dispatcher for the extracted joint verifier. It
@@ -73,7 +73,7 @@ def read (api : Backend) (top : Fin 6) (id : ℕ) (xs : List (Slot a)) (s : Curs
   | 202,_ => Model.read api top 24 xs s
   | 204,_ => Model.read api top 52 xs s
   | 205,[.word 0,.word n,x,stage,z,ids,v] =>
-      (Model.lanes n (cap x stage z ids v)).map fun b => (.flag b,s)
+      (Lane.evaluate n (cap x stage z ids v)).map fun b => (.flag b,s)
   | _,_ => none
 
 def draw (cfg : Model.Config a) (s : Cursor) : ℕ → Model.Write a

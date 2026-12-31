@@ -7828,6 +7828,10 @@ import FormalProof4FHE.HasteBoots.HayateJointLibraryTransition
 import FormalProof4FHE.HasteBoots.HayateJointLibraryLaunch
 import FormalProof4FHE.HasteBoots.HayateJointLibraryRun
 import FormalProof4FHE.HasteBoots.HayateJointLibraryEquivalence
+import FormalProof4FHE.HasteBoots.HayateJointLibraryLane
+import FormalProof4FHE.HasteBoots.HayateJointLibraryLanes
+import FormalProof4FHE.HasteBoots.HayateJointLibraryEncoded
+import FormalProof4FHE.HasteBoots.HayateJointExecuted
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

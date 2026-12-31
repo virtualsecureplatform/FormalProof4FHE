@@ -54,9 +54,9 @@ theorem coordinates (stage : b.stage i = stageAt a j)
     rfl
   have step := JointVM.coordinates (service cfg) b h i (tape h) q
   apply step.pass (y := (.flag (columnOK v last y ids),h))
-  change (Model.lanes 6 (cap b.last.cell (b.stage i).cell q.points.cell
+  change (Lane.evaluate 6 (cap b.last.cell (b.stage i).cell q.points.cell
       (.custom q.ids) q.values.cell)).map (fun b => (Cell.flag b,h)) = _
-  rw [lanes]
+  rw [Lane.evaluate_eq,lanes]
   rfl
 
 theorem terminal (stage : b.stage i = stageAt a j)

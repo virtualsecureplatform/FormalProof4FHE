@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointLibraryEquivalence", "JointDeferredBodies"]
+MODULES = ["JointExecuted", "JointDeferredBodies"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -141,6 +141,9 @@ THEOREMS = [
     "Library.Release.draw_head", "Library.Release.initial_value", "Library.Release.launch", "Library.Release.run",
     "Library.Release.verifyAt", "Library.Release.key_route", "Library.Release.main_route", "Library.Release.verifier",
     "Library.Release.runs_iff", "Library.Release.success",
+    "Library.Release.Lane.worker", "Library.Release.Lane.parallel_eq", "Library.Release.Lane.evaluate_eq", "Library.Release.encoded_iff",
+    "Library.Release.encoded_done", "ByteOracle.Xof.Executed.run_iff", "ByteOracle.Xof.Executed.same", "ByteOracle.Xof.Executed.sound",
+    "ByteOracle.Xof.Executed.protocol16", "ByteOracle.Xof.Executed.protocol17", "ByteOracle.Xof.Executed.one16", "ByteOracle.Xof.Executed.one17",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
