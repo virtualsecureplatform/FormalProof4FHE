@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointNativeBinding"]
+MODULES = ["JointEngineMachine"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -186,6 +186,14 @@ THEOREMS = [
     "NativeBatch.Link.seed_eq", "NativeBatch.Link.finish_call", "NativeBatch.Link.join_step", "NativeBatch.Link.finish_eq",
     "NativeBatch.Path.sample_profile", "NativeBatch.Path.batch_profile", "NativeBatch.Path.write_profile", "NativeBatch.Path.issued_profile",
     "NativeBatch.Path.seed_profile", "NativeBatch.Path.key_eq", "NativeBatch.Path.seed_execution", "NativeBatch.Path.finish_execution",
+    "NativeBatch.Engine.plays", "NativeBatch.Engine.played", "NativeBatch.Engine.play_iff", "NativeBatch.Engine.Context.unchanged",
+    "NativeBatch.Engine.Context.adapt", "NativeBatch.Engine.Context.locked", "NativeBatch.Engine.Context.counts_length", "NativeBatch.Engine.Context.count_at",
+    "NativeBatch.Engine.Context.width_fit", "NativeBatch.Engine.Context.count_total", "NativeBatch.Engine.Context.lengths_iff", "NativeBatch.Engine.Context.no_rows",
+    "NativeBatch.Engine.Context.split_eq", "NativeBatch.Engine.target_number", "NativeBatch.Engine.plain_slot", "NativeBatch.Engine.Context.split_len",
+    "NativeBatch.Engine.Context.at_target", "NativeBatch.Engine.sum_indexed", "NativeBatch.Engine.part_indexed", "NativeBatch.Engine.Context.term_eq",
+    "NativeBatch.Engine.Context.sparse_eq", "NativeBatch.Engine.Context.authentication_eq", "NativeBatch.Engine.Context.authentication_unique", "NativeBatch.Engine.Context.run_iff",
+    "NativeBatch.Engine.checked_eq", "NativeBatch.Engine.collect_eq", "NativeBatch.Engine.rawVec_eq", "NativeBatch.Engine.Context.resume_eq",
+    "NativeBatch.Engine.Context.authenticate_eq", "NativeBatch.Engine.Context.close_eq",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
