@@ -577,6 +577,7 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcStackedServices",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcRosterServices",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGeometryServices",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcUsedServices",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcBulkFrame",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcBulkLoads",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcBulkBuffer",

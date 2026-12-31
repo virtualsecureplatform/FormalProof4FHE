@@ -70,7 +70,10 @@ def sites : List (Nat × Nat) :=
     (76,2),(76,4),(76,9),(76,14),(76,16),
     (153,2),(153,4),(153,9),(153,14),(153,16),
     (58,21),(58,24),(58,34),(77,9),(77,15),(77,26),
-    (72,0),(72,2),(72,28),(72,29),(72,33),(72,35)]
+    (72,0),(72,2),(72,28),(72,29),(72,33),(72,35),
+    (92,0),(92,2),(92,4),(92,7),(92,9),(92,21),(92,23),(92,31),(92,35),
+    (92,39),(92,43),(92,44),(92,48),(92,49),(102,0),(102,2),(102,4),(102,7),(102,9),
+    (102,21),(102,23),(102,31),(102,35),(102,39),(102,43),(102,44),(102,48),(102,49)]
 
 def decl (i j : Nat) : Nat :=
   match (site i j).func with
@@ -95,16 +98,20 @@ def response (codec : Codec) (p : Local) (read : Read) (s : S)
   | 706 | 1165 | 1488 => (HayateRustUllbcVectors.eval mem .push vs).map fun x => (x,s)
   | 1410 => (HayateRustUllbcVectors.eval mem .index vs).map fun x => (x,s)
   | 1344 | 512 | 60 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
+  | 1963 => (HayateRustUllbcResult.eval p.payload 1963 (.mapErr 629 629) mem vs).map fun x => (⟨x,[]⟩,s)
+  | 983 => (HayateRustUllbcVectors.eval mem .new vs).map fun x => (x,s)
+  | 678 => (HayateRustUllbcVectors.eval mem .push vs).map fun x => (x,s)
+  | 836 | 84 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
   | _ => (service codec p i j mem (request i j vs)).map fun x => (x,s)
 
-set_option maxHeartbeats 23000000 in
+set_option maxHeartbeats 39000000 in
 theorem answering (loc : (i,j) ∈ sites) :
     answer (handler (libraryAt codec full eval p orders read env) cleanup fuel depth)
       i j s mem (request i j vs) =
       (do let (r,u) ← response codec p read s i j mem vs
           return (r,u,some ⟨mem,request i j vs,r⟩)) := by
   simp only [sites,List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at loc
-  rcases loc with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+  rcases loc with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
@@ -122,6 +129,11 @@ theorem answering (loc : (i,j) ∈ sites) :
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
-    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls
