@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointEngineEntry"]
+MODULES = ["JointInvocation"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -205,6 +205,13 @@ THEOREMS = [
     "NativeBatch.Engine.Context.verify_step", "NativeBatch.Engine.Context.finish_step", "NativeBatch.Engine.Context.verified_step", "NativeBatch.Engine.Context.checked",
     "NativeBatch.Engine.Context.use_dependent", "NativeBatch.Engine.Context.rebuilt", "NativeBatch.Engine.Context.chained", "NativeBatch.Engine.Context.gamma_run",
     "NativeBatch.Engine.Context.all_guards", "NativeBatch.Engine.Context.entry_iff", "NativeBatch.Engine.Context.accepts_iff", "NativeBatch.Engine.Context.validated",
+    "NativeBatch.Engine.Context.check_iff", "NativeBatch.Engine.Context.completed_iff", "NativeBatch.Engine.Context.deferred_iff", "NativeBatch.Engine.Context.stages_eq",
+    "NativeBatch.Engine.Context.g_eq", "NativeBatch.Engine.Context.h_eq", "NativeBatch.Engine.Context.point_eq", "NativeBatch.Engine.Context.sum_eq",
+    "NativeBatch.Engine.Context.trace_iff", "NativeBatch.Engine.Context.credentials", "NativeBatch.Engine.Context.target_cast", "NativeBatch.Engine.Context.target_eq",
+    "NativeBatch.Engine.Context.source_issued", "NativeBatch.Engine.Context.sound", "NativeBatch.Engine.Context.depth_eq", "NativeBatch.Engine.Context.last_run",
+    "NativeBatch.Engine.Context.last_ok", "NativeBatch.Engine.Context.paper_data", "NativeBatch.Engine.Context.paper_target", "NativeBatch.Engine.Context.replay",
+    "NativeBatch.Engine.Context.public_iff", "NativeBatch.Engine.Context.suffix", "NativeBatch.Engine.Context.enough", "ByteOracle.Xof.Deferred.decoded",
+    "ByteOracle.Xof.Deferred.bytes_complete", "ByteOracle.Xof.Deferred.bytes_trailing",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
