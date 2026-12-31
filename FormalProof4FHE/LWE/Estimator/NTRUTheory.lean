@@ -1,0 +1,2344 @@
+/-
+Copyright (c) 2026 Kotaro Matsuoka. All rights reserved.
+Released under MIT license as described in the file LICENSE.
+Authors: Kotaro Matsuoka
+-/
+
+module
+
+public import FormalProof4FHE.LWE.Estimator.NTRU
+public import FormalProof4FHE.LWE.Estimator.ParametersTheory
+public import FormalProof4FHE.LWE.Estimator.ReductionTheory
+public import FormalProof4FHE.LWE.Estimator.PrimalUSVPTheory
+public import FormalProof4FHE.LWE.Estimator.PrimalHybridTheory
+public import FormalProof4FHE.LWE.Estimator.SimulatorTheory
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.Positivity
+
+@[expose] public section
+
+/-!
+# Formal Soundness and Security Certificate Theorems for NTRU
+
+This module formalizes the exact continuous real-valued homogeneous NTRU attack models and
+proves end-to-end kernel-certified unbounded lower-bound soundness theorems across ALL 31
+`RedCostModel`s for `FormalProof4FHE.LWE.Estimator.NTRU`:
+
+1. **Exact Real Homogeneous NTRU Model**:
+   `NTRURealParams`, `NTRURealParams.ofNTRUParams`, `logVol`, `lhs`, `rhs`, `succeeds`,
+   `rhsLiNguyen`, `succeedsLiNguyen`, `rhsGSAFreeMordell`, `ntruBddSucceedsReal`,
+   `ntruDsdThresholdReal`, `ntruDsdSucceedsReal`.
+2. **Core Algebraic & Geometric Theorems**:
+   - `ntru_homogeneous_logVol_diff`: exact log-volume difference `Real.log (q / τ)` between
+     homogeneous NTRU and Kannan-embedded LWE at fixed `d`.
+   - `ntru_usvp_iff_quad_nonneg`: exact quadratic equivalence for homogeneous NTRU uSVP.
+   - `ntru_dslLogVolCirculant_eq`: exact closed-form identity connecting `DSL_logvol_circulant`
+     and `[AC:DucWoe21]` Lemma 4.4.
+   - `ntru_dslLogVolMatrix_mono_sigmasq`: monotonicity of `DSL_logvol_matrix` in `σ²`.
+   - `ntru_normal_form_swap_preserves_product`: swapping `xs`/`xe` preserves `σ_s · σ_e` and
+     inverts Bai-Galbraith scaling `ξ ↦ 1 / ξ`.
+   - `ntru_bdd_iff_quad_nonneg`: exact concave quadratic equivalence for homogeneous NTRU BDD.
+   - `ntru_dsd_iff_margin_nonpos`: exact algebraic reduction of DSD threshold to linear margin.
+3. **Top-Level Kernel-Certified Soundness Theorems (ALL 31 `RedCostModel`s)**:
+   - `NTRU.certifyUSVPUnbounded_sound`
+   - `NTRU.certifyUSVPProvableProfileUnbounded_sound`
+   - `NTRU.certifyUSVPProvableProfileUnbounded_gsaFree_sound`
+   - `NTRU.certifyBDDUnbounded_sound`
+   - `NTRU.certifyDSDUnbounded_sound`
+-/
+
+namespace FormalProof4FHE.LWE.Estimator.NTRU
+
+open FormalProof4FHE.LWE.Estimator
+open FormalProof4FHE.LWE.Estimator.Interval
+
+noncomputable section
+
+/-! ### 1. Exact Real-Valued Homogeneous NTRU Mathematical Model -/
+
+/-- Exact real homogeneous NTRU parameters (`Vol(Λ_d) = q^{d-n} ξ^n`, `d ∈ [n, 2n]`). -/
+structure NTRURealParams where
+  n : ℕ
+  q : ℕ
+  sigmaE : ℝ
+  sigmaS : ℝ
+  xi : ℝ
+  hn : 1 ≤ n
+  hq : 2 ≤ q
+  hSigmaE : 0 < sigmaE
+  hSigmaS : 0 < sigmaS
+  hXi : 0 < xi
+
+/-- Unpack `precomputeGuard rawParams prec = true` into exact positivity invariants. -/
+theorem precomputeGuard_unpack {rawParams : NTRUParams} {prec : ℕ}
+    (hguard : precomputeGuard rawParams prec = true) :
+    let p := rawParams.normalize prec
+    let lwe := p.toLWEParams
+    1 ≤ p.n ∧ 2 ≤ p.q ∧
+    0 < (p.xe.varianceInterval p.effectiveM prec).lo ∧
+    0 < (p.xs.varianceInterval p.n prec).lo ∧
+    0 < (p.xe.stddevInterval p.effectiveM prec).lo ∧
+    0 < (lwe.xiInterval prec).lo ∧
+    lwe.xiSoundGuard prec = true := by
+  intro p lwe
+  unfold precomputeGuard at hguard
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hguard
+  refine ⟨hguard.1.1.1.1.1.1, hguard.1.1.1.1.1.2, hguard.1.1.1.1.2,
+    hguard.1.1.1.2, hguard.1.1.2, hguard.1.2, ?_⟩
+  unfold LWEParams.xiSoundGuard
+  exact hguard.2
+
+/-- Construct the exact real `NTRURealParams` corresponding to `rawParams` (normalized). -/
+def NTRURealParams.ofNTRUParams (rawParams : NTRUParams) (prec : ℕ)
+    (hguard : precomputeGuard rawParams prec = true) : NTRURealParams :=
+  let p := rawParams.normalize prec
+  let lwe := p.toLWEParams
+  have hg := precomputeGuard_unpack hguard
+  have hsigE : 0 < p.xe.stddevReal p.effectiveM :=
+    lt_of_lt_of_le (by exact_mod_cast hg.2.2.2.2.1)
+      (stddevInterval_contains p.xe p.effectiveM prec hg.2.2.1.le).1
+  have hvarS : 0 < p.xs.varianceReal p.n :=
+    lt_of_lt_of_le (by exact_mod_cast hg.2.2.2.1)
+      (varianceInterval_contains p.xs p.n prec).1
+  have hsigS : 0 < p.xs.stddevReal p.n := by
+    unfold NoiseDist.stddevReal
+    exact Real.sqrt_pos.mpr hvarS
+  have hxi : 0 < lwe.xiReal := by
+    have hxiC : (lwe.xiInterval prec).Contains lwe.xiReal :=
+      xiInterval_contains (p := lwe) (prec := prec)
+        (by simpa [lwe, NTRUParams.toLWEParams] using hg.2.2.1.le)
+        (by simpa [lwe, NTRUParams.toLWEParams] using hg.2.2.2.1.le)
+        hg.2.2.2.2.2.2
+    exact lt_of_lt_of_le (by exact_mod_cast hg.2.2.2.2.2.1) hxiC.1
+  { n := p.n
+    q := p.q
+    sigmaE := p.xe.stddevReal p.effectiveM
+    sigmaS := p.xs.stddevReal p.n
+    xi := lwe.xiReal
+    hn := hg.1
+    hq := hg.2.1
+    hSigmaE := hsigE
+    hSigmaS := hsigS
+    hXi := hxi }
+
+/-- Exact homogeneous NTRU lattice log-volume `ln det(Λ_d) = (d - n) ln q + n ln ξ`. -/
+def NTRURealParams.logVol (P : NTRURealParams) (d : ℕ) : ℝ :=
+  ((d - P.n : ℕ) : ℝ) * Real.log (P.q : ℝ) + (P.n : ℝ) * Real.log P.xi
+
+/-- Exact homogeneous NTRU uSVP left-hand side `(1 / 2) ln(β σ_e²)`. -/
+def NTRURealParams.lhs (P : NTRURealParams) (beta : ℕ) : ℝ :=
+  (1 / 2 : ℝ) * Real.log ((beta : ℝ) * P.sigmaE ^ 2)
+
+/-- Exact homogeneous NTRU uSVP right-hand side under GSA:
+`(2 β - d - 1) ln δ(β) + ((d - n) ln q + n ln ξ) / d`. -/
+def NTRURealParams.rhs (P : NTRURealParams) (beta d : ℕ) : ℝ :=
+  logDeltaReal beta * (2 * (beta : ℝ) - (d : ℝ) - 1) + P.logVol d / (d : ℝ)
+
+/-- Continuous homogeneous NTRU GSA uSVP success predicate. -/
+def NTRURealParams.succeeds (P : NTRURealParams) (beta d : ℕ) : Prop :=
+  P.lhs beta ≤ P.rhs beta d
+
+/-- Exact homogeneous NTRU uSVP right-hand side under the provable Blichfeldt–Stirling / Li–Nguyen RHF. -/
+def NTRURealParams.rhsLiNguyen (P : NTRURealParams) (beta d : ℕ) : ℝ :=
+  logDeltaLiNguyenReal beta * (2 * (beta : ℝ) - (d : ℝ) - 1) + P.logVol d / (d : ℝ)
+
+/-- Continuous homogeneous NTRU Blichfeldt–Stirling / Li–Nguyen uSVP success predicate. -/
+def NTRURealParams.succeedsLiNguyen (P : NTRURealParams) (beta d : ℕ) : Prop :=
+  P.lhs beta ≤ P.rhsLiNguyen beta d
+
+/-- Worst-case GSA-free BKZ/Mordell tail-block lower bound `logVol / d - (d - β) ln δ_LN(β)`. -/
+def NTRURealParams.rhsGSAFreeMordell (P : NTRURealParams) (beta d : ℕ) : ℝ :=
+  P.logVol d / (d : ℝ) - ((d - beta : ℕ) : ℝ) * logDeltaLiNguyenReal beta
+
+/-- General homogeneous NTRU uSVP quadratic `d · (rhs(δ, β, d) - lhs(β)) = a d² + b d + c`. -/
+def ntruQuadEval (P : NTRURealParams) (logD : ℝ) (beta : ℕ) (d : ℝ) : ℝ :=
+  (-logD) * d ^ 2 +
+    ((2 * (beta : ℝ) - 1) * logD + Real.log (P.q : ℝ) - P.lhs beta) * d +
+    (P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ))
+
+/-- Exact real homogeneous NTRU BDD projected log-volume (NO Kannan `τ`!). -/
+def ntruBddLogProjVolReal (d n q beta svpDim : ℕ) (xi : ℝ) : ℝ :=
+  ∑ j ∈ Finset.Ico (d - svpDim) d, gsaLogNormReal d n q beta xi none j
+
+/-- Exact real homogeneous NTRU BDD success predicate under GSA (`svp_dim = η`). -/
+def ntruBddSucceedsReal (d n q beta svpDim : ℕ) (xi sigmaE : ℝ) : Prop :=
+  bddLhsReal sigmaE svpDim ≤ logGHReal svpDim (ntruBddLogProjVolReal d n q beta svpDim xi)
+
+/-- Concrete Euler-Mascheroni constant `γ` enclosed by `eulerGammaInterval`. -/
+def ntruEulerGammaReal : ℝ := (5772156649015329 / 10000000000000000 : ℝ)
+
+theorem eulerGammaInterval_contains_default :
+    eulerGammaInterval.Contains ntruEulerGammaReal := by
+  unfold eulerGammaInterval ntruEulerGammaReal Contains
+  norm_num
+
+/-- Exact half-integer Gauss digamma function `ψ(m / 2)` for `m ≥ 1`:
+- Even `m = 2 k`: `ψ(k) = -γ + ∑_{j = 1}^{k - 1} 1 / j`
+- Odd `m = 2 k + 1`: `ψ(k + 1/2) = -γ - 2 ln 2 + ∑_{j = 0}^{k - 1} 2 / (2 j + 1)`. -/
+def digammaHalfIntReal (m : ℕ) (γ : ℝ) : ℝ :=
+  if m % 2 = 0 then
+    -γ + ∑ j ∈ Finset.Ico 1 (m / 2), (1 : ℝ) / (j : ℝ)
+  else
+    -γ - 2 * Real.log 2 + ∑ j ∈ Finset.range (m / 2), (2 : ℝ) / ((2 * j + 1 : ℕ) : ℝ)
+
+/-- Exact real `PrimalDSD.DSL_logvol_matrix(n, sigmasq)`. -/
+def dslLogVolMatrixReal (n : ℕ) (sigmasq γ : ℝ) : ℝ :=
+  (n : ℝ) * (Real.log sigmasq + Real.log 2 + digammaHalfIntReal (2 * n) γ) / 2 +
+    (∑ i ∈ Finset.range n,
+      (digammaHalfIntReal (2 * n - i) γ - digammaHalfIntReal (2 * n) γ)) / 2
+
+/-- Exact real `PrimalDSD.DSL_logvol_circulant(n, sigmasq)` (`lambda0 + lambdai`). -/
+def dslLogVolCirculantReal (n : ℕ) (sigmasq γ : ℝ) : ℝ :=
+  (Real.log 2 - γ + Real.log (n : ℝ) + Real.log sigmasq) / 2 +
+    ((n - 1 : ℕ) : ℝ) * (1 - γ + Real.log (n : ℝ) + Real.log sigmasq) / 2
+
+/-- Exact real Claim 4.2 spherical projection loss `(1 / 2) ∑_{l = k + 1}^n ln(l / (n + l))`. -/
+def dsdProjLossReal (n k : ℕ) : ℝ :=
+  (1 / 2 : ℝ) * ∑ l ∈ Finset.Ioc k n, Real.log ((l : ℝ) / ((n + l : ℕ) : ℝ))
+
+/-- Exact real projected dense-sublattice GH vector log-norm in `PrimalDSD` (`[AC:DucWoe21]` Claim 3.1):
+`logGH(k, dslLogVol - ∑_{j = n+k}^{2n-1} ℓ_j + projLoss(n, k)) + (1 / 2) ln(β / (n + k))`. -/
+def ntruDsdThresholdReal (n q beta k : ℕ) (xi sigmaS : ℝ) (γ : ℝ := ntruEulerGammaReal) : ℝ :=
+  let sufGSA : ℝ := -(((n : ℝ) ^ 2 - (k : ℝ) ^ 2) * logDeltaReal beta) +
+    (((n : ℝ) - (k : ℝ)) / 2) * (Real.log (q : ℝ) + Real.log xi)
+  let lnVolK : ℝ := dslLogVolCirculantReal n (sigmaS ^ 2) γ - sufGSA + dsdProjLossReal n k
+  logGHReal k lnVolK + (1 / 2 : ℝ) * Real.log ((beta : ℝ) / ((n + k : ℕ) : ℝ))
+
+/-- BKZ-`β` GSA Gram-Schmidt log-norm at the DSD insertion index `κ = n + k - β` in dimension `2 n`:
+`ℓ_{n+k-β} = (2 β - 2 k - 1) ln δ(β) + (ln q + ln ξ) / 2`. -/
+def ntruDsdGsoReal (q beta k : ℕ) (xi : ℝ) : ℝ :=
+  (2 * (beta : ℝ) - 2 * (k : ℝ) - 1) * logDeltaReal beta + (Real.log (q : ℝ) + Real.log xi) / 2
+
+/-- Real-valued DSD volume-comparison trigger condition at `(β, k)`. -/
+def ntruDsdSucceedsReal (n q beta k : ℕ) (xi sigmaS : ℝ) (γ : ℝ := ntruEulerGammaReal) : Prop :=
+  ntruDsdThresholdReal n q beta k xi sigmaS γ ≤ ntruDsdGsoReal q beta k xi
+
+/-! ### 2. Core Algebraic & Geometric Theorems -/
+
+/-- **Exact Log-Volume Difference Theorem (Homogeneous NTRU vs. Kannan-Embedded LWE)**:
+At any fixed dimension `d ≥ n + 1`, the homogeneous NTRU lattice `Vol = q^{d-n} ξ^n` exceeds the
+Kannan-embedded LWE lattice `Vol = q^{d-n-1} ξ^n τ` by `Real.log (q / τ)`! -/
+theorem ntru_homogeneous_logVol_diff (P : NTRURealParams) (τ : ℝ) (hτ : 0 < τ)
+    (d : ℕ) (hd : P.n + 1 ≤ d) :
+    P.logVol d -
+      (Real.log τ + (P.n : ℝ) * Real.log P.xi + ((d - P.n - 1 : ℕ) : ℝ) * Real.log (P.q : ℝ)) =
+      Real.log ((P.q : ℝ) / τ) := by
+  have hqPos : (0 : ℝ) < (P.q : ℝ) := by exact_mod_cast (show 0 < P.q by have := P.hq; omega)
+  unfold NTRURealParams.logVol
+  have hsub1 : ((d - P.n : ℕ) : ℝ) = (d : ℝ) - (P.n : ℝ) := Nat.cast_sub (by omega)
+  have hsub2 : ((d - P.n - 1 : ℕ) : ℝ) = (d : ℝ) - (P.n : ℝ) - 1 := by
+    have heq : d - P.n - 1 = d - (P.n + 1) := by omega
+    rw [heq, Nat.cast_sub hd, Nat.cast_add, Nat.cast_one]; ring
+  rw [hsub1, hsub2, Real.log_div hqPos.ne' hτ.ne']
+  ring
+
+/-- **General Homogeneous NTRU Quadratic Equivalence**:
+For any `logD : ℝ` and `d ≥ P.n`, `P.lhs β ≤ logD * (2β - d - 1) + P.logVol d / d` holds iff
+`0 ≤ ntruQuadEval P logD β d`. -/
+theorem ntru_usvp_iff_quad_nonneg_gen (P : NTRURealParams) (logD : ℝ) (beta d : ℕ) (hd : P.n ≤ d) :
+    P.lhs beta ≤ logD * (2 * (beta : ℝ) - (d : ℝ) - 1) + P.logVol d / (d : ℝ) ↔
+      0 ≤ ntruQuadEval P logD beta (d : ℝ) := by
+  have hdPos : (0 : ℝ) < (d : ℝ) := by
+    have := P.hn
+    exact_mod_cast (show 0 < d by omega)
+  unfold NTRURealParams.logVol ntruQuadEval
+  rw [Nat.cast_sub hd]
+  have hEq : (d : ℝ) * (logD * (2 * (beta : ℝ) - (d : ℝ) - 1) +
+      (((d : ℝ) - (P.n : ℝ)) * Real.log (P.q : ℝ) + (P.n : ℝ) * Real.log P.xi) / (d : ℝ) -
+      P.lhs beta) =
+      (-logD) * (d : ℝ) ^ 2 +
+        ((2 * (beta : ℝ) - 1) * logD + Real.log (P.q : ℝ) - P.lhs beta) * (d : ℝ) +
+        (P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)) := by
+    field_simp [hdPos.ne']
+    ring
+  constructor
+  · intro h
+    have hdiff : 0 ≤ logD * (2 * (beta : ℝ) - (d : ℝ) - 1) +
+        (((d : ℝ) - (P.n : ℝ)) * Real.log (P.q : ℝ) + (P.n : ℝ) * Real.log P.xi) / (d : ℝ) -
+        P.lhs beta := by linarith
+    have hmul := mul_nonneg hdPos.le hdiff
+    linarith
+  · intro h
+    have hmul : 0 ≤ (d : ℝ) * (logD * (2 * (beta : ℝ) - (d : ℝ) - 1) +
+        (((d : ℝ) - (P.n : ℝ)) * Real.log (P.q : ℝ) + (P.n : ℝ) * Real.log P.xi) / (d : ℝ) -
+        P.lhs beta) := by linarith
+    have hdiff := nonneg_of_mul_nonneg_right hmul hdPos
+    linarith
+
+/-- **Exact Quadratic Equivalence Theorem for Homogeneous NTRU uSVP**:
+For any `d ≥ P.n`, `P.succeeds β d ↔ 0 ≤ ntruQuadEval P (logDeltaReal β) β d`. -/
+theorem ntru_usvp_iff_quad_nonneg (P : NTRURealParams) (beta d : ℕ) (hd : P.n ≤ d) :
+    P.succeeds beta d ↔ 0 ≤ ntruQuadEval P (logDeltaReal beta) beta (d : ℝ) :=
+  ntru_usvp_iff_quad_nonneg_gen P (logDeltaReal beta) beta d hd
+
+/-- **Closed-Form Identity for Circulant Dense-Sublattice Log-Volume (`[AC:DucWoe21]` Lemma 4.4)**:
+Proves exact equality between `PrimalDSD.DSL_logvol_circulant`, the compact form
+`(n / 2) (ln n + ln σ² - γ) + (ln 2 + (n - 1)) / 2`, and Lemma 4.4's
+`(n / 2) (ln(2 n σ²) - γ) + ((n - 1) / 2) (1 - ln 2)`. -/
+theorem ntru_dslLogVolCirculant_eq (n : ℕ) (hn : 1 ≤ n) (sigmasq γ : ℝ) (hs : 0 < sigmasq) :
+    dslLogVolCirculantReal n sigmasq γ =
+      ((n : ℝ) / 2) * (Real.log (n : ℝ) + Real.log sigmasq - γ) +
+        (Real.log 2 + ((n - 1 : ℕ) : ℝ)) / 2 ∧
+    dslLogVolCirculantReal n sigmasq γ =
+      ((n : ℝ) / 2) * (Real.log (2 * (n : ℝ) * sigmasq) - γ) +
+        (((n - 1 : ℕ) : ℝ) / 2) * (1 - Real.log 2) := by
+  have hnPos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (show 0 < n by omega)
+  have hsub : ((n - 1 : ℕ) : ℝ) = (n : ℝ) - 1 := by
+    rw [Nat.cast_sub hn, Nat.cast_one]
+  have hlogProd : Real.log (2 * (n : ℝ) * sigmasq) =
+      Real.log 2 + Real.log (n : ℝ) + Real.log sigmasq := by
+    rw [Real.log_mul (by positivity) hs.ne', Real.log_mul (by norm_num) hnPos.ne']
+  unfold dslLogVolCirculantReal
+  rw [hsub, hlogProd]
+  constructor <;> ring
+
+/-- **Monotonicity of Matrix Dense-Sublattice Log-Volume in `σ²`**:
+`dslLogVolMatrixReal n sigmasq γ` is monotone increasing in `sigmasq > 0`. -/
+theorem ntru_dslLogVolMatrix_mono_sigmasq (n : ℕ) {s₁ s₂ : ℝ} (γ : ℝ)
+    (hs₁ : 0 < s₁) (hle : s₁ ≤ s₂) :
+    dslLogVolMatrixReal n s₁ γ ≤ dslLogVolMatrixReal n s₂ γ := by
+  unfold dslLogVolMatrixReal
+  have hlog : Real.log s₁ ≤ Real.log s₂ := Real.log_le_log hs₁ hle
+  have hnNn : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
+  nlinarith
+
+/-- **Normal-Form Secret/Error Swap Invariance Theorem**:
+Swapping `(σ_s, σ_e) ↦ (σ_e, σ_s)` preserves the product `σ_s · σ_e`, inverts the
+Bai-Galbraith scaling factor `ξ = σ_e / σ_s ↦ 1 / ξ` (so `ln ξ' = -ln ξ`), and satisfies
+`((d - n) ln q + n ln ξ) + ((d - n) ln q + n ln ξ') = 2 (d - n) ln q` (dual volume invariance)! -/
+theorem ntru_normal_form_swap_preserves_product {σs σe : ℝ} (hs : 0 < σs) (he : 0 < σe) :
+    σs * σe = σe * σs ∧
+    (σe / σs) * (σs / σe) = 1 ∧
+    Real.log (σs / σe) = -Real.log (σe / σs) := by
+  refine ⟨mul_comm σs σe, ?_, ?_⟩
+  · field_simp [hs.ne', he.ne']
+  · rw [Real.log_div hs.ne' he.ne', Real.log_div he.ne' hs.ne']
+    ring
+
+/-! ### 3. Exact Homogeneous NTRU BDD Quadratic Equivalence -/
+
+/-- Exact concave quadratic coefficients `(A, B, C)` for homogeneous NTRU BDD (NO Kannan `τ`!). -/
+def ntruBddQuadAReal (beta : ℕ) : ℝ := -logDeltaReal beta
+
+def ntruBddQuadBReal (q beta svpDim : ℕ) (sigmaE : ℝ) : ℝ :=
+  (svpDim : ℝ) * logDeltaReal beta + Real.log (q : ℝ) + ghOffsetReal svpDim -
+    bddLhsReal sigmaE svpDim
+
+def ntruBddQuadCReal (n q : ℕ) (xi : ℝ) : ℝ :=
+  (n : ℝ) * (Real.log xi - Real.log (q : ℝ))
+
+def ntruBddQuadEvalReal (n q beta svpDim : ℕ) (xi sigmaE d : ℝ) : ℝ :=
+  ntruBddQuadAReal beta * d ^ 2 + ntruBddQuadBReal q beta svpDim sigmaE * d +
+    ntruBddQuadCReal n q xi
+
+/-- **Exact Homogeneous NTRU BDD Quadratic Equivalence Theorem**:
+Because homogeneous NTRU BDD has no Kannan `τ`, `η = svpDim` cancels out of `logProjVol / η`,
+yielding `ntruBddSucceedsReal d n q β η ξ σ_e ↔ 0 ≤ A d² + B d + C` for `2 ≤ η` and `max n η ≤ d`! -/
+theorem ntru_bdd_iff_quad_nonneg (d n q beta svpDim : ℕ)
+    (hs : 2 ≤ svpDim) (hd : max n svpDim ≤ d) (xi sigmaE : ℝ) :
+    ntruBddSucceedsReal d n q beta svpDim xi sigmaE ↔
+      0 ≤ ntruBddQuadEvalReal n q beta svpDim xi sigmaE (d : ℝ) := by
+  have hdPos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast (show 0 < d by omega)
+  have hsPos : (0 : ℝ) < (svpDim : ℝ) := by exact_mod_cast (show 0 < svpDim by omega)
+  have hη : svpDim ≤ d := le_trans (le_max_right _ _) hd
+  have hdn : n ≤ d := le_trans (le_max_left _ _) hd
+  unfold ntruBddSucceedsReal ntruBddLogProjVolReal
+  rw [logGHReal_eq_offset (by omega), gsa_tail_logNorm_sum d n q beta svpDim (by omega) hη xi]
+  unfold gsaLogVolReal ntruBddQuadEvalReal ntruBddQuadAReal ntruBddQuadBReal ntruBddQuadCReal
+  rw [Nat.cast_sub hdn]
+  have hAlg : (d : ℝ) *
+      (ghOffsetReal svpDim +
+        (-(svpDim : ℝ) * ((d : ℝ) - (svpDim : ℝ)) * logDeltaReal beta +
+          (svpDim : ℝ) / (d : ℝ) * (((d : ℝ) - (n : ℝ)) * Real.log (q : ℝ) + (n : ℝ) * Real.log xi)) /
+          (svpDim : ℝ) -
+        bddLhsReal sigmaE svpDim) =
+      -logDeltaReal beta * (d : ℝ) ^ 2 +
+        ((svpDim : ℝ) * logDeltaReal beta + Real.log (q : ℝ) + ghOffsetReal svpDim -
+          bddLhsReal sigmaE svpDim) * (d : ℝ) +
+        (n : ℝ) * (Real.log xi - Real.log (q : ℝ)) := by
+    field_simp [hdPos.ne', hsPos.ne']
+    ring
+  constructor
+  · intro h
+    have hdiff : 0 ≤ ghOffsetReal svpDim +
+        (-(svpDim : ℝ) * ((d : ℝ) - (svpDim : ℝ)) * logDeltaReal beta +
+          (svpDim : ℝ) / (d : ℝ) * (((d : ℝ) - (n : ℝ)) * Real.log (q : ℝ) + (n : ℝ) * Real.log xi)) /
+          (svpDim : ℝ) -
+        bddLhsReal sigmaE svpDim := by linarith
+    have hmul := mul_nonneg hdPos.le hdiff
+    linarith
+  · intro h
+    have hmul : 0 ≤ (d : ℝ) *
+        (ghOffsetReal svpDim +
+          (-(svpDim : ℝ) * ((d : ℝ) - (svpDim : ℝ)) * logDeltaReal beta +
+            (svpDim : ℝ) / (d : ℝ) * (((d : ℝ) - (n : ℝ)) * Real.log (q : ℝ) + (n : ℝ) * Real.log xi)) /
+            (svpDim : ℝ) -
+          bddLhsReal sigmaE svpDim) := by linarith
+    have hdiff := nonneg_of_mul_nonneg_right hmul hdPos
+    linarith
+
+/-! ### 4. Exact DSD Algebraic Margin Decomposition -/
+
+/-- Exact `β`-independent DSD constant term `constTerm(n, k)` over `ℝ`. -/
+def dsdConstTermReal (n q k : ℕ) (xi sigmaS γ : ℝ) : ℝ :=
+  ghOffsetReal k +
+    (dslLogVolCirculantReal n (sigmaS ^ 2) γ + dsdProjLossReal n k) / (k : ℝ) -
+    ((n : ℝ) / (2 * (k : ℝ))) * (Real.log (q : ℝ) + Real.log xi) -
+    (1 / 2 : ℝ) * Real.log ((n + k : ℕ) : ℝ)
+
+/-- Exact algebraic equivalence between `ntruDsdSucceedsReal` and the linear-in-`ln δ` margin
+`((n² + k² + k) / k - 2 β) · ln δ(β) + (1 / 2) ln β + constTerm(n, k) ≤ 0`. -/
+theorem ntru_dsd_iff_margin_nonpos (n q beta k : ℕ) (xi sigmaS γ : ℝ)
+    (hn : 1 ≤ n) (hb : 1 ≤ beta) (hk : 1 ≤ k) :
+    ntruDsdSucceedsReal n q beta k xi sigmaS γ ↔
+      (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) * logDeltaReal beta +
+        (1 / 2 : ℝ) * Real.log (beta : ℝ) + dsdConstTermReal n q k xi sigmaS γ ≤ 0 := by
+  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
+  have hbPos : (0 : ℝ) < (beta : ℝ) := by exact_mod_cast (show 0 < beta by omega)
+  have hnkPos : (0 : ℝ) < ((n + k : ℕ) : ℝ) := by exact_mod_cast (show 0 < n + k by omega)
+  unfold ntruDsdSucceedsReal ntruDsdThresholdReal ntruDsdGsoReal dsdConstTermReal
+  dsimp only
+  rw [logGHReal_eq_offset hk, Real.log_div hbPos.ne' hnkPos.ne']
+  have hEq :
+      ghOffsetReal k +
+        (dslLogVolCirculantReal n (sigmaS ^ 2) γ -
+          (-(((n : ℝ) ^ 2 - (k : ℝ) ^ 2) * logDeltaReal beta) +
+            (((n : ℝ) - (k : ℝ)) / 2) * (Real.log (q : ℝ) + Real.log xi)) +
+          dsdProjLossReal n k) / (k : ℝ) +
+        (1 / 2 : ℝ) * (Real.log (beta : ℝ) - Real.log ((n + k : ℕ) : ℝ)) -
+        ((2 * (beta : ℝ) - 2 * (k : ℝ) - 1) * logDeltaReal beta +
+          (Real.log (q : ℝ) + Real.log xi) / 2) =
+      (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) * logDeltaReal beta +
+        (1 / 2 : ℝ) * Real.log (beta : ℝ) +
+        (ghOffsetReal k +
+          (dslLogVolCirculantReal n (sigmaS ^ 2) γ + dsdProjLossReal n k) / (k : ℝ) -
+          ((n : ℝ) / (2 * (k : ℝ))) * (Real.log (q : ℝ) + Real.log xi) -
+          (1 / 2 : ℝ) * Real.log ((n + k : ℕ) : ℝ)) := by
+    field_simp [hkPos.ne']
+    ring
+  constructor <;> intro h <;> linarith
+
+/-! ### 5. Precomputation Soundness & Helper Interval Lemmas -/
+
+/-- Soundness contract connecting executable `NTRUPrecomp` to `NTRURealParams`. -/
+structure NTRUPrecompSound (pre : NTRUPrecomp) (P : NTRURealParams) : Prop where
+  hn : pre.n = P.n
+  hq : pre.q = P.q
+  hdMax : pre.dMax = 2 * P.n
+  hlogQ : pre.logQ.Contains (Real.log (P.q : ℝ))
+  hlogXi : pre.logXi.Contains (Real.log P.xi)
+  hlogSigmaE : pre.logSigmaE.Contains (Real.log P.sigmaE)
+  hsigmaESq : pre.sigmaESq.Contains (P.sigmaE ^ 2)
+  hsigmaSSq : pre.sigmaSSq.Contains (P.sigmaS ^ 2)
+  hquadC : pre.quadC.Contains ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)))
+
+theorem precompute_sound (rawParams : NTRUParams) (prec : ℕ)
+    (hguard : precomputeGuard rawParams prec = true) :
+    NTRUPrecompSound (precompute rawParams prec) (NTRURealParams.ofNTRUParams rawParams prec hguard) ∧
+    0 < (precompute rawParams prec).sigmaESq.lo ∧
+    0 < (precompute rawParams prec).sigmaSSq.lo := by
+  set p := rawParams.normalize prec
+  set lwe := p.toLWEParams
+  have hg := precomputeGuard_unpack hguard
+  have hvarE := varianceInterval_contains p.xe p.effectiveM prec
+  have hvarEPos : 0 < p.xe.varianceReal p.effectiveM :=
+    lt_of_lt_of_le (by exact_mod_cast hg.2.2.1) hvarE.1
+  have hsqE : (p.xe.stddevReal p.effectiveM) ^ 2 = p.xe.varianceReal p.effectiveM :=
+    Real.sq_sqrt hvarEPos.le
+  have hvarS := varianceInterval_contains p.xs p.n prec
+  have hvarSPos : 0 < p.xs.varianceReal p.n :=
+    lt_of_lt_of_le (by exact_mod_cast hg.2.2.2.1) hvarS.1
+  have hsqS : (p.xs.stddevReal p.n) ^ 2 = p.xs.varianceReal p.n :=
+    Real.sq_sqrt hvarSPos.le
+  have hsigE := stddevInterval_contains p.xe p.effectiveM prec hg.2.2.1.le
+  have hxi := xiInterval_contains (p := lwe) (prec := prec)
+    (by simpa [lwe, NTRUParams.toLWEParams] using hg.2.2.1.le)
+    (by simpa [lwe, NTRUParams.toLWEParams] using hg.2.2.2.1.le)
+    hg.2.2.2.2.2.2
+  have hlogQ : (logRat (p.q : ℚ) prec).Contains (Real.log (p.q : ℝ)) := by
+    have hq2 : 2 ≤ p.q := hg.2.1
+    have hqPos : (0 : ℚ) < (p.q : ℚ) := by exact_mod_cast (show 0 < p.q by omega)
+    simpa using logRat_contains (p.q : ℚ) hqPos prec
+  have hlogSigE := hsigE.log hg.2.2.2.2.1 prec
+  have hlogXi := hxi.log hg.2.2.2.2.2.1 prec
+  have hquadC := ((hlogXi.sub hlogQ).scaleNonneg (Nat.cast_nonneg p.n)).roundOut prec
+  refine ⟨?_, hg.2.2.1, hg.2.2.2.1⟩
+  exact
+    { hn := rfl
+      hq := rfl
+      hdMax := rfl
+      hlogQ := hlogQ
+      hlogXi := hlogXi
+      hlogSigmaE := hlogSigE
+      hsigmaESq := by dsimp only [precompute, NTRURealParams.ofNTRUParams]; rw [hsqE]; exact hvarE
+      hsigmaSSq := by dsimp only [precompute, NTRURealParams.ofNTRUParams]; rw [hsqS]; exact hvarS
+      hquadC := by simpa [precompute, NTRURealParams.ofNTRUParams] using hquadC }
+
+private theorem divNat_contains {I : Interval} {x : ℝ} {k prec : ℕ}
+    (hI : I.Contains x) (hk : 1 ≤ k) :
+    (I.divNat k prec).Contains (x / (k : ℝ)) := by
+  unfold Interval.divNat
+  rw [ite_eq_right (by simp; omega : ¬ (k == 0) = true)]
+  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
+  have hraw : (⟨I.lo / (k : ℚ), I.hi / (k : ℚ)⟩ : Interval).Contains (x / (k : ℝ)) := by
+    refine ⟨?_, ?_⟩
+    · simp only [Rat.cast_div, Rat.cast_natCast]
+      exact div_le_div_of_nonneg_right hI.1 hkPos.le
+    · simp only [Rat.cast_div, Rat.cast_natCast]
+      exact div_le_div_of_nonneg_right hI.2 hkPos.le
+  exact hraw.roundOut prec
+
+private theorem ratCeil_le_of_le_nat {x : ℚ} {d : ℕ} (h : (x : ℝ) ≤ (d : ℝ)) :
+    (ratCeil x).toNat ≤ d := by
+  have hxQ : x ≤ (d : ℚ) := by exact_mod_cast h
+  have hceil : ratCeil x ≤ (d : ℤ) := by
+    unfold ratCeil
+    have hdpos : (0 : ℤ) < (x.den : ℤ) := by exact_mod_cast x.pos
+    have hx_le : x.num ≤ (d : ℤ) * (x.den : ℤ) := by
+      have hq : (x.num : ℚ) / (x.den : ℚ) ≤ (d : ℚ) := by rwa [Rat.num_div_den]
+      have hdenQ : (0 : ℚ) < (x.den : ℚ) := by exact_mod_cast x.pos
+      exact_mod_cast (div_le_iff₀ hdenQ).mp hq
+    have hneg : -(d : ℤ) * (x.den : ℤ) ≤ -x.num := by linarith
+    have hdiv : -(d : ℤ) ≤ Int.fdiv (-x.num) (x.den : ℤ) := by
+      have h1 := Int.mul_fdiv_add_fmod (-x.num) (x.den : ℤ)
+      have hmod := Int.fmod_lt_of_pos (-x.num) hdpos
+      nlinarith [mul_comm (x.den : ℤ) (Int.fdiv (-x.num) (x.den : ℤ))]
+    omega
+  exact Int.toNat_le.mpr hceil
+
+private theorem usvpLhs_contains {pre : NTRUPrecomp} {P : NTRURealParams}
+    (hs : NTRUPrecompSound pre P) (hSigPos : 0 < pre.sigmaESq.lo)
+    {beta prec : ℕ} (hb : 1 ≤ beta) :
+    (usvpLhs pre beta prec).Contains (P.lhs beta) := by
+  unfold usvpLhs NTRURealParams.lhs
+  have hinside := hs.hsigmaESq.scaleNonneg (Nat.cast_nonneg beta)
+  have hpos : 0 < (scaleNonneg (beta : ℚ) pre.sigmaESq).lo := by
+    unfold scaleNonneg; dsimp only
+    exact mul_pos (by exact_mod_cast (show 0 < beta by omega)) hSigPos
+  have hlog := hinside.log hpos prec
+  have hhalf := hlog.scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+  simpa [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat, Rat.cast_natCast] using hhalf
+
+private theorem usvpQuadCoeffsWithLogD_contains {pre : NTRUPrecomp} {P : NTRURealParams}
+    (hs : NTRUPrecompSound pre P) (hSigPos : 0 < pre.sigmaESq.lo)
+    {bLo beta bHi prec : ℕ} {logD : Interval} {logDReal : ℝ}
+    (hbLo : 1 ≤ bLo) (hlo : bLo ≤ beta) (hhi : beta ≤ bHi)
+    (hlogD : logD.Contains logDReal) :
+    let coeff := usvpQuadCoeffsWithLogD pre bLo bHi logD prec
+    coeff.1.Contains (-logDReal) ∧
+    coeff.2.1.Contains ((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) ∧
+    coeff.2.2.Contains ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ))) := by
+  unfold usvpQuadCoeffsWithLogD
+  dsimp only
+  have ha : (neg logD).Contains (-logDReal) := hlogD.neg
+  have hcoeff : (⟨((2 * bLo - 1 : ℕ) : ℚ), ((2 * bHi - 1 : ℕ) : ℚ)⟩ : Interval).Contains
+      (2 * (beta : ℝ) - 1) := by
+    have h1 : ((2 * bLo - 1 : ℕ) : ℝ) = 2 * (bLo : ℝ) - 1 := by
+      rw [Nat.cast_sub (by omega : 1 ≤ 2 * bLo), Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+    have h2 : ((2 * bHi - 1 : ℕ) : ℝ) = 2 * (bHi : ℝ) - 1 := by
+      rw [Nat.cast_sub (by omega : 1 ≤ 2 * bHi), Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+    refine ⟨?_, ?_⟩
+    · simp only [Rat.cast_natCast]; rw [h1]
+      have hleR : (bLo : ℝ) ≤ (beta : ℝ) := by exact_mod_cast hlo
+      linarith
+    · simp only [Rat.cast_natCast]; rw [h2]
+      have hleR : (beta : ℝ) ≤ (bHi : ℝ) := by exact_mod_cast hhi
+      linarith
+  have hlhsC : (if bLo == bHi then usvpLhs pre bLo prec
+      else ⟨(usvpLhs pre bLo prec).lo, max (usvpLhs pre bLo prec).lo (usvpLhs pre bHi prec).hi⟩).Contains
+      (P.lhs beta) := by
+    by_cases heq : (bLo == bHi) = true
+    · rw [ite_eq_left heq]
+      have hbeq : bLo = bHi := beq_iff_eq.mp heq
+      have hbe : beta = bLo := by omega
+      subst hbe
+      exact usvpLhs_contains hs hSigPos hbLo
+    · rw [ite_eq_right heq]
+      have hL := usvpLhs_contains hs hSigPos hbLo (prec := prec)
+      have hH := usvpLhs_contains hs hSigPos (by omega : 1 ≤ bHi) (prec := prec)
+      have hmono : ∀ a b : ℕ, 1 ≤ a → a ≤ b → P.lhs a ≤ P.lhs b := by
+        intro a b ha1 hab
+        unfold NTRURealParams.lhs
+        have haP : (0 : ℝ) < (a : ℝ) * P.sigmaE ^ 2 := mul_pos (by exact_mod_cast (show 0 < a by omega)) (sq_pos_of_pos P.hSigmaE)
+        have hle : (a : ℝ) * P.sigmaE ^ 2 ≤ (b : ℝ) * P.sigmaE ^ 2 :=
+          mul_le_mul_of_nonneg_right (by exact_mod_cast hab) (sq_nonneg _)
+        linarith [Real.log_le_log haP hle]
+      refine ⟨le_trans hL.1 (hmono bLo beta hbLo hlo), ?_⟩
+      simp only [Rat.cast_max]
+      exact le_max_of_le_right (le_trans (hmono beta bHi (by omega) hhi) hH.2)
+  have hb := (((hcoeff.mulRound hlogD prec).add hs.hlogQ).sub hlhsC).roundOut prec
+  exact ⟨ha, hb, hs.hquadC⟩
+
+private theorem noDSucceedsWithLogD_sound {pre : NTRUPrecomp} {P : NTRURealParams}
+    (hs : NTRUPrecompSound pre P) (hSigPos : 0 < pre.sigmaESq.lo)
+    {bLo beta bHi d prec : ℕ} {logD : Interval} {logDReal : ℝ}
+    (hbLo : 1 ≤ bLo) (hlo : bLo ≤ beta) (hhi : beta ≤ bHi)
+    (hlogD : logD.Contains logDReal)
+    (hdLo : max P.n beta ≤ d) (hdHi : d ≤ 2 * P.n)
+    (hno : noDSucceedsWithLogD pre bLo bHi logD prec = true) :
+    ¬ (P.lhs beta ≤ logDReal * (2 * (beta : ℝ) - (d : ℝ) - 1) + P.logVol d / (d : ℝ)) := by
+  intro hsuc
+  have hdn : P.n ≤ d := le_trans (le_max_left _ _) hdLo
+  have hq_nn : 0 ≤ ntruQuadEval P logDReal beta (d : ℝ) :=
+    (ntru_usvp_iff_quad_nonneg_gen P logDReal beta d hdn).mp hsuc
+  have hcoeffs := usvpQuadCoeffsWithLogD_contains hs hSigPos (prec := prec) hbLo hlo hhi hlogD
+  set aI := (usvpQuadCoeffsWithLogD pre bLo bHi logD prec).1
+  set bI := (usvpQuadCoeffsWithLogD pre bLo bHi logD prec).2.1
+  set cI := (usvpQuadCoeffsWithLogD pre bLo bHi logD prec).2.2
+  have haI : aI.Contains (-logDReal) := hcoeffs.1
+  have hbI : bI.Contains ((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) := hcoeffs.2.1
+  have hcI : cI.Contains ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ))) := hcoeffs.2.2
+  unfold noDSucceedsWithLogD at hno
+  have htuple : usvpQuadCoeffsWithLogD pre bLo bHi logD prec = (aI, bI, cI) := rfl
+  rw [htuple] at hno
+  dsimp only at hno
+  by_cases ha_ge : aI.hi ≥ 0
+  · rw [ite_eq_left ha_ge] at hno; simp at hno
+  rw [ite_eq_right ha_ge] at hno
+  have ha_lt : -logDReal < 0 := lt_of_le_of_lt haI.2 (by exact_mod_cast (lt_of_not_ge ha_ge))
+  set discI := sub (mulRound bI bI prec) (mulRound (scaleNonneg 4 aI) cI prec)
+  by_cases hdisc_neg : discI.hi < 0
+  · have hfourAC := (haI.scaleNonneg (by norm_num : (0 : ℚ) ≤ 4)).mulRound hcI prec
+    have hdiscI : discI.Contains
+        (((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) ^ 2 -
+          4 * (-logDReal) * ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)))) := by
+      simpa [discI, sq, mul_assoc] using (hbI.mulRound hbI prec).sub hfourAC
+    have hdisc_lt := lt_of_le_of_lt hdiscI.2 (by exact_mod_cast hdisc_neg : (discI.hi : ℝ) < 0)
+    have hneg := PrimalUSVP.quad_neg_of_disc_neg (d := (d : ℝ)) ha_lt hdisc_lt
+    unfold ntruQuadEval at hq_nn; linarith
+  rw [ite_eq_right hdisc_neg] at hno
+  set negTwoA := scaleNonneg 2 (neg aI)
+  by_cases hneg2a_le : negTwoA.lo ≤ 0
+  · rw [ite_eq_left hneg2a_le] at hno; simp at hno
+  rw [ite_eq_right hneg2a_le] at hno
+  have hneg2aPos : 0 < negTwoA.lo := lt_of_not_ge hneg2a_le
+  have hneg2aI : negTwoA.Contains (-2 * (-logDReal)) := by
+    have h1 := haI.neg.scaleNonneg (by norm_num : (0 : ℚ) ≤ 2)
+    have heq : ((2 : ℚ) : ℝ) * -(-logDReal) = -2 * (-logDReal) := by ring
+    rwa [heq] at h1
+  set dPeak := divPos bI negTwoA prec
+  have hdPeakI : dPeak.Contains
+      (((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) / (-2 * (-logDReal))) :=
+    hbI.divPos hneg2aI hneg2aPos prec
+  have hevalQ : ∀ x : ℚ,
+      (add (add (mulRound aI (mulRound (point x) (point x) prec) prec)
+        (mulRound bI (point x) prec)) cI).Contains (ntruQuadEval P logDReal beta (x : ℝ)) := by
+    intro x
+    have hx := point_contains x
+    simpa [ntruQuadEval, sq] using ((haI.mulRound (hx.mulRound hx prec) prec).add (hbI.mulRound hx prec)).add hcI
+  set dMinNat := max pre.n bLo
+  set dMaxNat := pre.dMax
+  have hdMin_le_d : dMinNat ≤ d := by dsimp only [dMinNat]; rw [hs.hn]; omega
+  have hd_le_dMax : d ≤ dMaxNat := by dsimp only [dMaxNat]; rw [hs.hdMax]; exact hdHi
+  by_cases hempty : (dMaxNat : ℚ) < (dMinNat : ℚ)
+  · have : dMaxNat < dMinNat := by exact_mod_cast hempty
+    omega
+  rw [ite_eq_right hempty] at hno
+  by_cases hpeak_lo : dPeak.hi ≤ (dMinNat : ℚ)
+  · rw [ite_eq_left hpeak_lo] at hno
+    have hpeakR : ((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) / (-2 * (-logDReal)) ≤
+        (dMinNat : ℝ) := le_trans hdPeakI.2 (by exact_mod_cast hpeak_lo)
+    have hdMinR : (dMinNat : ℝ) ≤ (d : ℝ) := by exact_mod_cast hdMin_le_d
+    have hq_le := PrimalUSVP.quad_le_of_ge_vertex (c := (P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)))
+      ha_lt hpeakR hdMinR
+    have hq_end := hevalQ (dMinNat : ℚ)
+    have hhi : ((add (add (mulRound aI (mulRound (point (dMinNat : ℚ)) (point (dMinNat : ℚ)) prec) prec)
+        (mulRound bI (point (dMinNat : ℚ)) prec)) cI).hi : ℝ) < 0 := by
+      exact_mod_cast (of_decide_eq_true hno)
+    have hlt0 := lt_of_le_of_lt (by simpa using hq_end.2) hhi
+    unfold ntruQuadEval at hq_nn hlt0; linarith
+  rw [ite_eq_right hpeak_lo] at hno
+  by_cases hpeak_hi : (dMaxNat : ℚ) ≤ dPeak.lo
+  · rw [ite_eq_left hpeak_hi] at hno
+    have hpeakR : (dMaxNat : ℝ) ≤
+        ((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) / (-2 * (-logDReal)) :=
+      le_trans (by exact_mod_cast hpeak_hi) hdPeakI.1
+    have hdMaxR : (d : ℝ) ≤ (dMaxNat : ℝ) := by exact_mod_cast hd_le_dMax
+    have hq_le := PrimalUSVP.quad_le_of_le_vertex (c := (P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)))
+      ha_lt hpeakR hdMaxR
+    have hq_end := hevalQ (dMaxNat : ℚ)
+    have hhi : ((add (add (mulRound aI (mulRound (point (dMaxNat : ℚ)) (point (dMaxNat : ℚ)) prec) prec)
+        (mulRound bI (point (dMaxNat : ℚ)) prec)) cI).hi : ℝ) < 0 := by
+      exact_mod_cast (of_decide_eq_true hno)
+    have hlt0 := lt_of_le_of_lt (by simpa using hq_end.2) hhi
+    unfold ntruQuadEval at hq_nn hlt0; linarith
+  rw [ite_eq_right hpeak_hi] at hno
+  simp at hno
+
+private theorem certifiedDLowerBoundWithLogD_sound {pre : NTRUPrecomp} {P : NTRURealParams}
+    (hs : NTRUPrecompSound pre P) (hSigPos : 0 < pre.sigmaESq.lo)
+    {beta d prec : ℕ} {logD : Interval} {logDReal : ℝ}
+    (hb : 1 ≤ beta) (hlogD : logD.Contains logDReal)
+    (hdLo : max P.n beta ≤ d)
+    (hsuc : P.lhs beta ≤ logDReal * (2 * (beta : ℝ) - (d : ℝ) - 1) + P.logVol d / (d : ℝ)) :
+    certifiedDLowerBoundWithLogD pre beta logD prec ≤ d := by
+  have hd_base : max pre.n beta ≤ d := by rw [hs.hn]; exact hdLo
+  have hdn : P.n ≤ d := le_trans (le_max_left _ _) hdLo
+  have hq_nn : 0 ≤ ntruQuadEval P logDReal beta (d : ℝ) :=
+    (ntru_usvp_iff_quad_nonneg_gen P logDReal beta d hdn).mp hsuc
+  have hcoeffs := usvpQuadCoeffsWithLogD_contains hs hSigPos (prec := prec) hb le_rfl le_rfl hlogD
+  set aI := (usvpQuadCoeffsWithLogD pre beta beta logD prec).1
+  set bI := (usvpQuadCoeffsWithLogD pre beta beta logD prec).2.1
+  set cI := (usvpQuadCoeffsWithLogD pre beta beta logD prec).2.2
+  have haI : aI.Contains (-logDReal) := hcoeffs.1
+  have hbI : bI.Contains ((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) := hcoeffs.2.1
+  have hcI : cI.Contains ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ))) := hcoeffs.2.2
+  unfold certifiedDLowerBoundWithLogD
+  have htuple : usvpQuadCoeffsWithLogD pre beta beta logD prec = (aI, bI, cI) := rfl
+  rw [htuple]; dsimp only
+  by_cases ha_ge : aI.hi ≥ 0
+  · rw [ite_eq_left ha_ge]; exact hd_base
+  rw [ite_eq_right ha_ge]
+  set discI := sub (mulRound bI bI prec) (mulRound (scaleNonneg 4 aI) cI prec)
+  by_cases hdisc_neg : discI.hi < 0
+  · rw [ite_eq_left hdisc_neg]; exact hd_base
+  rw [ite_eq_right hdisc_neg]
+  set neg2aI := scaleNonneg 2 (neg aI)
+  by_cases hneg2a_le : neg2aI.lo ≤ 0
+  · rw [ite_eq_left hneg2a_le]; exact hd_base
+  rw [ite_eq_right hneg2a_le]
+  set discClamped : Interval := ⟨max 0 discI.lo, max 0 discI.hi⟩
+  set d1I := divPos (sub bI (sqrt discClamped prec)) neg2aI prec
+  by_cases hd1_le : d1I.lo ≤ ((max pre.n beta : ℕ) : ℚ)
+  · rw [ite_eq_left hd1_le]; exact hd_base
+  rw [ite_eq_right hd1_le]
+  have ha_lt : -logDReal < 0 := lt_of_le_of_lt haI.2 (by exact_mod_cast (lt_of_not_ge ha_ge))
+  have hroot := PrimalUSVP.quad_nonneg_imp_ge_small_root ha_lt hq_nn
+  have hfourAC := (haI.scaleNonneg (by norm_num : (0 : ℚ) ≤ 4)).mulRound hcI prec
+  have hdiscI : discI.Contains
+      (((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) ^ 2 -
+        4 * (-logDReal) * ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)))) := by
+    simpa [discI, sq, mul_assoc] using (hbI.mulRound hbI prec).sub hfourAC
+  have hdisc_clamped : discClamped.Contains
+      (((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) ^ 2 -
+        4 * (-logDReal) * ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ)))) := by
+    refine ⟨?_, ?_⟩
+    · simp only [discClamped, Rat.cast_max, Rat.cast_zero]; exact max_le hroot.1 hdiscI.1
+    · simp only [discClamped, Rat.cast_max, Rat.cast_zero]; exact le_max_of_le_right hdiscI.2
+  have hsqrtI := hdisc_clamped.sqrt (le_max_left 0 _) prec
+  have hneg2aPos : 0 < neg2aI.lo := lt_of_not_ge hneg2a_le
+  have hneg2aI : neg2aI.Contains (-2 * (-logDReal)) := by
+    have h1 := haI.neg.scaleNonneg (by norm_num : (0 : ℚ) ≤ 2)
+    have heq : ((2 : ℚ) : ℝ) * -(-logDReal) = -2 * (-logDReal) := by ring
+    rwa [heq] at h1
+  have hd1I : d1I.Contains
+      ((((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) -
+          Real.sqrt (((2 * (beta : ℝ) - 1) * logDReal + Real.log (P.q : ℝ) - P.lhs beta) ^ 2 -
+            4 * (-logDReal) * ((P.n : ℝ) * (Real.log P.xi - Real.log (P.q : ℝ))))) /
+        (-2 * (-logDReal))) :=
+    (hbI.sub hsqrtI).divPos hneg2aI hneg2aPos prec
+  exact max_le hd_base (ratCeil_le_of_le_nat (le_trans hd1I.1 hroot.2))
+
+/-! ### 6. Top-Level Kernel-Certified Homogeneous NTRU uSVP Soundness (ALL 31 Models) -/
+
+/-- **Kernel-Certified Unbounded Homogeneous NTRU uSVP Soundness (ALL 31 `RedCostModel`s)**:
+Whenever `precomputeGuard rawParams prec = true` and
+`certifyUSVPUnbounded rawParams model targetBits blockStep prec = true`, for EVERY `β ≥ 2`
+and EVERY `d ∈ [max P.n β, 2 P.n]` satisfying `P.succeeds β d`,
+`(targetBits : ℝ) ≤ log2CostReal model β d`! -/
+theorem certifyUSVPUnbounded_sound
+    {rawParams : NTRUParams} {model : RedCostModel}
+    {targetBits : ℚ} {blockStep prec : ℕ} (hprec : 8 ≤ prec)
+    (hpre : precomputeGuard rawParams prec = true)
+    (hcert : certifyUSVPUnbounded rawParams model targetBits blockStep prec = true) :
+    let P := NTRURealParams.ofNTRUParams rawParams prec hpre
+    ∀ beta d : ℕ, 2 ≤ beta → max P.n beta ≤ d → d ≤ 2 * P.n →
+      P.succeeds beta d → (targetBits : ℝ) ≤ log2CostReal model beta d := by
+  intro P beta d hb2 hdLo hdHi hsuc
+  have ⟨hsPre, hSigPos, _⟩ := precompute_sound rawParams prec hpre
+  set pre := precompute rawParams prec
+  have hpreN : pre.n = P.n := hsPre.hn
+  unfold certifyUSVPUnbounded at hcert
+  by_cases htb0 : targetBits ≤ 0
+  · exact le_trans (by exact_mod_cast htb0) (log2CostReal_nonneg_all model beta d)
+  rw [ite_eq_right htb0] at hcert
+  dsimp only at hcert
+  have hsmallLoop : ∀ (rem bStart : ℕ), 2 ≤ bStart →
+      checkUSVPSmallBeta pre prec bStart rem = true →
+      ∀ b : ℕ, bStart ≤ b → b < bStart + rem → max P.n b ≤ d → d ≤ 2 * P.n → ¬ P.succeeds b d := by
+    intro rem
+    induction rem with
+    | zero => intro bStart _ _ b h1 h2 _ _; omega
+    | succ m ih =>
+      intro bStart hbS hck b h1 h2 hd1 hd2
+      rw [checkUSVPSmallBeta] at hck
+      by_cases hno : noDSucceedsWithLogD pre bStart bStart (logDeltaInterval bStart prec) prec = true
+      · rw [ite_eq_left hno] at hck
+        by_cases heq : b = bStart
+        · subst heq
+          exact noDSucceedsWithLogD_sound hsPre hSigPos (by omega) le_rfl le_rfl
+            (logDeltaInterval_contains b prec hprec) hd1 hd2 hno
+        · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2
+      · rw [ite_eq_right hno] at hck; simp at hck
+  have hsmallOk : checkUSVPSmallBeta pre prec 2 38 = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hsmallOk] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases hbLt40 : beta < 40
+  · exact False.elim (hsmallLoop 38 2 le_rfl hsmallOk beta hb2 (by omega) hdLo hdHi hsuc)
+  set ok40 : Bool :=
+    decide (targetBits ≤ model.unboundedCostBlockLower 40 40 (max pre.n 40) prec) ||
+    noDSucceedsWithLogD pre 40 40 (logDeltaInterval 40 prec) prec ||
+    decide (targetBits ≤ model.unboundedCostBlockLower 40 40
+      (certifiedDLowerBoundWithLogD pre 40 (logDeltaInterval 40 prec) prec) prec)
+  have hok40 : ok40 = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hok40] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases h40Eq : beta = 40
+  · subst h40Eq
+    rcases Bool.or_eq_true_iff.mp hok40 with h12 | h3
+    · rcases Bool.or_eq_true_iff.mp h12 with h1 | h2
+      · have hd1 : max pre.n 40 ≤ d := by rw [hsPre.hn]; exact hdLo
+        exact le_trans (by exact_mod_cast (of_decide_eq_true h1))
+          (unboundedCostBlockLower_sound model le_rfl le_rfl le_rfl hd1)
+      · exact False.elim (noDSucceedsWithLogD_sound hsPre hSigPos (by omega) le_rfl le_rfl
+          (logDeltaInterval_contains 40 prec hprec) hdLo hdHi h2 hsuc)
+    · have hdMin := certifiedDLowerBoundWithLogD_sound hsPre hSigPos (prec := prec) (by omega)
+        (logDeltaInterval_contains 40 prec hprec) hdLo hsuc
+      exact le_trans (by exact_mod_cast (of_decide_eq_true h3))
+        (unboundedCostBlockLower_sound model le_rfl le_rfl le_rfl hdMin)
+  have hb41 : 41 ≤ beta := by omega
+  set bCut := model.unboundedBetaCutoff targetBits
+  by_cases hgeCut : bCut ≤ beta
+  · exact log2CostReal_ge_of_ge_unboundedBetaCutoff model hgeCut d
+  rw [ite_eq_right (by omega : ¬ bCut ≤ 41)] at hcert
+  have hptLoop : ∀ (rem bStart : ℕ), 41 ≤ bStart →
+      checkUSVPPt model targetBits pre prec bStart rem = true →
+      ∀ b : ℕ, bStart ≤ b → b < bStart + rem → max P.n b ≤ d → d ≤ 2 * P.n →
+        P.succeeds b d → (targetBits : ℝ) ≤ log2CostReal model b d := by
+    intro rem
+    induction rem with
+    | zero => intro bStart _ _ b h1 h2 _ _ _; omega
+    | succ m ih =>
+      intro bStart hbS hck b h1 h2 hd1 hd2 hs'
+      rw [checkUSVPPt] at hck
+      dsimp only at hck
+      by_cases hbase : targetBits ≤ model.unboundedCostBlockLower bStart bStart (max pre.n bStart) prec
+      · rw [ite_eq_left hbase] at hck
+        by_cases heq : b = bStart
+        · subst heq
+          have hdB : max pre.n b ≤ d := by rw [hsPre.hn]; exact hd1
+          exact le_trans (by exact_mod_cast hbase)
+            (unboundedCostBlockLower_sound model (by omega) le_rfl le_rfl hdB)
+        · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2 hs'
+      · rw [ite_eq_right hbase] at hck
+        by_cases hno : noDSucceedsWithLogD pre bStart bStart (logDeltaInterval bStart prec) prec = true
+        · rw [ite_eq_left hno] at hck
+          by_cases heq : b = bStart
+          · subst heq
+            exact False.elim (noDSucceedsWithLogD_sound hsPre hSigPos (by omega) le_rfl le_rfl
+              (logDeltaInterval_contains b prec hprec) hd1 hd2 hno hs')
+          · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2 hs'
+        · rw [ite_eq_right hno] at hck
+          by_cases hdM : targetBits ≤ model.unboundedCostBlockLower bStart bStart
+              (certifiedDLowerBoundWithLogD pre bStart (logDeltaInterval bStart prec) prec) prec
+          · rw [ite_eq_left hdM] at hck
+            by_cases heq : b = bStart
+            · subst heq
+              have hdMin := certifiedDLowerBoundWithLogD_sound hsPre hSigPos (prec := prec) (by omega)
+                (logDeltaInterval_contains b prec hprec) hd1 hs'
+              exact le_trans (by exact_mod_cast hdM)
+                (unboundedCostBlockLower_sound model (by omega) le_rfl le_rfl hdMin)
+            · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2 hs'
+          · rw [ite_eq_right hdM] at hck; simp at hck
+  set step := max 1 blockStep
+  have hstep1 : 1 ≤ step := le_max_left _ _
+  have hblkLoop : ∀ (rem bLo : ℕ), 41 ≤ bLo →
+      checkUSVPBlocks model targetBits pre bCut step prec bLo rem = true →
+      bLo ≤ beta → beta < min bCut (bLo + rem * step) →
+      (targetBits : ℝ) ≤ log2CostReal model beta d := by
+    intro rem
+    induction rem with
+    | zero => intro bLo _ _ h1 h2; omega
+    | succ m ih =>
+      intro bLo hbLo hck h1 h2
+      rw [checkUSVPBlocks] at hck
+      rw [ite_eq_right (by omega : ¬ bLo ≥ bCut)] at hck
+      dsimp only at hck
+      set bHi := min (bCut - 1) (bLo + step - 1)
+      set okBlk : Bool :=
+        decide (targetBits ≤ model.unboundedCostBlockLower bLo bHi (max pre.n bLo) prec) ||
+        noDSucceedsWithLogD pre bLo bHi (logDeltaBlockInterval bLo bHi prec) prec ||
+        checkUSVPPt model targetBits pre prec bLo (bHi + 1 - bLo)
+      have hokB : okBlk = true := by
+        by_contra hne
+        rw [Bool.eq_false_iff.mpr hne] at hck; simp at hck
+      rw [ite_eq_left hokB] at hck
+      by_cases hin : beta ≤ bHi
+      · rcases Bool.or_eq_true_iff.mp hokB with h12 | h3
+        · rcases Bool.or_eq_true_iff.mp h12 with h1' | h2'
+          · have hdB : max pre.n bLo ≤ d := by rw [hpreN]; omega
+            exact le_trans (by exact_mod_cast (of_decide_eq_true h1'))
+              (unboundedCostBlockLower_sound model (by omega) h1 hin hdB)
+          · have hlogDC := logDeltaBlockInterval_contains (Or.inr hbLo) h1 hin hprec
+            exact False.elim (noDSucceedsWithLogD_sound hsPre hSigPos (by omega) h1 hin hlogDC hdLo hdHi h2' hsuc)
+        · exact hptLoop (bHi + 1 - bLo) bLo hbLo h3 beta h1 (by omega) hdLo hdHi hsuc
+      · have hnext : beta < min bCut (bHi + 1 + m * step) := by
+          have : bHi = bLo + step - 1 := by omega
+          have hmul : (m + 1) * step = step + m * step := by ring
+          omega
+        exact ih (bHi + 1) (by omega) hck (by omega) hnext
+  set numBlocks := (bCut - 41 + step - 1) / step
+  have hltCut : beta < bCut := Nat.lt_of_not_ge hgeCut
+  have hcov : beta < min bCut (41 + numBlocks * step) := by
+    have hdiv : step * numBlocks + (bCut - 41 + step - 1) % step = bCut - 41 + step - 1 :=
+      Nat.div_add_mod (bCut - 41 + step - 1) step
+    have hmod := Nat.mod_lt (bCut - 41 + step - 1) (show 0 < step by omega)
+    have hcomm : numBlocks * step = step * numBlocks := Nat.mul_comm _ _
+    omega
+  exact hblkLoop numBlocks 41 le_rfl hcert hb41 hcov
+
+/-! ### 7. Top-Level GH-Free & GSA-Free Blichfeldt–Stirling NTRU uSVP Soundness (ALL 31 Models) -/
+
+/-- **Kernel-Certified Unbounded GH-Free Blichfeldt–Stirling / Li–Nguyen NTRU uSVP Soundness
+(ALL 31 `RedCostModel`s)**: -/
+theorem certifyUSVPProvableProfileUnbounded_sound
+    {rawParams : NTRUParams} {model : RedCostModel}
+    {targetBits : ℚ} {blockStep prec : ℕ}
+    (hpre : precomputeGuard rawParams prec = true)
+    (hcert : certifyUSVPProvableProfileUnbounded rawParams model targetBits blockStep prec = true) :
+    let P := NTRURealParams.ofNTRUParams rawParams prec hpre
+    ∀ beta d : ℕ, 2 ≤ beta → max P.n beta ≤ d → d ≤ 2 * P.n →
+      P.succeedsLiNguyen beta d → (targetBits : ℝ) ≤ log2CostReal model beta d := by
+  intro P beta d hb2 hdLo hdHi hsuc
+  have ⟨hsPre, hSigPos, _⟩ := precompute_sound rawParams prec hpre
+  set pre := precompute rawParams prec
+  have hpreN : pre.n = P.n := hsPre.hn
+  unfold certifyUSVPProvableProfileUnbounded at hcert
+  by_cases htb0 : targetBits ≤ 0
+  · exact le_trans (by exact_mod_cast htb0) (log2CostReal_nonneg_all model beta d)
+  rw [ite_eq_right htb0] at hcert
+  dsimp only at hcert
+  have hsmallLoop : ∀ (rem bStart : ℕ), 2 ≤ bStart →
+      checkUSVPProvableSmallBeta pre prec bStart rem = true →
+      ∀ b : ℕ, bStart ≤ b → b < bStart + rem → max P.n b ≤ d → d ≤ 2 * P.n → ¬ P.succeedsLiNguyen b d := by
+    intro rem
+    induction rem with
+    | zero => intro bStart _ _ b h1 h2 _ _; omega
+    | succ m ih =>
+      intro bStart hbS hck b h1 h2 hd1 hd2
+      rw [checkUSVPProvableSmallBeta] at hck
+      by_cases hno : noDSucceedsWithLogD pre bStart bStart (logDeltaLiNguyenInterval bStart prec) prec = true
+      · rw [ite_eq_left hno] at hck
+        by_cases heq : b = bStart
+        · subst heq
+          exact noDSucceedsWithLogD_sound hsPre hSigPos (by omega) le_rfl le_rfl
+            (logDeltaLiNguyenInterval_contains hbS) hd1 hd2 hno
+        · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2
+      · rw [ite_eq_right hno] at hck; simp at hck
+  have hsmallOk : checkUSVPProvableSmallBeta pre prec 2 38 = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hsmallOk] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases hbLt40 : beta < 40
+  · exact False.elim (hsmallLoop 38 2 le_rfl hsmallOk beta hb2 (by omega) hdLo hdHi hsuc)
+  have hb40 : 40 ≤ beta := by omega
+  set bCut := model.unboundedBetaCutoff targetBits
+  by_cases hgeCut : bCut ≤ beta
+  · exact log2CostReal_ge_of_ge_unboundedBetaCutoff model hgeCut d
+  rw [ite_eq_right (by omega : ¬ bCut ≤ 40)] at hcert
+  have hptLoop : ∀ (rem bStart : ℕ), 40 ≤ bStart →
+      checkUSVPProvablePt model targetBits pre prec bStart rem = true →
+      ∀ b : ℕ, bStart ≤ b → b < bStart + rem → max P.n b ≤ d → d ≤ 2 * P.n →
+        P.succeedsLiNguyen b d → (targetBits : ℝ) ≤ log2CostReal model b d := by
+    intro rem
+    induction rem with
+    | zero => intro bStart _ _ b h1 h2 _ _ _; omega
+    | succ m ih =>
+      intro bStart hbS hck b h1 h2 hd1 hd2 hs'
+      rw [checkUSVPProvablePt] at hck
+      dsimp only at hck
+      by_cases hbase : targetBits ≤ model.unboundedCostBlockLower bStart bStart (max pre.n bStart) prec
+      · rw [ite_eq_left hbase] at hck
+        by_cases heq : b = bStart
+        · subst heq
+          have hdB : max pre.n b ≤ d := by rw [hsPre.hn]; exact hd1
+          exact le_trans (by exact_mod_cast hbase)
+            (unboundedCostBlockLower_sound model (by omega) le_rfl le_rfl hdB)
+        · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2 hs'
+      · rw [ite_eq_right hbase] at hck
+        by_cases hno : noDSucceedsWithLogD pre bStart bStart (logDeltaLiNguyenInterval bStart prec) prec = true
+        · rw [ite_eq_left hno] at hck
+          by_cases heq : b = bStart
+          · subst heq
+            exact False.elim (noDSucceedsWithLogD_sound hsPre hSigPos (by omega) le_rfl le_rfl
+              (logDeltaLiNguyenInterval_contains (by omega)) hd1 hd2 hno hs')
+          · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2 hs'
+        · rw [ite_eq_right hno] at hck
+          by_cases hdM : targetBits ≤ model.unboundedCostBlockLower bStart bStart
+              (certifiedDLowerBoundWithLogD pre bStart (logDeltaLiNguyenInterval bStart prec) prec) prec
+          · rw [ite_eq_left hdM] at hck
+            by_cases heq : b = bStart
+            · subst heq
+              have hdMin := certifiedDLowerBoundWithLogD_sound hsPre hSigPos (prec := prec) (by omega)
+                (logDeltaLiNguyenInterval_contains (prec := prec) (by omega)) hd1 hs'
+              exact le_trans (by exact_mod_cast hdM)
+                (unboundedCostBlockLower_sound model (by omega) le_rfl le_rfl hdMin)
+            · exact ih (bStart + 1) (by omega) hck b (by omega) (by omega) hd1 hd2 hs'
+          · rw [ite_eq_right hdM] at hck; simp at hck
+  set step := max 1 blockStep
+  have hstep1 : 1 ≤ step := le_max_left _ _
+  have hblkLoop : ∀ (rem bLo : ℕ), 40 ≤ bLo →
+      checkUSVPProvableBlocks model targetBits pre bCut step prec bLo rem = true →
+      bLo ≤ beta → beta < min bCut (bLo + rem * step) →
+      (targetBits : ℝ) ≤ log2CostReal model beta d := by
+    intro rem
+    induction rem with
+    | zero => intro bLo _ _ h1 h2; omega
+    | succ m ih =>
+      intro bLo hbLo hck h1 h2
+      rw [checkUSVPProvableBlocks] at hck
+      rw [ite_eq_right (by omega : ¬ bLo ≥ bCut)] at hck
+      dsimp only at hck
+      set bHi := min (bCut - 1) (bLo + step - 1)
+      set okBlk : Bool :=
+        decide (targetBits ≤ model.unboundedCostBlockLower bLo bHi (max pre.n bLo) prec) ||
+        noDSucceedsWithLogD pre bLo bHi (logDeltaLiNguyenBlockInterval bLo bHi prec) prec ||
+        checkUSVPProvablePt model targetBits pre prec bLo (bHi + 1 - bLo)
+      have hokB : okBlk = true := by
+        by_contra hne
+        rw [Bool.eq_false_iff.mpr hne] at hck; simp at hck
+      rw [ite_eq_left hokB] at hck
+      by_cases hin : beta ≤ bHi
+      · rcases Bool.or_eq_true_iff.mp hokB with h12 | h3
+        · rcases Bool.or_eq_true_iff.mp h12 with h1' | h2'
+          · have hdB : max pre.n bLo ≤ d := by rw [hpreN]; omega
+            exact le_trans (by exact_mod_cast (of_decide_eq_true h1'))
+              (unboundedCostBlockLower_sound model hbLo h1 hin hdB)
+          · have hlogDC := logDeltaLiNguyenBlockInterval_contains (prec := prec) (by omega) h1 hin
+            exact False.elim (noDSucceedsWithLogD_sound hsPre hSigPos (by omega) h1 hin hlogDC hdLo hdHi h2' hsuc)
+        · exact hptLoop (bHi + 1 - bLo) bLo hbLo h3 beta h1 (by omega) hdLo hdHi hsuc
+      · have hnext : beta < min bCut (bHi + 1 + m * step) := by
+          have : bHi = bLo + step - 1 := by omega
+          have hmul : (m + 1) * step = step + m * step := by ring
+          omega
+        exact ih (bHi + 1) (by omega) hck (by omega) hnext
+  set numBlocks := (bCut - 40 + step - 1) / step
+  have hltCut : beta < bCut := Nat.lt_of_not_ge hgeCut
+  have hcov : beta < min bCut (40 + numBlocks * step) := by
+    have hdiv : step * numBlocks + (bCut - 40 + step - 1) % step = bCut - 40 + step - 1 :=
+      Nat.div_add_mod (bCut - 40 + step - 1) step
+    have hmod := Nat.mod_lt (bCut - 40 + step - 1) (show 0 < step by omega)
+    have hcomm : numBlocks * step = step * numBlocks := Nat.mul_comm _ _
+    omega
+  exact hblkLoop numBlocks 40 le_rfl hcert hb40 hcov
+
+/-- **GENUINE GSA-FREE & GH-FREE UNIVERSAL ALL-31-MODEL NTRU SOUNDNESS**:
+Whenever `certifyUSVPProvableProfileUnbounded` returns `true` (`decide +kernel`), for EVERY
+`β ≥ 2` and EVERY `d ∈ [max P.n β, 2 P.n]`:
+1. If `(β, d)` guarantees **universal** tail-block recovery across ALL arbitrary GSA-free
+   BKZ-`β`/Mordell bases (`PrimalUSVP.IsBKZMordellProfile d β (P.logVol d)`), then
+   `(targetBits : ℝ) ≤ log2CostReal model β d`; AND
+2. Whenever the explicit worst-case GSA-free threshold `P.lhs β ≤ P.rhsGSAFreeMordell β d`
+   holds, `(targetBits : ℝ) ≤ log2CostReal model β d`! -/
+theorem certifyUSVPProvableProfileUnbounded_gsaFree_sound
+    {rawParams : NTRUParams} {model : RedCostModel}
+    {targetBits : ℚ} {blockStep prec : ℕ}
+    (hpre : precomputeGuard rawParams prec = true)
+    (hcert : certifyUSVPProvableProfileUnbounded rawParams model targetBits blockStep prec = true) :
+    let P := NTRURealParams.ofNTRUParams rawParams prec hpre
+    ∀ beta d : ℕ, 2 ≤ beta → max P.n beta ≤ d → d ≤ 2 * P.n →
+      ((∀ ℓ : Fin d → ℝ, PrimalUSVP.IsBKZMordellProfile d beta (P.logVol d) ℓ →
+          ∃ i : Fin d, d - beta ≤ i.val ∧ P.lhs beta ≤ ℓ i) →
+        (targetBits : ℝ) ≤ log2CostReal model beta d) ∧
+      (P.lhs beta ≤ P.rhsGSAFreeMordell beta d →
+        (targetBits : ℝ) ≤ log2CostReal model beta d) := by
+  intro P beta d hb2 hdLo hdHi
+  have hbd : beta ≤ d := le_trans (le_max_right _ _) hdLo
+  have h1 : (∀ ℓ : Fin d → ℝ, PrimalUSVP.IsBKZMordellProfile d beta (P.logVol d) ℓ →
+      ∃ i : Fin d, d - beta ≤ i.val ∧ P.lhs beta ≤ ℓ i) →
+      (targetBits : ℝ) ≤ log2CostReal model beta d := by
+    intro hall
+    obtain ⟨hgsaProf, hgsaTail⟩ := PrimalUSVP.gsaLiNguyenProfile_isBKZMordellProfile hb2 hbd (P.logVol d)
+    obtain ⟨i, hiGe, hiLe⟩ := hall (PrimalUSVP.gsaLiNguyenProfile d beta (P.logVol d)) hgsaProf
+    have hsuc : P.succeedsLiNguyen beta d := by
+      unfold NTRURealParams.succeedsLiNguyen NTRURealParams.rhsLiNguyen
+      exact le_trans hiLe (hgsaTail i hiGe)
+    exact certifyUSVPProvableProfileUnbounded_sound hpre hcert beta d hb2 hdLo hdHi hsuc
+  refine ⟨h1, fun hwc => h1 fun ℓ hprof => ?_⟩
+  obtain ⟨i, hiGe, hiMord⟩ := PrimalUSVP.bkz_mordell_profile_tail_max_ge hb2 hbd hprof
+  exact ⟨i, hiGe, le_trans hwc hiMord⟩
+
+/-! ### 8. Top-Level Kernel-Certified Homogeneous NTRU BDD Soundness (ALL 31 Models) -/
+
+private theorem logSSliceExact_take_local {logSl : List Interval} {sLo sMid sHi : ℕ}
+    (h : LogSSliceExact logSl sLo sHi) (h1 : sLo ≤ sMid) (h2 : sMid ≤ sHi) :
+    LogSSliceExact (logSl.take (sMid - sLo + 1)) sLo sMid := by
+  refine ⟨by rw [List.length_take, h.1]; omega, fun s hs1 hs2 => ?_⟩
+  rcases h.2 s hs1 (le_trans hs2 h2) with ⟨hlt, hc⟩
+  have hltT : s - sLo < (logSl.take (sMid - sLo + 1)).length := by rw [List.length_take]; omega
+  exact ⟨hltT, by rwa [List.getElem_take]⟩
+
+private theorem logSSliceExact_drop_local {logSl : List Interval} {sLo sMid sHi : ℕ}
+    (h : LogSSliceExact logSl sLo sHi) (h1 : sLo ≤ sMid) (h2 : sMid < sHi) :
+    LogSSliceExact (logSl.drop (sMid - sLo + 1)) (sMid + 1) sHi := by
+  refine ⟨by rw [List.length_drop, h.1]; omega, fun s hs1 hs2 => ?_⟩
+  rcases h.2 s (by omega) hs2 with ⟨hlt, hc⟩
+  have hltD : s - (sMid + 1) < (logSl.drop (sMid - sLo + 1)).length := by rw [List.length_drop]; omega
+  refine ⟨hltD, ?_⟩
+  rw [List.getElem_drop]
+  have hidx : (sMid - sLo + 1) + (s - (sMid + 1)) = s - sLo := by omega
+  simpa [hidx] using hc
+
+private theorem ghSliceAt_drop_local {ghSl : List Interval} {sStart k sLimit : ℕ}
+    (h : GhSliceAt ghSl sStart sLimit) :
+    GhSliceAt (ghSl.drop k) (sStart + k) sLimit := by
+  intro s hs1 hs2
+  rcases h s (by omega) hs2 with ⟨hlt, hc⟩
+  have hltD : s - (sStart + k) < (ghSl.drop k).length := by rw [List.length_drop]; omega
+  refine ⟨hltD, ?_⟩
+  rw [List.getElem_drop]
+  have hidx : k + (s - (sStart + k)) = s - sStart := by omega
+  simpa [hidx] using hc
+
+private theorem ntruBddTightDMinBlock_sound {n q beta svpDim d bLo sLo sHi prec : ℕ}
+    {logQ quadC logD lhsI ghHull : Interval} {xi sigmaE : ℝ} {computeRoot : Bool}
+    (hlogQ : logQ.Contains (Real.log (q : ℝ)))
+    (hquadC : quadC.Contains (ntruBddQuadCReal n q xi))
+    (hlogD : logD.Contains (logDeltaReal beta))
+    (hlhs : lhsI.Contains (bddLhsReal sigmaE svpDim))
+    (hgh : ghHull.Contains (ghOffsetReal svpDim))
+    (hbLo : bLo ≤ beta) (hsLo : 2 ≤ sLo) (hslo : sLo ≤ svpDim) (hshi : svpDim ≤ sHi)
+    (hdLo : max n (max beta svpDim) ≤ d) (hdHi : d ≤ 2 * n)
+    (hsuc : ntruBddSucceedsReal d n q beta svpDim xi sigmaE) :
+    ∃ dTight : ℕ,
+      ntruBddTightDMinBlock n logQ quadC logD bLo sLo sHi lhsI ghHull prec computeRoot = some dTight ∧
+      dTight ≤ d := by
+  have hq_nn : 0 ≤ ntruBddQuadEvalReal n q beta svpDim xi sigmaE (d : ℝ) :=
+    (ntru_bdd_iff_quad_nonneg d n q beta svpDim (by omega) (by omega) xi sigmaE).mp hsuc
+  have haI : (neg logD).Contains (ntruBddQuadAReal beta) := hlogD.neg
+  have hetaI : (⟨(sLo : ℚ), (sHi : ℚ)⟩ : Interval).Contains (svpDim : ℝ) := by
+    refine ⟨?_, ?_⟩ <;> simp only [Rat.cast_natCast] <;> exact_mod_cast (by assumption)
+  have hbI : (sub (add (add (mulRound ⟨(sLo : ℚ), (sHi : ℚ)⟩ logD prec) logQ) ghHull) lhsI).roundOut prec
+      |>.Contains (ntruBddQuadBReal q beta svpDim sigmaE) := by
+    unfold ntruBddQuadBReal
+    exact ((((hetaI.mulRound hlogD prec).add hlogQ).add hgh).sub hlhs).roundOut prec
+  have hcI : quadC.Contains (ntruBddQuadCReal n q xi) := hquadC
+  set aI := neg logD
+  set bI := (sub (add (add (mulRound ⟨(sLo : ℚ), (sHi : ℚ)⟩ logD prec) logQ) ghHull) lhsI).roundOut prec
+  set dMinNat := max n (max bLo sLo)
+  have hdMin_le : dMinNat ≤ d := by omega
+  unfold ntruBddTightDMinBlock
+  dsimp only
+  by_cases ha_ge : aI.hi ≥ 0
+  · rw [ite_eq_left ha_ge]; exact ⟨dMinNat, rfl, hdMin_le⟩
+  rw [ite_eq_right ha_ge]
+  have ha_lt : ntruBddQuadAReal beta < 0 := lt_of_le_of_lt haI.2 (by exact_mod_cast (lt_of_not_ge ha_ge))
+  have hnotEmpty : ¬ (2 * n < dMinNat) := by omega
+  rw [ite_eq_right hnotEmpty]
+  set discI := sub (mulRound bI bI prec) (mulRound (scaleNonneg 4 aI) quadC prec)
+  have hfourAC := (haI.scaleNonneg (by norm_num : (0 : ℚ) ≤ 4)).mulRound hcI prec
+  have hdiscI : discI.Contains
+      ((ntruBddQuadBReal q beta svpDim sigmaE) ^ 2 -
+        4 * ntruBddQuadAReal beta * ntruBddQuadCReal n q xi) := by
+    simpa [discI, sq, mul_assoc] using (hbI.mulRound hbI prec).sub hfourAC
+  have hroot := PrimalUSVP.quad_nonneg_imp_ge_small_root ha_lt hq_nn
+  have hnotDiscNeg : ¬ (discI.hi < 0) := by
+    intro hlt
+    have : (ntruBddQuadBReal q beta svpDim sigmaE) ^ 2 -
+        4 * ntruBddQuadAReal beta * ntruBddQuadCReal n q xi < 0 :=
+      lt_of_le_of_lt hdiscI.2 (by exact_mod_cast hlt)
+    linarith
+  rw [ite_eq_right hnotDiscNeg]
+  set negTwoA := scaleNonneg 2 (neg aI)
+  by_cases hneg2a_le : negTwoA.lo ≤ 0
+  · rw [ite_eq_left hneg2a_le]; exact ⟨dMinNat, rfl, hdMin_le⟩
+  rw [ite_eq_right hneg2a_le]
+  have hneg2aPos : 0 < negTwoA.lo := lt_of_not_ge hneg2a_le
+  have hneg2aI : negTwoA.Contains (-2 * ntruBddQuadAReal beta) := by
+    have h1 := haI.neg.scaleNonneg (by norm_num : (0 : ℚ) ≤ 2)
+    have heq : ((2 : ℚ) : ℝ) * -ntruBddQuadAReal beta = -2 * ntruBddQuadAReal beta := by ring
+    rwa [heq] at h1
+  set dPeak := divPos bI negTwoA prec
+  have hdPeakI : dPeak.Contains (ntruBddQuadBReal q beta svpDim sigmaE / (-2 * ntruBddQuadAReal beta)) :=
+    hbI.divPos hneg2aI hneg2aPos prec
+  have hevalQ : ∀ x : ℚ,
+      (add (add (mulRound aI (mulRound (point x) (point x) prec) prec)
+        (mulRound bI (point x) prec)) quadC).Contains
+        (ntruBddQuadEvalReal n q beta svpDim xi sigmaE (x : ℝ)) := by
+    intro x
+    have hx := point_contains x
+    simpa [ntruBddQuadEvalReal, sq] using ((haI.mulRound (hx.mulRound hx prec) prec).add (hbI.mulRound hx prec)).add hcI
+  have hnotLeft : ¬ (dPeak.hi ≤ (dMinNat : ℚ) ∧
+      (add (add (mulRound aI (mulRound (point (dMinNat : ℚ)) (point (dMinNat : ℚ)) prec) prec)
+        (mulRound bI (point (dMinNat : ℚ)) prec)) quadC).hi < 0) := by
+    rintro ⟨hpk, hneg⟩
+    have hpkR : ntruBddQuadBReal q beta svpDim sigmaE / (-2 * ntruBddQuadAReal beta) ≤ (dMinNat : ℝ) :=
+      le_trans hdPeakI.2 (by exact_mod_cast hpk)
+    have hdMinR : (dMinNat : ℝ) ≤ (d : ℝ) := by exact_mod_cast hdMin_le
+    have hq_le := PrimalUSVP.quad_le_of_ge_vertex (c := ntruBddQuadCReal n q xi) ha_lt hpkR hdMinR
+    have hlt0 := lt_of_le_of_lt (by simpa using (hevalQ (dMinNat : ℚ)).2) (by exact_mod_cast hneg : ((_ : ℚ) : ℝ) < 0)
+    unfold ntruBddQuadEvalReal at hq_nn hlt0; linarith
+  have hnotRight : ¬ (((2 * n : ℕ) : ℚ) ≤ dPeak.lo ∧
+      (add (add (mulRound aI (mulRound (point ((2 * n : ℕ) : ℚ)) (point ((2 * n : ℕ) : ℚ)) prec) prec)
+        (mulRound bI (point ((2 * n : ℕ) : ℚ)) prec)) quadC).hi < 0) := by
+    rintro ⟨hpk, hneg⟩
+    have hpkR : ((2 * n : ℕ) : ℝ) ≤ ntruBddQuadBReal q beta svpDim sigmaE / (-2 * ntruBddQuadAReal beta) :=
+      le_trans (by exact_mod_cast hpk) hdPeakI.1
+    have hdHiR : (d : ℝ) ≤ ((2 * n : ℕ) : ℝ) := by exact_mod_cast hdHi
+    have hq_le := PrimalUSVP.quad_le_of_le_vertex (c := ntruBddQuadCReal n q xi) ha_lt hpkR hdHiR
+    have hcast2n : (((2 * n : ℕ) : ℚ) : ℝ) = ((2 * n : ℕ) : ℝ) := by norm_cast
+    have hq_end : ntruBddQuadEvalReal n q beta svpDim xi sigmaE ((2 * n : ℕ) : ℝ) ≤
+        ((add (add (mulRound aI (mulRound (point ((2 * n : ℕ) : ℚ)) (point ((2 * n : ℕ) : ℚ)) prec) prec)
+          (mulRound bI (point ((2 * n : ℕ) : ℚ)) prec)) quadC).hi : ℝ) := by
+      rw [← hcast2n]; exact (hevalQ ((2 * n : ℕ) : ℚ)).2
+    have hlt0 := lt_of_le_of_lt hq_end (by exact_mod_cast hneg : ((_ : ℚ) : ℝ) < 0)
+    unfold ntruBddQuadEvalReal at hq_nn hlt0; linarith
+  rw [ite_eq_right (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact hnotLeft)]
+  rw [ite_eq_right (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact hnotRight)]
+  by_cases hcr : (!computeRoot) = true
+  · rw [ite_eq_left hcr]; exact ⟨dMinNat, rfl, hdMin_le⟩
+  rw [ite_eq_right hcr]
+  set discClamped : Interval := ⟨max 0 discI.lo, max 0 discI.hi⟩
+  set d1I := divPos (sub bI (sqrt discClamped prec)) negTwoA prec
+  by_cases hd1_le : d1I.lo ≤ (dMinNat : ℚ)
+  · rw [ite_eq_left hd1_le]; exact ⟨dMinNat, rfl, hdMin_le⟩
+  rw [ite_eq_right hd1_le]
+  have hdisc_clamped : discClamped.Contains
+      ((ntruBddQuadBReal q beta svpDim sigmaE) ^ 2 -
+        4 * ntruBddQuadAReal beta * ntruBddQuadCReal n q xi) := by
+    refine ⟨?_, ?_⟩
+    · simp only [discClamped, Rat.cast_max, Rat.cast_zero]; exact max_le hroot.1 hdiscI.1
+    · simp only [discClamped, Rat.cast_max, Rat.cast_zero]; exact le_max_of_le_right hdiscI.2
+  have hsqrtI := hdisc_clamped.sqrt (le_max_left 0 _) prec
+  have hd1I : d1I.Contains
+      ((ntruBddQuadBReal q beta svpDim sigmaE -
+          Real.sqrt ((ntruBddQuadBReal q beta svpDim sigmaE) ^ 2 -
+            4 * ntruBddQuadAReal beta * ntruBddQuadCReal n q xi)) /
+        (-2 * ntruBddQuadAReal beta)) :=
+    (hbI.sub hsqrtI).divPos hneg2aI hneg2aPos prec
+  exact ⟨max dMinNat (ratCeil d1I.lo).toNat, rfl, max_le hdMin_le (ratCeil_le_of_le_nat (le_trans hd1I.1 hroot.2))⟩
+
+private theorem ntruBddCheckSmallBetaS_sound {n q prec : ℕ}
+    {logQ quadC logSigmaE logDS : Interval} {xi sigmaE : ℝ}
+    (hlogQ : logQ.Contains (Real.log (q : ℝ)))
+    (hquadC : quadC.Contains (ntruBddQuadCReal n q xi))
+    (hlogSig : logSigmaE.Contains (Real.log sigmaE)) :
+    ∀ (fuel sLo sHi : ℕ) (lhsI : Interval) (logSl ghSl : List Interval) (ghH : Interval)
+      (beta svpDim d : ℕ),
+      2 ≤ beta → logDS.Contains (logDeltaReal beta) →
+      2 ≤ sLo → sLo ≤ svpDim → svpDim ≤ sHi →
+      LogSSliceExact logSl sLo sHi → GhSliceAt ghSl sLo sHi →
+      lhsI.Contains (bddLhsReal sigmaE svpDim) →
+      ghH.Contains (ghOffsetReal svpDim) →
+      ntruBddCheckSmallBetaS n logQ quadC logSigmaE logDS prec fuel sLo sHi lhsI logSl ghSl ghH = true →
+      max n (max beta svpDim) ≤ d → d ≤ 2 * n →
+      ¬ ntruBddSucceedsReal d n q beta svpDim xi sigmaE := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro sLo sHi lhsI logSl ghSl ghH beta svpDim d hb2 hlogDS hsLo2 hsLo hsHi _ _ hlhs hgh hck hdLo hdHi hsuc
+    unfold ntruBddCheckSmallBetaS at hck
+    obtain ⟨dT, hdTEq, _⟩ := ntruBddTightDMinBlock_sound hlogQ hquadC hlogDS hlhs hgh hb2 hsLo2 hsLo hsHi hdLo hdHi hsuc
+    rw [hdTEq] at hck; simp at hck
+  | succ f ih =>
+    intro sLo sHi lhsI logSl ghSl ghH beta svpDim d hb2 hlogDS hsLo2 hsLo hsHi hLogSl hGhSl hlhs hgh hck hdLo hdHi hsuc
+    unfold ntruBddCheckSmallBetaS at hck
+    obtain ⟨dT, hdTEq, _⟩ := ntruBddTightDMinBlock_sound hlogQ hquadC hlogDS hlhs hgh hb2 hsLo2 hsLo hsHi hdLo hdHi hsuc
+    rw [hdTEq] at hck
+    dsimp only at hck
+    by_cases hlt : sLo < sHi
+    · rw [ite_eq_left hlt] at hck
+      obtain ⟨hok1, hok2⟩ := Bool.and_eq_true_iff.mp hck
+      set sMid := (sLo + sHi) / 2
+      set leftLen := sMid - sLo + 1
+      by_cases hle : svpDim ≤ sMid
+      · have hL1 := logSSliceExact_take_local (sMid := sMid) hLogSl (by omega) (by omega)
+        have hG1 := ghSliceAt_take (sMid := sMid) hGhSl (by omega)
+        exact ih sLo sMid _ _ _ _ beta svpDim d hb2 hlogDS hsLo2 hsLo hle hL1 hG1
+          (bddLhsFromLogSlice_contains (prec_unused := prec) hsLo2 hsLo hle hlogSig hL1)
+          (ghSliceAt_hull_contains hG1 hsLo hle) hok1 hdLo hdHi hsuc
+      · have hL2 := logSSliceExact_drop_local (sMid := sMid) hLogSl (by omega) (by omega)
+        have hG2 : GhSliceAt (ghSl.drop leftLen) (sMid + 1) sHi := by
+          have := ghSliceAt_drop_local (k := leftLen) hGhSl
+          rwa [show sLo + leftLen = sMid + 1 by omega] at this
+        exact ih (sMid + 1) sHi _ _ _ _ beta svpDim d hb2 hlogDS (by omega) (by omega) hsHi hL2 hG2
+          (bddLhsFromLogSlice_contains (prec_unused := prec) (by omega) (by omega) hsHi hlogSig hL2)
+          (ghSliceAt_hull_contains hG2 (by omega) hsHi) hok2 hdLo hdHi hsuc
+    · rw [ite_eq_right hlt] at hck; simp at hck
+
+private theorem ntruBddCheckRectAllModels_sound (model : RedCostModel)
+    {targetBits : ℚ} {n q prec : ℕ}
+    {logQ quadC logSigmaE : Interval} {xi sigmaE : ℝ} (hprec : 8 ≤ prec)
+    (hlogQ : logQ.Contains (Real.log (q : ℝ)))
+    (hquadC : quadC.Contains (ntruBddQuadCReal n q xi))
+    (hlogSig : logSigmaE.Contains (Real.log sigmaE)) :
+    ∀ (depth bLo bHi sLo sHi : ℕ) (logD : Interval) (bkzLo svpLo : ℚ)
+      (lhsI : Interval) (logSl ghSl : List Interval) (ghH : Interval)
+      (beta svpDim d : ℕ),
+      ((bLo = 40 ∧ bHi = 40) ∨ 41 ≤ bLo) →
+      bLo ≤ beta → beta ≤ bHi →
+      2 ≤ sLo → sLo ≤ svpDim → svpDim ≤ sHi →
+      LogSSliceExact logSl sLo sHi → GhSliceAt ghSl sLo sHi →
+      logD.Contains (logDeltaReal beta) →
+      (bkzLo : ℝ) ≤ log2CostReal model beta d →
+      (40 ≤ sLo → (svpLo : ℝ) ≤ log2CostReal model svpDim svpDim) →
+      lhsI.Contains (bddLhsReal sigmaE svpDim) →
+      ghH.Contains (ghOffsetReal svpDim) →
+      ntruBddCheckRectAllModels model targetBits n logQ quadC logSigmaE prec depth
+        bLo bHi sLo sHi logD bkzLo svpLo lhsI logSl ghSl ghH = true →
+      max n (max beta svpDim) ≤ d → d ≤ 2 * n →
+      ntruBddSucceedsReal d n q beta svpDim xi sigmaE →
+      (targetBits : ℝ) ≤ log2AddReal (log2CostReal model beta d) (log2CostReal model svpDim svpDim) := by
+  intro depth
+  induction depth with
+  | zero =>
+    intro bLo bHi sLo sHi logD bkzLo svpLo lhsI logSl ghSl ghH beta svpDim d
+      hbVal hbLo hbHi hsLo2 hsLo hsHi _ _ hlogD hbkzLo hsvpLo hlhs hgh hck hdLo hdHi hsuc
+    unfold ntruBddCheckRectAllModels at hck
+    by_cases h1 : targetBits ≤ bkzLo
+    · exact le_trans (le_trans (by exact_mod_cast h1) hbkzLo) (le_log2AddReal_left _ _)
+    rw [ite_eq_right h1] at hck
+    by_cases h2 : (decide (40 ≤ sLo) && decide (targetBits ≤ svpLo)) = true
+    · obtain ⟨h40s, htb⟩ := Bool.and_eq_true_iff.mp h2
+      exact le_trans (le_trans (by exact_mod_cast (of_decide_eq_true htb)) (hsvpLo (of_decide_eq_true h40s))) (le_log2AddReal_right _ _)
+    rw [ite_eq_right h2] at hck
+    by_cases h3 : (decide (40 ≤ sLo) && decide (targetBits ≤ max bkzLo svpLo + 1) &&
+        decide (targetBits ≤ (RedCostModel.log2Add (point bkzLo) (point svpLo) prec).lo)) = true
+    · obtain ⟨h3a, htb3⟩ := Bool.and_eq_true_iff.mp h3
+      obtain ⟨h40s, _⟩ := Bool.and_eq_true_iff.mp h3a
+      have haddC := log2Add_contains (point_contains bkzLo) (point_contains svpLo) prec
+      have hmono := log2AddReal_mono hbkzLo (hsvpLo (of_decide_eq_true h40s))
+      exact le_trans (le_trans (by exact_mod_cast (of_decide_eq_true htb3)) haddC.1) hmono
+    rw [ite_eq_right h3] at hck
+    dsimp only at hck
+    obtain ⟨dTight, hdTEq, hdTLe⟩ := ntruBddTightDMinBlock_sound hlogQ hquadC hlogD hlhs hgh
+      hbLo hsLo2 hsLo hsHi hdLo hdHi hsuc
+    rw [hdTEq] at hck
+    dsimp only at hck
+    set bkzTight := if dTight > max n bLo then model.unboundedCostBlockLower bLo bHi dTight prec else bkzLo
+    have hbkzT : (bkzTight : ℝ) ≤ log2CostReal model beta d := by
+      dsimp only [bkzTight]
+      split_ifs
+      · exact unboundedCostBlockLower_sound model (by rcases hbVal with ⟨rfl, _⟩ | h41 <;> omega) hbLo hbHi hdTLe
+      · exact hbkzLo
+    by_cases h4 : targetBits ≤ bkzTight
+    · exact le_trans (le_trans (by exact_mod_cast h4) hbkzT) (le_log2AddReal_left _ _)
+    rw [ite_eq_right h4] at hck
+    by_cases h5 : (decide (40 ≤ sLo) && decide (targetBits ≤ max bkzTight svpLo + 1) &&
+        decide (targetBits ≤ (RedCostModel.log2Add (point bkzTight) (point svpLo) prec).lo)) = true
+    · obtain ⟨h5a, htb5⟩ := Bool.and_eq_true_iff.mp h5
+      obtain ⟨h40s, _⟩ := Bool.and_eq_true_iff.mp h5a
+      have haddC := log2Add_contains (point_contains bkzTight) (point_contains svpLo) prec
+      have hmono := log2AddReal_mono hbkzT (hsvpLo (of_decide_eq_true h40s))
+      exact le_trans (le_trans (by exact_mod_cast (of_decide_eq_true htb5)) haddC.1) hmono
+    rw [ite_eq_right h5] at hck; simp at hck
+  | succ dNext ih =>
+    intro bLo bHi sLo sHi logD bkzLo svpLo lhsI logSl ghSl ghH beta svpDim d
+      hbVal hbLo hbHi hsLo2 hsLo hsHi hLogSl hGhSl hlogD hbkzLo hsvpLo hlhs hgh hck hdLo hdHi hsuc
+    unfold ntruBddCheckRectAllModels at hck
+    by_cases h1 : targetBits ≤ bkzLo
+    · exact le_trans (le_trans (by exact_mod_cast h1) hbkzLo) (le_log2AddReal_left _ _)
+    rw [ite_eq_right h1] at hck
+    by_cases h2 : (decide (40 ≤ sLo) && decide (targetBits ≤ svpLo)) = true
+    · obtain ⟨h40s, htb⟩ := Bool.and_eq_true_iff.mp h2
+      exact le_trans (le_trans (by exact_mod_cast (of_decide_eq_true htb)) (hsvpLo (of_decide_eq_true h40s))) (le_log2AddReal_right _ _)
+    rw [ite_eq_right h2] at hck
+    by_cases h3 : (decide (40 ≤ sLo) && decide (targetBits ≤ max bkzLo svpLo + 1) &&
+        decide (targetBits ≤ (RedCostModel.log2Add (point bkzLo) (point svpLo) prec).lo)) = true
+    · obtain ⟨h3a, htb3⟩ := Bool.and_eq_true_iff.mp h3
+      obtain ⟨h40s, _⟩ := Bool.and_eq_true_iff.mp h3a
+      have haddC := log2Add_contains (point_contains bkzLo) (point_contains svpLo) prec
+      have hmono := log2AddReal_mono hbkzLo (hsvpLo (of_decide_eq_true h40s))
+      exact le_trans (le_trans (by exact_mod_cast (of_decide_eq_true htb3)) haddC.1) hmono
+    rw [ite_eq_right h3] at hck
+    dsimp only at hck
+    obtain ⟨dTight, hdTEq, hdTLe⟩ := ntruBddTightDMinBlock_sound hlogQ hquadC hlogD hlhs hgh
+      hbLo hsLo2 hsLo hsHi hdLo hdHi hsuc
+    rw [hdTEq] at hck
+    dsimp only at hck
+    set bkzTight := if dTight > max n bLo then model.unboundedCostBlockLower bLo bHi dTight prec else bkzLo
+    have hbkzT : (bkzTight : ℝ) ≤ log2CostReal model beta d := by
+      dsimp only [bkzTight]
+      split_ifs
+      · exact unboundedCostBlockLower_sound model (by rcases hbVal with ⟨rfl, _⟩ | h41 <;> omega) hbLo hbHi hdTLe
+      · exact hbkzLo
+    by_cases h4 : targetBits ≤ bkzTight
+    · exact le_trans (le_trans (by exact_mod_cast h4) hbkzT) (le_log2AddReal_left _ _)
+    rw [ite_eq_right h4] at hck
+    by_cases h5 : (decide (40 ≤ sLo) && decide (targetBits ≤ max bkzTight svpLo + 1) &&
+        decide (targetBits ≤ (RedCostModel.log2Add (point bkzTight) (point svpLo) prec).lo)) = true
+    · obtain ⟨h5a, htb5⟩ := Bool.and_eq_true_iff.mp h5
+      obtain ⟨h40s, _⟩ := Bool.and_eq_true_iff.mp h5a
+      have haddC := log2Add_contains (point_contains bkzTight) (point_contains svpLo) prec
+      have hmono := log2AddReal_mono hbkzT (hsvpLo (of_decide_eq_true h40s))
+      exact le_trans (le_trans (by exact_mod_cast (of_decide_eq_true htb5)) haddC.1) hmono
+    rw [ite_eq_right h5] at hck
+    by_cases hsplitB : (decide (bLo < bHi) && (!decide (sLo < sHi) || (decide (targetBits ≤ bkzTight + 10) && decide (sHi - sLo < bHi - bLo)))) = true
+    · rw [ite_eq_left hsplitB] at hck
+      obtain ⟨hok1, hok2⟩ := Bool.and_eq_true_iff.mp hck
+      have hbLt : bLo < bHi := of_decide_eq_true ((Bool.and_eq_true_iff.mp hsplitB).1)
+      have hb41 : 41 ≤ bLo := by
+        rcases hbVal with ⟨rfl, rfl⟩ | h41
+        · omega
+        · exact h41
+      set bMid := (bLo + bHi) / 2
+      by_cases hleB : beta ≤ bMid
+      · exact ih bLo bMid sLo sHi _ _ svpLo lhsI logSl ghSl ghH beta svpDim d
+          (Or.inr hb41) hbLo hleB hsLo2 hsLo hsHi hLogSl hGhSl
+          (logDeltaBlockInterval_contains (Or.inr hb41) hbLo hleB hprec)
+          (unboundedCostBlockLower_sound model (by omega) hbLo hleB (by omega))
+          hsvpLo hlhs hgh hok1 hdLo hdHi hsuc
+      · exact ih (bMid + 1) bHi sLo sHi _ _ svpLo lhsI logSl ghSl ghH beta svpDim d
+          (Or.inr (by omega)) (by omega) hbHi hsLo2 hsLo hsHi hLogSl hGhSl
+          (logDeltaBlockInterval_contains (Or.inr (by omega)) (by omega) hbHi hprec)
+          (unboundedCostBlockLower_sound model (by omega) (by omega) hbHi (by omega))
+          hsvpLo hlhs hgh hok2 hdLo hdHi hsuc
+    · rw [ite_eq_right hsplitB] at hck
+      by_cases hsplitS : sLo < sHi
+      · rw [ite_eq_left hsplitS] at hck
+        obtain ⟨hok1, hok2⟩ := Bool.and_eq_true_iff.mp hck
+        set sMid := (sLo + sHi) / 2
+        set leftLen := sMid - sLo + 1
+        by_cases hleS : svpDim ≤ sMid
+        · have hL1 := logSSliceExact_take_local (sMid := sMid) hLogSl (by omega) (by omega)
+          have hG1 := ghSliceAt_take (sMid := sMid) hGhSl (by omega)
+          exact ih bLo bHi sLo sMid logD bkzLo _ _ _ _ _ beta svpDim d
+            hbVal hbLo hbHi hsLo2 hsLo hleS hL1 hG1 hlogD hbkzLo
+            (fun h40s => by simp only [ite_eq_left h40s]; exact unboundedCostBlockLower_sound model h40s hsLo hleS hsLo)
+            (bddLhsFromLogSlice_contains (prec_unused := prec) hsLo2 hsLo hleS hlogSig hL1)
+            (ghSliceAt_hull_contains hG1 hsLo hleS) hok1 hdLo hdHi hsuc
+        · have hL2 := logSSliceExact_drop_local (sMid := sMid) hLogSl (by omega) (by omega)
+          have hG2 : GhSliceAt (ghSl.drop leftLen) (sMid + 1) sHi := by
+            have := ghSliceAt_drop_local (k := leftLen) hGhSl
+            rwa [show sLo + leftLen = sMid + 1 by omega] at this
+          exact ih bLo bHi (sMid + 1) sHi logD bkzLo _ _ _ _ _ beta svpDim d
+            hbVal hbLo hbHi (by omega) (by omega) hsHi hL2 hG2 hlogD hbkzLo
+            (fun h40s => by simp only [ite_eq_left h40s]; exact unboundedCostBlockLower_sound model h40s (by omega) hsHi (by omega))
+            (bddLhsFromLogSlice_contains (prec_unused := prec) (by omega) (by omega) hsHi hlogSig hL2)
+            (ghSliceAt_hull_contains hG2 (by omega) hsHi) hok2 hdLo hdHi hsuc
+      · rw [ite_eq_right hsplitS] at hck; simp at hck
+
+/-- **Kernel-Certified Unbounded Homogeneous NTRU BDD Soundness (ALL 31 `RedCostModel`s)**:
+Whenever `precomputeGuard rawParams prec = true` and
+`certifyBDDUnbounded rawParams model targetBits svpStep blockStep prec = true`, for EVERY
+`β ≥ 2`, `η ≥ 2`, and `d ∈ [max P.n (max β η), 2 P.n]` satisfying `ntruBddSucceedsReal`,
+`(targetBits : ℝ) ≤ log2AddReal (log2CostReal model β d) (log2CostReal model η η)`! -/
+theorem certifyBDDUnbounded_sound
+    {rawParams : NTRUParams} {model : RedCostModel}
+    {targetBits : ℚ} {svpStep blockStep prec : ℕ} (hprec : 8 ≤ prec)
+    (hpre : precomputeGuard rawParams prec = true)
+    (hcert : certifyBDDUnbounded rawParams model targetBits svpStep blockStep prec = true) :
+    let P := NTRURealParams.ofNTRUParams rawParams prec hpre
+    ∀ beta eta d : ℕ, 2 ≤ beta → 2 ≤ eta → max P.n (max beta eta) ≤ d → d ≤ 2 * P.n →
+      ntruBddSucceedsReal d P.n P.q beta eta P.xi P.sigmaE →
+      (targetBits : ℝ) ≤ log2AddReal (log2CostReal model beta d) (log2CostReal model eta eta) := by
+  intro P beta eta d hb2 he2 hdLo hdHi hsuc
+  have ⟨hsPre, _, _⟩ := precompute_sound rawParams prec hpre
+  set pre := precompute rawParams prec
+  have hpreN : pre.n = P.n := hsPre.hn
+  unfold certifyBDDUnbounded at hcert
+  by_cases htb0 : targetBits ≤ 0
+  · exact le_trans (by exact_mod_cast htb0)
+      (le_trans (log2CostReal_nonneg_all model beta d) (le_log2AddReal_left _ _))
+  rw [ite_eq_right htb0] at hcert
+  dsimp only at hcert
+  set bStep := max 1 blockStep
+  set sStep := max 1 svpStep
+  set bCut := PrimalHybrid.bddEffectiveCutoffAllModels model targetBits bStep prec
+  by_cases hgeB : bCut ≤ beta
+  · exact le_trans (bddEffectiveCutoffAllModels_sound model beta d hgeB (by omega)) (le_log2AddReal_left _ _)
+  by_cases hgeS : bCut ≤ eta
+  · exact le_trans (bddEffectiveCutoffAllModels_sound model eta eta hgeS le_rfl) (le_log2AddReal_right _ _)
+  set sMax := max 49 bCut
+  set logList := PrimalHybrid.bddFastLogList sMax prec
+  set ghFrom2 := (PrimalHybrid.bddGhOffsetListFromLogList sMax logList prec).drop 2
+  set logSFrom2 := logList.drop 2
+  set numS := if bCut ≤ 2 then 0 else (bCut - 2 + sStep - 1) / sStep
+  set sBlocks := PrimalHybrid.bddBuildSBlocksAllModels model targetBits pre.logSigmaE bCut sStep prec 2 logSFrom2 ghFrom2 numS
+  have hcovS : eta < min bCut (2 + numS * sStep) := by
+    have hns : numS = (bCut - 2 + sStep - 1) / sStep := ite_eq_right (by omega)
+    rw [hns]
+    have hdiv := Nat.div_add_mod (bCut - 2 + sStep - 1) sStep
+    have hmod := Nat.mod_lt (bCut - 2 + sStep - 1) (show 0 < sStep by omega)
+    have hcomm : ((bCut - 2 + sStep - 1) / sStep) * sStep = sStep * ((bCut - 2 + sStep - 1) / sStep) := Nat.mul_comm _ _
+    omega
+  have hcovBlocks := bddBuildSBlocksAllModels_cover model (targetBits := targetBits) (sMax := sMax)
+    (bCut := bCut) (sStep := sStep) (prec := prec) (logSigmaE := pre.logSigmaE)
+    (le_max_right 49 bCut) (le_max_left 1 svpStep) numS 2 logSFrom2 ghFrom2
+    beta eta d le_rfl he2 hcovS (logSStreamAt_fromFastLogArray sMax prec) (ghSliceAt_fromFastLogArray sMax prec)
+  have hquadC : pre.quadC.Contains (ntruBddQuadCReal P.n P.q P.xi) := hsPre.hquadC
+  have hsmallAll :
+      ((([2, 5, 10, 15, 20, 25, 28] : List ℕ).map fun bRep => logDeltaInterval bRep prec).all fun logDS =>
+        sBlocks.all fun (sLo, sHi, _, lhsI, logSl, ghSl, ghH) =>
+          ntruBddCheckSmallBetaS pre.n pre.logQ pre.quadC pre.logSigmaE logDS prec 6 sLo sHi lhsI logSl ghSl ghH) = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hsmallAll] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases hbLt40 : beta < 40
+  · obtain ⟨bRep, hbRepMem, hbRepEq⟩ :
+        ∃ bRep ∈ ([2, 5, 10, 15, 20, 25, 28] : List ℕ), logDeltaReal beta = logDeltaReal bRep := by
+      refine ⟨if beta < 5 then 2 else if beta < 10 then 5 else if beta < 15 then 10
+        else if beta < 20 then 15 else if beta < 25 then 20 else if beta < 28 then 25 else 28, ?_, ?_⟩
+      · interval_cases beta <;> decide
+      · interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+    have hlogDS : (logDeltaInterval bRep prec).Contains (logDeltaReal beta) := by
+      rw [hbRepEq]; exact logDeltaInterval_contains bRep prec hprec
+    have hbucketOk := List.all_eq_true.mp hsmallAll _ (List.mem_map_of_mem hbRepMem)
+    rcases hcovBlocks with
+      hcost | ⟨sLo', sHi', _, lhsI, logSl, ghSl, ghH, hmem, hsLo2, hsLo, hsHi, hLogSl, hGhSl, hlhsEq, hghEq, _⟩
+    · exact hcost
+    · have hblkOk := List.all_eq_true.mp hbucketOk _ hmem
+      dsimp only at hblkOk
+      rw [hsPre.hn] at hblkOk
+      have hlhsC : lhsI.Contains (bddLhsReal P.sigmaE eta) := by
+        rw [hlhsEq]; exact bddLhsFromLogSlice_contains (prec_unused := prec) hsLo2 hsLo hsHi hsPre.hlogSigmaE hLogSl
+      have hghC : ghH.Contains (ghOffsetReal eta) := by
+        rw [hghEq]; exact ghSliceAt_hull_contains hGhSl hsLo hsHi
+      exact False.elim (ntruBddCheckSmallBetaS_sound hsPre.hlogQ hquadC hsPre.hlogSigmaE 6
+        sLo' sHi' lhsI logSl ghSl ghH beta eta d hb2 hlogDS hsLo2 hsLo hsHi hLogSl hGhSl
+        hlhsC hghC hblkOk hdLo hdHi hsuc)
+  have hRowSound : ∀ (bLo bHi : ℕ) (logD : Interval) (bkzLo : ℚ),
+      ((bLo = 40 ∧ bHi = 40) ∨ 41 ≤ bLo) →
+      bLo ≤ beta → beta ≤ bHi →
+      logD.Contains (logDeltaReal beta) →
+      (bkzLo : ℝ) ≤ log2CostReal model beta d →
+      (sBlocks.all fun (sLo, sHi, svpLo, lhsI, logSl, ghSl, ghH) =>
+        ntruBddCheckRectAllModels model targetBits pre.n pre.logQ pre.quadC pre.logSigmaE prec 8
+          bLo bHi sLo sHi logD bkzLo svpLo lhsI logSl ghSl ghH) = true →
+      (targetBits : ℝ) ≤ log2AddReal (log2CostReal model beta d) (log2CostReal model eta eta) := by
+    intro bLo bHi logD bkzLo hbVal hbLo hbHi hlogDC hbkzLo hrow
+    rcases hcovBlocks with
+      hcost | ⟨sLo', sHi', svpLo, lhsI, logSl, ghSl, ghH, hmem, hsLo2, hsLo, hsHi, hLogSl, hSlBlock, hlhsEq, hghEq, hsvpS⟩
+    · exact hcost
+    · have hrect0 := List.all_eq_true.mp hrow _ hmem
+      dsimp only at hrect0
+      rw [hsPre.hn] at hrect0
+      have hlhsC : lhsI.Contains (bddLhsReal P.sigmaE eta) := by
+        rw [hlhsEq]; exact bddLhsFromLogSlice_contains (prec_unused := prec) hsLo2 hsLo hsHi hsPre.hlogSigmaE hLogSl
+      have hghC : ghH.Contains (ghOffsetReal eta) := by
+        rw [hghEq]; exact ghSliceAt_hull_contains hSlBlock hsLo hsHi
+      exact ntruBddCheckRectAllModels_sound model hprec hsPre.hlogQ hquadC hsPre.hlogSigmaE 8
+        bLo bHi sLo' sHi' logD bkzLo svpLo lhsI logSl ghSl ghH
+        beta eta d hbVal hbLo hbHi hsLo2 hsLo hsHi hLogSl hSlBlock hlogDC hbkzLo hsvpS
+        hlhsC hghC hrect0 hdLo hdHi hsuc
+  set logD40 := logDeltaInterval 40 prec
+  set bkz40 := model.unboundedCostBlockLower 40 40 (max pre.n 40) prec
+  set ok40 :=
+    if targetBits ≤ bkz40 then true
+    else sBlocks.all fun (sLo, sHi, svpLo, lhsI, logSl, ghSl, ghH) =>
+      ntruBddCheckRectAllModels model targetBits pre.n pre.logQ pre.quadC pre.logSigmaE prec 8
+        40 40 sLo sHi logD40 bkz40 svpLo lhsI logSl ghSl ghH
+  have hok40 : ok40 = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hok40] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases h40Eq : beta = 40
+  · subst h40Eq
+    dsimp only [ok40] at hok40
+    have hdm40 : max pre.n 40 ≤ d := by rw [hpreN]; omega
+    have hbkz40 : (bkz40 : ℝ) ≤ log2CostReal model 40 d :=
+      unboundedCostBlockLower_sound model le_rfl le_rfl le_rfl hdm40
+    by_cases hbig40 : targetBits ≤ bkz40
+    · exact le_trans (le_trans (by exact_mod_cast hbig40) hbkz40) (le_log2AddReal_left _ _)
+    · rw [ite_eq_right hbig40] at hok40
+      exact hRowSound 40 40 logD40 bkz40 (Or.inl ⟨rfl, rfl⟩) le_rfl le_rfl
+        (logDeltaInterval_contains 40 prec hprec) hbkz40 hok40
+  have hb41 : 41 ≤ beta := by omega
+  have hltB : beta < bCut := Nat.lt_of_not_ge hgeB
+  rw [ite_eq_right (by omega : ¬ bCut ≤ 41)] at hcert
+  set numB := (bCut - 41 + bStep - 1) / bStep
+  have hcovB : beta < min bCut (41 + numB * bStep) := by
+    have hdiv : bStep * numB + (bCut - 41 + bStep - 1) % bStep = bCut - 41 + bStep - 1 :=
+      Nat.div_add_mod (bCut - 41 + bStep - 1) bStep
+    have hmod := Nat.mod_lt (bCut - 41 + bStep - 1) (show 0 < bStep by omega)
+    have hcomm : numB * bStep = bStep * numB := Nat.mul_comm _ _
+    omega
+  rcases bddBuildBMetaAllModels_cover (bLim := bCut) hprec (le_max_left 1 blockStep) numB 41 beta le_rfl hb41 hcovB with
+    ⟨bLo', bHi', logD', hmemB, hbLo41, hbLoLe, hbHiGe, hlogDC⟩
+  have hbEntry := List.all_eq_true.mp hcert _ hmemB
+  dsimp only at hbEntry
+  rw [ite_eq_right (by omega : ¬ bLo' ≥ bCut)] at hbEntry
+  set bkzLo' := model.unboundedCostBlockLower bLo' bHi' (max pre.n bLo') prec
+  have hdm' : max pre.n bLo' ≤ d := by rw [hpreN]; omega
+  have hbkz' : (bkzLo' : ℝ) ≤ log2CostReal model beta d :=
+    unboundedCostBlockLower_sound model (by omega) hbLoLe hbHiGe hdm'
+  by_cases hbigB : targetBits ≤ bkzLo'
+  · exact le_trans (le_trans (by exact_mod_cast hbigB) hbkz') (le_log2AddReal_left _ _)
+  · rw [ite_eq_right hbigB] at hbEntry
+    exact hRowSound bLo' bHi' logD' bkzLo' (Or.inr hbLo41) hbLoLe hbHiGe hlogDC hbkz' hbEntry
+
+/-! ### 9. Top-Level Kernel-Certified Unbounded NTRU DSD Soundness (ALL 31 Models) -/
+
+/-- Slice predicate for `dsdProjLossListAux` / `dsdConstTermListAux` indexed from `kStart` to `kEnd`. -/
+private def RealSliceAt (f : ℕ → ℝ) (sl : List Interval) (kStart kEnd : ℕ) : Prop :=
+  sl.length = kEnd + 1 - kStart ∧
+  ∀ k : ℕ, kStart ≤ k → k ≤ kEnd →
+    ∃ h : k - kStart < sl.length, (sl[k - kStart]'h).Contains (f k)
+
+private theorem realSliceAt_take {f : ℕ → ℝ} {sl : List Interval} {kLo kMid kHi : ℕ}
+    (h : RealSliceAt f sl kLo kHi) (h1 : kLo ≤ kMid) (h2 : kMid ≤ kHi) :
+    RealSliceAt f (sl.take (kMid - kLo + 1)) kLo kMid := by
+  refine ⟨by rw [List.length_take, h.1]; omega, fun k hk1 hk2 => ?_⟩
+  rcases h.2 k hk1 (le_trans hk2 h2) with ⟨hlt, hc⟩
+  have hltT : k - kLo < (sl.take (kMid - kLo + 1)).length := by rw [List.length_take]; omega
+  exact ⟨hltT, by rwa [List.getElem_take]⟩
+
+private theorem realSliceAt_drop {f : ℕ → ℝ} {sl : List Interval} {kLo kMid kHi : ℕ}
+    (h : RealSliceAt f sl kLo kHi) (h1 : kLo ≤ kMid) (h2 : kMid < kHi) :
+    RealSliceAt f (sl.drop (kMid - kLo + 1)) (kMid + 1) kHi := by
+  refine ⟨by rw [List.length_drop, h.1]; omega, fun k hk1 hk2 => ?_⟩
+  rcases h.2 k (by omega) hk2 with ⟨hlt, hc⟩
+  have hltD : k - (kMid + 1) < (sl.drop (kMid - kLo + 1)).length := by rw [List.length_drop]; omega
+  refine ⟨hltD, ?_⟩
+  rw [List.getElem_drop]
+  have hidx : (kMid - kLo + 1) + (k - (kMid + 1)) = k - kLo := by omega
+  simpa [hidx] using hc
+
+private theorem realSliceAt_hull_contains {f : ℕ → ℝ} {sl : List Interval} {kLo kHi k : ℕ}
+    (h : RealSliceAt f sl kLo kHi) (h1 : kLo ≤ k) (h2 : k ≤ kHi) :
+    (PrimalHybrid.bddGhListHull sl).Contains (f k) := by
+  have hgoBounds : ∀ (xs : List Interval) (lo hi : ℚ),
+      (PrimalHybrid.bddGhListHull.go lo hi xs).lo ≤ lo ∧
+      hi ≤ (PrimalHybrid.bddGhListHull.go lo hi xs).hi ∧
+      (∀ y ∈ xs, (PrimalHybrid.bddGhListHull.go lo hi xs).lo ≤ y.lo ∧
+        y.hi ≤ (PrimalHybrid.bddGhListHull.go lo hi xs).hi) := by
+    intro xs
+    induction xs with
+    | nil => intro lo hi; simp [PrimalHybrid.bddGhListHull.go]
+    | cons a rest ih =>
+      intro lo hi
+      unfold PrimalHybrid.bddGhListHull.go
+      obtain ⟨hlo, hhi, hmem⟩ := ih (min lo a.lo) (max hi a.hi)
+      refine ⟨le_trans hlo (min_le_left _ _), le_trans (le_max_left _ _) hhi, fun y hy => ?_⟩
+      rcases List.mem_cons.mp hy with rfl | hy'
+      · exact ⟨le_trans hlo (min_le_right _ _), le_trans (le_max_right _ _) hhi⟩
+      · exact hmem y hy'
+  rcases h.2 k h1 h2 with ⟨hlt, hc⟩
+  cases hsl : sl with
+  | nil => simp [hsl] at hlt
+  | cons a rest =>
+    unfold PrimalHybrid.bddGhListHull
+    obtain ⟨hlo, hhi, hmem⟩ := hgoBounds rest a.lo a.hi
+    have helMem : (a :: rest)[k - kLo]'(by simpa [hsl] using hlt) ∈ a :: rest := List.getElem_mem _
+    rcases List.mem_cons.mp helMem with heq | hrest
+    · have hc' : a.Contains (f k) := by simpa [hsl, heq] using hc
+      exact ⟨le_trans (by exact_mod_cast hlo) hc'.1, le_trans hc'.2 (by exact_mod_cast hhi)⟩
+    · obtain ⟨hyl, hyh⟩ := hmem _ hrest
+      have hc' : ((a :: rest)[k - kLo]'(by simpa [hsl] using hlt)).Contains (f k) := by simpa [hsl] using hc
+      exact ⟨le_trans (by exact_mod_cast hyl) hc'.1, le_trans hc'.2 (by exact_mod_cast hyh)⟩
+
+private theorem logFrom1_realSliceAt {logMax prec : ℕ} (hlogMax : 2 ≤ logMax) :
+    let logFrom1 := point 0 :: (PrimalHybrid.bddFastLogList logMax prec).drop 2
+    RealSliceAt (fun j => Real.log (j : ℝ)) (logFrom1.take logMax) 1 logMax := by
+  intro logFrom1
+  have hstream := logSStreamAt_fromFastLogArray logMax prec
+  have hlenDrop : logMax - 1 ≤ ((PrimalHybrid.bddFastLogList logMax prec).drop 2).length := by
+    rcases hstream logMax hlogMax le_rfl with ⟨hlt, _⟩; omega
+  have hlen1 : logMax ≤ logFrom1.length := by
+    dsimp only [logFrom1]; rw [List.length_cons]; omega
+  refine ⟨by rw [List.length_take]; omega, fun j hj1 hjMax => ?_⟩
+  have hltT : j - 1 < (logFrom1.take logMax).length := by rw [List.length_take]; omega
+  refine ⟨hltT, ?_⟩
+  rw [List.getElem_take]
+  rcases (show j = 1 ∨ 2 ≤ j by omega) with rfl | hj2
+  · simp only [Nat.sub_self, logFrom1, List.getElem_cons_zero]
+    simpa using point_contains (0 : ℚ)
+  · rcases hstream j hj2 hjMax with ⟨hlt2, hc2⟩
+    have hidx : j - 1 = (j - 2) + 1 := by omega
+    have hget : logFrom1[j - 1]'(by omega) = ((PrimalHybrid.bddFastLogList logMax prec).drop 2)[j - 2]'hlt2 := by
+      dsimp only [logFrom1]; simp only [hidx, List.getElem_cons_succ]
+    rwa [hget]
+
+private theorem dslLogVolCirculantInterval_contains {n prec : ℕ} {sigmaSSq : Interval}
+    {sigmaS γ : ℝ} (hn : 1 ≤ n) (hSigSPos : 0 < sigmaS)
+    (hVarPos : 0 < sigmaSSq.lo) (hVar : sigmaSSq.Contains (sigmaS ^ 2))
+    (hγ : eulerGammaInterval.Contains γ) :
+    (dslLogVolCirculantInterval n sigmaSSq prec).Contains (dslLogVolCirculantReal n (sigmaS ^ 2) γ) := by
+  rw [(ntru_dslLogVolCirculant_eq n hn (sigmaS ^ 2) γ (sq_pos_of_pos hSigSPos)).1]
+  unfold dslLogVolCirculantInterval
+  have hlnN : (logRat (n : ℚ) prec).Contains (Real.log (n : ℝ)) := by
+    simpa [Rat.cast_natCast] using logRat_contains (n : ℚ) (by exact_mod_cast (show 0 < n by omega)) prec
+  have hlnS := hVar.log hVarPos prec
+  have hbase := (hlnN.add hlnS).sub hγ
+  have hterm1 := hbase.scaleNonneg (by positivity : (0 : ℚ) ≤ (n : ℚ) / 2)
+  have hterm2 := (ln2_contains.add (ofNat_contains (n - 1))).scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+  have htot := (hterm1.add hterm2).roundOut prec
+  have hcast : (((n : ℚ) / 2 : ℚ) : ℝ) * (Real.log (n : ℝ) + Real.log (sigmaS ^ 2) - γ) +
+      ((1 / 2 : ℚ) : ℝ) * (Real.log 2 + ((n - 1 : ℕ) : ℝ)) =
+      ((n : ℝ) / 2) * (Real.log (n : ℝ) + Real.log (sigmaS ^ 2) - γ) +
+        (Real.log 2 + ((n - 1 : ℕ) : ℝ)) / 2 := by
+    push_cast; ring
+  rwa [hcast] at htot
+
+private theorem dsdProjLossReal_step (n k : ℕ) (hk1 : 1 ≤ k) (hkn : k ≤ n) :
+    dsdProjLossReal n (k - 1) =
+      dsdProjLossReal n k + (1 / 2 : ℝ) * (Real.log (k : ℝ) - Real.log ((n + k : ℕ) : ℝ)) := by
+  unfold dsdProjLossReal
+  have hsplit : Finset.Ioc (k - 1) n = insert k (Finset.Ioc k n) := by
+    ext l; simp only [Finset.mem_Ioc, Finset.mem_insert]; omega
+  have hnotmem : k ∉ Finset.Ioc k n := by simp
+  rw [hsplit, Finset.sum_insert hnotmem]
+  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
+  have hnkPos : (0 : ℝ) < ((n + k : ℕ) : ℝ) := by exact_mod_cast (show 0 < n + k by omega)
+  rw [Real.log_div hkPos.ne' hnkPos.ne']
+  ring
+
+/-- Reversed slice predicate: `sl` has length `l` and `sl[i]` encloses `f (l - i)` (`0 ≤ i < l`). -/
+private def RevSliceAt (f : ℕ → ℝ) (sl : List Interval) (l : ℕ) : Prop :=
+  sl.length = l ∧
+  ∀ i : ℕ, (hi : i < sl.length) → (sl[i]'hi).Contains (f (l - i))
+
+private theorem revSliceAt_of_reverse {f : ℕ → ℝ} {sl : List Interval} {n : ℕ}
+    (hn : 1 ≤ n) (h : RealSliceAt f sl 1 n) :
+    RevSliceAt f sl.reverse n := by
+  refine ⟨by rw [List.length_reverse, h.1]; omega, fun i hi => ?_⟩
+  have hlt : i < sl.length := by simpa using hi
+  have hk1 : 1 ≤ n - i := by have := h.1; omega
+  have hkn : n - i ≤ n := by omega
+  rcases h.2 (n - i) hk1 hkn with ⟨hlt', hc⟩
+  rw [List.getElem_reverse]
+  have hidx : sl.length - 1 - i = (n - i) - 1 := by have := h.1; omega
+  simpa [hidx] using hc
+
+private theorem dsdProjLossListAux_sound {n prec : ℕ} :
+    ∀ (logKRev logNKRev : List Interval) (l : ℕ) (curAcc : Interval) (acc : List Interval),
+      1 ≤ l → l ≤ n →
+      RevSliceAt (fun j => Real.log (j : ℝ)) logKRev l →
+      RevSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRev l →
+      curAcc.Contains (dsdProjLossReal n l) →
+      (l = n → acc = []) →
+      (l < n → RealSliceAt (dsdProjLossReal n) acc (l + 1) n) →
+      RealSliceAt (dsdProjLossReal n) (dsdProjLossListAux prec logKRev logNKRev curAcc acc) 1 n := by
+  intro logKRev
+  induction logKRev with
+  | nil => intro _ l _ _ hl1 _ hK; have := hK.1; simp at this; omega
+  | cons logK logKRest ih =>
+    intro logNKRev l curAcc acc hl1 hln hK hNK hcur hnil hrest
+    cases logNKRev with
+    | nil => have := hNK.1; simp at this; omega
+    | cons logNK logNKRest =>
+      unfold dsdProjLossListAux
+      dsimp only
+      have hcons : RealSliceAt (dsdProjLossReal n) (curAcc :: acc) l n := by
+        by_cases heq : l = n
+        · have hacc : acc = [] := hnil heq
+          rw [hacc]
+          refine ⟨by simp; omega, fun k hk1 hk2 => ?_⟩
+          have hkeq : k = l := by omega
+          subst hkeq; exact ⟨by simp, by simpa using hcur⟩
+        · have hsl := hrest (by omega)
+          refine ⟨by rw [List.length_cons, hsl.1]; omega, fun k hk1 hk2 => ?_⟩
+          by_cases hkeq : k = l
+          · subst hkeq; exact ⟨by simp, by simpa using hcur⟩
+          · rcases hsl.2 k (by omega) hk2 with ⟨hlt', hc'⟩
+            have hidx : k - l = (k - (l + 1)) + 1 := by omega
+            have hltC : k - l < (curAcc :: acc).length := by rw [hidx, List.length_cons]; omega
+            refine ⟨hltC, ?_⟩
+            have hget : (curAcc :: acc)[k - l]'hltC = acc[k - (l + 1)]'hlt' := by
+              simp only [hidx, List.getElem_cons_succ]
+            rwa [hget]
+      cases hRest : logKRest with
+      | nil =>
+        have hlEq : l = 1 := by have := hK.1; simp [hRest] at this; omega
+        subst hlEq
+        exact hcons
+      | cons hd tl =>
+        have hl2 : 2 ≤ l := by have := hK.1; simp [hRest] at this; omega
+        have hlogK : logK.Contains (Real.log (l : ℝ)) := by
+          have := hK.2 0 (by simp)
+          simpa using this
+        have hlogNK : logNK.Contains (Real.log ((n + l : ℕ) : ℝ)) := by
+          have := hNK.2 0 (by simp)
+          simpa using this
+        have hterm := (hlogK.sub hlogNK).scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+        have hnextC : ((curAcc.add (scaleNonneg (1 / 2) (logK.sub logNK))).roundOut prec).Contains
+            (dsdProjLossReal n (l - 1)) := by
+          have hstep := dsdProjLossReal_step n l hl1 hln
+          have hadd := (hcur.add hterm).roundOut prec
+          have hrew : dsdProjLossReal n l +
+              ((1 / 2 : ℚ) : ℝ) * (Real.log (l : ℝ) - Real.log ((n + l : ℕ) : ℝ)) =
+              dsdProjLossReal n (l - 1) := by
+            simpa [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat] using hstep.symm
+          rwa [hrew] at hadd
+        have hKRest : RevSliceAt (fun j => Real.log (j : ℝ)) (hd :: tl) (l - 1) := by
+          refine ⟨by have := hK.1; simp [hRest] at this ⊢; omega, fun i hi => ?_⟩
+          have hi' : i + 1 < (logK :: logKRest).length := by simp [hRest] at hi ⊢; omega
+          have hc := hK.2 (i + 1) hi'
+          have hget : (logK :: logKRest)[i + 1]'hi' = (hd :: tl)[i]'hi := by simp [hRest]
+          have hidx : l - (i + 1) = (l - 1) - i := by omega
+          rw [hget, hidx] at hc
+          exact hc
+        have hNKRest : RevSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRest (l - 1) := by
+          refine ⟨by have := hNK.1; simp at this; omega, fun i hi => ?_⟩
+          have hi' : i + 1 < (logNK :: logNKRest).length := by simp; exact hi
+          have hc := hNK.2 (i + 1) hi'
+          have hidx : l - (i + 1) = (l - 1) - i := by omega
+          simpa [hidx] using hc
+        simpa [hRest] using ih logNKRest (l - 1) _ (curAcc :: acc) (by omega) (by omega)
+          (hRest.symm ▸ hKRest) hNKRest hnextC (fun h => by omega)
+          (fun _ => by simpa [Nat.sub_add_cancel hl1] using hcons)
+
+private theorem ghFrom1_realSliceAt {n logMax prec : ℕ} (hn : 1 ≤ n) (hlogMax : n ≤ logMax) :
+    let ghFrom1 := point 0 :: (PrimalHybrid.bddGhOffsetListFromLogList logMax
+      (PrimalHybrid.bddFastLogList logMax prec) prec).drop 2
+    RealSliceAt ghOffsetReal (ghFrom1.take n) 1 n := by
+  intro ghFrom1
+  have hgh2 := ghSliceAt_fromFastLogArray logMax prec
+  have hlenDrop : logMax - 1 ≤ ((PrimalHybrid.bddGhOffsetListFromLogList logMax
+      (PrimalHybrid.bddFastLogList logMax prec) prec).drop 2).length := by
+    by_cases h2 : 2 ≤ logMax
+    · rcases hgh2 logMax h2 le_rfl with ⟨hlt, _⟩; omega
+    · omega
+  have hlen1 : n ≤ ghFrom1.length := by
+    dsimp only [ghFrom1]; rw [List.length_cons]; omega
+  refine ⟨by rw [List.length_take]; omega, fun k hk1 hkn => ?_⟩
+  have hltT : k - 1 < (ghFrom1.take n).length := by rw [List.length_take]; omega
+  refine ⟨hltT, ?_⟩
+  rw [List.getElem_take]
+  rcases (show k = 1 ∨ 2 ≤ k by omega) with rfl | hk2
+  · simp only [Nat.sub_self, ghFrom1, List.getElem_cons_zero]
+    unfold ghOffsetReal
+    simpa [Interval.ghConstant] using point_contains (0 : ℚ)
+  · rcases hgh2 k hk2 (le_trans hkn hlogMax) with ⟨hlt2, hc2⟩
+    have hidx : k - 1 = (k - 2) + 1 := by omega
+    have hget : ghFrom1[k - 1]'(by omega) =
+        ((PrimalHybrid.bddGhOffsetListFromLogList logMax (PrimalHybrid.bddFastLogList logMax prec) prec).drop 2)[k - 2]'hlt2 := by
+      dsimp only [ghFrom1]; simp only [hidx, List.getElem_cons_succ]
+    rwa [hget]
+
+private theorem dsdConstTermListAux_sound {n q prec : ℕ}
+    {dslLv logQPlusXi : Interval} {xi sigmaS γ : ℝ}
+    (hdsl : dslLv.Contains (dslLogVolCirculantReal n (sigmaS ^ 2) γ))
+    (hlogQX : logQPlusXi.Contains (Real.log (q : ℝ) + Real.log xi)) :
+    ∀ (ghRem plRem logNKRem : List Interval) (kCur : ℕ),
+      1 ≤ kCur → kCur ≤ n + 1 →
+      (kCur ≤ n → RealSliceAt ghOffsetReal ghRem kCur n) →
+      (kCur ≤ n → RealSliceAt (dsdProjLossReal n) plRem kCur n) →
+      (kCur ≤ n → RealSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRem kCur n) →
+      (kCur ≤ n → RealSliceAt (fun k => dsdConstTermReal n q k xi sigmaS γ)
+        (dsdConstTermListAux n prec dslLv logQPlusXi kCur ghRem plRem logNKRem) kCur n) := by
+  intro ghRem
+  induction ghRem with
+  | nil =>
+    intro plRem logNKRem kCur _ _ hgh _ _ hkn
+    have hlen := (hgh hkn).1; simp at hlen; omega
+  | cons ghK ghRest ih =>
+    intro plRem logNKRem kCur hk1 hkn1 hgh hpl hnk hkn
+    cases plRem with
+    | nil => have hlen := (hpl hkn).1; simp at hlen; omega
+    | cons plK plRest =>
+      cases logNKRem with
+      | nil => have hlen := (hnk hkn).1; simp at hlen; omega
+      | cons logNK logNKRest =>
+        unfold dsdConstTermListAux
+        dsimp only
+        have hghK : ghK.Contains (ghOffsetReal kCur) := by
+          rcases (hgh hkn).2 kCur le_rfl hkn with ⟨_, hc⟩; simpa using hc
+        have hplK : plK.Contains (dsdProjLossReal n kCur) := by
+          rcases (hpl hkn).2 kCur le_rfl hkn with ⟨_, hc⟩; simpa using hc
+        have hlogNK : logNK.Contains (Real.log ((n + kCur : ℕ) : ℝ)) := by
+          rcases (hnk hkn).2 kCur le_rfl hkn with ⟨_, hc⟩; simpa using hc
+        have hvolDiv := divNat_contains (hdsl.add hplK) hk1 (prec := prec)
+        have hqCoeffNn : (0 : ℚ) ≤ (n : ℚ) / ((2 * kCur : ℕ) : ℚ) := by positivity
+        have hqTerm := hlogQX.scaleNonneg hqCoeffNn
+        have hhalfNK := hlogNK.scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+        have hctK : (((ghK.add ((dslLv.add plK).divNat kCur prec)).sub
+            (scaleNonneg ((n : ℚ) / ((2 * kCur : ℕ) : ℚ)) logQPlusXi)).sub
+            (scaleNonneg (1 / 2) logNK)).roundOut prec
+            |>.Contains (dsdConstTermReal n q kCur xi sigmaS γ) := by
+          have hraw := (((hghK.add hvolDiv).sub hqTerm).sub hhalfNK).roundOut prec
+          unfold dsdConstTermReal
+          have hrew : ghOffsetReal kCur + (dslLogVolCirculantReal n (sigmaS ^ 2) γ + dsdProjLossReal n kCur) / (kCur : ℝ) -
+              (((n : ℚ) / ((2 * kCur : ℕ) : ℚ) : ℚ) : ℝ) * (Real.log (q : ℝ) + Real.log xi) -
+              ((1 / 2 : ℚ) : ℝ) * Real.log ((n + kCur : ℕ) : ℝ) =
+              ghOffsetReal kCur + (dslLogVolCirculantReal n (sigmaS ^ 2) γ + dsdProjLossReal n kCur) / (kCur : ℝ) -
+              ((n : ℝ) / (2 * (kCur : ℝ))) * (Real.log (q : ℝ) + Real.log xi) -
+              (1 / 2 : ℝ) * Real.log ((n + kCur : ℕ) : ℝ) := by
+            push_cast; ring
+          rwa [hrew] at hraw
+        by_cases hlast : kCur = n
+        · subst hlast
+          have hghNil : ghRest = [] := by have := (hgh le_rfl).1; simp at this; exact this
+          have hplNil : plRest = [] := by have := (hpl le_rfl).1; simp at this; exact this
+          have hnkNil : logNKRest = [] := by have := (hnk le_rfl).1; simp at this; exact this
+          rw [hghNil, hplNil, hnkNil]
+          unfold dsdConstTermListAux
+          refine ⟨by simp, fun k hk1' hk2' => ?_⟩
+          have hkeq : k = kCur := by omega
+          subst hkeq; exact ⟨by simp, by simpa using hctK⟩
+        · have hlt : kCur < n := by omega
+          have hghNext : RealSliceAt ghOffsetReal ghRest (kCur + 1) n := by
+            simpa using realSliceAt_drop (hgh hkn) (kMid := kCur) le_rfl hlt
+          have hplNext : RealSliceAt (dsdProjLossReal n) plRest (kCur + 1) n := by
+            simpa using realSliceAt_drop (hpl hkn) (kMid := kCur) le_rfl hlt
+          have hnkNext : RealSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRest (kCur + 1) n := by
+            simpa using realSliceAt_drop (hnk hkn) (kMid := kCur) le_rfl hlt
+          have htail := ih plRest logNKRest (kCur + 1) (by omega) (by omega)
+            (fun _ => hghNext) (fun _ => hplNext) (fun _ => hnkNext) (by omega)
+          set ctHead := (((ghK.add ((dslLv.add plK).divNat kCur prec)).sub
+              (scaleNonneg ((n : ℚ) / ((2 * kCur : ℕ) : ℚ)) logQPlusXi)).sub
+              (scaleNonneg (1 / 2) logNK)).roundOut prec
+          refine ⟨by rw [List.length_cons, htail.1]; omega, fun k hk1' hk2' => ?_⟩
+          by_cases hkeq : k = kCur
+          · subst hkeq; exact ⟨by simp, by simpa [ctHead] using hctK⟩
+          · rcases htail.2 k (by omega) hk2' with ⟨hlt', hc'⟩
+            have hidx : k - kCur = (k - (kCur + 1)) + 1 := by omega
+            have hltC : k - kCur < (ctHead :: dsdConstTermListAux n prec dslLv logQPlusXi (kCur + 1) ghRest plRest logNKRest).length := by
+              rw [hidx, List.length_cons]; omega
+            refine ⟨hltC, ?_⟩
+            have hget : (ctHead :: dsdConstTermListAux n prec dslLv logQPlusXi (kCur + 1) ghRest plRest logNKRest)[k - kCur]'hltC =
+                (dsdConstTermListAux n prec dslLv logQPlusXi (kCur + 1) ghRest plRest logNKRest)[k - (kCur + 1)]'hlt' := by
+              simp only [hidx, List.getElem_cons_succ]
+            rwa [hget]
+
+private theorem dsdBuildKBlocks_cover {f : ℕ → ℝ} {n kStep : ℕ} (hkStep : 1 ≤ kStep) :
+    ∀ (rem kLo : ℕ) (ctRem : List Interval) (k : ℕ),
+      1 ≤ kLo → kLo ≤ k → k ≤ min n (kLo + rem * kStep - 1) →
+      RealSliceAt f ctRem kLo n →
+      ∃ kLo' kHi' ctSl ctH,
+        (kLo', kHi', ctSl, ctH) ∈ dsdBuildKBlocks n kStep kLo ctRem rem ∧
+        1 ≤ kLo' ∧ kLo' ≤ k ∧ k ≤ kHi' ∧ kHi' ≤ n ∧
+        RealSliceAt f ctSl kLo' kHi' ∧
+        ctH = PrimalHybrid.bddGhListHull ctSl := by
+  intro rem
+  induction rem with
+  | zero => intro kLo _ k _ h1 h2; omega
+  | succ m ih =>
+    intro kLo ctRem k hkLo1 h1 h2 hslice
+    unfold dsdBuildKBlocks
+    rw [ite_eq_right (by omega : ¬ kLo > n)]
+    dsimp only
+    set kHi := min n (kLo + kStep - 1)
+    by_cases hin : k ≤ kHi
+    · exact ⟨kLo, kHi, ctRem.take (kHi - kLo + 1), PrimalHybrid.bddGhListHull (ctRem.take (kHi - kLo + 1)),
+        List.mem_cons_self, hkLo1, h1, hin, Nat.min_le_left _ _,
+        realSliceAt_take hslice (by omega) (Nat.min_le_left _ _), rfl⟩
+    · have hkHiEq : kHi = kLo + kStep - 1 := by omega
+      have hltN : kHi < n := by omega
+      have hnextSl := realSliceAt_drop hslice (by omega : kLo ≤ kHi) hltN
+      have hcovNext : k ≤ min n (kHi + 1 + m * kStep - 1) := by
+        have hmul : (m + 1) * kStep = kStep + m * kStep := by ring
+        omega
+      rcases ih (kHi + 1) (ctRem.drop (kHi - kLo + 1)) k (by omega) (by omega) hcovNext hnextSl with
+        ⟨kLo', kHi', ctSl', ctH', hmem, hrest⟩
+      exact ⟨kLo', kHi', ctSl', ctH', List.mem_cons_of_mem _ hmem, hrest⟩
+
+private theorem dsdSlopeCoeff_antitone {n k₁ k₂ : ℕ}
+    (hk1 : 1 ≤ k₁) (h12 : k₁ ≤ k₂) (hk2n : k₂ ≤ n) :
+    ((n : ℝ) ^ 2 + (k₂ : ℝ) ^ 2 + (k₂ : ℝ)) / (k₂ : ℝ) ≤
+      ((n : ℝ) ^ 2 + (k₁ : ℝ) ^ 2 + (k₁ : ℝ)) / (k₁ : ℝ) := by
+  have h1Pos : (0 : ℝ) < (k₁ : ℝ) := by exact_mod_cast (show 0 < k₁ by omega)
+  have h2Pos : (0 : ℝ) < (k₂ : ℝ) := by exact_mod_cast (show 0 < k₂ by omega)
+  have hdiff : ((n : ℝ) ^ 2 + (k₁ : ℝ) ^ 2 + (k₁ : ℝ)) / (k₁ : ℝ) -
+      ((n : ℝ) ^ 2 + (k₂ : ℝ) ^ 2 + (k₂ : ℝ)) / (k₂ : ℝ) =
+      (((k₂ : ℝ) - (k₁ : ℝ)) * ((n : ℝ) ^ 2 - (k₁ : ℝ) * (k₂ : ℝ))) / ((k₁ : ℝ) * (k₂ : ℝ)) := by
+    field_simp [h1Pos.ne', h2Pos.ne']; ring
+  have hk12 : (0 : ℝ) ≤ (k₂ : ℝ) - (k₁ : ℝ) := by
+    have hleR : (k₁ : ℝ) ≤ (k₂ : ℝ) := by exact_mod_cast h12
+    linarith
+  have hkn : (k₁ : ℝ) * (k₂ : ℝ) ≤ (n : ℝ) ^ 2 := by
+    have ha : (k₁ : ℝ) ≤ (n : ℝ) := by exact_mod_cast (le_trans h12 hk2n)
+    have hb : (k₂ : ℝ) ≤ (n : ℝ) := by exact_mod_cast hk2n
+    nlinarith
+  have hnum : 0 ≤ ((k₂ : ℝ) - (k₁ : ℝ)) * ((n : ℝ) ^ 2 - (k₁ : ℝ) * (k₂ : ℝ)) :=
+    mul_nonneg hk12 (by linarith)
+  have hdiv : 0 ≤ (((k₂ : ℝ) - (k₁ : ℝ)) * ((n : ℝ) ^ 2 - (k₁ : ℝ) * (k₂ : ℝ))) / ((k₁ : ℝ) * (k₂ : ℝ)) :=
+    div_nonneg hnum (mul_pos h1Pos h2Pos).le
+  linarith
+
+private theorem dsdCheckBlock_sound {n q prec : ℕ} {xi sigmaS γ : ℝ}
+    (hn : 1 ≤ n) (hprec : 8 ≤ prec) :
+    ∀ (fuel bLo bHi : ℕ) (logD halfLogBeta : Interval) (kLo kHi : ℕ)
+      (ctSl : List Interval) (ctH : Interval) (beta k : ℕ),
+      1 ≤ bLo → bLo ≤ beta → beta ≤ bHi →
+      logD.Contains (logDeltaReal beta) →
+      halfLogBeta.Contains ((1 / 2 : ℝ) * Real.log (beta : ℝ)) →
+      1 ≤ kLo → kLo ≤ k → k ≤ kHi → kHi ≤ n →
+      RealSliceAt (fun j => dsdConstTermReal n q j xi sigmaS γ) ctSl kLo kHi →
+      ctH.Contains (dsdConstTermReal n q k xi sigmaS γ) →
+      dsdCheckBlock n prec fuel bLo bHi logD halfLogBeta kLo kHi ctSl ctH = true →
+      ¬ ntruDsdSucceedsReal n q beta k xi sigmaS γ := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro bLo bHi logD halfLogBeta kLo kHi ctSl ctH beta k hbLo1 hbLo hbHi hlogD hhlB
+      hkLo1 hkLo hkHi hkHiN _ hctH hck hsuc
+    have hmar := (ntru_dsd_iff_margin_nonpos n q beta k xi sigmaS γ hn (by omega) (by omega)).mp hsuc
+    have hslopeC : (⟨((n * n + kHi * kHi + kHi : ℕ) : ℚ) / (kHi : ℚ) - ((2 * bHi : ℕ) : ℚ),
+        ((n * n + kLo * kLo + kLo : ℕ) : ℚ) / (kLo : ℚ) - ((2 * bLo : ℕ) : ℚ)⟩ : Interval).Contains
+        (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) := by
+      have hloK := dsdSlopeCoeff_antitone (by omega : 1 ≤ k) hkHi hkHiN
+      have hhiK := dsdSlopeCoeff_antitone hkLo1 hkLo (le_trans hkHi hkHiN)
+      refine ⟨?_, ?_⟩
+      · push_cast
+        have hleR : (beta : ℝ) ≤ (bHi : ℝ) := by exact_mod_cast hbHi
+        have hsqN : (n : ℝ) * (n : ℝ) = (n : ℝ) ^ 2 := (sq (n : ℝ)).symm
+        have hsqK : (kHi : ℝ) * (kHi : ℝ) = (kHi : ℝ) ^ 2 := (sq (kHi : ℝ)).symm
+        rw [hsqN, hsqK]
+        linarith
+      · push_cast
+        have hleR : (bLo : ℝ) ≤ (beta : ℝ) := by exact_mod_cast hbLo
+        have hsqN : (n : ℝ) * (n : ℝ) = (n : ℝ) ^ 2 := (sq (n : ℝ)).symm
+        have hsqK : (kLo : ℝ) * (kLo : ℝ) = (kLo : ℝ) ^ 2 := (sq (kLo : ℝ)).symm
+        rw [hsqN, hsqK]
+        linarith
+    have hmarC := ((hslopeC.mulRound hlogD prec).add hhlB).add hctH
+    unfold dsdCheckBlock at hck
+    dsimp only at hck
+    by_cases hpos : 0 < (((mulRound
+        ⟨((n * n + kHi * kHi + kHi : ℕ) : ℚ) / (kHi : ℚ) - ((2 * bHi : ℕ) : ℚ),
+         ((n * n + kLo * kLo + kLo : ℕ) : ℚ) / (kLo : ℚ) - ((2 * bLo : ℕ) : ℚ)⟩ logD prec).add
+        halfLogBeta).add ctH).lo
+    · have hgt : 0 < (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) *
+          logDeltaReal beta + (1 / 2 : ℝ) * Real.log (beta : ℝ) + dsdConstTermReal n q k xi sigmaS γ :=
+        lt_of_lt_of_le (by exact_mod_cast hpos) hmarC.1
+      linarith
+    · rw [ite_eq_right hpos] at hck; simp at hck
+  | succ f ih =>
+    intro bLo bHi logD halfLogBeta kLo kHi ctSl ctH beta k hbLo1 hbLo hbHi hlogD hhlB
+      hkLo1 hkLo hkHi hkHiN hctSl hctH hck hsuc
+    have hmar := (ntru_dsd_iff_margin_nonpos n q beta k xi sigmaS γ hn (by omega) (by omega)).mp hsuc
+    have hslopeC : (⟨((n * n + kHi * kHi + kHi : ℕ) : ℚ) / (kHi : ℚ) - ((2 * bHi : ℕ) : ℚ),
+        ((n * n + kLo * kLo + kLo : ℕ) : ℚ) / (kLo : ℚ) - ((2 * bLo : ℕ) : ℚ)⟩ : Interval).Contains
+        (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) := by
+      have hloK := dsdSlopeCoeff_antitone (by omega : 1 ≤ k) hkHi hkHiN
+      have hhiK := dsdSlopeCoeff_antitone hkLo1 hkLo (le_trans hkHi hkHiN)
+      refine ⟨?_, ?_⟩
+      · push_cast
+        have hleR : (beta : ℝ) ≤ (bHi : ℝ) := by exact_mod_cast hbHi
+        have hsqN : (n : ℝ) * (n : ℝ) = (n : ℝ) ^ 2 := (sq (n : ℝ)).symm
+        have hsqK : (kHi : ℝ) * (kHi : ℝ) = (kHi : ℝ) ^ 2 := (sq (kHi : ℝ)).symm
+        rw [hsqN, hsqK]
+        linarith
+      · push_cast
+        have hleR : (bLo : ℝ) ≤ (beta : ℝ) := by exact_mod_cast hbLo
+        have hsqN : (n : ℝ) * (n : ℝ) = (n : ℝ) ^ 2 := (sq (n : ℝ)).symm
+        have hsqK : (kLo : ℝ) * (kLo : ℝ) = (kLo : ℝ) ^ 2 := (sq (kLo : ℝ)).symm
+        rw [hsqN, hsqK]
+        linarith
+    have hmarC := ((hslopeC.mulRound hlogD prec).add hhlB).add hctH
+    unfold dsdCheckBlock at hck
+    dsimp only at hck
+    by_cases hpos : 0 < (((mulRound
+        ⟨((n * n + kHi * kHi + kHi : ℕ) : ℚ) / (kHi : ℚ) - ((2 * bHi : ℕ) : ℚ),
+         ((n * n + kLo * kLo + kLo : ℕ) : ℚ) / (kLo : ℚ) - ((2 * bLo : ℕ) : ℚ)⟩ logD prec).add
+        halfLogBeta).add ctH).lo
+    · have hgt : 0 < (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) *
+          logDeltaReal beta + (1 / 2 : ℝ) * Real.log (beta : ℝ) + dsdConstTermReal n q k xi sigmaS γ :=
+        lt_of_lt_of_le (by exact_mod_cast hpos) hmarC.1
+      linarith
+    rw [ite_eq_right hpos] at hck
+    by_cases hkSplit : kLo < kHi
+    · rw [ite_eq_left hkSplit] at hck
+      obtain ⟨hok1, hok2⟩ := Bool.and_eq_true_iff.mp hck
+      set kMid := (kLo + kHi) / 2
+      by_cases hleK : k ≤ kMid
+      · have hSl1 := realSliceAt_take (kMid := kMid) hctSl (by omega) (by omega)
+        exact ih bLo bHi logD halfLogBeta kLo kMid _ _ beta k hbLo1 hbLo hbHi hlogD hhlB
+          hkLo1 hkLo hleK (by omega) hSl1 (realSliceAt_hull_contains hSl1 hkLo hleK) hok1 hsuc
+      · have hSl2 := realSliceAt_drop (kMid := kMid) hctSl (by omega) (by omega)
+        exact ih bLo bHi logD halfLogBeta (kMid + 1) kHi _ _ beta k hbLo1 hbLo hbHi hlogD hhlB
+          (by omega) (by omega) hkHi hkHiN hSl2 (realSliceAt_hull_contains hSl2 (by omega) hkHi) hok2 hsuc
+    · rw [ite_eq_right hkSplit] at hck
+      by_cases hbSplit : (decide (bLo < bHi) && decide (41 ≤ bLo)) = true
+      · rw [ite_eq_left hbSplit] at hck
+        obtain ⟨hok1, hok2⟩ := Bool.and_eq_true_iff.mp hck
+        have ⟨hbLt, hb41⟩ := Bool.and_eq_true_iff.mp hbSplit
+        have hbLt' : bLo < bHi := of_decide_eq_true hbLt
+        have hb41' : 41 ≤ bLo := of_decide_eq_true hb41
+        set bMid := (bLo + bHi) / 2
+        have hhlRange : ∀ a b : ℕ, 1 ≤ a → a ≤ beta → beta ≤ b →
+            (scaleNonneg (1 / 2) ⟨(logRat (a : ℚ) prec).lo, (logRat (b : ℚ) prec).hi⟩).Contains
+              ((1 / 2 : ℝ) * Real.log (beta : ℝ)) := by
+          intro a b ha1 hab hbb
+          have hL : (logRat (a : ℚ) prec).Contains (Real.log (a : ℝ)) := by
+            simpa [Rat.cast_natCast] using logRat_contains (a : ℚ) (by exact_mod_cast (show 0 < a by omega)) prec
+          have hH : (logRat (b : ℚ) prec).Contains (Real.log (b : ℝ)) := by
+            simpa [Rat.cast_natCast] using logRat_contains (b : ℚ) (by exact_mod_cast (show 0 < b by omega)) prec
+          have hlogC : (⟨(logRat (a : ℚ) prec).lo, (logRat (b : ℚ) prec).hi⟩ : Interval).Contains (Real.log (beta : ℝ)) :=
+            ⟨le_trans hL.1 (Real.log_le_log (by exact_mod_cast (show 0 < a by omega)) (by exact_mod_cast hab)),
+             le_trans (Real.log_le_log (by exact_mod_cast (show 0 < beta by omega)) (by exact_mod_cast hbb)) hH.2⟩
+          simpa [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat] using hlogC.scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+        by_cases hleB : beta ≤ bMid
+        · exact ih bLo bMid _ _ kLo kHi ctSl ctH beta k hbLo1 hbLo hleB
+            (logDeltaBlockInterval_contains (Or.inr hb41') hbLo hleB hprec)
+            (hhlRange bLo bMid hbLo1 hbLo hleB)
+            hkLo1 hkLo hkHi hkHiN hctSl hctH hok1 hsuc
+        · exact ih (bMid + 1) bHi _ _ kLo kHi ctSl ctH beta k (by omega) (by omega) hbHi
+            (logDeltaBlockInterval_contains (Or.inr (by omega)) (by omega) hbHi hprec)
+            (hhlRange (bMid + 1) bHi (by omega) (by omega) hbHi)
+            hkLo1 hkLo hkHi hkHiN hctSl hctH hok2 hsuc
+      · rw [ite_eq_right hbSplit] at hck; simp at hck
+
+/-- **Kernel-Certified Unbounded NTRU DSD Soundness for any Euler-Mascheroni constant `γ ∈ eulerGammaInterval`
+(ALL 31 `RedCostModel`s)**: -/
+theorem certifyDSDUnbounded_sound_for_gamma
+    {rawParams : NTRUParams} {model : RedCostModel}
+    {targetBits : ℚ} {blockStep prec : ℕ} {γ : ℝ}
+    (hprec : 8 ≤ prec) (hγ : eulerGammaInterval.Contains γ)
+    (hpre : precomputeGuard rawParams prec = true)
+    (hcert : certifyDSDUnbounded rawParams model targetBits blockStep prec = true) :
+    let P := NTRURealParams.ofNTRUParams rawParams prec hpre
+    ∀ beta : ℕ, 2 ≤ beta → beta ≤ 2 * P.n →
+      (∃ k : ℕ, 1 ≤ k ∧ k ≤ P.n ∧ ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS γ) →
+      (targetBits : ℝ) ≤ log2CostReal model beta (2 * P.n) := by
+  intro P beta hb2 hbHi ⟨k, hk1, hkn, hsuc⟩
+  have ⟨hsPre, _, hSigSPos⟩ := precompute_sound rawParams prec hpre
+  set pre := precompute rawParams prec
+  unfold certifyDSDUnbounded at hcert
+  by_cases htb0 : targetBits ≤ 0
+  · exact le_trans (by exact_mod_cast htb0) (log2CostReal_nonneg_all model beta (2 * P.n))
+  rw [ite_eq_right htb0] at hcert
+  dsimp only at hcert
+  have hn1 : 1 ≤ P.n := P.hn
+  have hnNotZero : ¬ (pre.n == 0) = true := by
+    have hpn : pre.n = P.n := hsPre.hn
+    rw [hpn]; simp; omega
+  rw [ite_eq_right hnNotZero] at hcert
+  set n := pre.n
+  have hnEq : n = P.n := hsPre.hn
+  set d := 2 * n
+  set bStep := max 1 blockStep
+  set bCut := min (d + 1) (PrimalHybrid.bddEffectiveCutoffAllModels model targetBits bStep prec)
+  by_cases hgeCut : bCut ≤ beta
+  · have hgeEff : PrimalHybrid.bddEffectiveCutoffAllModels model targetBits bStep prec ≤ beta := by
+      have : beta ≤ d := by dsimp only [d]; rw [hnEq]; exact hbHi
+      omega
+    exact bddEffectiveCutoffAllModels_sound model beta (2 * P.n) hgeEff hbHi
+  have hltCut : beta < bCut := Nat.lt_of_not_ge hgeCut
+  set logMax := max 49 d
+  set logList := PrimalHybrid.bddFastLogList logMax prec
+  set logFrom1 := point 0 :: logList.drop 2
+  set logKList := logFrom1.take n
+  set logNKList := (logFrom1.drop n).take n
+  set ghFrom1 := point 0 :: (PrimalHybrid.bddGhOffsetListFromLogList logMax logList prec).drop 2
+  set ghForN := ghFrom1.take n
+  set projLosses := dsdProjLossListAux prec logKList.reverse logNKList.reverse (point 0) []
+  set dslLv := dslLogVolCirculantInterval n pre.sigmaSSq prec
+  set logQPlusXi := pre.logQ.add pre.logXi
+  set constTerms := dsdConstTermListAux n prec dslLv logQPlusXi 1 ghForN projLosses logNKList
+  set kStep := max 1 blockStep
+  set numK := (n + kStep - 1) / kStep
+  set kBlocks := dsdBuildKBlocks n kStep 1 constTerms numK
+  have hlogAll : RealSliceAt (fun j => Real.log (j : ℝ)) (logFrom1.take logMax) 1 logMax :=
+    logFrom1_realSliceAt (logMax := logMax) (prec := prec) (by omega)
+  have hlogKSl : RealSliceAt (fun j => Real.log (j : ℝ)) logKList 1 P.n := by
+    have htake : logKList = (logFrom1.take logMax).take (P.n - 1 + 1) := by
+      dsimp only [logKList]; rw [List.take_take]; congr 1; omega
+    rw [htake]
+    exact realSliceAt_take (kMid := P.n) hlogAll hn1 (by omega)
+  have hlogNKSl : RealSliceAt (fun j => Real.log ((P.n + j : ℕ) : ℝ)) logNKList 1 P.n := by
+    have hd2n : 2 * P.n ≤ logMax := by dsimp only [logMax, d]; rw [hnEq]; exact le_max_right 49 _
+    have h2n := realSliceAt_take (kMid := 2 * P.n) hlogAll (by omega) hd2n
+    have hdrop := realSliceAt_drop (kMid := P.n) h2n hn1 (by omega)
+    have heqList : logNKList = ((logFrom1.take logMax).take (2 * P.n - 1 + 1)).drop (P.n - 1 + 1) := by
+      dsimp only [logNKList]
+      rw [List.take_take, show min (2 * P.n - 1 + 1) logMax = 2 * P.n by omega,
+        show P.n - 1 + 1 = P.n by omega, List.drop_take, show 2 * P.n - P.n = P.n by omega, hnEq]
+    rw [heqList]
+    refine ⟨by rw [hdrop.1]; omega, fun j hj1 hjn => ?_⟩
+    rcases hdrop.2 (P.n + j) (by omega) (by omega) with ⟨hlt, hc⟩
+    have hidx : (P.n + j) - (P.n + 1) = j - 1 := by omega
+    have hlt' : j - 1 < (((logFrom1.take logMax).take (2 * P.n - 1 + 1)).drop (P.n - 1 + 1)).length := by omega
+    refine ⟨hlt', ?_⟩
+    simpa [hidx] using hc
+  have hproj0 : (point (0 : ℚ)).Contains (dsdProjLossReal P.n P.n) := by
+    unfold dsdProjLossReal
+    simp only [Finset.Ioc_self, Finset.sum_empty, mul_zero]
+    simpa using point_contains (0 : ℚ)
+  have hprojSl : RealSliceAt (dsdProjLossReal P.n) projLosses 1 P.n := by
+    exact dsdProjLossListAux_sound logKList.reverse logNKList.reverse P.n (point 0) []
+      hn1 le_rfl (revSliceAt_of_reverse hn1 hlogKSl) (revSliceAt_of_reverse hn1 hlogNKSl)
+      hproj0 (fun _ => rfl) (fun hlt => by omega)
+  have hghSl : RealSliceAt ghOffsetReal ghForN 1 P.n := by
+    have h := ghFrom1_realSliceAt (n := P.n) (logMax := logMax) (prec := prec) hn1 (by omega)
+    simpa [ghForN, ghFrom1, hnEq] using h
+  have hdslC : dslLv.Contains (dslLogVolCirculantReal P.n (P.sigmaS ^ 2) γ) := by
+    have h := dslLogVolCirculantInterval_contains (prec := prec) hn1 P.hSigmaS hSigSPos hsPre.hsigmaSSq hγ
+    simpa [dslLv, hnEq] using h
+  have hlogQXC : logQPlusXi.Contains (Real.log (P.q : ℝ) + Real.log P.xi) :=
+    hsPre.hlogQ.add hsPre.hlogXi
+  have hctSl : RealSliceAt (fun j => dsdConstTermReal P.n P.q j P.xi P.sigmaS γ) constTerms 1 P.n := by
+    have h := dsdConstTermListAux_sound (n := P.n) (q := P.q) (prec := prec)
+      hdslC hlogQXC ghForN projLosses logNKList 1 le_rfl (by omega)
+      (fun _ => hghSl) (fun _ => hprojSl) (fun _ => hlogNKSl) hn1
+    simpa [constTerms, hnEq] using h
+  have hcovK : k ≤ min P.n (1 + numK * kStep - 1) := by
+    have hdiv := Nat.div_add_mod (P.n + kStep - 1) kStep
+    have hmod := Nat.mod_lt (P.n + kStep - 1) (show 0 < kStep by omega)
+    have hcomm : ((P.n + kStep - 1) / kStep) * kStep = kStep * ((P.n + kStep - 1) / kStep) := Nat.mul_comm _ _
+    have hnk : numK = (P.n + kStep - 1) / kStep := by simp [numK, hnEq]
+    rw [hnk]; omega
+  rcases dsdBuildKBlocks_cover (n := P.n) (kStep := kStep) (le_max_left 1 blockStep) numK 1 constTerms k
+      le_rfl hk1 hcovK hctSl with
+    ⟨kLo', kHi', ctSl', ctH', hmemK, hkLo1, hkLo, hkHi, hkHiN, hctSl', hctHEq⟩
+  have hmemK' : (kLo', kHi', ctSl', ctH') ∈ kBlocks := by simpa [kBlocks, hnEq] using hmemK
+  have hctHC : ctH'.Contains (dsdConstTermReal P.n P.q k P.xi P.sigmaS γ) := by
+    rw [hctHEq]; exact realSliceAt_hull_contains hctSl' hkLo hkHi
+  have hhlBetaRange : ∀ bLo bHi : ℕ, 1 ≤ bLo → bLo ≤ beta → beta ≤ bHi →
+      (scaleNonneg (1 / 2)
+        ⟨(logRat (bLo : ℚ) prec).lo,
+         max (logRat (bLo : ℚ) prec).lo
+             (if bLo == bHi then (logRat (bLo : ℚ) prec).hi else (logRat (bHi : ℚ) prec).hi)⟩).Contains
+        ((1 / 2 : ℝ) * Real.log (beta : ℝ)) := by
+    intro bLo bHi hb1 hlo hhi
+    have hL : (logRat (bLo : ℚ) prec).Contains (Real.log (bLo : ℝ)) := by
+      simpa [Rat.cast_natCast] using logRat_contains (bLo : ℚ) (by exact_mod_cast (show 0 < bLo by omega)) prec
+    have hH : (logRat (bHi : ℚ) prec).Contains (Real.log (bHi : ℝ)) := by
+      simpa [Rat.cast_natCast] using logRat_contains (bHi : ℚ) (by exact_mod_cast (show 0 < bHi by omega)) prec
+    have hhiVal : Real.log (beta : ℝ) ≤
+        ((if bLo == bHi then (logRat (bLo : ℚ) prec).hi else (logRat (bHi : ℚ) prec).hi : ℚ) : ℝ) := by
+      by_cases heq : (bLo == bHi) = true
+      · rw [ite_eq_left heq]
+        have : bLo = bHi := beq_iff_eq.mp heq
+        have : beta = bLo := by omega
+        subst this; exact hL.2
+      · rw [ite_eq_right heq]
+        exact le_trans (Real.log_le_log (by exact_mod_cast (show 0 < beta by omega)) (by exact_mod_cast hhi)) hH.2
+    have hlogC : (⟨(logRat (bLo : ℚ) prec).lo,
+        max (logRat (bLo : ℚ) prec).lo
+            (if bLo == bHi then (logRat (bLo : ℚ) prec).hi else (logRat (bHi : ℚ) prec).hi)⟩ : Interval).Contains
+        (Real.log (beta : ℝ)) := by
+      refine ⟨le_trans hL.1 (Real.log_le_log (by exact_mod_cast (show 0 < bLo by omega)) (by exact_mod_cast hlo)), ?_⟩
+      simp only [Rat.cast_max]
+      exact le_max_of_le_right hhiVal
+    simpa [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat] using hlogC.scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+  set smallBuckets : List (ℕ × ℕ × Interval) :=
+    [ (2, 4, logDeltaInterval 2 prec)
+    , (5, 9, logDeltaInterval 5 prec)
+    , (10, 14, logDeltaInterval 10 prec)
+    , (15, 19, logDeltaInterval 15 prec)
+    , (20, 24, logDeltaInterval 20 prec)
+    , (25, 27, logDeltaInterval 25 prec)
+    , (28, 39, logDeltaInterval 28 prec) ]
+  have hsmallAll :
+      (smallBuckets.all fun (bLo, bHi, logDS) =>
+        if bLo ≥ bCut then true
+        else
+          let bHiEff := min (bCut - 1) bHi
+          let hl := scaleNonneg (1 / 2)
+            ⟨(logRat (bLo : ℚ) prec).lo,
+             max (logRat (bLo : ℚ) prec).lo
+                 (if bLo == bHiEff then (logRat (bLo : ℚ) prec).hi else (logRat (bHiEff : ℚ) prec).hi)⟩
+          kBlocks.all fun (kLo, kHi, ctSl, ctH) =>
+            dsdCheckBlock n prec 8 bLo bHiEff logDS hl kLo kHi ctSl ctH) = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hsmallAll] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases hbLt40 : beta < 40
+  · obtain ⟨bLo, bHi, logDS, hmemB, hbLo1, hbLoLe, hbHiGe, hlogDC⟩ :
+        ∃ bLo bHi logDS, (bLo, bHi, logDS) ∈ smallBuckets ∧
+          1 ≤ bLo ∧ bLo ≤ beta ∧ beta ≤ bHi ∧ logDS.Contains (logDeltaReal beta) := by
+      have hcase :
+          (2 ≤ beta ∧ beta ≤ 4) ∨ (5 ≤ beta ∧ beta ≤ 9) ∨ (10 ≤ beta ∧ beta ≤ 14) ∨
+          (15 ≤ beta ∧ beta ≤ 19) ∨ (20 ≤ beta ∧ beta ≤ 24) ∨ (25 ≤ beta ∧ beta ≤ 27) ∨
+          (28 ≤ beta ∧ beta ≤ 39) := by omega
+      rcases hcase with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · exact ⟨2, 4, logDeltaInterval 2 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 2 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 2 prec hprec⟩
+      · exact ⟨5, 9, logDeltaInterval 5 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 5 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 5 prec hprec⟩
+      · exact ⟨10, 14, logDeltaInterval 10 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 10 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 10 prec hprec⟩
+      · exact ⟨15, 19, logDeltaInterval 15 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 15 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 15 prec hprec⟩
+      · exact ⟨20, 24, logDeltaInterval 20 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 20 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 20 prec hprec⟩
+      · exact ⟨25, 27, logDeltaInterval 25 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 25 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 25 prec hprec⟩
+      · exact ⟨28, 39, logDeltaInterval 28 prec, by simp [smallBuckets], by omega, h1, h2,
+          by have : logDeltaReal beta = logDeltaReal 28 := by interval_cases beta <;> simp [logDeltaReal, deltaSmall]
+             rw [this]; exact logDeltaInterval_contains 28 prec hprec⟩
+    have hbucket := List.all_eq_true.mp hsmallAll _ hmemB
+    dsimp only at hbucket
+    rw [ite_eq_right (by omega : ¬ bLo ≥ bCut)] at hbucket
+    have hkEntry := List.all_eq_true.mp hbucket _ hmemK'
+    dsimp only at hkEntry
+    rw [hnEq] at hkEntry
+    exact False.elim (dsdCheckBlock_sound hn1 hprec 8 bLo (min (bCut - 1) bHi) logDS _ kLo' kHi' ctSl' ctH'
+      beta k hbLo1 hbLoLe (by omega) hlogDC (hhlBetaRange bLo (min (bCut - 1) bHi) hbLo1 hbLoLe (by omega))
+      hkLo1 hkLo hkHi hkHiN hctSl' hctHC hkEntry hsuc)
+  rw [ite_eq_right (by omega : ¬ bCut ≤ 40)] at hcert
+  set logD40 := logDeltaInterval 40 prec
+  set bkz40 := model.unboundedCostBlockLower 40 40 d prec
+  set ok40 :=
+    if targetBits ≤ bkz40 then true
+    else
+      let hl40 := scaleNonneg (1 / 2)
+        ⟨(logRat ((40 : ℕ) : ℚ) prec).lo,
+         max (logRat ((40 : ℕ) : ℚ) prec).lo
+             (if (40 : ℕ) == 40 then (logRat ((40 : ℕ) : ℚ) prec).hi else (logRat ((40 : ℕ) : ℚ) prec).hi)⟩
+      kBlocks.all fun (kLo, kHi, ctSl, ctH) =>
+        dsdCheckBlock n prec 8 40 40 logD40 hl40 kLo kHi ctSl ctH
+  have hok40 : ok40 = true := by
+    by_contra hne
+    rw [Bool.eq_false_iff.mpr hne] at hcert; simp at hcert
+  rw [hok40] at hcert
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hcert
+  by_cases h40Eq : beta = 40
+  · subst h40Eq
+    dsimp only [ok40] at hok40
+    by_cases hbig40 : targetBits ≤ bkz40
+    · have hcost := unboundedCostBlockLower_sound model (bLo := 40) (beta := 40) (bHi := 40)
+        (dMin := d) (d := 2 * P.n) (prec := prec) le_rfl le_rfl le_rfl (by simp [d, hnEq])
+      exact le_trans (by exact_mod_cast hbig40) hcost
+    · rw [ite_eq_right hbig40] at hok40
+      have hkEntry := List.all_eq_true.mp hok40 _ hmemK'
+      dsimp only at hkEntry
+      rw [hnEq] at hkEntry
+      exact False.elim (dsdCheckBlock_sound hn1 hprec 8 40 40 logD40 _ kLo' kHi' ctSl' ctH'
+        40 k (by omega) le_rfl le_rfl (logDeltaInterval_contains 40 prec hprec)
+        (hhlBetaRange 40 40 (by omega) le_rfl le_rfl)
+        hkLo1 hkLo hkHi hkHiN hctSl' hctHC hkEntry hsuc)
+  have hb41 : 41 ≤ beta := by omega
+  rw [ite_eq_right (by omega : ¬ bCut ≤ 41)] at hcert
+  set numB := (bCut - 41 + bStep - 1) / bStep
+  have hcovB : beta < min bCut (41 + numB * bStep) := by
+    have hdiv : bStep * numB + (bCut - 41 + bStep - 1) % bStep = bCut - 41 + bStep - 1 :=
+      Nat.div_add_mod (bCut - 41 + bStep - 1) bStep
+    have hmod := Nat.mod_lt (bCut - 41 + bStep - 1) (show 0 < bStep by omega)
+    have hcomm : numB * bStep = bStep * numB := Nat.mul_comm _ _
+    omega
+  rcases bddBuildBMetaAllModels_cover (bLim := bCut) hprec (le_max_left 1 blockStep) numB 41 beta le_rfl hb41 hcovB with
+    ⟨bLo', bHi', logD', hmemB, hbLo41, hbLoLe, hbHiGe, hlogDC⟩
+  have hbEntry := List.all_eq_true.mp hcert _ hmemB
+  dsimp only at hbEntry
+  rw [ite_eq_right (by omega : ¬ bLo' ≥ bCut)] at hbEntry
+  set bkzLo' := model.unboundedCostBlockLower bLo' bHi' d prec
+  by_cases hbigB : targetBits ≤ bkzLo'
+  · have hcost := unboundedCostBlockLower_sound model (dMin := d) (d := 2 * P.n) (prec := prec)
+      (by omega) hbLoLe hbHiGe (by dsimp only [d]; rw [hnEq])
+    exact le_trans (by exact_mod_cast hbigB) hcost
+  · rw [ite_eq_right hbigB] at hbEntry
+    have hkEntry := List.all_eq_true.mp hbEntry _ hmemK'
+    dsimp only at hkEntry
+    rw [hnEq] at hkEntry
+    exact False.elim (dsdCheckBlock_sound hn1 hprec 8 bLo' bHi' logD' _ kLo' kHi' ctSl' ctH'
+      beta k (by omega) hbLoLe hbHiGe hlogDC
+      (hhlBetaRange bLo' bHi' (by omega) hbLoLe hbHiGe)
+      hkLo1 hkLo hkHi hkHiN hctSl' hctHC hkEntry hsuc)
+
+/-- **Kernel-Certified Unbounded NTRU DSD Soundness (ALL 31 `RedCostModel`s)**:
+Whenever `precomputeGuard rawParams prec = true` and
+`certifyDSDUnbounded rawParams model targetBits blockStep prec = true`, for EVERY `β ∈ [2, 2 P.n]`,
+if DSD triggers at any dense-sublattice intersection dimension `k ∈ [1, P.n]`, then
+`(targetBits : ℝ) ≤ log2CostReal model β (2 P.n)`! -/
+theorem certifyDSDUnbounded_sound
+    {rawParams : NTRUParams} {model : RedCostModel}
+    {targetBits : ℚ} {blockStep prec : ℕ} (hprec : 8 ≤ prec)
+    (hpre : precomputeGuard rawParams prec = true)
+    (hcert : certifyDSDUnbounded rawParams model targetBits blockStep prec = true) :
+    let P := NTRURealParams.ofNTRUParams rawParams prec hpre
+    ∀ beta : ℕ, 2 ≤ beta → beta ≤ 2 * P.n →
+      (∃ k : ℕ, 1 ≤ k ∧ k ≤ P.n ∧ ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS) →
+      (targetBits : ℝ) ≤ log2CostReal model beta (2 * P.n) :=
+  certifyDSDUnbounded_sound_for_gamma hprec eulerGammaInterval_contains_default hpre hcert
+
+end
+
+end FormalProof4FHE.LWE.Estimator.NTRU

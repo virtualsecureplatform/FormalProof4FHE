@@ -60,3 +60,13 @@
   Journal of the ACM 56(6), 2009.
 - D. Tuma, Q. Dao, J. Waters, A. Hicks, and N. Hopper,
   *VCVio: Verified Cryptography in Lean via Oracle Effects and Handlers*, 2026.
+- Anthropic PBC,
+  *Rounding costs one unknown* (`notes/000062-lwr-from-lwe`),
+  in `anthropics/crypto-notes` (<https://github.com/anthropics/crypto-notes>, commit `a9d52cd52`),
+  dual-licensed under MIT / CC0 1.0, Copyright Anthropic PBC.
+  The LWR-to-LWE reduction theorems (Theorem 3.4, Proposition 4.1, Theorem 5.1, Theorem 5.2,
+  Proposition 6.1, Theorem 6.2, and `FromGaussian`) were ported and re-formalized natively in
+  `FormalProof4FHE.LWE.Estimator.LWR` and `FormalProof4FHE.LWE.Estimator.LWRTheory` without any
+  external submodule dependency, together with `FormalProof4FHE` extensions for structured
+  Ring/Module-LWR over negacyclic quotient rings, exact/CRT ring non-unit densities, and
+  Prest Rényi tailcut security transfers.
