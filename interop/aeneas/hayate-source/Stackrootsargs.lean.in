@@ -1,0 +1,164 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RootsRun
+open HayateRustUllbcRootFrame (method Batch Stored)
+open HayateRustUllbcRootStage (At nextIndex Reached)
+open HayateRustUllbcRootFlow (route Live)
+open HayateRustUllbcRootSites (liftSite plainSite returnSite)
+open HayateRustUllbcRootGuards (Required)
+open HayateRustUllbcRootMetadata (wordAt metaSites)
+open HayateRustUllbcRootLive (watches)
+open HayateRustUllbcRootRows (Compute)
+open TableRun (RootBatch RootArguments)
+local notation "nextPC" => HayateRustUllbcRootFlow.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {u : RootBatch} {f : Compute} {b : Batch} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+open HayateRustUllbcRootRows (Prefix)
+
+variable {n₀ : Nat} {z : Digest}
+
+open TableRun (AllRoots RootItem rootReplies root_checks real_binders root_location)
+
+variable {cl : binding.Commitment Digest}
+
+theorem lift_context (atLoop : Ready a b n cursor)
+    (state₀ : s = localAt a b n cursor side 17 1) :
+    args₀ env method a s.bank liftSite = [.plain (a.arg 1),.hole,.hole,.hole] := by
+  let prev := localAt a b n cursor side 13 1
+  have ctx₀ : prev.bank 2 = some (.plain (a.arg 1)) := atLoop.context
+  have here : s.bank 22 = some (.plain (a.arg 1)) := by
+    rw [state₀]
+    exact LeafRun.share a prev.last ctx₀
+  change [(s.bank 22).getD .hole,.hole,.hole,.hole] = _
+  rw [here]
+  rfl
+
+theorem plain_context (atLoop : Ready a b n cursor)
+    (state₀ : s = localAt a b n cursor side 18 1) :
+    args₀ env method a s.bank plainSite = [.plain (a.arg 1),.hole,.hole,.hole] := by
+  let prev := localAt a b n cursor side 14 1
+  have ctx₀ : prev.bank 2 = some (.plain (a.arg 1)) := atLoop.context
+  have here : s.bank 32 = some (.plain (a.arg 1)) := by
+    rw [state₀]
+    exact LeafRun.share a prev.last ctx₀
+  change [(s.bank 32).getD .hole,.hole,.hole,.hole] = _
+  rw [here]
+  rfl
+
+def Site (j : Nat) (ref : SiteRef) :=
+  (j = 17 ∧ ref = liftSite) ∨ (j = 18 ∧ ref = plainSite)
+
+structure Fields (c : C α) (ctx tree : Digest) (idx size : U32) : Prop where
+  context : c.arg 0 = dig ctx
+  treeAt : c.arg 1 = dig tree
+  slotAt : c.arg 2 = .word idx.val
+  sizeAt : c.arg 3 = .word size.val
+
+theorem root_args (atLoop : Ready a b n cursor) (state₀ : s = localAt a b n cursor side j 1)
+    (live : n < b.cs.length) (where₀ : Site j ref) (prog : Program α)
+    (context : a.arg 1 = dig ctx) (slot : RootSlot a n tree idx size) :
+    ∃ c, Runtime.operands method a s.bank ref
+        ((prog.source.lower.operands method a j 1 s).free []) s.memory = some (c,[]) ∧
+      Fields c ctx tree idx size := by
+  have fields : args₀ env method a s.bank ref = [.plain (a.arg 1),.hole,.hole,.hole] := by
+    rcases where₀ with ⟨rfl,rfl⟩|⟨rfl,rfl⟩
+    · exact lift_context atLoop state₀
+    exact plain_context atLoop state₀
+  obtain ⟨raw,got⟩ := feed prog a j 1 s []
+  have size₀ : s.returns.length = n := by
+    have prior : s.returns = (b.cs.take n).map dig := by
+      rw [state₀]
+      rcases where₀ with ⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> exact atLoop.returns
+    rw [prior,List.length_map,List.length_take,Nat.min_eq_left live.le]
+  obtain ⟨root,ix,count₀⟩ := slot
+  rw [got,supplyRoot,List.append_nil,size₀,root,ix,count₀]
+  have skip (v : C α) : Runtime.Packets.write method a ref v = some v := by
+    unfold Runtime.Packets.write
+    rcases where₀ with ⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
+  have no : ¬privateInput (target method ref) := by
+    rcases where₀ with ⟨rfl,rfl⟩|⟨rfl,rfl⟩
+    · change ¬(146 = variablePoint.id ∨ 146 = quadraticSteps.id)
+      decide +kernel
+    change ¬(147 = variablePoint.id ∨ 147 = quadraticSteps.id)
+    decide +kernel
+  simp only [Runtime.operands,skip,Option.bind_eq_bind,Option.bind_some,
+    HayateRustReturnValues.prepare,fields,no,false_implies,ite_true]
+  exact ⟨_,rfl,context,rfl,rfl,rfl⟩
+
+end RootsRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RootsRun.lift_context
+#print axioms Native.StackRun.RootsRun.plain_context
+#print axioms Native.StackRun.RootsRun.root_args
+end
+end RustMachine

@@ -1,0 +1,137 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RootsRun
+open HayateRustUllbcRootFrame (method Batch Stored)
+open HayateRustUllbcRootStage (At nextIndex Reached)
+open HayateRustUllbcRootFlow (route Live)
+open HayateRustUllbcRootSites (liftSite plainSite returnSite)
+open HayateRustUllbcRootGuards (Required)
+open HayateRustUllbcRootMetadata (wordAt metaSites)
+open HayateRustUllbcRootLive (watches)
+open HayateRustUllbcRootRows (Compute)
+open TableRun (RootBatch RootArguments)
+local notation "nextPC" => HayateRustUllbcRootFlow.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {u : RootBatch} {f : Compute} {b : Batch} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+open HayateRustUllbcRootRows (Prefix)
+
+theorem finish (ok : Stored b host) (stage : At b f host heap n (some j))
+    (live : j ∈ route) (atLoop : Ready a b n cursor)
+    (end₀ : s = localAt a b n cursor side j (codeAt j).length) :
+    ∃ next chosen, Ready a b (nextIndex j n) next ∧
+      s = entryAt a b (nextIndex j n) next chosen (nextPC b n j) := by
+  rw [end₀]
+  simp only [route,List.mem_cons,List.not_mem_nil,or_false] at live
+  rcases live with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · cases stage with
+    | begin₀ _ eq =>
+      subst n
+      exact ⟨_,true,atLoop,rfl⟩
+  · cases stage with
+    | alloc _ eq _ =>
+      subst n
+      exact ⟨_,true,atLoop,rfl⟩
+  · cases stage with
+    | init _ eq _ =>
+      subst n
+      exact ⟨_,true,setup_ready a b,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · refine ⟨_,true,atLoop,?_⟩
+    rw [HayateRustUllbcRootFlow.target]
+    split <;> rfl
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · refine ⟨_,true,atLoop,?_⟩
+    rw [HayateRustUllbcRootFlow.target]
+    split <;> rfl
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,true,atLoop,rfl⟩
+  · exact ⟨_,false,atLoop,rfl⟩
+  · exact ⟨_,side,atLoop,by cases side <;> rfl⟩
+  · exact ⟨_,side,atLoop,by cases side <;> rfl⟩
+  · exact ⟨_,side,atLoop,by cases side <;> rfl⟩
+  · exact ⟨_,side,atLoop,by cases side <;> rfl⟩
+  · cases stage with
+    | added _ _ fr =>
+      exact ⟨_,true,step_ready ok atLoop fr.live side,by cases side <;> rfl⟩
+
+end RootsRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RootsRun.finish
+end
+end RustMachine

@@ -1,0 +1,126 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RootsRun
+open HayateRustUllbcRootFrame (method Batch Stored)
+open HayateRustUllbcRootStage (At nextIndex Reached)
+open HayateRustUllbcRootFlow (route Live)
+open HayateRustUllbcRootSites (liftSite plainSite returnSite)
+open HayateRustUllbcRootGuards (Required)
+open HayateRustUllbcRootMetadata (wordAt metaSites)
+open HayateRustUllbcRootLive (watches)
+open HayateRustUllbcRootRows (Compute)
+open TableRun (RootBatch RootArguments)
+local notation "nextPC" => HayateRustUllbcRootFlow.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {u : RootBatch} {f : Compute} {b : Batch} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+structure Ready (a : C α) (b : Batch) (n : Nat) (s : Locals α) : Prop where
+  mode : s.bank 1 = some (.plain (a.arg 0))
+  context : s.bank 2 = some (.plain (a.arg 1))
+  index : s.reg 11 = n
+  localIndex : s.origins 11 = none
+  returns : s.returns = (b.cs.take n).map dig
+
+theorem setup_ready (a : C α) (b : Batch) : Ready a b 0 (setup a b) := by
+  refine ⟨rfl,rfl,?_,rfl,rfl⟩
+  let start := entryAt a b 0 (setup a b) true (some 4)
+  change localWord a b 4 1 (prefixState a b 0 4 start 1) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem reply_succ (lt : n < b.cs.length) :
+    ((b.cs.take n).map dig ++ [returned (α := α) b n]) = (b.cs.take (n+1)).map dig := by
+  rw [List.take_succ_eq_append_getElem lt,List.map_append,returned,List.getElem?_eq_getElem lt]
+  rfl
+
+theorem step_ready (ok : Stored b host) (atLoop : Ready a b n s) (lt : n < b.cs.length)
+    (side : Bool) : Ready a b (n+1) (round a b n s side) := by
+  let end₀ := entryAt a b n s side (some 27)
+  have idx : end₀.reg 11 = n := by cases side <;> exact atLoop.index
+  have written : end₀.origins 11 = none := by cases side <;> exact atLoop.localIndex
+  have small : end₀.reg 11 + 1 < 2^64 := by rw [idx]; exact Nat.lt_of_le_of_lt lt ok.fits
+  have moved : round a b n s side = whole a b n end₀ 27 := by cases side <;> rfl
+  rw [moved]
+  refine ⟨?_,?_,?_,rfl,?_⟩
+  · cases side <;> exact atLoop.mode
+  · cases side <;> exact atLoop.context
+  · rw [advance_counter _ _ _ _ written small,idx]
+  have past : end₀.returns = s.returns ++ [returned b n] := by cases side <;> rfl
+  exact past.trans (by rw [atLoop.returns,reply_succ lt])
+
+end RootsRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RootsRun.setup_ready
+#print axioms Native.StackRun.RootsRun.reply_succ
+#print axioms Native.StackRun.RootsRun.step_ready
+end
+end RustMachine

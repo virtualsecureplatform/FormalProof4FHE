@@ -1,0 +1,183 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RootsRun
+open HayateRustUllbcRootFrame (method Batch Stored)
+open HayateRustUllbcRootStage (At nextIndex Reached)
+open HayateRustUllbcRootFlow (route Live)
+open HayateRustUllbcRootSites (liftSite plainSite returnSite)
+open HayateRustUllbcRootGuards (Required)
+open HayateRustUllbcRootMetadata (wordAt metaSites)
+open HayateRustUllbcRootLive (watches)
+open HayateRustUllbcRootRows (Compute)
+open TableRun (RootBatch RootArguments)
+local notation "nextPC" => HayateRustUllbcRootFlow.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {u : RootBatch} {f : Compute} {b : Batch} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+open HayateRustUllbcRootRows (Prefix)
+
+theorem cursor_tag (ok : Stored b host) (atLoop : Ready a b n cursor) (le : n ≤ b.cs.length)
+    (side : Bool) :
+    verdict method (localAt a b n cursor side 7 1) 12 = if n < b.cs.length then 1 else 0 := by
+  change (whole a b n (whole a b n cursor 5) 7).reg 12 = _
+  rw [loop_test _ _ _ _ atLoop.localIndex,atLoop.index,
+    less_eq (Nat.lt_of_le_of_lt le ok.fits) ok.fits]
+  by_cases h : n < b.cs.length <;> simp [h]
+
+theorem mode_tag (atLoop : Ready a b n cursor) (mode : a.arg 0 = .flag b.lift) (side : Bool) :
+    verdict method (localAt a b n cursor side 12 4) 21 = b.lift.toNat := by
+  let prev := localAt a b n cursor side 12 3
+  let last := localAt a b n cursor side 12 4
+  have first : prev.bank 1 = some (.plain (a.arg 0)) := atLoop.mode
+  have flag : last.bank 21 = some (.plain (a.arg 0)) := LeafRun.copy a prev.last first
+  change (((last.bank 21).getD .hole).value.tag == 1).toNat = _
+  rw [flag,mode]
+  cases b.lift <;> rfl
+
+theorem accepted_tag (a : C α) (b : Batch) (n : Nat) (cursor : Locals α) (side : Bool) :
+    verdict method (localAt a b n cursor side 23 0) 46 = 0 := by
+  cases side with
+  | true => exact matched a b n (entryAt a b n cursor true (some 22))
+  | false => exact matched a b n (entryAt a b n cursor false (some 22))
+
+theorem less_one (a₀ : n < i) (a₁ : i < 2^64) : less n i = 1 := by
+  rw [less_eq (Nat.lt_trans a₀ a₁) a₁,decide_eq_true a₀]
+  rfl
+
+theorem ready_10 (ok : Stored b host) (atLoop : Ready a b n cursor)
+    (lt : n < b.ts.length) (side : Bool) :
+    (localAt a b n cursor side 10 5).reg 19 = 1 := by
+  let t := entryAt a b n cursor side (some 10)
+  have idx : t.reg 11 = n := atLoop.index
+  have written : t.origins 11 = none := atLoop.localIndex
+  change (whole a b n t 10).reg 19 = 1
+  rw [test_10 _ _ _ _ written,idx,less_one lt ok.treeLen]
+
+theorem ready_13 (ok : Stored b host) (atLoop : Ready a b n cursor)
+    (lt : n < b.slots.length) (side : Bool) :
+    (localAt a b n cursor side 13 9).reg 27 = 1 := by
+  let t := entryAt a b n cursor side (some 13)
+  have idx : t.reg 11 = n := atLoop.index
+  have written : t.origins 11 = none := atLoop.localIndex
+  change (whole a b n t 13).reg 27 = 1
+  rw [test_13 _ _ _ _ written,idx,less_one lt ok.slotLen]
+
+theorem ready_14 (ok : Stored b host) (atLoop : Ready a b n cursor)
+    (lt : n < b.slots.length) (side : Bool) :
+    (localAt a b n cursor side 14 9).reg 37 = 1 := by
+  let t := entryAt a b n cursor side (some 14)
+  have idx : t.reg 11 = n := atLoop.index
+  have written : t.origins 11 = none := atLoop.localIndex
+  change (whole a b n t 14).reg 37 = 1
+  rw [test_14 _ _ _ _ written,idx,less_one lt ok.slotLen]
+
+theorem ready_15 (ok : Stored b host) (atLoop : Ready a b n cursor)
+    (lt : n < b.counts.length) (side : Bool) :
+    (localAt a b n cursor side 15 6).reg 31 = 1 := by
+  let t := entryAt a b n cursor side (some 15)
+  have idx : t.reg 11 = n := atLoop.index
+  have written : t.origins 11 = none := atLoop.localIndex
+  change (whole a b n t 15).reg 31 = 1
+  rw [test_15 _ _ _ _ written,idx,less_one lt ok.countLen]
+
+theorem ready_16 (ok : Stored b host) (atLoop : Ready a b n cursor)
+    (lt : n < b.counts.length) (side : Bool) :
+    (localAt a b n cursor side 16 6).reg 41 = 1 := by
+  let t := entryAt a b n cursor side (some 16)
+  have idx : t.reg 11 = n := atLoop.index
+  have written : t.origins 11 = none := atLoop.localIndex
+  change (whole a b n t 16).reg 41 = 1
+  rw [test_16 _ _ _ _ written,idx,less_one lt ok.countLen]
+
+theorem ready_21 (ok : Stored b host) (atLoop : Ready a b n cursor)
+    (lt : n < b.cs.length) (side : Bool) :
+    (localAt a b n cursor side 21 5).reg 45 = 1 := by
+  let t := entryAt a b n cursor side (some 21)
+  have idx : t.reg 11 = n := by cases side <;> exact atLoop.index
+  have written : t.origins 11 = none := by cases side <;> exact atLoop.localIndex
+  change (whole a b n t 21).reg 45 = 1
+  rw [test_21 _ _ _ _ written,idx,less_one lt ok.fits]
+
+end RootsRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RootsRun.cursor_tag
+#print axioms Native.StackRun.RootsRun.mode_tag
+#print axioms Native.StackRun.RootsRun.accepted_tag
+#print axioms Native.StackRun.RootsRun.less_one
+#print axioms Native.StackRun.RootsRun.ready_10
+#print axioms Native.StackRun.RootsRun.ready_13
+#print axioms Native.StackRun.RootsRun.ready_14
+#print axioms Native.StackRun.RootsRun.ready_15
+#print axioms Native.StackRun.RootsRun.ready_16
+#print axioms Native.StackRun.RootsRun.ready_21
+end
+end RustMachine

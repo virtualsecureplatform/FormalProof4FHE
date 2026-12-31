@@ -108,7 +108,7 @@ open LocalReplay (Node Hop found)
 open HayateRustBlockDepth (score)
 open Ullbc (Program Context)
 variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
-    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {next : BodyCall α} {prog : Program α}
     {replies : List (V α)} {pc' : Nat}
 open HayateRustJobIndex (Workers)
 open HayateRustUllbcConditions (source_mem find_control)
@@ -252,6 +252,42 @@ def RootInput (i : Nat) (c : C α) (mem : Heap) (vs : List Datum) : Prop :=
     p.load mem = some (ProofMemory.digest ctx) ∧ q.load mem = some (ProofMemory.digest tree) ∧
     c.arg 0 = dig ctx ∧ c.arg 1 = dig tree ∧ c.arg 2 = .word idx.val ∧ c.arg 3 = .word size.val
 
+namespace TableRun
+open HayateRustUllbcRootFrame (Batch Stored)
+
+/-- The slice bounds come from the Rust types. The four lengths are independent. -/
+structure RootBatch where
+  lift : Bool
+  ctx : Digest
+  cs : binding.Commitments
+  ts : Slice Digest
+  slots : Slice U32
+  counts : Slice U32
+  context : Address
+  commitments : Address
+  trees : Address
+  indices : Address
+  sizes : Address
+  mismatch : Datum
+
+def RootBatch.raw (x : RootBatch) : Batch :=
+  ⟨x.lift,x.ctx,x.cs.val.map binding.Commitment.root,x.ts.val,
+    x.slots.val.map UScalar.val,x.counts.val.map UScalar.val,
+    x.context,x.commitments,x.trees,x.indices,x.sizes,x.mismatch⟩
+
+structure RootArguments (x : RootBatch) (a : C α) : Prop where
+  mode : a.arg 0 = .flag x.lift
+  context : a.arg 1 = dig x.ctx
+  committed : a.arg 2 = commitments x.cs
+  treeRoots : a.arg 3 = leavesOf x.ts
+  positions : a.arg 4 = groupWords x.slots
+  sizes : a.arg 5 = groupWords x.counts
+
+def RootsInput (c : C α) (mem : Heap) (values : List Datum) : Prop :=
+  ∃ x : RootBatch, values = x.raw.args ∧ Stored x.raw mem ∧ RootArguments x c
+
+end TableRun
+
 def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop :=
   if j = tableCallback.id then WorkerInput c mem values
@@ -266,6 +302,7 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = matrixDigest.id then Tables.MatrixInput c mem values
   else if j = matrixContext.id then Tables.MatrixInput c mem values
   else if j ∈ HayateRustUllbcBindSites.family then RootInput j c mem values
+  else if j = commitRoots.id then TableRun.RootsInput c mem values
   else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
@@ -277,6 +314,7 @@ def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = tableLeaves.id then LeafOutput post v
   else if j = matrixContext.id then MatrixOutput post v
   else if j = helper92.id then DigestOutput post v
+  else if j = commitRoots.id then LeafOutput post v
   else model.result j c post v
 
 theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
@@ -305,6 +343,10 @@ theorem Interpretation.plain_root (model : Interpretation α G) {c : C α} {mem 
 
 theorem Interpretation.matrix (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
     model.output matrixContext.id c mem v ↔ MatrixOutput mem v := by
+  rfl
+
+theorem Interpretation.roots (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
+    model.output commitRoots.id c mem v ↔ LeafOutput mem v := by
   rfl
 
 theorem Interpretation.path (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α}
@@ -389,6 +431,7 @@ end Native
 #print axioms Native.StackRun.Inside.apply
 
 #print axioms Native.StackRun.Interpretation.merkle
+#print axioms Native.StackRun.Interpretation.roots
 #print axioms Native.StackRun.Interpretation.path
 
 #print axioms Native.StackRun.Interpretation.digest

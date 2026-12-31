@@ -50,36 +50,6 @@ open ProofMemory (digest)
 open BindingRun (View Given)
 variable {u : View} {p q : Address} {tree ctx : Digest} {ix size : U32} {f g : Datum} {gas : Nat}
 
-theorem lift_wrapper_slot (given : Given u a)
-    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
-      146 gas (some 0)
-      (enter 146 u.host (args 146 u.p u.q u.idx.val u.size.val f g)) state = some (post,t)) :
-    post (.localSlot 0) = digest (boundRoot w true u) := by
-  obtain ⟨cur,req,after,n,last,s,t,_,work,called,exec,out⟩ :=
-    HayateRustUllbcBindRoute.call_lift (lib := system.library w id)
-      (fuel := fuel) (depth := depth) (a := u.p) (b := u.q)
-      (idx := u.idx.val) (size := u.size.val) (v₁ := f) (v₂ := g) system.safe run
-  obtain ⟨vs,im⟩ := HayateRustUllbcBindMoves.forward work.toInputs called
-  rw [vs] at exec
-  let v : View := {u with host := after, p := address push u.p, q := address push u.q}
-  have next : Given v a :=
-    ⟨Tables.shifted Tables.fixed_digest im given.context,Tables.shifted Tables.fixed_digest im given.root,
-      given.first,given.second,given.index,given.count⟩
-  exact out _ (lift_root_slot (u := v) (system := system) (w := w) (id := id)
-    (depth := n) (fuel := fuel) next exec)
-
-def boundArgs (i : Nat) (u : View) (f g : Datum) :=
-  args i u.p u.q u.idx.val u.size.val f g
-
-theorem root_slot (sel : HayateRustUllbcBindSites.Selected i) (given : Given u a)
-    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
-      i gas (some 0) (enter i u.host (boundArgs i u f g)) state = some (post,t)) :
-    post (.localSlot 0) = digest (boundRoot w (i != 147) u) := by
-  rcases HayateRustUllbcBindSites.cases_of sel with rfl|rfl|rfl
-  · exact lift_wrapper_slot (f := f) (g := g) given run
-  · exact plain_root_slot (f := f) (g := g) given run
-  exact lift_root_slot given run
-
 theorem recorded_root {d : Digest} (width : PathCheck.ReleaseWidth)
     (sel : HayateRustUllbcBindSites.Selected i) (given : Given u a)
     (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
@@ -122,8 +92,6 @@ end TableRun
 end StackRun
 end Native
 
-#print axioms Native.StackRun.TableRun.lift_wrapper_slot
-#print axioms Native.StackRun.TableRun.root_slot
 #print axioms Native.StackRun.TableRun.recorded_root
 #print axioms Native.StackRun.TableRun.root_execution
 end

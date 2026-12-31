@@ -46,26 +46,6 @@ open ProofMemory (digest)
 open BindingRun (View Given)
 variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
 
-/-- The slice bounds come from the Rust types. The four lengths are independent. -/
-structure RootBatch where
-  lift : Bool
-  ctx : Digest
-  cs : binding.Commitments
-  ts : Slice Digest
-  slots : Slice U32
-  counts : Slice U32
-  context : Address
-  commitments : Address
-  trees : Address
-  indices : Address
-  sizes : Address
-  mismatch : Datum
-
-def RootBatch.raw (x : RootBatch) : Batch :=
-  ⟨x.lift,x.ctx,x.cs.val.map binding.Commitment.root,x.ts.val,
-    x.slots.val.map UScalar.val,x.counts.val.map UScalar.val,
-    x.context,x.commitments,x.trees,x.indices,x.sizes,x.mismatch⟩
-
 def RootBatch.view (x : RootBatch) (host : Heap) (n : Nat)
     (tree : Digest) (ix size : U32) : View :=
   ⟨host,address push x.context,element x.trees x.ts.val.length n,x.ctx,tree,ix,size⟩

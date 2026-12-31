@@ -1,0 +1,161 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RootsRun
+open HayateRustUllbcRootFrame (method Batch Stored)
+open HayateRustUllbcRootStage (At nextIndex Reached)
+open HayateRustUllbcRootFlow (route Live)
+open HayateRustUllbcRootSites (liftSite plainSite returnSite)
+open HayateRustUllbcRootGuards (Required)
+open HayateRustUllbcRootMetadata (wordAt metaSites)
+open HayateRustUllbcRootLive (watches)
+open HayateRustUllbcRootRows (Compute)
+open TableRun (RootBatch RootArguments)
+local notation "nextPC" => HayateRustUllbcRootFlow.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {u : RootBatch} {f : Compute} {b : Batch} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+open HayateRustUllbcRootRows (Prefix)
+
+variable {n₀ : Nat} {z : Digest}
+
+open TableRun (AllRoots RootItem rootReplies root_checks real_binders root_location)
+
+variable {cl : binding.Commitment Digest}
+
+open HayateRustUllbcRootFrame (Active)
+open HayateRustUllbcRootMoves (values)
+open HayateRustUllbcRootRows (binder)
+open TableRun (rootHash boundRoot bound_computed)
+variable {state' : G}
+
+theorem position (hit : lookup method raw.number = some raw) (live : raw.number ∈ route)
+    (pos : (cmds method raw)[k]? = some (.visit ref)) (body : target method ref = .body i) :
+    k = 1 ∧ Site raw.number ref := by
+  rcases HayateRustUllbcRootSites.visits hit live pos with
+    ⟨here,rfl,rfl⟩|⟨here,rfl,rfl⟩|⟨_,_,rfl⟩
+  · exact ⟨rfl,.inl ⟨here,rfl⟩⟩
+  · exact ⟨rfl,.inr ⟨here,rfl⟩⟩
+  rw [show target method returnSite = .foreign "mir::return" from rfl] at body
+  contradiction
+
+theorem value (loc : Site j ref) (item : RootItem u n cl tree idx size) :
+    eventValue a u.raw n j 1 s = dig cl.root := by
+  have at₀ : u.raw.cs[n]? = some cl.root := by
+    simp only [RootBatch.raw,List.getElem?_map,item.commitment,Option.map_some]
+  rw [eventValue,returned,at₀]
+  rcases loc with ⟨rfl,_⟩|⟨rfl,_⟩ <;> rfl
+
+theorem calls (stored : Stored u.raw host) (args : RootArguments u a) (all₀ : AllRoots w u) :
+    PrivateRules system enc api meaning w id fuel depth method a
+      (During meaning a u.raw (RootBatch.compute w u) host) := by
+  constructor
+  · intro x k heap ph ref post s left acc j oper after req inv d lastHeap changed answer
+      spot body step
+    have pos := spot.pos
+    rw [HeapRun.commands_eq] at pos
+    obtain ⟨n,cursor,side,h⟩ := spot.reached
+    obtain ⟨rfl,loc⟩ := position spot.valid.ran.source h.live pos body
+    have live := live_row loc h.stage
+    have len : u.raw.cs.length = u.cs.val.length := List.length_map binding.Commitment.root
+    obtain ⟨cl,tree,idx,size,item,computed⟩ :=
+      root_checks all₀ n (by rw [← len]; exact live)
+    have moved := HayateRustUllbcForwardArguments.at_call (by decide +kernel) spot.valid.ran.source
+      spot.phase pos spot.prior body step.term step.moved
+    obtain ⟨which,vs,frame⟩ := sent stored h.stage loc body moved item
+    obtain ⟨ans,got⟩ := packet (enc := enc) (api := api) (k := 1) (a := a) (s := s) step
+    obtain ⟨c,read,fields⟩ := root_args h.ready h.locals live loc (Ullbc.constant ans)
+      args.context (root_location args item)
+    obtain ⟨typed,out⟩ := inner (system := system) (id := id) (meaning := meaning)
+      stored item computed fields which vs frame step.returned.frame
+    have same := same_receiver (system := system) spot.valid
+    refine ⟨ans,c,[],dig cl.root,left,⟨got,read,typed,h.session,same.symm ▸ h.session,out⟩,?_⟩
+    have empty : Runtime.writes method ref (dig cl.root) ([] : List (V α)) = [] := by
+      rcases loc with ⟨_,rfl⟩|⟨_,rfl⟩ <;> rfl
+    simp only [empty,List.append_nil]
+    have advanced := progress spot h
+    simp only [advance,value loc item] at advanced
+    exact advanced
+  intro x k heap ph ref d how post s left acc j oper after req inv n lastHeap changed answer
+    spot _ _
+  obtain ⟨_,_,_,h⟩ := spot.reached
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have off := HayateRustUllbcRootSites.step spot.valid.ran.source h.live pos
+  contradiction
+
+end RootsRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RootsRun.position
+#print axioms Native.StackRun.RootsRun.value
+#print axioms Native.StackRun.RootsRun.calls
+end
+end RustMachine

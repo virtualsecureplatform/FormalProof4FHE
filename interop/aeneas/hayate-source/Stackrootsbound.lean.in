@@ -1,0 +1,203 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RootsRun
+open HayateRustUllbcRootFrame (method Batch Stored)
+open HayateRustUllbcRootStage (At nextIndex Reached)
+open HayateRustUllbcRootFlow (route Live)
+open HayateRustUllbcRootSites (liftSite plainSite returnSite)
+open HayateRustUllbcRootGuards (Required)
+open HayateRustUllbcRootMetadata (wordAt metaSites)
+open HayateRustUllbcRootLive (watches)
+open HayateRustUllbcRootRows (Compute)
+open TableRun (RootBatch RootArguments)
+local notation "nextPC" => HayateRustUllbcRootFlow.target
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+open Native.Release (receive)
+open HayateRustUllbcHeap (Address)
+open Direct (access)
+open HayateRustUllbcForwardArguments (AtCall)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBlock (beforeExit)
+open HayateRustUllbcEvent (Event)
+open HayateRustUllbcBranchReads (Agrees)
+open HayateRustCells (Cell Bank)
+open HayateRustFrozen (calculate)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open HayateOracleSetup (hash)
+open Borrowed (Memory)
+open ProjectedRun (powers)
+open ProofMemory (digest)
+local notation "args₀" => HayateRustReturnValues.source
+variable {α G : Type} {a c : C α} {i j k d n : Nat} {raw : BasicBlock} {op : Instruction}
+    {handler : Handler G} {dis : Dispose} {heap host after post : Heap} {state : G}
+    {step₀ : HayateRustUllbcDriver.Next G} {s : Locals α} {rhs : Rhs}
+    {vals : List Datum} {req : HayateRustUllbcCall.Request} {meaning : Interpretation α G}
+    {w : World} {id : Block} {fuel depth : Nat} {dg : Digest} {mem : Memory}
+    {system : System G} {enc : Encoding α} {api : Platform α} {children : BodyCall α}
+    {x₀ : StepData G} {left right : Session} {v : V α} {acc : List (V α)}
+    {bank : Bank (Item α)} {ref : SiteRef} {ph : Phase} {free : C α}
+
+variable {idx size : U32} {tested : Bool} {p q : Address} {tree ctx : Digest} {pc : Option Nat}
+
+variable {cursor : Locals α} {side : Bool} {u : RootBatch} {f : Compute} {b : Batch} {mark : Mark α G}
+    {oper : HayateRustUllbcOperands.Operands} {inv : HayateRustUllbc.Invocation} {answer : Reply}
+    {lastHeap changed : Heap} {how : HayateRustMir.Poll} {job : SiteRef}
+
+open LeafRun (scalar scalar_eq)
+open HayateRustUllbcRootLoads (less less_eq)
+
+theorem size_10 (a : C α) (b : Batch) (n : Nat) (s : Locals α) :
+    (prefixState a b n 10 s 4).reg 18 = b.ts.length := by
+  change localWord a b 10 3 (prefixState a b n 10 s 3) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test_10 (a : C α) (b : Batch) (n : Nat) (s : Locals α)
+    (written : s.origins 11 = none) :
+    (whole a b n s 10).reg 19 =
+      less (s.reg 11) b.ts.length := by
+  let t := prefixState a b n 10 s 4
+  change localWord a b 10 4 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 17) (scalar a t 18) = _
+  rw [scalar_eq a t 17 written,scalar_eq a t 18 rfl,size_10]
+  rfl
+
+theorem size_13 (a : C α) (b : Batch) (n : Nat) (s : Locals α) :
+    (prefixState a b n 13 s 8).reg 26 = b.slots.length := by
+  change localWord a b 13 7 (prefixState a b n 13 s 7) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test_13 (a : C α) (b : Batch) (n : Nat) (s : Locals α)
+    (written : s.origins 11 = none) :
+    (whole a b n s 13).reg 27 =
+      less (s.reg 11) b.slots.length := by
+  let t := prefixState a b n 13 s 8
+  change localWord a b 13 8 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 25) (scalar a t 26) = _
+  rw [scalar_eq a t 25 written,scalar_eq a t 26 rfl,size_13]
+  rfl
+
+theorem size_14 (a : C α) (b : Batch) (n : Nat) (s : Locals α) :
+    (prefixState a b n 14 s 8).reg 36 = b.slots.length := by
+  change localWord a b 14 7 (prefixState a b n 14 s 7) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test_14 (a : C α) (b : Batch) (n : Nat) (s : Locals α)
+    (written : s.origins 11 = none) :
+    (whole a b n s 14).reg 37 =
+      less (s.reg 11) b.slots.length := by
+  let t := prefixState a b n 14 s 8
+  change localWord a b 14 8 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 35) (scalar a t 36) = _
+  rw [scalar_eq a t 35 written,scalar_eq a t 36 rfl,size_14]
+  rfl
+
+theorem size_15 (a : C α) (b : Batch) (n : Nat) (s : Locals α) :
+    (prefixState a b n 15 s 5).reg 30 = b.counts.length := by
+  change localWord a b 15 4 (prefixState a b n 15 s 4) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test_15 (a : C α) (b : Batch) (n : Nat) (s : Locals α)
+    (written : s.origins 11 = none) :
+    (whole a b n s 15).reg 31 =
+      less (s.reg 11) b.counts.length := by
+  let t := prefixState a b n 15 s 5
+  change localWord a b 15 5 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 29) (scalar a t 30) = _
+  rw [scalar_eq a t 29 written,scalar_eq a t 30 rfl,size_15]
+  rfl
+
+theorem size_16 (a : C α) (b : Batch) (n : Nat) (s : Locals α) :
+    (prefixState a b n 16 s 5).reg 40 = b.counts.length := by
+  change localWord a b 16 4 (prefixState a b n 16 s 4) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test_16 (a : C α) (b : Batch) (n : Nat) (s : Locals α)
+    (written : s.origins 11 = none) :
+    (whole a b n s 16).reg 41 =
+      less (s.reg 11) b.counts.length := by
+  let t := prefixState a b n 16 s 5
+  change localWord a b 16 5 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 39) (scalar a t 40) = _
+  rw [scalar_eq a t 39 written,scalar_eq a t 40 rfl,size_16]
+  rfl
+
+theorem size_21 (a : C α) (b : Batch) (n : Nat) (s : Locals α) :
+    (prefixState a b n 21 s 4).reg 44 = b.cs.length := by
+  change localWord a b 21 3 (prefixState a b n 21 s 3) = _
+  rw [read_word (by decide +kernel)]
+  rfl
+
+theorem test_21 (a : C α) (b : Batch) (n : Nat) (s : Locals α)
+    (written : s.origins 11 = none) :
+    (whole a b n s 21).reg 45 =
+      less (s.reg 11) b.cs.length := by
+  let t := prefixState a b n 21 s 4
+  change localWord a b 21 4 t = _
+  rw [read_word (by decide +kernel)]
+  change less (scalar a t 43) (scalar a t 44) = _
+  rw [scalar_eq a t 43 written,scalar_eq a t 44 rfl,size_21]
+  rfl
+
+end RootsRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RootsRun.size_10
+#print axioms Native.StackRun.RootsRun.test_10
+#print axioms Native.StackRun.RootsRun.size_13
+#print axioms Native.StackRun.RootsRun.test_13
+#print axioms Native.StackRun.RootsRun.size_14
+#print axioms Native.StackRun.RootsRun.test_14
+#print axioms Native.StackRun.RootsRun.size_15
+#print axioms Native.StackRun.RootsRun.test_15
+#print axioms Native.StackRun.RootsRun.size_16
+#print axioms Native.StackRun.RootsRun.test_16
+#print axioms Native.StackRun.RootsRun.size_21
+#print axioms Native.StackRun.RootsRun.test_21
+end
+end RustMachine

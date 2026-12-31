@@ -262,7 +262,7 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
   let packet :=
     if ctx.method = tablePaths.id ∨ ctx.method = tableCallback.id ∨
         ctx.method = tableWorker.id ∨ ctx.method = tableLeaves.id ∨ ctx.method = multiPath.id ∨
-        ctx.method = internalNode.id ∨ ctx.method = matrixContext.id ∨
+        ctx.method = internalNode.id ∨ ctx.method = commitRoots.id ∨ ctx.method = matrixContext.id ∨
         ctx.method ∈ HayateRustUllbcParameterSites.family ∨
         ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family ∨
         ctx.method ∈ HayateRustUllbcBindSites.family then some (blank α)
@@ -331,6 +331,20 @@ theorem replay_leaves (seen : List (V α)) (ok : LeafOutput post val) :
   simp only [observeLeaves,last,Option.bind_eq_bind,Option.bind_some,read_image roots_injective]
   exact (HayateRustUllbcLeafReturns.exported ret).symm
 
+theorem replay_roots (seen : List (V α)) (ok : LeafOutput post val) :
+    observeLeaves (seen ++ [val]) =
+      HayateRustUllbcWriteback.reply commitRoots.id heap values post := by
+  obtain ⟨ds,ret,rfl,_⟩ := ok
+  have last : (seen ++ [roots ds]).getLast? = some (roots ds) := by simp
+  simp only [observeLeaves,last,Option.bind_eq_bind,Option.bind_some,read_image roots_injective]
+  symm
+  change HayateRustUllbcWriteback.reply commitRoots.id heap values post =
+    some ⟨HayateRustUllbcLeafSlots.result ds,[]⟩
+  rw [HayateRustUllbcWriteback.reply_iff,ret]
+  refine ⟨?_,.nil⟩
+  rw [HayateRustUllbcLeafReturns.rebased]
+  rfl
+
 /-- Creation and absorption never read a digest. Recompute them on
     the request. For a reset the typed call must supply its digest,
     and the Rust receiver gets reset to the empty history. -/
@@ -357,6 +371,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = tableLeaves.id then observeLeaves seen
       else if k = matrixContext.id then observeMatrix seen
       else if k = helper92.id then observeDigest seen
+      else if k = commitRoots.id then observeLeaves seen
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req
@@ -407,5 +422,6 @@ end Native
 #print axioms Native.StackRun.replay_matrix
 
 #print axioms Native.StackRun.replay_leaves
+#print axioms Native.StackRun.replay_roots
 end
 end RustMachine

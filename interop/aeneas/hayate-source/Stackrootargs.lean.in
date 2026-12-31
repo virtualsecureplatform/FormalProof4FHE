@@ -52,14 +52,6 @@ open Aeneas.Std.alloc.vec (Vec)
 open Aeneas.Std.core.result.Result (Ok Err)
 variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
 
-structure RootArguments (x : RootBatch) (a : C α) : Prop where
-  mode : a.arg 0 = .flag x.lift
-  context : a.arg 1 = dig x.ctx
-  committed : a.arg 2 = commitments x.cs
-  treeRoots : a.arg 3 = leavesOf x.ts
-  positions : a.arg 4 = groupWords x.slots
-  sizes : a.arg 5 = groupWords x.counts
-
 theorem root_location (args : RootArguments x a) (item : RootItem x n cl tree ix size) :
     RootSlot a n tree ix size := by
   unfold RootSlot

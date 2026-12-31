@@ -1,0 +1,109 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcRootFrame (Batch Stored element)
+open HayateRustUllbcRootRows (Compute Binders binder)
+open HayateRustUllbcRootLoads (load_tree load_context)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {ix size : U32} {tree ctx z : Digest} {gas n : Nat}
+variable {x : RootBatch}
+open HayateRustUllbcRootFrame (method)
+
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {cl : binding.Commitment Digest} {f₀ : binding.Hash Unit Digest}
+
+theorem roots_words : Words method a vals := by
+  intro k lt word
+  change k < 7 at lt
+  interval_cases k <;> contradiction
+
+theorem recorded_roots (width : PathCheck.ReleaseWidth) (args : RootArguments x a)
+    (stored : Stored x.raw host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method fuel (some 0) (enter method host x.raw.args) state = some (post,t))
+    (slot : post (.localSlot 0) = HayateRustUllbcRootFrame.result x.raw.cs) :
+    Recorded system enc w id fuel depth method a host x.raw.args (roots x.raw.cs) := by
+  apply project width
+  have fields : RootArguments x (bind enc a host x.raw.args) :=
+    ⟨args.mode,args.context,args.committed,args.treeRoots,args.positions,args.sizes⟩
+  have input : RootsInput (bind enc a host x.raw.args) host x.raw.args :=
+    ⟨x,rfl,stored,fields⟩
+  have out : LeafOutput post (roots (α := α) x.raw.cs) := ⟨_,slot,rfl,stored.fits⟩
+  refine ⟨⟨_,state,post,t,⟨host,x.raw.args,by decide +kernel,rfl,rfl,rfl,
+    ⟨roots_words,input⟩,rfl⟩,run,?_,out,rfl⟩,fun h => by contradiction⟩
+  intro _ _
+  rw [slot]
+  rfl
+
+/-- An accepted Rust scan gives the same verified vector under the extracted
+    loop and the isolated call transcript, with a binding at each position. -/
+theorem checked_roots (width : PathCheck.ReleaseWidth) (args : RootArguments x a) (stored : Stored x.raw host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method fuel (some 0) (enter method host x.raw.args) state = some (post,t))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true) :
+    ∃ out : Vec Digest,
+      post (.localSlot 0) = HayateRustUllbcRootFrame.result out.val ∧
+      binding.verify_table_roots (rootHash w) x.lift x.ctx x.cs x.ts x.slots x.counts () =
+        ok (Ok out) ∧ out.val = x.cs.val.map binding.Commitment.root ∧
+      (∀ j, j < x.cs.val.length → ∀ c, x.cs.val[j]? = some c →
+        HayateRoots.linked x.lift x.ctx c.root (PathCheck.hashes w)
+          (_root_.group.descriptor x.ts x.slots x.counts j)) ∧
+      (∀ j, j < x.cs.val.length → ∃ c tree ix size, RootItem x j c tree ix size ∧
+        computeRoot x.lift (rootHash w) x.ctx tree ix size = ok c.root) ∧
+      Recorded system enc w id fuel depth method a host x.raw.args (roots out.val) := by
+  obtain ⟨out,slot,replay,eq,links,checked⟩ := roots_execution (system := system) (w := w)
+    (id := id) (fuel := fuel) (depth := depth) stored run good
+  refine ⟨out,slot,replay,eq,links,checked,?_⟩
+  change out.val = x.raw.cs at eq
+  rw [eq] at slot ⊢
+  exact recorded_roots width args stored run slot
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.roots_words
+#print axioms Native.StackRun.TableRun.recorded_roots
+#print axioms Native.StackRun.TableRun.checked_roots
+end
+end RustMachine
