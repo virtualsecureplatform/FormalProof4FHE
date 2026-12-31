@@ -8135,6 +8135,8 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceCensus
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceAdmission
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceLoaded
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceInputs
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceReturn
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceOpenings
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
