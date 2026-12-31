@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceStatics"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceResultSteps"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -535,6 +535,12 @@ THEOREMS = [
     "Caller.MachineCode.field_preserves", "Caller.MachineCode.direct_write", "Caller.MachineCode.assigned", "Caller.MachineCode.silent",
     "Caller.MachineCode.single_step", "Caller.MachineCode.locals", "Caller.MachineCode.Statics.version16", "Caller.MachineCode.Statics.version17",
     "Caller.MachineCode.Statics.suite", "Caller.MachineCode.Statics.accumulator", "Caller.MachineCode.Statics.relation", "Caller.MachineCode.Statics.promoted",
+    "Caller.MachineCode.no_writes", "Caller.MachineCode.isolated", "Caller.MachineCode.changed", "Caller.MachineCode.changes",
+    "Caller.MachineCode.dropped", "Caller.MachineCode.test_stable", "Caller.MachineCode.left_stable", "Caller.MachineCode.Tracks.test",
+    "Caller.MachineCode.chosen", "Caller.MachineCode.jump", "Caller.MachineCode.precise", "Caller.MachineCode.leaves",
+    "Caller.MachineCode.Results.read", "Caller.MachineCode.Results.applied", "Caller.MachineCode.Results.result_tag", "Caller.MachineCode.Results.receiver_value",
+    "Caller.MachineCode.Results.check", "Caller.MachineCode.Results.consistent", "Caller.MachineCode.Results.unhandled", "Caller.MachineCode.Results.recognized",
+    "Caller.MachineCode.Results.monitored", "Caller.MachineCode.Results.outcome", "Caller.MachineCode.Results.steps",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
