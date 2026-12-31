@@ -1,0 +1,146 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {suite : Suite l r}
+    {obj : Setup → Bool → V α}
+
+/-- One public Rust submission of the registered size. All vector lengths
+inside the proof remain unrestricted. -/
+structure Submission (k : Nat) where
+  api : Surface
+  input : RustKernels.Public api
+  proof : Object api
+  count : gateCount api input = k
+
+namespace Submission
+variable (t : Submission k)
+
+def ticket : Ticket α k := ⟨t.api,t.input,argument t.api t.proof,t.count⟩
+
+def accepts (u : Verifier α T) (a : Setup) (pk : Key) (w : World) :=
+  ∃ c z, API t.api u.bundle (u.setup a pk w) t.input (argument t.api t.proof) c ∧
+    HayateRustRun.Run Caller.library (u.semantics w) (u.effects w) (.body (Caller.rootId t.api))
+      c (u.start w) z
+
+def correct (pk : Key) (id : Digest) := Correct pk t.api t.input t.proof id
+
+variable {t}
+
+theorem header (configured : Configured u.bundle) (run : t.accepts u a pk w) :
+    Header t.api t.input t.proof u.id := by
+  obtain ⟨c,z,args,ok⟩ := run
+  have ready : Caller.Rotation (u.semantics w) (c.arg 0) := by
+    rw [args.1]
+    exact fun ps h => (ProjectedPublic.parameters configured h).1.tag
+  obtain ⟨e,checked⟩ := Caller.accepted ready ok
+  exact metadata args checked
+
+theorem positive (configured : Configured u.bundle) (run : t.accepts u a pk w) : 1 ≤ k :=
+  (header configured run).count.trans_eq t.count
+
+theorem failure (configured : Configured u.bundle) (run : t.accepts u a pk w)
+    (bad : ¬ t.correct pk u.id) : ¬ (t.ticket (α := α)).correct pk :=
+  fun ok => bad (ProjectedTyped.correct (header configured run) ok)
+
+end Submission
+
+structure Trial (k : Nat) (α T R : Type) where
+  verifier : Setup → Verifier α T
+  key : Setup → Key
+  decode : Setup → ByteOracle.Xof.Output full R → Option (Submission k)
+
+namespace Trial
+variable (g : Trial k α T R)
+
+/-- Acceptance with bad outputs, an inconsistent handoff or failed unique
+extraction. In the wired case every internal gate is covered as well. -/
+def failure : Event full R := fun a w z =>
+  ∃ t, g.decode a z = some t ∧ t.accepts (g.verifier a) a (g.key a) w ∧
+    ¬ t.correct (g.key a) (g.verifier a).id
+
+def Registered (suite : Suite l r) (obj : Setup → Bool → V α) :=
+  ∀ a z t, g.decode a z = some t → (∃ w, t.accepts (g.verifier a) a (g.key a) w) →
+    ∃ env, (g.verifier a).Registered t.ticket suite env obj a (g.key a)
+
+namespace Registered
+variable {g} (valid : g.Registered suite obj)
+include valid
+
+theorem covered :
+    Caller.Game.Covers suite g.key obj (fun a => (g.verifier a).vm a (g.key a)) g.failure := by
+  rintro a z ⟨w,t,parsed,run,bad⟩
+  obtain ⟨env,laws⟩ := valid a z t parsed ⟨w,run⟩
+  obtain ⟨claim,sent⟩ := laws.reconstructed (w := w) run
+  have failed := Submission.failure laws.profile.configured run bad
+  refine ⟨t.ticket.app (g.verifier a).bundle claim,env,laws.linked sent,
+    ProjectedPublic.Ticket.failure sent failed,?_⟩
+  rintro w' ⟨t',parsed',pass,_⟩
+  cases Option.some.inj (parsed.symm.trans parsed')
+  exact ((g.verifier a).accepted t.ticket).mpr pass
+
+variable [Fintype R] [DecidableEq R] (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64)
+include hq
+
+theorem envelope :
+    ∃ u : Setup → World → ℝ, (∀ a, Integrable (u a) law) ∧
+    (∀ a w, mass (cut (g.failure a w)
+      (HayateWide.Reversible.run (adv a) (oracle full n w) q)) ≤ u a w) ∧
+    (mean fun a => ∫ w, u a w ∂law) ≤ 1 / (2:ℝ)^128 :=
+  valid.covered.envelope adv q hq
+
+theorem pq128 : risk adv q g.failure ≤ 1 / (2:ℝ)^128 :=
+  valid.covered.sound adv q hq
+
+end Registered
+end Trial
+
+#print axioms Submission.header
+#print axioms Submission.positive
+#print axioms Submission.failure
+#print axioms Trial.Registered.covered
+#print axioms Trial.Registered.envelope
+#print axioms Trial.Registered.pq128
+end
+end ProjectedTyped

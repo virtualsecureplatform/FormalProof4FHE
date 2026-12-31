@@ -1,0 +1,153 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open RustMachine (submittedClaim givenIO)
+open RustMachine.Typed (Evaluation evaluation)
+open RustPack (residue arrayVec arrayOf)
+open HayateLocations (coordinate)
+open HayateTransform (Pair)
+open wiring.Concrete (io)
+variable {id : Digest} {z₀ : HayateCircuit.Claim (gateCount s x)}
+
+def words (s : Surface) (p : Object s) (i : Nat) : List Raw :=
+  match (accumulators s p)[i]? with
+  | none => []
+  | some v => v.val.map raw
+
+def handoff (s : Surface) (x : RustKernels.Public s) (p : Object s)
+    (i : Fin (gateCount s x)) : Pair :=
+  fun b j => curves.wordAt (words s p i.val) (coordinate b j).val
+
+theorem submitted_payload (s : Surface) (p : Object s) :
+    (original s (argument (α := α) s p)).get 1 = payload s p := by
+  cases s <;> rfl
+
+theorem read_row {i : Fin (gateCount s x)} {v : Vec U64}
+    (hv : (accumulators s p)[i.val]? = some v) :
+    submittedAccumulator s (argument (α := α) s p) i.val = row v := by
+  simp only [submittedAccumulator,submitted_payload]
+  by_cases many : singleGate s.kind = false
+  · rw [ite_eq_right (Bool.eq_false_iff.mp many),columns _ _ many,Value.get,List.getElem?_map,hv]
+    rfl
+  cases s
+  · have hi : i.val < 1 := i.isLt
+    rw [show i.val = 0 by omega] at hv
+    change some p.payload.final_accumulator = some v at hv
+    rw [← Option.some.inj hv]
+    rfl
+  all_goals exact (many rfl).elim
+
+theorem read_handoff (hdr : Header s x p id)
+    (h : PostedClaim pk s x (argument (α := α) s p) z₀) :
+    (∀ i : Fin (gateCount s x), (words s p i.val).length = 2048) ∧
+      handoff s x p = z₀.handoff := by
+  have read (i : Fin (gateCount s x)) : (words s p i.val).length = 2048 ∧
+      curves.AccWords (words s p i.val) (z₀.handoff i) := by
+    have hi : i.val < (accumulators s p).length := by rw [hdr.rows];exact i.isLt
+    let v := (accumulators s p)[i.val]'hi
+    have hv : (accumulators s p)[i.val]? = some v := List.getElem?_eq_getElem _
+    obtain ⟨xs,eq,len,ok⟩ := h.accumulator i
+    have same : row (α := α) v = arrayVec residue xs := (read_row (α := α) hv).symm.trans eq
+    have stored : arrayOf (α := α) residue xs.val = arrayOf residue (v.val.map raw) := by
+      rw [←show arrayVec residue xs = arrayOf (α := α) residue xs.val from rfl,
+        ←same,arrayOf,List.map_map]
+      rfl
+    have got := List.map_injective_iff.mpr RustPack.residue_inj (Value.fields.inj stored)
+    rw [words,hv]
+    change (v.val.map raw).length = 2048 ∧ curves.AccWords (v.val.map raw) (z₀.handoff i)
+    rw [←got]
+    exact ⟨len,ok⟩
+  exact ⟨fun i => (read i).1,funext fun i => funext fun b => funext fun j => (read i).2 b j⟩
+
+/-- This statement concerns only the supplied typed records. In the wired
+case it includes the internal ciphertext vector and the selected outputs. -/
+def Output (pk : Key) : (s : Surface) → RustKernels.Public s → Object s → Prop
+  | .direct16, x, p =>
+    Evaluation (submittedClaim pk (handoff .direct16 x p) (fun _ => io x))
+  | .batch16, x, p =>
+    Evaluation (submittedClaim pk (handoff .batch16 x p) (givenIO x))
+  | .nand17, x, p =>
+    Evaluation (submittedClaim pk (handoff .nand17 x p) (givenIO x))
+  | .wired17, q, p =>
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : p.gate_outputs.val.length = q.gates.val.length,
+    ∃ valid : (wiring.Concrete.program q count).Valid,
+      let prog := wiring.Concrete.program q count
+      let wires := wiring.Concrete.wires q p.gate_outputs.deref len
+      let sub := prog.submit valid pk wires (handoff .wired17 q p)
+      prog.check wires = true ∧ sub.matched ∧
+      sub.wires = sub.statement.dag.evalWire sub.statement.inputs ∧
+      sub.outputs = sub.canonical ∧ Evaluation sub.batch
+
+structure Correct (pk : Key) (s : Surface) (x : RustKernels.Public s)
+    (p : Object s) (id : Digest) : Prop where
+  header : Header s x p id
+  sizes : ∀ i : Fin (gateCount s x), (words s p i.val).length = 2048
+  output : Output pk s x p
+
+theorem correct (hdr : Header s x p id)
+    (ok : SourceCorrect pk s x (argument (α := α) s p)) : Correct pk s x p id := by
+  obtain ⟨c,h,issued⟩ := ok
+  obtain ⟨sizes,eq⟩ := read_handoff hdr h
+  have valid := evaluation issued
+  have submission := h.submitted
+  rw [←eq] at submission
+  refine ⟨hdr,sizes,?_⟩
+  cases s
+  · rw [submission] at valid
+    exact valid
+  · rw [submission] at valid
+    exact valid
+  · rw [submission] at valid
+    exact valid
+  obtain ⟨count,len,legal,checked,matched,same⟩ := submission
+  rw [same] at valid
+  let sub := (wiring.Concrete.program x count).submit legal pk
+    (wiring.Concrete.wires x p.gate_outputs.deref len) (handoff .wired17 x p)
+  have good : ¬ sub.wrong := by
+    intro wrong
+    exact (sub.failure matched wrong).elim (fun a => a valid.correct)
+      (fun b => b.elim (fun a => a valid.extracted) (fun a => a valid.faithful))
+  exact ⟨count,len,legal,checked,matched,Classical.byContradiction fun e => good (.inl e),
+    Classical.byContradiction fun e => good (.inr e),valid⟩
+
+#print axioms submitted_payload
+#print axioms read_row
+#print axioms read_handoff
+#print axioms correct
+end
+end ProjectedTyped
