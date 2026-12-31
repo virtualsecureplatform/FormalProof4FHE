@@ -1,0 +1,141 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply}
+open HayateRustUllbcForwardArguments (AtCall)
+
+
+theorem sent (frame : RustFrame (view q w α) host heap n (some 42))
+    (moved : AtCall method 42 heap req after) :
+    req.values = [(view q w α).ref n] ∧ Mirror host after ∧ n < 4 := by
+  cases frame with
+  | item fr _ =>
+    obtain ⟨args,live₀⟩ := HayateRustUllbcGeometryBorrow.sent fr moved
+    exact ⟨args,live₀.im,fr.bound⟩
+
+theorem typed_args (input : Represented q a host)
+    (hold : Holds q n s acc (atK 42 6)) (lt : n < 4)
+    (arg : free.arg 0 = (a.arg 0).get s.returns.length) :
+    ∃ c, Runtime.operands method a s.bank label free s.memory = some (c,[]) ∧
+      c.arg 0 = q.item n := by
+  obtain ⟨c,ok,same⟩ := arguments a free s.bank s.memory
+  have len : s.returns.length = n := hold.2.1
+  refine ⟨_,ok,?_⟩
+  rw [same,arg,len]
+  exact item_field input lt
+
+theorem child_input (input : Represented q a host) (lt : n < 4) (im : Mirror host after)
+    (arg : c.arg 0 = q.item n) :
+    Inputs meaning nestedId c after [(view q w α).ref n] := by
+  constructor
+  · intro k lt wd
+    change k < 1 at lt
+    have zero : k = 0 := by omega
+    subst k
+    contradiction
+  exact shifted (w := w) input lt im arg
+
+theorem called (spot : Monitor system w id fuel depth method
+      (During meaning q w host) x 6 heap ph
+        (.invoke label 57 .result none) post s left acc)
+    (step : Inside system w id fuel depth method nestedId x heap ph oper after req inv
+      n lastHeap changed answer) :
+    AtCall method x.raw.number x.before req after := by
+  have pos := spot.pos
+  rw [HeapRun.commands_eq] at pos
+  have top : method < count := by decide +kernel
+  have hit : HayateRustUllbcConditions.source method x.raw.number = some x.raw :=
+    spot.valid.ran.source
+  obtain ⟨_,head₀⟩ := HayateRustUllbcPrivateEvent.head top (source_mem hit) spot.phase pos rfl
+    dispatch
+  obtain ⟨_,_,e,_⟩ := step.term
+  have eq : HayateRustUllbcForwardFrames.raw method x.raw.number = x.raw := by
+    rw [HayateRustUllbcForwardFrames.raw,hit]
+    rfl
+  unfold AtCall
+  rw [eq]
+  exact ⟨_,_,_,_,HayateRustUllbcCallPrefix.before_call spot.phase pos head₀ spot.prior,e,step.moved⟩
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.sent
+#print axioms Native.StackRun.GeometryRun.typed_args
+#print axioms Native.StackRun.GeometryRun.child_input
+#print axioms Native.StackRun.GeometryRun.called
+end
+end RustMachine

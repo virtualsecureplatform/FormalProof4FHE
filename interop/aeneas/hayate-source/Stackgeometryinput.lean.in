@@ -1,0 +1,152 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+
+structure Layout where
+  key : Address
+  config : Address
+  cfg : preparation.Config
+  param : Nat → Address
+  matrix : Nat → Rates.Matrix
+
+variable {q : Layout}
+
+def Layout.item (q : Layout) (i : Nat) : V α := Rates.asMatrix (q.matrix i)
+
+def Layout.values (q : Layout) : V α :=
+  .fields [q.item 0,q.item 1,q.item 2,q.item 3]
+
+def Layout.configValue (q : Layout) : V α :=
+  .fields [.word q.cfg.n.val,.word q.cfg.lwe.val,.word q.cfg.br_bits.val,
+    .word q.cfg.ks_bits.val,.word q.cfg.lut_step.val,.word q.cfg.repetitions.val]
+
+def Layout.args (q : Layout) := [Datum.pointer q.key none,Datum.pointer q.config none]
+
+def view (q : Layout) (w : World) (α : Type) : HayateRustUllbcGeometryFrame.Input :=
+  ⟨q.key,q.config,fun i => ⟨q.param i,(q.matrix i).width.val,(q.matrix i).logical_vars.val,
+    hash w (matrixHash (q.item (α := α) i))⟩,q.cfg.n.val,q.cfg.lwe.val⟩
+
+structure Represented (q : Layout) (a : C α) (host : Heap) : Prop where
+  source : a.arg 0 = q.values
+  config : a.arg 1 = q.configValue
+  stored : q.key.load host = some (.data 308 none
+    [.pointer (q.param 0) none,.pointer (q.param 1) none,
+     .pointer (q.param 2) none,.pointer (q.param 3) none])
+  cfg : q.config.load host = some (KeyMemory.config q.cfg)
+  matrices : ∀ i, i < 4 → (q.param i).load host = some (KeyMemory.matrix (q.matrix i))
+
+def Arguments (a : C α) (host : Heap) (vals : List Datum) :=
+  ∃ q : Layout, vals = q.args ∧ Represented q a host
+
+theorem words (q : Layout) (a : C α) : Words method a q.args := by
+  intro k bound live
+  have two : k < 2 := bound
+  have eq : k = 0 ∨ k = 1 := by omega
+  rcases eq with rfl|rfl <;> contradiction
+
+theorem fits (u : Usize) : u.val < 2^64 := by
+  have h := u.hmax
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with e|e <;> rw [e] at h <;> omega
+
+theorem captured (input : Represented q a host) (w : World) :
+    Stored (view q w α) host where
+  object := input.stored
+  cfg := ⟨_,_,_,_,input.cfg⟩
+  matrix := fun i h => ⟨_,input.matrices i h⟩
+  small := fun i _ => ⟨fits (q.matrix i).width,fits (q.matrix i).logical_vars⟩
+
+theorem shifted (input : Represented q a host)
+    (atRow : i < 4) (im : Mirror host post)
+    (arg : c.arg 0 = q.item i) :
+    Tables.MatrixInput c post [(view q w α).ref i] := by
+  have val := (HayateRustUllbcFixedVisible.visible im).load (input.matrices i atRow)
+  rw [Tables.fixed_matrix] at val
+  exact ⟨q.matrix i,_,rfl,arg,val⟩
+
+theorem children (input : Represented q a host) :
+    Child (system.library w id) system.cleanup fuel (view q w α) host := by
+  intro after d last state t i atRow im ran
+  let frame : C α := {blank α with arg := fun _ => q.item i}
+  have ctx := shifted (w := w) input atRow im (c := frame) rfl
+  exact TableRun.matrix_context_result (system := system) (w := w) (id := id)
+    (depth := d) (fuel := fuel) (host := after) (state := state) (post := last) (t := t)
+    (a := frame) (vals := [(view q w α).ref i]) ctx ran
+
+theorem value (input : Represented q a host)
+    (ran : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method fuel (some 0) (enter method host q.args) state = some (post,t))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = rawUnit ∧ Correct (view q w α) :=
+  HayateRustUllbcGeometryExecution.valid
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (depth := depth) (gas := fuel)
+    (x := view q w α) (s := state) (s' := t) (post := post) (base := host)
+    (fuel := fuel) (cleanup := system.cleanup)
+    system.safe (captured input w) (children (system := system) (w := w) (id := id) input) ran good
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.words
+#print axioms Native.StackRun.GeometryRun.fits
+#print axioms Native.StackRun.GeometryRun.captured
+#print axioms Native.StackRun.GeometryRun.shifted
+#print axioms Native.StackRun.GeometryRun.children
+#print axioms Native.StackRun.GeometryRun.value
+end
+end RustMachine

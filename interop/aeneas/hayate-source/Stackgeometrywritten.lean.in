@@ -1,0 +1,155 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+open HayateRustUllbcCallbackFrame (overwrite)
+open HayateRustUllbcGeometryFrame (slot)
+
+theorem unpack29 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method
+      mark x 1 heap ph (.put 29 .any) post s left acc)
+    (eq : blockAt method 25 = x.raw) (val : x.before (.localSlot 25) = slot (view q w α) n) :
+    tagOrBits (post (.localSlot 29)) = some (word q n 25 1) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  rw [← eq,← overwrite val] at prior
+  rw [← eq] at atPh
+  cases atPh
+  cases prior
+  cases ticked
+  rfl
+
+theorem unpack31 (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method
+      mark x 5 heap ph (.put 31 .any) post s left acc)
+    (eq : blockAt method 25 = x.raw) (val : x.before (.localSlot 25) = slot (view q w α) n)
+    (lt : n < 4) (all : Correct (view q w α)) :
+    tagOrBits (post (.localSlot 31)) = some (word q n 25 5) := by
+  have prior := spot.prior
+  have atPh := spot.phase
+  have ticked := spot.ticked
+  rw [← eq,← overwrite val] at prior
+  rw [← eq] at atPh
+  cases atPh
+  cases prior
+  cases ticked
+  change some ((view q w α).dimAt n) = some (matrixCount q n)
+  exact congrArg some (all.2 n lt).2.symm
+
+theorem written (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method
+      mark x k heap ph (.put d rhs) post s left acc)
+    (frame : RustFrame (view q w α) host x.before n (some x.raw.number))
+    (adv : Advanced (view q w α) host n x.raw.number x.step) (all : Correct (view q w α)) :
+    Written method x.raw.number k d post (word q n x.raw.number k) := by
+  have pos := spot.pos
+  have hit := spot.valid.ran.source
+  simp only [Written,position hit pos]
+  split
+  · rename_i loc
+    have next := adv.2
+    rw [adv.1] at next
+    rw [HeapRun.commands_eq,← at_block hit] at pos
+    have eq := at_block hit
+    rcases loc with ⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|
+      ⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩ <;>
+      rw [here] at eq pos next frame ⊢ <;> cases pos
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived0 next
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived2 next
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact tested next
+    · cases frame with
+      | row _ val => exact unpack29 spot eq val
+    · cases frame with
+      | row fr val => exact unpack31 spot eq val fr.bound all
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived28 next
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived29 next
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived33 next
+    · rw [at_last spot here rfl (fun _ _ _ _ go => (Prod.mk.inj (Option.some.inj go)).2)]
+      exact arrived35 next
+  rename_i off
+  exact ite_eq_right off
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.unpack29
+#print axioms Native.StackRun.GeometryRun.unpack31
+#print axioms Native.StackRun.GeometryRun.written
+end
+end RustMachine

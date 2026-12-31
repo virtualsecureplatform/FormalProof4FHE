@@ -1,0 +1,160 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+/-- The mark remembers only live branch operands, the anchor width and
+    the outstanding count for this row. -/
+def expected (q : Layout) (n : Nat) : Nat → Nat
+  | 3 | 39 | 45 => width q 0
+  | 25 | 28 => flag n
+  | 29 | 35 => n
+  | 31 | 48 | 50 => matrixCount q n
+  | 33 => if n % 2 = 0 then 1 else 0
+  | 34 => n % 2
+  | 37 | 41 | 43 => width q n
+  | 32 | 40 | 46 => 1
+  | _ => 0
+
+def Known (q : Layout) (n : Nat) (s : Locals α) (d : Nat) :=
+  s.reg d = expected q n d ∧ s.origins d = none
+
+def Saved (q : Layout) (n : Nat) (s : Locals α) : List Nat → Prop
+  | [] => True
+  | d :: ds => Known q n s d ∧ Saved q n s ds
+
+def guards (j k : Nat) : List Nat :=
+  match j with
+  | 0 => if k ≤ 19 then [] else [3]
+  | 2 => if k ≤ 7 then [3] else [7,3]
+  | 4 => if k ≤ 0 then [7,3] else [6,3]
+  | 6 => if k ≤ 0 then [6,3] else [10,6,3]
+  | 7 => if k ≤ 3 then [6,3] else [68,3]
+  | 20 => if k ≤ 5 then [3] else [25,3]
+  | 22 => if k ≤ 0 then [25,3] else [28,3]
+  | 25 => if k ≤ 1 then [3] else if k ≤ 5 then [29,3] else if k ≤ 10 then [31,29,3] else if k ≤ 11 then [35,31,3] else [36,35,31,3]
+  | 26 => if k ≤ 2 then [3] else [0,3]
+  | 27 => if k ≤ 0 then [35,31,3] else if k ≤ 1 then [34,31,3] else [33,31,3]
+  | 28 => if k ≤ 3 then [31,3] else [37,31,3]
+  | 29 => if k ≤ 4 then [31,3] else [41,31,3]
+  | 30 => if k ≤ 1 then [37,31,3] else if k ≤ 2 then [39,37,31,3] else [32,31,3]
+  | 31 => if k ≤ 0 then [41,31,3] else [40,31,3]
+  | 32 => if k ≤ 1 then [32,31,3] else [46,31,3]
+  | 33 => if k ≤ 3 then [31,3] else [43,31,3]
+  | 35 => if k ≤ 4 then [31,3] else [48,31,3]
+  | 37 => if k ≤ 1 then [43,31,3] else if k ≤ 2 then [45,43,31,3] else [32,31,3]
+  | 38 => [32,31,3]
+  | 39 => if k ≤ 1 then [48,31,3] else if k ≤ 2 then [50,48,31,3] else [47,3]
+  | 42 => if k ≤ 6 then [3] else [57,3]
+  | 44 => if k ≤ 0 then [57,3] else [56,3]
+  | 46 => if k ≤ 0 then [56,3] else [55,3]
+  | 47 => if k ≤ 0 then [55,3] else [59,55,3]
+  | 48 => if k ≤ 3 then [55,3] else [69,3]
+  | _ => [3]
+
+def extra (j k : Nat) :=
+  if (j = 42 ∧ 6 < k) ∨ (j = 26 ∧ 3 < k) ∨ 44 ≤ j then 1 else 0
+
+def atK (j k : Nat) := (extra j k,guards j k)
+
+def arriving : Option Nat → Nat × List Nat
+  | some j => atK j 0
+  | none => (1,[0,3])
+
+def Holds (q : Layout) (n : Nat) (s : Locals α) (acc : List (V α)) (p : Nat × List Nat) :=
+  acc = [] ∧ s.returns.length = n + p.1 ∧ Saved q n s p.2
+
+def special := [(0,19),(2,7),(4,0),(6,0),(7,3),(20,5),(22,0),(25,1),(25,5),(25,10),
+  (25,11),(26,2),(27,0),(27,1),(28,3),(29,4),(30,1),(30,2),(31,0),(32,1),
+  (33,3),(35,4),(37,1),(37,2),(39,1),(39,2),(44,0),(46,0),(47,0),(48,3)]
+
+def preserves (j k : Nat) : Instruction → Bool
+  | .put d _ => decide ((j,k) ∈ special) ||
+      (decide (d ∉ guards j k) && decide (atK j k = atK j (k+1)))
+  | _ => true
+
+def assignments (bb : BasicBlock) :=
+  if bb.number ∈ route then
+    (List.range (cmds method bb).length).all fun k =>
+      ((cmds method bb)[k]?).all (preserves bb.number k)
+  else true
+
+set_option maxHeartbeats 16000000 in
+theorem checked : (sourceBody method).blocks.all assignments = true := by
+  decide +kernel
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.checked
+end
+end RustMachine

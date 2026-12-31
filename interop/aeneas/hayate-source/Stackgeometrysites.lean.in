@@ -1,0 +1,124 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcOperands (Operands)
+open HayateRustUllbcEvent (Event)
+variable {oper : Operands} {after lastHeap changed : Heap} {req : HayateRustUllbcCall.Request}
+    {inv : HayateRustUllbc.Invocation} {answer : HayateRustUllbcCall.Reply}
+open HayateRustUllbcForwardArguments (AtCall)
+
+
+def label : SiteRef := ⟨1,0,84⟩
+
+theorem dispatch : target method label = .body nestedId := by rfl
+
+theorem call_pos (hit : lookup method bb.number = some bb) (seen : bb.number ∈ route)
+    {how : HayateRustMir.Poll}
+    (pos : (commands method bb)[k]? = some (.invoke ref d how none)) :
+    bb.number = 42 ∧ k = 6 ∧ ref = label ∧ d = 57 ∧ how = .result := by
+  rw [HeapRun.commands_eq] at pos
+  obtain ⟨loc,rfl,rfl,rfl,rfl,_⟩ := invokes hit seen pos
+  exact ⟨loc,rfl,rfl,rfl,rfl⟩
+
+theorem item_field (input : Represented q a host) (lt : n < 4) :
+    (a.arg 0).get n = q.item n := by
+  have four : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+  rw [input.source]
+  rcases four with rfl|rfl|rfl|rfl <;> rfl
+
+theorem lower_free (prog : Program α) :
+    (prog.source.lower.operands method a j k s).free =
+      (prog.direct.erased.operands method a j k s).free := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).free = _
+  rw [Procedures.operand,show procedureTable fixed method = none by rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h =>
+      (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1)]
+  simp only [visitInputs,supplyContext,ite_eq_right (show method ≠ slotDigests.id by decide +kernel),
+    ite_eq_right (show ¬gateDriver method by unfold gateDriver; decide +kernel),
+    show method ≠ stackDigest.id by decide +kernel,false_and,ite_false]
+  rfl
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.dispatch
+#print axioms Native.StackRun.GeometryRun.call_pos
+#print axioms Native.StackRun.GeometryRun.item_field
+#print axioms Native.StackRun.GeometryRun.lower_free
+end
+end RustMachine

@@ -1,0 +1,156 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcPhases (phases)
+open HayateRustUllbcEval (tagOrBits)
+
+theorem at_block (hit : lookup method j = some bb) :
+    blockAt method j = bb := by
+  change HayateRustUllbcConditions.source method j = some bb at hit
+  rw [HayateRustUllbcFixedCalls.raw,hit]
+  rfl
+
+theorem at_last (spot : Spot (system.engine.handler w id fuel depth) system.cleanup method
+      mark x k heap ph (.put d rhs) post s left acc)
+    (here : x.raw.number = j)
+    (nil : (phases method (blockAt method j)).drop (k+1) = [])
+    (direct : ∀ (cleanup : Dispose) (mem : Heap) (pc : Option Nat) (out : Heap),
+      HayateRustUllbcExit.leave cleanup (HayateRustUllbcExit.checked method)
+        (HayateRustUllbcBlock.beforeExit method (blockAt method j) mem)
+        (blockAt method j).exit = some (pc,out) → mem = out) :
+    post = x.step.heap := by
+  obtain ⟨xs,tail⟩ := spot.rest
+  have go := (HayateRustUllbcCapture.captured spot.valid.ran.reads).2
+  rw [spot.valid.ran.result] at go
+  have hit := spot.valid.ran.source
+  rw [here] at hit
+  rw [← at_block hit,nil] at tail
+  cases tail
+  rw [← at_block hit] at go
+  exact direct _ _ _ _ go
+
+theorem tested (frame : RustFrame (view q w α) host post n (some 22)) :
+    tagOrBits (post (.localSlot 25)) = some (flag n) := by
+  cases frame with
+  | more fr slot =>
+    rw [flag,ite_eq_left fr.bound,slot]
+    rfl
+  | empty slot stop _ =>
+    rw [flag,ite_eq_right (Nat.not_lt.mpr (Nat.le_of_eq stop.symm)),slot]
+    rfl
+
+theorem arrived0 (frame : RustFrame (view q w α) host post n (some 2)) :
+    tagOrBits (post (.localSlot 3)) = some (word q n 0 19) := by
+  cases frame with
+  | width fr zero => rw [fr.width]; rfl
+
+theorem arrived2 (frame : RustFrame (view q w α) host post n (some 4)) :
+    tagOrBits (post (.localSlot 7)) = some (word q n 2 7) := by
+  cases frame with
+  | counts _ _ _ val => rw [val]; rfl
+
+theorem arrived28 (frame : RustFrame (view q w α) host post n (some 30)) :
+    tagOrBits (post (.localSlot 37)) = some (word q n 28 3) := by
+  cases frame with
+  | source _ val _ => rw [val]; rfl
+
+theorem arrived29 (frame : RustFrame (view q w α) host post n (some 31)) :
+    tagOrBits (post (.localSlot 41)) = some (word q n 29 4) := by
+  cases frame with
+  | helper _ val _ => rw [val]; rfl
+
+theorem arrived33 (frame : RustFrame (view q w α) host post n (some 37)) :
+    tagOrBits (post (.localSlot 43)) = some (word q n 33 3) := by
+  cases frame with
+  | limit _ val _ _ => rw [val]; rfl
+
+theorem arrived35 (frame : RustFrame (view q w α) host post n (some 39)) :
+    tagOrBits (post (.localSlot 48)) = some (word q n 35 4) := by
+  cases frame with
+  | count _ val _ => rw [val]; rfl
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.at_block
+#print axioms Native.StackRun.GeometryRun.at_last
+#print axioms Native.StackRun.GeometryRun.tested
+#print axioms Native.StackRun.GeometryRun.arrived0
+#print axioms Native.StackRun.GeometryRun.arrived2
+#print axioms Native.StackRun.GeometryRun.arrived28
+#print axioms Native.StackRun.GeometryRun.arrived29
+#print axioms Native.StackRun.GeometryRun.arrived33
+#print axioms Native.StackRun.GeometryRun.arrived35
+end
+end RustMachine

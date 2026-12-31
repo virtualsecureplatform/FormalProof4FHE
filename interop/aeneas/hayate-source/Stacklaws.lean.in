@@ -336,6 +336,15 @@ theorem open_rules {u : TableRun.Opening} {host : Heap} {msg : opening.Data}
 
 /-- The checked matrix wrapper reborrows its schedule and returns
     the exact digest from the child inside the Result payload. -/
+theorem geometry_rules {host : Heap} {q : GeometryRun.Layout}
+    (input : GeometryRun.Represented q a host)
+    (all : HayateRustUllbcGeometryFrame.Valid (GeometryRun.view q w α)) :
+    LocalRules system enc api meaning w id fuel depth helper17.id a
+      (GeometryRun.Boundary meaning q w host)
+      (GeometryRun.During meaning q w host) :=
+  ⟨GeometryRun.calls input,GeometryRun.parallel,GeometryRun.external input all,
+    GeometryRun.edges input all⟩
+
 theorem uniform_rules {host : Heap} {q : ManifestRun.Layout} {f : HayateRustUllbcUniformFrame.Side}
     (input : UniformRun.Represented f q a host)
     (all : HayateRustUllbcUniformFrame.Agrees f (UniformRun.view q w α)) :
@@ -409,7 +418,7 @@ structure PrivateLaws (system : System G) (enc : Encoding α) (api : Platform α
     ¬ HayateRustUllbcBindSites.Selected i →
     i ≠ commitRoots.id → i ≠ helper104.id → i ≠ extensionPath.id →
     i ≠ stackDigest.id → i ≠ slotDigests.id → ¬ RosterRun.uses i → i ≠ parentContexts.id →
-    ¬ UniformRun.uses i →
+    ¬ UniformRun.uses i → i ≠ helper17.id →
     i ≠ matrixContext.id → i ≠ internalNode.id → i ≠ multiPath.id →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
@@ -534,6 +543,11 @@ theorem PrivateLaws.for_call (law : PrivateLaws system enc api meaning)
     obtain ⟨host,q,input,all,start⟩ := UniformRun.recover (system := system) (w := w)
       (id := id) (fuel := fuel) (depth := depth) entering exec output
     exact ⟨_,_,uniform_rules input all,start,fun out stop done => UniformRun.done out stop done⟩
+  by_cases geometry : i = helper17.id
+  · subst i
+    obtain ⟨host,q,input,all,start⟩ := GeometryRun.recover (system := system) (w := w)
+      (id := id) (fuel := fuel) (depth := depth) entering exec output
+    exact ⟨_,_,geometry_rules input all,start,fun out stop done => GeometryRun.done out stop done⟩
   by_cases matrix : i = matrixContext.id
   · subst i
     obtain ⟨host,vals,input,start⟩ := MatrixRun.recover entering
@@ -550,7 +564,7 @@ theorem PrivateLaws.for_call (law : PrivateLaws system enc api meaning)
     obtain ⟨view,es,given,plan,walk⟩ := PathCheck.recover (system := system) input exec yes
     exact ⟨_,_,path_rules law.width given plan,PathCheck.begin_run input session walk,
       fun out stop done => PathCheck.done law.width given plan out stop done⟩
-  exact law.methods (i := i) sel group₀ leaf₀ fw fx params bind₀ roots₀ bulk₀ opening₀ stacked slots₀ roster parent uniform matrix node path entering w id fuel depth
+  exact law.methods (i := i) sel group₀ leaf₀ fw fx params bind₀ roots₀ bulk₀ opening₀ stacked slots₀ roster parent uniform geometry matrix node path entering w id fuel depth
 theorem PrivateLaws.descend (law : PrivateLaws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -606,6 +620,7 @@ end Native
 #print axioms Native.StackRun.bulk_rules
 #print axioms Native.StackRun.open_rules
 #print axioms Native.StackRun.stacked_rules
+#print axioms Native.StackRun.geometry_rules
 #print axioms Native.StackRun.uniform_rules
 #print axioms Native.StackRun.manifest_rules
 #print axioms Native.StackRun.roster_rules

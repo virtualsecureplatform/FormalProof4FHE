@@ -1,0 +1,184 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+
+open HayateRustUllbcGeometryWords (lane equalWord differentWord upperWord aboveWord
+  eq_flag le_flag pos_flag)
+open HayateRustUllbcGeometryState (widthFlag)
+open HayateRustUllbcGeometryFrame (Wide)
+
+def scalar (a : C α) (s : Locals α) :=
+  Checked.values a (TagState.snapshot s).val
+
+theorem Known.scalar_eq (h : Known q n s d) (a : C α) :
+    scalar a s d = expected q n d := by
+  change HayateRustWordEval.raw a s.origins
+    (HayateRustTagOrigins.replace TagState.zero s.origins s.reg) d = _
+  rw [HayateRustWordEval.restored,HayateRustWordEval.raw,HayateRustTagOrigins.replace,h.2]
+  exact h.1
+
+theorem remainder (frame : RustFrame (view q w α) host heap n (some 27))
+    (ord : Known q n s 35) :
+    Known q n (assign q n 27 0 a s 34 .any) 34 := by
+  refine ⟨?_,rfl⟩
+  change localWord q n 27 0 a s = _
+  rw [read_word (by decide +kernel)]
+  change (lane (scalar a s 35) % lane 2).toNat = _
+  rw [ord.scalar_eq]
+  cases frame with
+  | parity fr _ =>
+    have h := fr.bound
+    have four : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+    rcases four with rfl|rfl|rfl|rfl <;> rfl
+
+theorem parity (frame : RustFrame (view q w α) host heap n (some 27))
+    (rem : Known q n s 34) :
+    Known q n (assign q n 27 1 a s 33 .any) 33 := by
+  refine ⟨?_,rfl⟩
+  change localWord q n 27 1 a s = _
+  rw [read_word (by decide +kernel)]
+  change equalWord (scalar a s 34) 0 = _
+  rw [rem.scalar_eq]
+  cases frame with
+  | parity fr _ =>
+    have h := fr.bound
+    have four : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+    rcases four with rfl|rfl|rfl|rfl <;> rfl
+
+theorem exact_width (st : Stored (view q w α) host) (all : Correct (view q w α))
+    (frame : RustFrame (view q w α) host heap n (some 30))
+    (row : Known q n s 37) (anchor : Known q n s 39) :
+    Known q n (assign q n 30 2 a s 32 .any) 32 := by
+  refine ⟨?_,rfl⟩
+  change localWord q n 30 2 a s = _
+  rw [read_word (by decide +kernel)]
+  change equalWord (scalar a s 37) (scalar a s 39) = _
+  rw [row.scalar_eq,anchor.scalar_eq]
+  cases frame with
+  | source fr _ even =>
+    have h := eq_flag st fr.bound even
+    rw [widthFlag,ite_eq_left (all.2 n fr.bound).1] at h
+    exact Datum.bits.inj h
+
+theorem nonempty (st : Stored (view q w α) host) (all : Correct (view q w α))
+    (frame : RustFrame (view q w α) host heap n (some 31)) (row : Known q n s 41) :
+    Known q n (assign q n 31 0 a s 40 .any) 40 := by
+  refine ⟨?_,rfl⟩
+  change localWord q n 31 0 a s = _
+  rw [read_word (by decide +kernel)]
+  change aboveWord (scalar a s 41) = _
+  rw [row.scalar_eq]
+  cases frame with
+  | helper fr _ odd =>
+    have ok := (all.2 n fr.bound).1
+    rw [Wide,ite_eq_right odd] at ok
+    exact (pos_flag st fr.bound).trans (ite_eq_left ok.1)
+
+theorem bounded_width (st : Stored (view q w α) host) (all : Correct (view q w α))
+    (frame : RustFrame (view q w α) host heap n (some 37))
+    (row : Known q n s 43) (anchor : Known q n s 45) :
+    Known q n (assign q n 37 2 a s 32 .any) 32 := by
+  refine ⟨?_,rfl⟩
+  change localWord q n 37 2 a s = _
+  rw [read_word (by decide +kernel)]
+  change upperWord (scalar a s 43) (scalar a s 45) = _
+  rw [row.scalar_eq,anchor.scalar_eq]
+  cases frame with
+  | limit fr _ odd pos =>
+    have h := le_flag st fr.bound odd pos
+    rw [widthFlag,ite_eq_left (all.2 n fr.bound).1] at h
+    exact Datum.bits.inj h
+
+theorem matches_count (row : Known q n s 48) (dim : Known q n s 50) :
+    Known q n (assign q n 39 2 a s 47 .any) 47 := by
+  refine ⟨?_,rfl⟩
+  change localWord q n 39 2 a s = _
+  rw [read_word (by decide +kernel)]
+  change differentWord (scalar a s 48) (scalar a s 50) = _
+  rw [row.scalar_eq,dim.scalar_eq]
+  change differentWord (matrixCount q n) (matrixCount q n) = 0
+  simp [differentWord]
+  rfl
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.Known.scalar_eq
+#print axioms Native.StackRun.GeometryRun.remainder
+#print axioms Native.StackRun.GeometryRun.parity
+#print axioms Native.StackRun.GeometryRun.exact_width
+#print axioms Native.StackRun.GeometryRun.nonempty
+#print axioms Native.StackRun.GeometryRun.bounded_width
+#print axioms Native.StackRun.GeometryRun.matches_count
+end
+end RustMachine

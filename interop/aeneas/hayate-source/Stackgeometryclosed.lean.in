@@ -1,0 +1,72 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+
+open HayateRustUllbcGeometryFrame (method)
+open GeometryRun (Layout)
+
+/-- An accepted setup execution certifies both source widths and both
+    helper bounds. The four variable counts are in the order computed
+    by Config::variables. -/
+theorem geometry_execution (width : PathCheck.ReleaseWidth)
+    {q : Layout} (input : GeometryRun.Represented q a host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      method fuel (some 0) (enter method host q.args) state = some (post,t))
+    (good : HayateRustUllbcExit.success (post (.localSlot 0)) = true) :
+    post (.localSlot 0) = HayateRustUllbcGeometryFrame.result ∧
+    GeometryRun.Compatible q ∧
+    Recorded system enc w id fuel depth method a host q.args (.fields []) := by
+  obtain ⟨zero,all⟩ := GeometryRun.value (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth) (state := state) (post := post) (t := t) input run good
+  refine ⟨zero,GeometryRun.compatible all,project width ?_⟩
+  refine ⟨⟨_,state,post,t,⟨host,_,by decide +kernel,rfl,rfl,rfl,
+    ⟨GeometryRun.words _ _,?_⟩,rfl⟩,run,fun _ _ => good,
+    (typed α G).geometry.mpr ⟨zero,rfl⟩,rfl⟩,fun h => by contradiction⟩
+  have args : GeometryRun.Arguments (bind enc a host q.args) host q.args :=
+    ⟨q,rfl,input.source,input.config,input.stored,input.cfg,input.matrices⟩
+  exact args
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.geometry_execution
+end
+end RustMachine

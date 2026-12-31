@@ -1,0 +1,194 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace GeometryRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcGeometryFrame (method Child Stored)
+local notation "Correct" => HayateRustUllbcGeometryFrame.Valid
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+local notation "rawUnit" => HayateRustUllbcGeometryFrame.result
+local notation "nestedId" => HayateRustUllbcGeometryFrame.child
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcGeometryState.Phase
+local notation "Advanced" => HayateRustUllbcGeometryState.Advanced
+variable {q : Layout}
+variable {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock}
+open HayateRustUllbcGeometrySites (visits no_trailer invokes)
+open HayateRustUllbcGeometryTags (Required)
+open HayateRustUllbcGeometryState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands method a j k s).word =
+      (prog.direct.erased.operands method a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel method a j k s).word = _
+  rw [Procedures.operand,show procedureTable fixed method = none by rfl]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method ≠ tablePaths.id by decide +kernel),
+    ite_eq_right (show ¬roundDriver method by unfold roundDriver; decide +kernel),
+    ite_eq_right (show ¬(visiting method ∧ j = visitGuard method) from fun h =>
+      (show ¬visiting method by unfold visiting gateDriver; decide +kernel) h.1)]
+  rfl
+
+theorem required (need : access method j k = .word) :
+    Direct.demand method j k = .word := by
+  refine Direct.word_iff.mpr ⟨need,?_,?_⟩
+  · rw [Direct.driven,ite_eq_right (by unfold roundDriver; decide +kernel)]
+    exact fun h => (show ¬visiting method by
+      unfold visiting gateDriver
+      decide +kernel) h.1
+  unfold Direct.guarded
+  simp [method,helper17.id,helper92.id,helper105.id,
+    helper39.id,helper54.id]
+
+
+def flag (n : Nat) := if n < 4 then 1 else 0
+
+def width (q : Layout) (n : Nat) := (q.matrix n).width.val
+
+def matrixCount (q : Layout) (n : Nat) := (q.matrix n).logical_vars.val
+
+def dynamic (j k : Nat) :=
+  (j = 0 ∧ k = 19) ∨
+  (j = 2 ∧ k = 7) ∨
+  (j = 20 ∧ k = 5) ∨
+  (j = 25 ∧ k = 1) ∨
+  (j = 25 ∧ k = 5) ∨
+  (j = 28 ∧ k = 3) ∨
+  (j = 29 ∧ k = 4) ∨
+  (j = 33 ∧ k = 3) ∨
+  (j = 35 ∧ k = 4)
+
+instance dynDec (j k : Nat) : Decidable (dynamic j k) := by
+  unfold dynamic
+  infer_instance
+
+def word (q : Layout) (n j k : Nat) :=
+  if dynamic j k then match j with
+  | 0 => width q 0
+  | 20 => flag n
+  | 25 => if k = 1 then n else matrixCount q n
+  | 28 | 29 | 33 => width q n
+  | 35 => matrixCount q n
+  | _ => 0
+  else 0
+
+abbrev assign (q : Layout) (n j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word (word q n j k))).source.lower
+    method j k a s d rhs
+
+def localWord (q : Layout) (n j k : Nat) (a : C α) (s : Locals α) :=
+  let prog := Ullbc.constant (Ullbc.decode a .word (word q n j k))
+  (prog.source.lower.operands method a j k s).word
+
+theorem read_word (need : access method j k = .word) :
+    localWord q n j k a s =
+      let shape := Ullbc.calculation method j k
+      let prog := Ullbc.constant (Ullbc.decode a .word (word q n j k))
+      let ctx := site method a j k s
+      Ullbc.evaluate prog ctx (TagState.snapshot s) .word shape
+        (HayateRustLiveWords.discard method j k) := by
+  unfold localWord
+  simp only [lower_word,Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [required need]
+  rfl
+
+def automatic (b : BasicBlock) :=
+  (List.range (cmds method b).length).all fun k =>
+    !(decide (¬(dynamic b.number k)) && decide (access method b.number k = .word) &&
+      !(Checked.formula method b.number k).isSome &&
+      !(HayateRustLiveWords.discard method b.number k))
+
+set_option maxHeartbeats 18000000 in
+theorem verified : (sourceBody method).blocks.all (automatic) = true := by
+  decide +kernel
+
+theorem position (hit : lookup method bb.number = some bb)
+    (pos : (commands method bb)[k]? = some (.put d rhs)) :
+    LiveCode.input method bb.number k = .word ↔ dynamic bb.number k := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp verified bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  constructor
+  · intro kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand method bb.number k = .word ∧
+        (Checked.formula method bb.number k).isSome = false := by
+      cases h : Direct.demand method bb.number k <;>
+        cases form : Checked.formula method bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    by_contra bad
+    simp [bad,(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rintro (⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|
+    ⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩|⟨here,rfl⟩) <;>
+    rw [here,LiveCode.kept,Checked.input,required (by decide +kernel)] <;> exact ⟨rfl,rfl⟩
+
+theorem separate (s : Locals α) : verdict method s = s.reg := by rfl
+
+end GeometryRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.GeometryRun.lower_word
+#print axioms Native.StackRun.GeometryRun.required
+#print axioms Native.StackRun.GeometryRun.read_word
+#print axioms Native.StackRun.GeometryRun.verified
+#print axioms Native.StackRun.GeometryRun.position
+#print axioms Native.StackRun.GeometryRun.separate
+end
+end RustMachine
