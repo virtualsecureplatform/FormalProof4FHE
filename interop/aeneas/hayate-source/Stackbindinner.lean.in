@@ -1,0 +1,102 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBindRoute (Forwarded)
+open HayateRustUllbcBindFrame (args)
+open HayateRustUllbcForwardResult (Called child)
+open HayateRustUllbcForwardFrames (initial)
+open Runtime.Packets (packet fixedBytes fixed_result singleValue)
+open HayateOracleSetup (hash)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {u : View} {p q : Address} {tree ctx : Digest} {ix size : U32} {f g : Datum} {gas : Nat}
+
+theorem single_closure (input : Tables.SingleInput a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      168 gas (some 0) (enter 168 host vals) state = some (post,t))
+    {x : binding.Single} (arg : a.arg 1 = .fields [singleValue x]) :
+    post (.localSlot 0) = digest (hash w (binding.encodeSingle x)) := by
+  obtain ⟨self,fields,z,rfl,refs,seen⟩ := input
+  rw [arg] at seen
+  have eq : x = z := Native.single_inj (List.cons.inj (Value.fields.inj seen)).1
+  subst z
+  have chosen : HayateRustUllbcForwardSites.Selected 168 := by
+    unfold HayateRustUllbcForwardSites.Selected
+    decide +kernel
+  obtain ⟨req,after,depth₀,last,ans,s',t',_,call,inner,out⟩ :=
+    HayateRustUllbcForwardResult.child (j := 0) (k := 172) system.safe chosen (by decide +kernel) run
+  obtain ⟨borrow,im⟩ := HayateRustUllbcForwardAdapters.single (HayateRustUllbcForwardFrames.initial _ _ _) call
+  let c : C α := {blank α with arg := fun _ => singleValue x}
+  have typed : Tables.SingleTuple c after req.values := ⟨_,x,rfl,borrow,refs.shift im rfl⟩
+  have slot := single_slot (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth₀) typed inner.executed (x := x) rfl
+  exact out.trans (reply_digest (system := system) (by decide +kernel) inner slot)
+
+theorem group_closure (input : Tables.GroupFnInput a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      169 gas (some 0) (enter 169 host vals) state = some (post,t))
+    {x : binding.Group} (arg : a.arg 1 = .fields [Runtime.Packets.groupValue x]) :
+    post (.localSlot 0) = digest (hash w (binding.encodeGroup x)) := by
+  obtain ⟨self,fields,z,rfl,refs,seen⟩ := input
+  rw [arg] at seen
+  have eq : x = z := Native.group_inj (List.cons.inj (Value.fields.inj seen)).1
+  subst z
+  have chosen : HayateRustUllbcForwardSites.Selected 169 := by
+    unfold HayateRustUllbcForwardSites.Selected
+    decide +kernel
+  obtain ⟨req,after,depth₀,last,ans,s',t',_,call,inner,out⟩ :=
+    HayateRustUllbcForwardResult.child (j := 0) (k := 161) system.safe chosen (by decide +kernel) run
+  obtain ⟨borrow,im⟩ := HayateRustUllbcForwardAdapters.group (HayateRustUllbcForwardFrames.initial _ _ _) call
+  let c : C α := {blank α with arg := fun _ => Runtime.Packets.groupValue x}
+  have typed : Tables.GroupTuple c after req.values := ⟨_,x,rfl,borrow,refs.shift im rfl⟩
+  have slot := group_slot (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth₀) typed inner.executed (x := x) rfl
+  exact out.trans (reply_digest (system := system) (by decide +kernel) inner slot)
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.single_closure
+#print axioms Native.StackRun.TableRun.group_closure
+end
+end RustMachine

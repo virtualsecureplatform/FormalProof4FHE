@@ -1,0 +1,108 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBindRoute (Forwarded)
+open HayateRustUllbcBindFrame (args)
+open HayateRustUllbcForwardResult (Called child)
+open HayateRustUllbcForwardFrames (initial)
+open Runtime.Packets (packet fixedBytes fixed_result singleValue)
+open HayateOracleSetup (hash)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {u : View} {p q : Address} {tree ctx : Digest} {ix size : U32} {f g : Datum} {gas : Nat}
+
+theorem plain_root_slot (given : Given u a)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      147 gas (some 0)
+      (enter 147 u.host (args 147 u.p u.q u.idx.val u.size.val f g)) state = some (post,t)) :
+    post (.localSlot 0) = digest (boundRoot w false u) := by
+  have path := HayateRustUllbcBindPaths.plain_root
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (fuel := fuel) (depth := depth)
+    (a := u.p) (b := u.q) (idx := u.idx.val) (size := u.size.val)
+    system.safe u.idx.hmax u.size.hmax given.root run
+  rw [boundRoot]
+  split at path <;> rename_i guard₀
+  · rw [ite_eq_left guard₀]
+    exact path
+  rw [ite_eq_right guard₀]
+  obtain ⟨cur,req,after,n,last,s,t,_,work,called,exec,out⟩ := path
+  let c : C α := {blank α with arg := fun _ => Runtime.Packets.groupValue u.plain}
+  have typed := BindingRun.plain_refs (c := c) given work called rfl
+  exact out _ (group_slot (system := system) (w := w) (id := id) (depth := n)
+    (fuel := fuel) typed exec (x := u.plain) rfl)
+
+theorem lift_root_slot (given : Given u a)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      160 gas (some 0)
+      (enter 160 u.host (args 160 u.p u.q u.idx.val u.size.val f g)) state = some (post,t)) :
+    post (.localSlot 0) = digest (boundRoot w true u) := by
+  have path := HayateRustUllbcBindPaths.lift_root
+    (codec := Tables.standardCodec) (full := Tables.fixedCodec)
+    (eval := Tables.eval) (p := system.extraLocal) (orders := system.orders)
+    (read := system.readHash w) (env := system.other w id) (fuel := fuel) (depth := depth)
+    (a := u.p) (b := u.q) (idx := u.idx.val) (size := u.size.val)
+    system.safe u.idx.hmax u.size.hmax run
+  rw [boundRoot]
+  split at path <;> rename_i guard₀
+  · rw [ite_eq_left guard₀]
+    obtain ⟨cur,req,after,n,last,s,t,_,work,called,exec,out⟩ := path
+    let c : C α := {blank α with arg := fun _ => .fields [singleValue u.single]}
+    have typed := BindingRun.single_refs (c := c) given work called rfl
+    exact out _ (single_closure (system := system) (w := w) (id := id) (depth := n)
+      (fuel := fuel) typed exec (x := u.single) rfl)
+  rw [ite_eq_right guard₀]
+  obtain ⟨cur,req,after,n,last,s,t,_,work,called,exec,out⟩ := path
+  let c : C α := {blank α with arg := fun _ => .fields [Runtime.Packets.groupValue u.group]}
+  have typed := BindingRun.group_refs (c := c) given work called rfl
+  exact out _ (group_closure (system := system) (w := w) (id := id) (depth := n)
+    (fuel := fuel) typed exec (x := u.group) rfl)
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.plain_root_slot
+#print axioms Native.StackRun.TableRun.lift_root_slot
+end
+end RustMachine

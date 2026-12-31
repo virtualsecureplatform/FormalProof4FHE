@@ -1,0 +1,109 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcBindRoute (Forwarded)
+open HayateRustUllbcBindFrame (args)
+open HayateRustUllbcForwardResult (Called child)
+open HayateRustUllbcForwardFrames (initial)
+open Runtime.Packets (packet fixedBytes fixed_result singleValue)
+open HayateOracleSetup (hash)
+open ProofMemory (digest)
+open BindingRun (View Given)
+variable {u : View} {p q : Address} {tree ctx : Digest} {ix size : U32} {f g : Datum} {gas : Nat}
+
+/-- Use the identical SHAKE world for the Rust serializers, the
+    Aeneas binding functions and the cache in the opening relation. -/
+def rootHash (w : World) : binding.Hash Unit Digest where
+  coremarkerCopyInst := ⟨{ clone := fun x => ok x }⟩
+  corecmpPartialEqInst := _root_.group.digestEq
+  single z := ok (hash w (binding.encodeSingle z))
+  group z := ok (hash w (binding.encodeGroup z))
+
+theorem root_compatible (w : World) : binding.Compatible (rootHash w) (PathCheck.hashes w) := by
+  refine ⟨rfl,?_,?_⟩
+  · intro x d got
+    cases got
+    rfl
+  intro x d got
+  cases got
+  rfl
+
+def boundRoot (w : World) (lift : Bool) (u : View) : Digest :=
+  if u.size.val = 1 ∧ u.idx.val = 0 then
+    if lift then hash w (binding.encodeSingle u.single) else u.tree
+  else hash w (binding.encodeGroup (if lift then u.group else u.plain))
+
+theorem branch_iff (u : View) :
+    (u.size.val = 1 ∧ u.idx.val = 0) ↔ (u.size = 1#u32 ∧ u.idx = 0#u32) := by
+  constructor
+  · rintro ⟨a,b⟩
+    exact ⟨UScalar.eq_of_val_eq a,UScalar.eq_of_val_eq b⟩
+  rintro ⟨a,b⟩
+  rw [a,b]
+  exact ⟨rfl,rfl⟩
+
+theorem bound_computed (w : World) (lift : Bool) (u : View) :
+    computeRoot lift (rootHash w) u.ctx u.tree u.idx u.size = ok (boundRoot w lift u) := by
+  simp only [boundRoot,branch_iff,View.group,View.plain]
+  cases lift <;>
+    simp only [computeRoot,binding.compute_lift_bound_root_for,binding.bind_lift_root,
+      binding.compute_plain_bound_root_for,core.array.Array.as_slice] <;>
+    by_cases count : u.size = 1#u32 <;> by_cases ix : u.idx = 0#u32 <;>
+    simp only [count,ix,ite_true,ite_false,and_self,true_and,false_and] <;> rfl
+
+theorem bound_linked (w : World) (lift : Bool) (u : View) :
+    HayateRoots.linked lift u.ctx (boundRoot w lift u) (PathCheck.hashes w)
+      (binding.desc u.tree u.idx u.size) := by
+  cases lift
+  · exact binding.plain (root_compatible w) (bound_computed w false u)
+  exact binding.lifted (root_compatible w) (bound_computed w true u)
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.root_compatible
+#print axioms Native.StackRun.TableRun.branch_iff
+#print axioms Native.StackRun.TableRun.bound_computed
+#print axioms Native.StackRun.TableRun.bound_linked
+end
+end RustMachine
