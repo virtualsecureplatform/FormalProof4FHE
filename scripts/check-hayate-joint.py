@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ"]
+MODULES = ["JointPackedReadPQ", "JointPackedReadChecked"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -363,6 +363,11 @@ THEOREMS = [
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.encodable", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.list", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.column", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.node",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.group", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.slot", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.tree", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.bank",
     "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.public_keys", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.directory",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.nodes", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.leaves", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.group_keys", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.setup",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.link", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.feed_ok", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.update", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.draw",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.scalar_steps", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.test", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.columns", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.digest",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.suffix", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.header_short", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.inspect", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.transition",
+    "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.packet", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.role_keys", "ByteOracle.Xof.Deferred.Packed.Adaptive.Range.checked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
