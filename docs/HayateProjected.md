@@ -80,6 +80,7 @@ part of this boundary.
 | --- | --- |
 | `Opening`, `Groups`, `Binding`, `Slots` | Independent coefficients bind rows across authenticated trees. |
 | `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
+| `SurfaceAccepted` | For all four projected roots, recover both PCS calls, the exact key-switch handoff, and the two submitted proof fields from one accepted run. |
 | `SurfaceTable`, `SurfaceForwards` | Kernel-checked control paths for the four projected PBS entry points and their callees. |
 | `LibraryEquivalence`, `EngineComplete` | Normal success of extracted `Code::verify` and `verify_deferred` agrees with the typed verifier under the given call semantics. |
 | `SurfaceGet`, `SurfaceLift`, `SurfaceExecuted` | Execute the parameter accessors, lift test, row projection and both forwarding methods. |
@@ -87,6 +88,16 @@ part of this boundary.
 | `SurfaceGroupResult`, `SurfaceGroupCall`, `NoticeGrouped` | The direct witness-group test agrees with the delayed header condition. |
 | `NoticeChecked`, `PackedPair`, `PackedVerified` | Accepted circuit traces and deferred calls give a registered packed verification. |
 | `PackedAfterLimit`, `PackedReadDriver`, `PackedReadOutput` | Adaptive verification after measurement recomputes the complete report. |
+
+[`Caller.accepted`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAccepted.lean)
+starts from an arbitrary `HayateRustRun.Run` of the projected caller
+graph with the configured rotation key. It keeps the input-adaptation
+steps, the profile comparisons, the exact schedule arguments and
+the consecutive states at both calls. `Trace.Accepted.submitted_proofs`
+identifies the two proof objects, including the inner payload of a
+wired proof. The theorem still takes a model of external operations.
+In particular it exposes the calls to the nested verifier for a
+separate interpretation.
 
 The caller check extracts `vfhe/examples/hayate_projected_verifiers.rs`
 and the projected PCS library with Charon, using release settings.
