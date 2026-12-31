@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointEngineResolveResult"]
+MODULES = ["JointPackedReadPQ", "JointEngineResolveCollect"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -339,6 +339,11 @@ THEOREMS = [
     "NativeBatch.Engine.Resolution.extend", "NativeBatch.Engine.Resolution.Selection.length", "NativeBatch.Engine.Resolution.Selection.step", "NativeBatch.Engine.Resolution.Selection.initial",
     "NativeBatch.Engine.Resolution.Selection.last", "NativeBatch.Engine.Resolution.Selection.compare_slot", "NativeBatch.Engine.Resolution.Selection.next_slot", "NativeBatch.Engine.Resolution.Selection.remaining_iff",
     "NativeBatch.Engine.Resolution.Selection.scan", "NativeBatch.Engine.Resolution.Selection.returned", "NativeBatch.Engine.Resolution.Selection.success_iff",
+    "NativeBatch.Engine.Resolution.partials_length", "NativeBatch.Engine.Resolution.partials_snoc", "NativeBatch.Engine.Resolution.left_sum", "NativeBatch.Engine.Resolution.lower",
+    "NativeBatch.Engine.Resolution.upper", "NativeBatch.Engine.Resolution.block_length", "NativeBatch.Engine.Resolution.block_offset", "NativeBatch.Engine.Resolution.block_get",
+    "NativeBatch.Engine.Resolution.Index.rep_index", "NativeBatch.Engine.Resolution.Index.packed", "NativeBatch.Engine.Resolution.Index.read", "NativeBatch.Engine.Resolution.Index.fits",
+    "NativeBatch.Engine.Resolution.Index.view_eq", "NativeBatch.Engine.Resolution.Index.row_list", "NativeBatch.Engine.Resolution.Index.rows_eq", "NativeBatch.Engine.Resolution.Index.one",
+    "NativeBatch.Engine.Resolution.Index.all", "NativeBatch.Engine.Resolution.Index.walk_eq", "NativeBatch.Engine.Resolution.Index.success", "NativeBatch.Engine.Resolution.Index.trace_result",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
