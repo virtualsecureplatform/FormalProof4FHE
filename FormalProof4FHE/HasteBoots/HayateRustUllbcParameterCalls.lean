@@ -69,7 +69,8 @@ def sites : List (Nat × Nat) :=
     (65,2),(65,4),(65,9),(65,14),(65,16),
     (76,2),(76,4),(76,9),(76,14),(76,16),
     (153,2),(153,4),(153,9),(153,14),(153,16),
-    (58,21),(58,24),(58,34),(77,9),(77,15),(77,26)]
+    (58,21),(58,24),(58,34),(77,9),(77,15),(77,26),
+    (72,0),(72,2),(72,28),(72,29),(72,33),(72,35)]
 
 def decl (i j : Nat) : Nat :=
   match (site i j).func with
@@ -120,6 +121,7 @@ theorem answering (loc : (i,j) ∈ sites) :
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls

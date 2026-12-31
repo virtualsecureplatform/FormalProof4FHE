@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcGeometryServices
 public import FormalProof4FHE.HasteBoots.HayateRustUllbcRosterServices
 public import FormalProof4FHE.HasteBoots.HayateRustUllbcBulkServices
 public import FormalProof4FHE.HasteBoots.HayateRustUllbcStackedServices
@@ -101,6 +102,7 @@ def iterStep (mem : Heap) : List Datum → Option Reply
     Only the ordinary format and the matrix context use these standard calls. -/
 def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
   match i,j,req.func,req.values with
+  | 72,_,_,_ => HayateRustUllbcGeometryServices.service p j mem req
   | 65,_,_,_ | 76,_,_,_ | 153,_,_,_ => HayateRustUllbcRosterServices.service p i j mem req
   | 81,_,_,_ | 82,_,_,_ => HayateRustUllbcStackedServices.service p i j mem req
   | 159,_,_,_ => HayateRustUllbcBulkServices.service p j mem req
