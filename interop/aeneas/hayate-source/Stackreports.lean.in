@@ -288,6 +288,24 @@ theorem Inside.opening_reply
   rw [HayateRustUllbcOpenExecution.reply_ok slot] at reply₀
   exact reply₀
 
+theorem Inside.roster_reply {f : HayateRustUllbcRosterFrame.Kind}
+    (step : Inside system w id fuel depth i (HayateRustUllbcRosterFrame.method f) x₀ heap ph
+      oper after req inv n₀ lastHeap changed answer)
+    (input : Inputs meaning (HayateRustUllbcRosterFrame.method f) c after req.values)
+    (out : meaning.output (HayateRustUllbcRosterFrame.method f) c lastHeap val)
+    (seen : List (V α)) :
+    RosterRun.observe f (seen ++ [val]) after req.values = some answer := by
+  have ok : RosterRun.Arguments f c after req.values := by cases f <;> exact input.data
+  obtain ⟨q,values,stored⟩ := ok
+  have run := step.returned.frame.executed
+  have ret := step.returned.frame.returned
+  rw [values] at run ret ⊢
+  have zero := RosterRun.value (system := system) (w := w) (id := id) stored run
+  have same := RosterRun.replay seen (RosterRun.captured stored w)
+    ((meaning.collector f).mp out) zero
+  rw [RosterRun.args_eq] at same
+  exact same.trans ret
+
 /-- A world-independent conversion between a typed private output
     and the Rust return value and mutable writeback. This law is
     independent of the caller's program counter within the block,
@@ -297,6 +315,7 @@ def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
     ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
     j ∉ HayateRustUllbcDigestReturns.methods → j ≠ tableLeaves.id → j ≠ matrixContext.id → j ≠ helper92.id →
     j ≠ commitRoots.id → j ≠ extensionPath.id → j ≠ stackDigest.id → j ≠ slotDigests.id →
+    ¬ RosterRun.uses j →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -367,7 +386,14 @@ theorem Inside.report (exports : Exports api meaning)
     rw [ite_eq_left rfl]
     exact (replay_slots _ (meaning.slots.mp decoded.result)).trans step.returned.frame.returned
   rw [ite_eq_right slots₀]
-  exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stack₀ slots₀
+  by_cases coll : RosterRun.uses j
+  · rw [ite_eq_left coll]
+    obtain ⟨f,rfl⟩ := RosterRun.which coll
+    have e : RosterRun.kindOf (HayateRustUllbcRosterFrame.method f) = f := by cases f <;> rfl
+    rw [e]
+    exact step.roster_reply decoded.typed decoded.result _
+  rw [ite_eq_right coll]
+  exact exports step.selected unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stack₀ slots₀ coll
     decoded.typed decoded.result
     step.returned.frame.returned _
 end StackRun
@@ -378,6 +404,7 @@ end Native
 #print axioms Native.StackRun.advance_record
 #print axioms Native.StackRun.reported
 #print axioms Native.StackRun.completed
+#print axioms Native.StackRun.Inside.roster_reply
 #print axioms Native.StackRun.Inside.opening_reply
 #print axioms Native.StackRun.Inside.report
 end

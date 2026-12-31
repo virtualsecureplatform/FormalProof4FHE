@@ -1,0 +1,182 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+
+variable {q : Batch} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcRosterSites (visits no_trailer located invokes callAt)
+open HayateRustUllbcRosterGuards (Required)
+open HayateRustUllbcRosterState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+local instance : DecidableEq Rhs := by
+  intro x y
+  cases x <;> cases y <;> try exact isTrue rfl
+  all_goals try solve | apply isFalse; intro bad; cases bad
+  · rename_i i j
+    exact decidable_of_iff (i = j) ⟨congrArg Rhs.tag,Rhs.tag.inj⟩
+  rename_i i j
+  exact decidable_of_iff (i = j) ⟨congrArg Rhs.read,Rhs.read.inj⟩
+
+def keep (d : Nat) : Moment → Bool
+  | .idle | .next => true
+  | .tag r => decide (d ≠ r)
+  | _ => false
+
+def preserves (f : Kind) (j k : Nat) : Instruction → Bool
+  | .put d r =>
+    if j = 9 ∧ k = 5 then decide (d = 8 ∧ r = .any)
+    else if j = 10 then decide (k = 0 ∧ d = 11 ∧ r = .read 8)
+    else if j = 11 ∧ k = 2 then decide (d = 0 ∧ r = .tag 0)
+    else if j = 14 then decide (k = 0 ∧ d = flowSlot f ∧ r = .read (resultSlot f))
+    else if j = 15 ∧ k = 1 then decide (d = discriminant f ∧ r = .read (flowSlot f))
+    else if j = 19 then decide (k = 0 ∧ d = later f ∧ r = .read (flowSlot f))
+    else keep d (atK f j k) && decide (atK f j k = atK f j (k+1))
+  | _ => true
+
+def assignments (f : Kind) (bb : BasicBlock) :=
+  (List.range (cmds (method f) bb).length).all fun k =>
+    ((cmds (method f) bb)[k]?).all (preserves f bb.number k)
+
+theorem checked : (sourceBody (method f)).blocks.all (assignments f) = true := by
+  cases f <;> decide +kernel
+
+theorem old {r : Nat} (ne : d ≠ r) :
+    (assign f q n j k a s d rhs).reg r = s.reg r := by
+  simp only [assign,Release.put,Locals.update,HayateRustProjectTags.nextTag,HayateRustMir.set,
+    Ne.symm ne,ite_false]
+
+theorem past : (assign f q n j k a s d rhs).returns = s.returns := by
+  simp only [assign,Release.put,Locals.update,List.append_nil]
+
+theorem stationary {stage : Moment} (off : keep d stage = true)
+    (h : Holds f q w n s acc stage) :
+    Holds f q w n (assign f q n j k a s d rhs) acc stage := by
+  cases stage <;> try contradiction
+  · exact ⟨h.1,past.trans h.2⟩
+  · exact ⟨h.1,(old (of_decide_eq_true off)).trans h.2.1,past.trans h.2.2⟩
+  exact ⟨h.1,past.trans h.2⟩
+
+theorem set_local (hit : lookup (method f) bb.number = some bb)
+    (pos : (commands (method f) bb)[k]? = some (.put d rhs))
+    (h : Holds f q w n s acc (atK f bb.number k)) :
+    Holds f q w n (assign f q n bb.number k a s d rhs) acc (atK f bb.number (k+1)) := by
+  rw [HeapRun.commands_eq] at pos
+  have all := List.all_eq_true.mp (checked (f := f)) bb (source_mem hit)
+  have good := List.all_eq_true.mp all k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  rw [pos] at good
+  change preserves f bb.number k (.put d rhs) = true at good
+  rw [preserves] at good
+  split at good
+  · rename_i here
+    obtain ⟨loc,rfl⟩ := here
+    obtain ⟨rfl,rfl⟩ := of_decide_eq_true good
+    rw [loc] at h ⊢
+    exact ⟨h.1,assigned_flag,past.trans h.2⟩
+  split at good
+  · rename_i here
+    obtain ⟨rfl,rfl,rfl⟩ := of_decide_eq_true good
+    rw [here] at h ⊢
+    cases f <;> exact ⟨h.1,h.2.1,past.trans h.2.2⟩
+  split at good
+  · rename_i here
+    obtain ⟨loc,rfl⟩ := here
+    obtain ⟨rfl,rfl⟩ := of_decide_eq_true good
+    rw [loc] at h ⊢
+    cases f <;> exact ⟨h.1,rfl,past.trans h.2⟩
+  split at good
+  · rename_i here
+    obtain ⟨rfl,rfl,rfl⟩ := of_decide_eq_true good
+    rw [here] at h ⊢
+    cases f <;> exact ⟨h.1,h.2.1,past.trans h.2.2⟩
+  split at good
+  · rename_i here
+    obtain ⟨loc,rfl⟩ := here
+    obtain ⟨rfl,rfl⟩ := of_decide_eq_true good
+    rw [loc] at h ⊢
+    cases f <;> exact ⟨h.1,h.2.1,h.2.1,past.trans h.2.2⟩
+  split at good
+  · rename_i here
+    obtain ⟨rfl,rfl,rfl⟩ := of_decide_eq_true good
+    rw [here] at h ⊢
+    cases f <;> exact ⟨h.1,h.2.1,past.trans h.2.2⟩
+  obtain ⟨kept,eq⟩ := Bool.and_eq_true_iff.mp good
+  rw [← of_decide_eq_true eq]
+  exact stationary kept h
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.checked
+#print axioms Native.StackRun.RosterRun.old
+#print axioms Native.StackRun.RosterRun.past
+#print axioms Native.StackRun.RosterRun.stationary
+#print axioms Native.StackRun.RosterRun.set_local
+end
+end RustMachine

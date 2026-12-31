@@ -316,6 +316,7 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = extensionPath.id then TableRun.OpenInput c mem values
   else if j = stackDigest.id then StackedRun.Arguments c mem values
   else if j = slotDigests.id then SlotRun.Arguments c mem values
+  else if RosterRun.uses j then RosterRun.Arguments (RosterRun.kindOf j) c mem values
   else model.arguments j c mem values
 
 def OpeningOutput (c : C α) (post : Heap) (v : V α) : Prop :=
@@ -335,6 +336,7 @@ def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = extensionPath.id then OpeningOutput c post v
   else if j = stackDigest.id then StackedOutput post v
   else if j = slotDigests.id then SlotOutput post v
+  else if RosterRun.uses j then RosterRun.Collected (RosterRun.kindOf j) c post v
   else model.result j c post v
 
 theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
@@ -364,6 +366,11 @@ theorem Interpretation.plain_root (model : Interpretation α G) {c : C α} {mem 
 theorem Interpretation.matrix (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
     model.output matrixContext.id c mem v ↔ MatrixOutput mem v := by
   rfl
+
+theorem Interpretation.collector (model : Interpretation α G) (f : HayateRustUllbcRosterFrame.Kind)
+    {c : C α} {mem : Heap} {v : V α} :
+    model.output (HayateRustUllbcRosterFrame.method f) c mem v ↔ RosterRun.Collected f c mem v := by
+  cases f <;> rfl
 
 theorem Interpretation.slots (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
     model.output slotDigests.id c mem v ↔ SlotOutput mem v := by
@@ -471,6 +478,7 @@ end Native
 #print axioms Native.StackRun.Interpretation.plain_root
 #print axioms Native.StackRun.Interpretation.matrix
 #print axioms Native.StackRun.Interpretation.stacked
+#print axioms Native.StackRun.Interpretation.collector
 #print axioms Native.StackRun.Interpretation.slots
 
 #print axioms Native.StackRun.Interpretation.leaves

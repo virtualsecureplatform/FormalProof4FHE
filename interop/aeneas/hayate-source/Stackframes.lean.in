@@ -266,7 +266,7 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
         ctx.method ∈ HayateRustUllbcParameterSites.family ∨
         ctx.method ∈ Tables.serializers ∨ ctx.method ∈ HayateRustUllbcForwardSites.family ∨
         ctx.method ∈ HayateRustUllbcBindSites.family ∨ ctx.method = extensionPath.id ∨
-        ctx.method = stackDigest.id ∨ ctx.method = slotDigests.id then some (blank α)
+        ctx.method = stackDigest.id ∨ RosterRun.uses ctx.method ∨ ctx.method = slotDigests.id then some (blank α)
     else if ctx.method = helper104.id then
       if ctx.block = 6 then some (HayateRustMarshal.store (blank α) 3 ((ctx.args.arg 2).get 0))
       else some (blank α)
@@ -428,6 +428,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       else if k = extensionPath.id then observeOpening req.values
       else if k = stackDigest.id then observeStacked seen
       else if k = slotDigests.id then observeSlots seen
+      else if RosterRun.uses k then RosterRun.observe (RosterRun.kindOf k) seen mem req.values
       else api.library i j seen mem req
     | none => if i ∈ Tables.serializers then observeShake seen mem req
       else if i = internalNode.id then observeShake seen mem req

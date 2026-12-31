@@ -1,0 +1,143 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+
+variable {q : Batch} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcRosterSites (visits no_trailer located invokes callAt)
+open HayateRustUllbcRosterGuards (Required)
+open HayateRustUllbcRosterState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+inductive Moment
+  | idle
+  | flag (d : Nat)
+  | result
+  | done
+  | tag (d : Nat)
+  | both
+  | next
+  deriving DecidableEq
+
+def atK (f : Kind) : Nat → Nat → Moment
+  | 9,k => if k < 6 then .idle else .flag 8
+  | 10,k => if k = 0 then .flag 8 else .flag 11
+  | 11,k => if k < 3 then .idle else if k = 3 then .result else .done
+  | 12,k => if k ≤ callAt f then .idle else .tag (resultSlot f)
+  | 14,k => if k = 0 then .tag (resultSlot f) else .tag (flowSlot f)
+  | 15,k => if k < 2 then .tag (flowSlot f) else .both
+  | 16,_ => .tag (flowSlot f)
+  | 19,k => if k = 0 then .tag (flowSlot f) else .tag (later f)
+  | 21,_ => .next
+  | _,_ => .idle
+
+def arriving (f : Kind) : Option Nat → Moment
+  | some j => atK f j 0
+  | none => .done
+
+def Saved (f : Kind) (q : Batch) (w : World) (n : Nat) (s : Locals α) : Moment → Prop
+  | .idle => s.returns = history f w q n
+  | .flag d => s.reg d = flag q n ∧ s.returns = history f w q n
+  | .result => s.reg 0 = 0 ∧ s.returns = history f w q n
+  | .done => s.reg 0 = 0 ∧ ∃ marker, s.returns = history f w q q.rows.val.length ++ [marker]
+  | .tag d => s.reg d = 0 ∧ s.returns = history f w q (n+1)
+  | .both => s.reg (discriminant f) = 0 ∧ s.reg (flowSlot f) = 0 ∧
+      s.returns = history f w q (n+1)
+  | .next => s.returns = history f w q (n+1)
+
+def Holds (f : Kind) (q : Batch) (w : World) (n : Nat) (s : Locals α) (acc : List (V α))
+    (stage : Moment) :=
+  acc = [] ∧ Saved f q w n s stage
+
+theorem selected (hit : lookup (method f) bb.number = some bb) (here : bb.number ∈ route)
+    (h : Holds f q w n s acc (atK f bb.number (commands (method f) bb).length)) :
+    Required f (q.raw f w α) n bb.number (verdict (method f) s) := by
+  rw [separate]
+  rw [HeapRun.commands_eq] at h
+  have eq : flag q n = if n < (q.raw f w α).rows.length then 1 else 0 := by
+    simp only [flag,Batch.raw,List.length_map]
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    cases f <;> first | trivial | exact h.2.1 | exact h.2.1.trans eq
+
+theorem next (hit : lookup (method f) bb.number = some bb) (here : bb.number ∈ route)
+    (h : Holds f q w n s acc (atK f bb.number (commands (method f) bb).length)) :
+    Holds f q w (cursor n bb.number) s.fresh acc
+      (arriving f (successor (q.raw f w α) n bb.number)) := by
+  rw [HeapRun.commands_eq] at h
+  rcases located hit here with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    cases f <;> first | exact h | exact ⟨h.1,h.2.2⟩ |
+      (rw [show (blockAt _ 10).number = 10 from rfl,successor]
+       split <;> exact ⟨h.1,h.2.2⟩)
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.selected
+#print axioms Native.StackRun.RosterRun.next
+end
+end RustMachine

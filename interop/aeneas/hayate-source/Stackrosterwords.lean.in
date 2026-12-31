@@ -1,0 +1,166 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+
+variable {q : Batch} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcRosterSites (visits no_trailer located invokes callAt)
+open HayateRustUllbcRosterGuards (Required)
+open HayateRustUllbcRosterState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+theorem demand (f : Kind) : Direct.demand (method f) 9 5 = .word := by
+  refine Direct.word_iff.mpr ⟨by cases f <;> decide +kernel,?_,?_⟩
+  · rw [Direct.driven,ite_eq_right (by unfold roundDriver; cases f <;> decide +kernel)]
+    exact fun h => (show ¬visiting (method f) by
+      unfold visiting gateDriver
+      cases f <;> decide +kernel) h.1
+  unfold Direct.guarded
+  cases f <;> simp [method,helper21.id,helper98.id,paramContexts.id,helper92.id,helper105.id,
+    helper39.id,helper54.id]
+
+theorem lower_word (prog : Program α) :
+    (prog.source.lower.operands (method f) a j k s).word =
+      (prog.direct.erased.operands (method f) a j k s).word := by
+  change (Procedures.operand (procedureTable fixed)
+    (prog.direct.erased.control.adapter fixed).fixedResults.parallel (method f) a j k s).word = _
+  have routine : procedureTable (α := α) fixed (method f) =
+      some {compute := code f, supply := supplyParameter} := by cases f <;> rfl
+  rw [Procedures.operand,routine]
+  simp only [Machine.parallel,Machine.whir,Machine.visitors,Machine.supply,
+    ite_eq_right (show method f ≠ tablePaths.id by cases f <;> decide +kernel),
+    ite_eq_right (show ¬roundDriver (method f) by unfold roundDriver; cases f <;> decide +kernel),
+    ite_eq_right (show ¬(visiting (method f) ∧ j = visitGuard (method f)) from fun h =>
+      (show ¬visiting (method f) by unfold visiting gateDriver; cases f <;> decide +kernel) h.1)]
+  rfl
+
+def automatic (f : Kind) (b : BasicBlock) :=
+  (List.range (cmds (method f) b).length).all fun k =>
+    !(decide (¬(b.number = 9 ∧ k = 5)) && decide (access (method f) b.number k = .word) &&
+      !(Checked.formula (method f) b.number k).isSome &&
+      !(HayateRustLiveWords.discard (method f) b.number k))
+
+set_option maxHeartbeats 18000000 in
+theorem verified : (sourceBody (method f)).blocks.all (automatic f) = true := by
+  cases f <;> decide +kernel
+
+theorem position (hit : lookup (method f) bb.number = some bb)
+    (pos : (commands (method f) bb)[k]? = some (.put d rhs)) :
+    LiveCode.input (method f) bb.number k = .word ↔ bb.number = 9 ∧ k = 5 := by
+  rw [HeapRun.commands_eq] at pos
+  have ok := List.all_eq_true.mp (verified (f := f)) bb (source_mem hit)
+  have nope := List.all_eq_true.mp ok k
+    (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).choose)
+  constructor
+  · intro kept
+    rw [LiveCode.kept,Checked.input] at kept
+    obtain ⟨kept,alive⟩ := kept
+    have need : Direct.demand (method f) bb.number k = .word ∧
+        (Checked.formula (method f) bb.number k).isSome = false := by
+      cases h : Direct.demand (method f) bb.number k <;>
+        cases form : Checked.formula (method f) bb.number k <;> rw [h,form] at kept <;>
+        first | contradiction | exact ⟨rfl,rfl⟩
+    by_contra bad
+    simp [bad,(Direct.word_iff.mp need.1).1,need.2,alive] at nope
+  rintro ⟨here,rfl⟩
+  rw [here,LiveCode.kept,Checked.input,demand]
+  cases f <;> exact ⟨rfl,rfl⟩
+
+def flag (q : Batch) (n : Nat) := if n < q.rows.val.length then 1 else 0
+
+def word (q : Batch) (n j k : Nat) :=
+  if j = 9 ∧ k = 5 then flag q n else 0
+
+theorem separate (f : Kind) (s : Locals α) : verdict (method f) s = s.reg := by
+  cases f <;> rfl
+
+abbrev assign (f : Kind) (q : Batch) (n j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) :=
+  Release.put (Ullbc.constant (Ullbc.decode a .word (word q n j k))).source.lower
+    (method f) j k a s d rhs
+
+theorem assigned_flag :
+    (assign f q n 9 5 a s 8 .any).reg 8 = flag q n := by
+  have eq : (assign f q n 9 5 a s 8 .any).reg 8 =
+      ((Ullbc.constant (Ullbc.decode a .word (word q n 9 5))).source.lower.operands
+        (method f) a 9 5 s).word := by cases f <;> rfl
+  rw [eq,lower_word]
+  simp only [Erased.operands,Direct.Code.erased,Ullbc.Program.direct]
+  rw [demand]
+  cases f <;> rfl
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.demand
+#print axioms Native.StackRun.RosterRun.lower_word
+#print axioms Native.StackRun.RosterRun.verified
+#print axioms Native.StackRun.RosterRun.position
+#print axioms Native.StackRun.RosterRun.separate
+#print axioms Native.StackRun.RosterRun.assigned_flag
+end
+end RustMachine

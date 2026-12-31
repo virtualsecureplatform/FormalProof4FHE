@@ -55,10 +55,11 @@ def base (α : Type) (system : System G) : Platform α where
   workers _ _ _ := none
 
 theorem no_exports : Exports api (typed α G) := by
-  intro i b j req mem post c v ans _ unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stacked slots₀ _ out
+  intro i b j req mem post c v ans _ unit₀ path digest₀ leaves matrix plain₀ roots₀ opening₀ stacked slots₀ roster _ out
   rw [Interpretation.output,ite_eq_right unit₀,ite_eq_right path,ite_eq_right digest₀,
     ite_eq_right leaves,ite_eq_right matrix,ite_eq_right plain₀,ite_eq_right roots₀,
-    ite_eq_right opening₀,ite_eq_right stacked,ite_eq_right slots₀] at out
+    ite_eq_right opening₀,ite_eq_right stacked,ite_eq_right slots₀,
+    ite_eq_right roster] at out
   exact False.elim out
 
 theorem supported
@@ -69,6 +70,7 @@ theorem supported
     (bind₀ : ¬ HayateRustUllbcBindSites.Selected i)
     (roots₀ : i ≠ commitRoots.id) (bulk₀ : i ≠ helper104.id) (opening₀ : i ≠ extensionPath.id)
     (stacked : i ≠ stackDigest.id) (slots₀ : i ≠ slotDigests.id)
+    (roster : ¬ RosterRun.uses i)
     (matrix : i ≠ matrixContext.id) (node : i ≠ internalNode.id) (path : i ≠ multiPath.id)
     (h : (convention enc (typed α G)).entering i a left heap state) : False := by
   obtain ⟨_,_,_,_,_,_,input,_⟩ := h
@@ -82,7 +84,8 @@ theorem supported
     ite_eq_right (show i ≠ plainDigest.id from fun e => params (e ▸ List.mem_cons_self)),
     ite_eq_right (show i ≠ matrixDigest.id from fun e => params
       (e ▸ List.mem_cons_of_mem _ List.mem_cons_self)),ite_eq_right matrix,ite_eq_right bind₀,
-    ite_eq_right roots₀,ite_eq_right bulk₀,ite_eq_right opening₀,ite_eq_right stacked,ite_eq_right slots₀] at data
+    ite_eq_right roots₀,ite_eq_right bulk₀,ite_eq_right opening₀,ite_eq_right stacked,ite_eq_right slots₀,
+    ite_eq_right roster] at data
   exact data
 
 theorem batch_input (batch : Tables.Batch a host vals) : TableInput a host vals := by

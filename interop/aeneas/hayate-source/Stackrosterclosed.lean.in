@@ -1,0 +1,74 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcRosterFrame (Kind method output Entry)
+
+/-- A successful run of any of the three context list methods returns one
+    digest per parameter in input order. Oracle rows retain their original
+    root. Each nested call and the final list are part of the recorded run. -/
+theorem roster_execution (width : PathCheck.ReleaseWidth)
+    {q : RosterRun.Batch} {f : Kind} (input : RosterRun.Represented f q a host)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      (method f) fuel (some 0) (enter (method f) host q.args) state = some (post,t)) :
+    post (.localSlot 0) = output f (q.raw f w α) ∧
+    Recorded system enc w id fuel depth (method f) a host q.args
+      (.fields (q.rows.val.map (RosterRun.returned f w))) := by
+  have zero := RosterRun.value input run
+  have repr : RosterRun.Represented f q (bind enc a host q.args) host :=
+    ⟨input.source,input.stored,input.items⟩
+  have args : (typed α G).inputs (method f) (bind enc a host q.args) host q.args := by
+    have h : RosterRun.Arguments f (bind enc a host q.args) host q.args := ⟨q,rfl,repr⟩
+    cases f <;> exact h
+  refine ⟨zero,project width ?_⟩
+  refine ⟨⟨_,state,post,t,⟨host,_,by cases f <;> decide +kernel,by cases f <;> rfl,rfl,rfl,
+    ⟨RosterRun.words _ _ _,args⟩,rfl⟩,run,?_,((typed α G).collector f).mpr
+      ⟨_,zero,(RosterRun.presented_eq repr).symm⟩,rfl⟩,
+    fun h => by cases f <;> contradiction⟩
+  intro _ _
+  rw [zero]
+  cases f <;> rfl
+
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.roster_execution
+end
+end RustMachine

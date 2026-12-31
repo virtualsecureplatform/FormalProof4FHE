@@ -1,0 +1,116 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace RosterRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+variable {k d n : Nat} {x : StepData G} {s : Locals α}
+    {acc : List (V α)} {v : V α} {z : Digest}
+open HayateRustUllbcRosterFrame (Kind method child Stored Active Entry resultSlot flowSlot
+  discriminant later output)
+open HayateRustUllbcHeap (Address)
+open HayateRustUllbcHashState (digest)
+open HayateRustUllbcRelocate (address push)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open Runtime.Packets (fieldsOf)
+open TranscriptFrame (littleEndian)
+local notation "packRows" => HayateRustUllbcRosterFrame.packed
+local notation "RawBatch" => HayateRustUllbcRosterFrame.Batch
+local notation "blockAt" => HayateRustUllbcFixedCalls.raw
+local notation "RustFrame" => HayateRustUllbcRosterState.Phase
+local notation "Advanced" => HayateRustUllbcRosterState.Advanced
+variable {f : Kind} {e : Entry} {ds es : List Entry}
+
+variable {q : Batch} {meaning : Interpretation α G} {children : BodyCall α}
+    {ref : SiteRef} {ph : Phase} {op : Instruction} {rhs : Rhs} {right : Session}
+    {free : C α} {mem : Borrowed.Memory} {bank : HayateRustCells.Bank (Item α)}
+    {idx : Nat} {bb : BasicBlock} {mark : Mark α G}
+open HayateRustUllbcRosterSites (visits no_trailer located invokes callAt)
+open HayateRustUllbcRosterGuards (Required)
+open HayateRustUllbcRosterState (route live cursor successor)
+open HayateRustCells (Cell Bank)
+open HayateRustReturnValues (privateInput)
+open HayateRustMarshal (store)
+open RustMachine.Runtime (Locals supplied)
+open Native.Release (receive writeCall)
+open HayateRustFrozen (calculate)
+open ProjectedRun (powers)
+open Direct (access)
+local notation "args₀" => HayateRustReturnValues.source
+theorem decode (s : Locals α) :
+    Ordinary.readResult (Fallible.plain a).source (method f) a s [] =
+      code f a s.returns := by
+  change Ordinary.resolve fixed (method f) a s.returns = _
+  have routine : procedureTable (α := α) fixed (method f) =
+      some {compute := code f, supply := supplyParameter} := by cases f <;> rfl
+  rw [Ordinary.resolve,routine]
+
+theorem length (h : n ≤ q.rows.val.length) :
+    (history (α := α) f w q n).length = n := by
+  simp only [history,Batch.params,List.length_map,List.length_take,Nat.min_eq_left h]
+
+theorem payload {r : Row} (h : q.rows.val[n]? = some r) :
+    (q.params (α := α) f).val[n]? = some (r.arg f) := by
+  simp only [Batch.params,List.getElem?_map,h,Option.map_some]
+
+theorem more {r : Row} (h : q.rows.val[n]? = some r) :
+    history (α := α) f w q (n+1) =
+      history f w q n ++ [dig (r.raw f w α).result] := by
+  rw [history,history,List.take_add_one,payload h,List.map_append]
+  rfl
+
+theorem same_receiver
+    (valid : x.Valid (system.engine.handler w id fuel depth) system.cleanup (method f)) :
+    x.step.state = x.state := by
+  exact HayateRustUllbcDigestReceiver.step_state
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
+      (system.other w id) system.cleanup fuel depth)
+    (by cases f <;> decide +kernel) (source_mem valid.ran.source) valid.ran.run
+
+end RosterRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.RosterRun.decode
+#print axioms Native.StackRun.RosterRun.length
+#print axioms Native.StackRun.RosterRun.payload
+#print axioms Native.StackRun.RosterRun.more
+#print axioms Native.StackRun.RosterRun.same_receiver
+end
+end RustMachine
