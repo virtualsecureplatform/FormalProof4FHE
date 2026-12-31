@@ -1,7 +1,7 @@
 """Monomorphized projected PBS callers down to the projected PCS verifier."""
 from collections import defaultdict
 
-from . import generate
+from . import generate, mir, ullbc
 from .arguments import Operands
 from .concrete import GOLD, EXT, SHAKE, STACKED, source, instance, regular, visitor
 from .effects import ALT_DIGEST, HASH_OPS, extend, hash_instance, monitor
@@ -146,8 +146,11 @@ def sections(c, groups, bodies, keys, trace, entry):
     instances = {key: c.functions[i] for i, key in keys.items()}
     targets = defaultdict(set)
     outputs, forwarded = {}, set()
+    modules = mir.Modules()
+    modules.ullbc_layout = ullbc.layout(c)
+    modules.ullbc = {}
     for group, entries in groups.items():
-        items = []
+        items, modules[group] = [], []
         for key, (_, spec) in entries.items():
             f = bodies[key]
             plan, selected, names = pick(f, c, spec)
@@ -157,9 +160,9 @@ def sections(c, groups, bodies, keys, trace, entry):
                 if i in selected and c.ty_name(c.functions[j]["signature"]["output"]) == "core::result::Result":
                     _, label, name, line = selected[i]
                     selected[i] = "call", label, name, line
-            sinks = {}
+            sinks, hints = {}, {}
             checked = c.ty_name(instances[key]["signature"]["output"]) == "core::result::Result"
-            edges = graph(c, f, selected, sinks, check_result=checked)
+            edges = graph(c, f, selected, sinks, check_result=checked, hints=hints)
             operands = ProjectedOperands(c, f, selected)
             args = {i: operands.site(i) for i in selected}
             guards = operands.guards(sinks)
@@ -184,7 +187,11 @@ def sections(c, groups, bodies, keys, trace, entry):
                     selected[i] = action, letter, hash_instance(c, instances[key], callee, name), line
                 else:
                     require(name not in index, key, i, name, "unresolved concrete callee")
-            items.append(generate.section(f, edges, plan, selected, names, args, guards, index, projected=True))
+            item = f, edges, plan, selected, names, args, guards
+            modules[group].append(item)
+            modules.ullbc[key] = ullbc.body(c, f, instances[key])
+            modules.blocks[key] = mir.rows(c, f, selected, args, sinks, hints, checked)
+            items.append(generate.section(*item, index, projected=True))
         outputs[group] = generate.module_text(items).replace(
             "HayateRustSource", "HayateSwitch.Joint.Caller").replace(
             "scripts/check-hayate-source.py", "scripts/check-hayate-joint-surface.py").replace(
@@ -202,4 +209,16 @@ def sections(c, groups, bodies, keys, trace, entry):
             seen.add(key)
             todo.extend(targets[key])
     require(seen == set(bodies), "disconnected functions", sorted(set(bodies) - seen))
-    return outputs
+    return outputs, modules
+
+
+def sources(modules, prefix, namespace):
+    """Share the ordinary verifier's syntax, projection and control certificates."""
+    parts = [item for group in modules.values() for item in group]
+    files = {**mir.generate(modules, parts), **ullbc.programs(modules, parts)}
+    for name, text in files.items():
+        yield name, (text.replace("import " + mir.NS + ".Library", "import " + prefix + "Table")
+                     .replace("import " + mir.NS + ".Surface", "import " + prefix + "Roots")
+                     .replace("import " + mir.NS + ".", "import " + prefix)
+                     .replace(mir.NS, namespace)
+                     .replace("scripts/check-hayate-source.py", "scripts/check-hayate-joint-surface.py"))

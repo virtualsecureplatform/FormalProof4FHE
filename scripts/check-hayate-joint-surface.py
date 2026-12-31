@@ -91,8 +91,10 @@ def render(pcs, c, rust):
     _, entry = symbols["function", 0]
     require(path(c.functions[entry]) == surface.ENTRY, entry)
     groups, bodies, keys, trace = surface.inventory(c, rust)
-    text = surface.sections(c, groups, bodies, keys, trace, entry)
+    text, modules = surface.sections(c, groups, bodies, keys, trace, entry)
     files = {LEAN / f"HayateJointSurface{suffix(group)}.lean": data for group, data in text.items()}
+    for label, data in surface.sources(modules, PREFIX, CALLER):
+        files[LEAN / f"HayateJointSurface{label}.lean"] = data
     instances = {key: c.functions[i] for i, key in keys.items() if key in proofs.ROOTS}
     require(instances.keys() == proofs.ROOTS.keys(), "projected proof arguments")
     files[LEAN / "HayateJointSurfaceRecords.lean"] = proofs.generate(c, instances, proofs.PROJECTED)

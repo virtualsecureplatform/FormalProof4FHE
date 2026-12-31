@@ -418,7 +418,7 @@ def section(f, ir, sites, arg_forms):
     ])
 
 
-def generate(modules, parts):
+def programs(modules, parts):
     files = {"UllbcLayout": modules.ullbc_layout}
     for name, group in modules.items():
         label = name.capitalize()
@@ -443,6 +443,11 @@ def generate(modules, parts):
         lines.extend(f"  | {i} => exact {key}.{proof}" for i, key in enumerate(keys))
         lines.extend([f"  | _+{len(keys)} => exact v16.{proof}", ""])
     files["Ullbc"] = module(["Blocks", *files], lines)
+    return files
+
+
+def generate(modules, parts):
+    files = programs(modules, parts)
     files["UllbcCoercions"] = modules.ullbc_coercions
     files["UllbcDigestAdapters"] = modules.ullbc_digest_adapters
     return files
