@@ -1,0 +1,121 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+def identifier : (s : Surface) → Object s → Block
+  | .direct16, p => p.profile_id
+  | .batch16, p => p.profile_id
+  | .nand17, p => p.profile_id
+  | .wired17, p => p.v17_proof.profile_id
+
+def version : (s : Surface) → Object s → U32
+  | .direct16, p => p.payload.protocol_version
+  | .batch16, p => p.payload.protocol_version
+  | .nand17, p => p.payload.protocol_version
+  | .wired17, p => p.v17_proof.payload.protocol_version
+
+def accumulators : (s : Surface) → Object s → List (Vec U64)
+  | .direct16, p => [p.payload.final_accumulator]
+  | .batch16, p => p.payload.final_accumulators_per_gate.val
+  | .nand17, p => p.payload.final_accumulators_per_gate.val
+  | .wired17, p => p.v17_proof.payload.final_accumulators_per_gate.val
+
+def row (v : Vec U64) : V α := .fields (v.val.map fun g => .word g.val)
+
+theorem columns (s : Surface) (p : Object s) (many : singleGate s.kind = false) :
+    (payload (α := α) s p).get 3 = .fields ((accumulators s p).map row) := by
+  cases s
+  · contradiction
+  all_goals rfl
+
+theorem profile (s : Surface) (p : Object s) :
+    (submitted s ((encoder (α := α) s).emit p)).get 0 =
+      .fields [digest (profileBytes (identifier s p))] := by
+  cases s <;> rfl
+
+theorem constant (s : Surface) (u : Verifier α T) (w : World) :
+    (u.semantics w).named (HayateRustRoles.version s.kind) = .word (protocol s) := by
+  have h := RustKernels.version_number (cfg := u.cfg) (m := u.base w) (b := u.bundle) s.kind
+  cases s <;> exact h
+
+def declared : (s : Surface) → Object s → Nat
+  | .nand17, p => p.payload.num_gates.val
+  | .wired17, p => p.v17_proof.payload.num_gates.val
+  | _, _ => 0
+
+structure Header (s : Surface) (x : RustKernels.Public s) (p : Object s) (id : Digest) : Prop where
+  field : profileBytes (identifier s p) = id
+  protocol : (version s p).val = RustKernels.protocol s
+  count : 1 ≤ gateCount s x
+  rows : (accumulators s p).length = gateCount s x
+  prefixLength : s.kind = .general17 → declared s p = gateCount s x
+
+theorem metadata
+    (args : API s u.bundle (u.setup a pk w) x (argument s p) c)
+    (ok : e.Accepted (u.semantics w) (u.effects w) s c (u.start w) z) : Header s x p u.id := by
+  have adapt := ProjectedInputs.lengths u.cfg (RustKernels.publicCalls u.bundle (u.base w))
+  have width : (((c.arg 1).get 2).get 0).get 1 = .word 728 := by rw [args.2.1]; rfl
+  have positive := ok.positive adapt width
+  rw [args.2.2.1,ProjectedPublic.size] at positive
+  have ⟨field,number⟩ := ok.versions
+  rw [args.2.2.2,root,profile,args.2.1] at field
+  rw [args.2.2.2,root,constant] at number
+  refine ⟨Caller.Values.digest_injective (List.cons.inj (Value.fields.inj field)).1,?_,positive,?_,?_⟩
+  · have raw : (payload (α := α) s p).get 0 = .word (version s p).val := by cases s <;> rfl
+    exact Value.word.inj (raw.symm.trans number)
+  · by_cases many : singleGate s.kind = false
+    · have len := (ok.many adapt width many).1
+      rw [args.2.2.2,root,args.2.2.1,ProjectedPublic.size] at len
+      rw [←ProjectedPublic.count,←len,←show (payload (α := α) s p).get 3 =
+        ((submitted s ((encoder s).emit p)).get 1).get 3 from rfl,columns _ _ many]
+      exact (List.length_map _).symm
+    cases s
+    · rfl
+    all_goals exact (many rfl).elim
+  intro eq
+  have n := ok.declared adapt width eq
+  rw [args.2.2.2,root,args.2.2.1,ProjectedPublic.size] at n
+  cases s
+  · contradiction
+  · contradiction
+  all_goals exact n
+
+#print axioms columns
+#print axioms profile
+#print axioms constant
+#print axioms metadata
+end
+end ProjectedTyped
