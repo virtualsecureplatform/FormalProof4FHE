@@ -12,7 +12,7 @@ import tempfile
 def extract(path):
     source = path.read_text()
     helper, = re.findall(r"^fn reserve_lift_slots\(.*?^}", source, re.M | re.S)
-    resolver, = re.findall(r"^fn resolve_lift_groups<.*?^}", source, re.M | re.S)
+    resolver, = re.findall(r"^pub\(crate\) fn resolve_lift_groups<.*?^}", source, re.M | re.S)
     insert, = re.findall(r"^fn insert_lift_table<.*?^}", source, re.M | re.S)
     if not re.search(
         r"let mut remaining_slots = n;\s*let mut t = 0;\s*while t < n \{\s*"

@@ -3445,9 +3445,9 @@ pub trait External<E> {
         "heights": "pub struct Error;\n" + re.sub(
             r'Error\("[^"]+"\)', "Error", item(whir, "fn lift_row_layout<")),
         "packing": "pub struct Error;\n" + re.sub(r'Error\("[^"]+"\)', "Error",
-            "\n\n".join(item(whir, "fn " + name) for name in (
-                "reserve_lift_slots(", "lift_group_index<", "insert_lift_table<",
-                "resolve_lift_groups<"))),
+            "\n\n".join(item(whir, start) for start in (
+                "fn reserve_lift_slots(", "fn lift_group_index<", "fn insert_lift_table<",
+                "pub(crate) fn resolve_lift_groups<"))),
         "leaf": leaf(),
         "fixed": fixed(),
         "radices": radices(),
