@@ -58,7 +58,7 @@ def sites : List (Nat × Nat) :=
   [(71,0),(71,2),(71,4),(71,6),(71,8),(71,10),(71,13),(71,15),
     (123,0),(123,2),(133,0),(142,0),(142,2),(142,4),(142,8),(142,11),
     (142,12),(142,15),(142,17),(142,18),(142,19),(142,22),
-    (147,5),(160,3),(160,5)]
+    (147,5),(160,3),(160,5),(126,2),(126,22),(126,25)]
 
 def decl (i j : Nat) : Nat :=
   match (site i j).func with
@@ -75,6 +75,8 @@ def response (codec : Codec) (p : Local) (read : Read) (s : S)
   | 62 => (HayateRustUllbcHashState.eval read mem .shake .update vs).map fun x => (x,s)
   | 64 => (HayateRustUllbcHashState.eval read mem .shake .reset vs).map fun x => (x,s)
   | 55 => (HayateRustUllbcResult.eval p.payload 55 (.expect 121) mem vs).map fun x => (⟨x,[]⟩,s)
+  | 702 => (HayateRustUllbcVectors.eval mem .withCapacity vs).map fun x => (x,s)
+  | 706 => (HayateRustUllbcVectors.eval mem .push vs).map fun x => (x,s)
   | 60 => (HayateRustUllbcVectors.eval mem .deref vs).map fun x => (x,s)
   | _ => (service codec p i j mem (request i j vs)).map fun x => (x,s)
 
@@ -89,6 +91,7 @@ theorem answering (loc : (i,j) ∈ sites) :
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
+    ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩|
     ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcParameterCalls

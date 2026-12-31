@@ -76,10 +76,16 @@ def vector (codec : Codec) (i : Nat) (mem : Heap) : List Datum → Option Reply
     return ⟨owned (← (← codec i mem a).vector),[]⟩
   | _ => none
 
+/-- PartialEq::ne negates the comparison of the two borrowed digests. -/
+def unequal (mem : Heap) (vs : List Datum) : Option Reply := do
+  let .bits x ← HayateRustUllbcDigestAdapters.equal mem vs | none
+  return ⟨.bits (x == 0).toNat,[]⟩
+
 /-- The two WHIR parameter formats take different encoder configurations.
     Only the ordinary format and the matrix context use these standard calls. -/
 def service (codec : Codec) (p : Local) (i j : Nat) : Service := fun mem req =>
   match i,j,req.func,req.values with
+  | 126,22,.direct 23,vs => unequal mem vs
   | 147,5,.direct 2873,vs => arrayView 35 vs
   | 160,3,.direct 3097,vs => arrayView 33 vs
   | 160,5,.direct 3098,vs => arrayView 39 vs
