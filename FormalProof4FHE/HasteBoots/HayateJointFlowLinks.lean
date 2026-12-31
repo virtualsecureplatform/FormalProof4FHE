@@ -51,8 +51,14 @@ theorem Regular.fork (h : Regular enc log n s es) (space : n < 4)
   have parked := ask.quiet (k := 3) (a := utf8 "classical child seed") (b := List.ofFn d)
     ⟨by change (utf8 "classical child seed").length < _;decide +kernel,
       by rw [List.length_ofFn];decide⟩ (by simp [effective]) (by decide)
-  refine ⟨⟨parked,fit,space,_,d,s.profile,b,ask.hist,hit,
+  refine ⟨⟨parked,fit,space,_,d,s.profile,b,ask.hist,hit,?_,
     NativeChildSeedView.forkChild_header _ _ _ _ fit len⟩,?_⟩
+  · have valid : TranscriptFrame.Valid ⟨3,utf8 "classical child seed",List.ofFn d⟩ :=
+      ⟨by change (utf8 "classical child seed").length < _;decide +kernel,
+       by rw [List.length_ofFn];decide⟩
+    change (HayateChild.seed s a b).input =
+      unpark (absorb (HayateChild.seed s a b) 3 (utf8 "classical child seed") (List.ofFn d))
+    rw [unpark,(HayateParent.next ask.hist.dec valid).2,List.dropLast_concat,ask.hist.dec.exact]
   have eq : (forkChild W s a b).run.1.2.input =
       TranscriptFrame.encodeMany (NativeChildSeedView.seededFrames s.profile a b d) :=
     NativeChildSeedView.forkChild_input W s a b

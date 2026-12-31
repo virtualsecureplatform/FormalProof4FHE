@@ -75,6 +75,14 @@ def messages (main : Bool) {task : Spec (Vectors.index main) k goal}
         Joint.Early.Display data.header (Vectors.tables (load req w a pf).original pf) ∧
         data.showData = Context.circuit task a body past
 
+theorem messages.read (h : messages main rc draw w keys req body pf)
+    (prior : Earlier main rc draw w keys y es) :
+    (load req w a pf).prefixRead rc body draw (response L w) (enc L) (receipt w keys) := by
+  intro j lt
+  obtain ⟨p,written,order⟩ := prior.lookup j lt
+  obtain ⟨data,view⟩ := h j lt p written order
+  exact ⟨p,data,written,order,view⟩
+
 structure CircuitSide (main : Bool) {task : Spec (Vectors.index main) k goal}
     (rc : ReaderConfig task a L) (draw : Fin task.schedule.length → Outer L)
     (w : World) (keys : List (Hash L)) (claim : Circuit.Statement k) (page : Stream)
@@ -85,7 +93,8 @@ structure CircuitSide (main : Bool) {task : Spec (Vectors.index main) k goal}
   layouts : req.plan.layout.lift = true → req.stages.explicit = true
   limit : (load req w a pf).stages.total ≤ 320*1024+96
   fork : reported L keys (Path.forkKey req.stages req.parent).input
-  visible : messages main rc draw w keys req body pf
+  visible : ∀ {y es}, Earlier main rc draw w keys y es →
+    (load req w a pf).prefixRead rc body draw (response L w) (enc L) (receipt w keys)
   check : ∀ (d : (load req w a pf).Dimensions) (v : NativeBatch.Valid req.stages pf),
     let c := load req w a pf
     let u := Vectors.tables c.original pf
@@ -108,11 +117,8 @@ theorem CircuitSide.register (side : CircuitSide main rc draw w keys claim page 
   have slot := prior.uses
   rw [same] at ready slot
   refine ⟨side.mode,side.shape,side.context,side.layouts,side.limit,
-    ⟨ready.dec,by rw [side.mode];exact slot⟩,ready,room,side.fork,⟨b,prior.order suffix⟩,?_,side.check⟩
-  intro j lt
-  obtain ⟨p,written,order⟩ := prior.lookup j lt
-  obtain ⟨data,h⟩ := side.visible j lt p written order
-  exact ⟨p,data,written,order,h⟩
+    ⟨ready.dec,by rw [side.mode];exact slot⟩,ready,room,side.fork,⟨b,prior.order suffix⟩,
+    side.visible prior,side.check⟩
 
 end Deferred
 end ByteOracle.Xof

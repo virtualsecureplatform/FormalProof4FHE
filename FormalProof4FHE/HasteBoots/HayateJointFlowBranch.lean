@@ -37,13 +37,16 @@ variable {X : Type} {enc : X ↪ Bytes} {log : Log X}
     {here xs ys : List Bytes} {k : Fin 9} {a b : Bytes} {x y z : Cursor}
     {ts : List Token} {token : Token} {park : Option (Transcript × Bytes)}
 
+def unpark (owner : Transcript) : Bytes :=
+  TranscriptFrame.encodeMany (frames owner.input).dropLast
+
 structure Active (enc : X ↪ Bytes) (log : Log X) (n : ℕ)
     (owner : Transcript) (a : Bytes) (s : Transcript) (es : List Event) : Prop where
   parked : Regular enc log n owner es
   small : a.length < lengthLimit
   space : n < 4
   quoted : ∃ (p : Transcript) (d profile : Digest) (context : Bytes),
-    History enc log p es n ∧ Journal.held enc log p.input d ∧ HasHeader s profile a context d
+    History enc log p es n ∧ Journal.held enc log p.input d ∧ p.input = unpark owner ∧ HasHeader s profile a context d
 
 namespace Active
 
@@ -51,7 +54,7 @@ variable (h : Active enc log n owner a s es)
 include h
 
 theorem head : framed s := by
-  obtain ⟨_,_,_,_,_,_,header⟩ := h.quoted
+  obtain ⟨_,_,_,_,_,_,_,header⟩ := h.quoted
   refine ⟨?_,_,(HayateChild.header header).1⟩
   obtain ⟨_,_,eq⟩ := header
   rw [eq]
@@ -59,7 +62,7 @@ theorem head : framed s := by
 
 theorem page : ∃ p, Journal.Written enc log s.input p ∧
     p.keys = es.flatMap emit ++ localKeys s.input := by
-  obtain ⟨p,d,pr,ctx,hist,hit,header⟩ := h.quoted
+  obtain ⟨p,d,pr,ctx,hist,hit,prior,header⟩ := h.quoted
   exact ⟨⟨p.input,es,some s.input⟩,⟨hist.links,hist.count.trans_le h.space.le,
     .inr ⟨(HayateChild.header header).2,rfl,d,header.quote,hit⟩⟩,rfl⟩
 
@@ -67,12 +70,12 @@ variable {l : Bytes} (valid : TranscriptFrame.Valid ⟨k,l,b⟩)
 include valid
 
 theorem more : Active enc log n owner a (absorb s k l b) es := by
-  obtain ⟨p,d,pr,ctx,hist,hit,header⟩ := h.quoted
-  exact ⟨h.parked,h.small,h.space,p,d,pr,ctx,hist,hit,header.absorb _ _ _ valid⟩
+  obtain ⟨p,d,pr,ctx,hist,hit,prior,header⟩ := h.quoted
+  exact ⟨h.parked,h.small,h.space,p,d,pr,ctx,hist,hit,prior,header.absorb _ _ _ valid⟩
 
 theorem quiet (no : effective ⟨k,l,b⟩ ≠ true) (other : k ≠ 7) :
     localKeys (absorb s k l b).input = localKeys s.input := by
-  obtain ⟨_,_,_,_,_,_,header⟩ := h.quoted
+  obtain ⟨_,_,_,_,_,_,_,header⟩ := h.quoted
   rw [localKeys,(HayateParent.next (HayateChild.header header).1 valid).2,
     HayateHistory.quiet _ _ no other]
   rfl
@@ -80,7 +83,7 @@ theorem quiet (no : effective ⟨k,l,b⟩ ≠ true) (other : k ≠ 7) :
 theorem draw (yes : effective ⟨k,l,b⟩ = true) :
     let q := absorb s k l b
     localKeys q.input = localKeys s.input ++ [q.input] := by
-  obtain ⟨_,_,_,_,_,_,header⟩ := h.quoted
+  obtain ⟨_,_,_,_,_,_,_,header⟩ := h.quoted
   have e := HayateParent.next (HayateChild.header header).1 valid
   dsimp only
   rw [localKeys,e.2,HayateHistory.drawn _ _ yes,← e.2,e.1.exact,List.filterMap_append]
