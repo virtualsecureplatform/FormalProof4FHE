@@ -47,13 +47,14 @@ open Aeneas.Std.alloc.vec (Vec)
 variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
     {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
 
-theorem group_path (width : ReleaseWidth)
+theorem group_vote (width : ReleaseWidth)
     (frames : Frames (system.library w id) system.cleanup fuel depth state u)
     (stored : Tables.Stored u.base u.layout data₀)
     (selection : Tables.Selection data₀ u.index ix root ms proof)
     (size : u.outputs.length = data₀.ids.val.length) :
-    WhirMultiProof.check (hashes w) root data₀.depth.val (branches.keys data₀.ids)
-      u.outputs proof.aux_hashes.val = true := by
+    branches.check_multi (nodes.reader (fun bs => ok (HayateOracleSetup.hash w bs)))
+      root data₀.depth data₀.ids ⟨u.outputs,by rw [size]; exact data₀.ids.property⟩
+      ⟨proof.aux_hashes⟩ = ok true := by
   obtain ⟨n,post,after,_,im,leaves,frame⟩ := frames.path
   have moved := stored.shift im
   obtain ⟨commit,_,aux⟩ := moved.elements selection
@@ -73,13 +74,25 @@ theorem group_path (width : ReleaseWidth)
   have run := frame.executed
   have yes := HayateRustUllbcStackReturn.result frame
   rw [args] at run
-  exact PathCheck.accepted (system := system) (w := w) (id := id) (depth := n)
+  exact PathCheck.verify (system := system) (w := w) (id := id) (depth := n)
     (fuel := fuel) width valid run yes
+
+theorem group_path (width : ReleaseWidth)
+    (frames : Frames (system.library w id) system.cleanup fuel depth state u)
+    (stored : Tables.Stored u.base u.layout data₀)
+    (selection : Tables.Selection data₀ u.index ix root ms proof)
+    (size : u.outputs.length = data₀.ids.val.length) :
+    WhirMultiProof.check (hashes w) root data₀.depth.val (branches.keys data₀.ids)
+      u.outputs proof.aux_hashes.val = true := by
+  refine nodes.sound ?_ (group_vote width frames stored selection size)
+  intro msg d h
+  exact congrArg some (Result.ok.inj h)
 
 end TableRun
 end StackRun
 end Native
 
+#print axioms Native.StackRun.TableRun.group_vote
 #print axioms Native.StackRun.TableRun.group_path
 end
 end RustMachine

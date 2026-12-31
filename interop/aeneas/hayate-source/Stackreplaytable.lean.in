@@ -1,0 +1,106 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafSlots (result)
+open ProofMemory (digest digest_inj)
+open RustPack (sizes)
+open HayateRustUllbcRelocate (push value)
+variable {after : Heap} {ds es : List Digest}
+open Aeneas.Std.core.result.Result (Ok Err)
+open WhirMultiProof (Raw)
+open tablescan (copier)
+open Runtime.Packets (base_call column_call lift_call)
+variable {ctx : Digest} {idx count pos : Usize} {lifted : Bool}
+    {blk : Slice Raw} {dg : Digest} {b : Tables.LeafData}
+variable {start i₀ : Nat} {is : List Nat} {members : List Usize} {cs : tablescan.Columns}
+    {hs ids ms₀ : Slice Usize} {width : Usize}
+
+theorem leaf_at (leaves : tablescan.Leaves (hashes w) ctx cs hs lifted width.val
+    members start is ds) (query : is[k]? = some i₀) (got : ds[k]? = some dg) :
+    hashes w (tablescan.address lifted ctx members.length i₀
+      (tablescan.row cs (start+k) members)) = some dg := by
+  induction leaves generalizing k with
+  | nil => simp at query
+  | @cons p i is d ds _ hash _ ih =>
+    cases k with
+    | zero =>
+      have a : i = i₀ := Option.some.inj query
+      have b : d = dg := Option.some.inj got
+      rw [← a,← b,Nat.add_zero]
+      exact hash
+    | succ k =>
+      rw [show p+k.succ = p+1+k by omega]
+      exact ih (k := k) query got
+
+theorem replay_row (ready : Tables.RowsReady cs hs lifted ids width ms₀)
+    (leaves : tablescan.Leaves (hashes w) ctx cs hs lifted width.val
+      ms₀.val 0 (branches.keys ids) ds)
+    (lt : pos.val < ids.val.length) (got : ds[pos.val]? = some dg) (flat : Vec Raw) :
+    ∃ row ix, tablescan.join_table_blocks copier cs hs lifted ms₀ pos width flat = ok (Ok row) ∧
+      Slice.index_usize ids pos = ok ix ∧
+      tablescan.hash_table_block (reader w) lifted ctx ix ms₀.len (Vec.deref row) = ok dg := by
+  obtain ⟨row,join⟩ := ready pos lt
+  obtain ⟨ix,idx⟩ := Tables.at_index (xs := ids) (ix := pos) lt
+  refine ⟨row,ix,by rw [Tables.joined_clear]; exact join,idx,?_⟩
+  have req : (branches.keys ids)[pos.val]? = some ix.val := by
+    simp [branches.keys,HayateExtract.indexed idx]
+  have hash := leaf_at leaves req got
+  have vals : row.val = tablescan.row cs pos.val ms₀.val := (tablescan.joined join).data
+  rw [Nat.zero_add,← vals] at hash
+  exact read_block hash
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.leaf_at
+#print axioms Native.StackRun.TableRun.replay_row
+end
+end RustMachine

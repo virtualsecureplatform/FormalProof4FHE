@@ -100,11 +100,17 @@ theorem replay_one (fields : LeafFields a ctx cs hs lifted ids width ms)
   refine ⟨row,ix,by rw [joined_clear]; exact join,idx,?_⟩
   rw [observed_block]
   exact exact_leaf fields checked hit (by rw [List.getElem?_map,got]; rfl)
-theorem replay_loop (fields : LeafFields a ctx cs hs lifted ids width ms)
-    (checked : CheckedQueries ids) (ready : RowsReady cs hs lifted ids width ms)
+/-- Replay an extracted leaf loop for any hash implementation that
+    returns the specified digest at each visited position. -/
+theorem replay_hashes {H : Type} {f : tablescan.Hash H Raw Digest}
+    (one : ∀ (k : Usize) (d : Digest), k.val < ids.val.length → ds[k.val]? = some d →
+      ∀ flat : Vec Raw, ∃ row ix,
+        tablescan.join_table_blocks copier cs hs lifted ms k width flat = ok (Ok row) ∧
+        Slice.index_usize ids k = ok ix ∧
+        tablescan.hash_table_block f lifted ctx ix ms.len (Vec.deref row) = ok d)
     (split₀ : ds = acc.val ++ more)
     (count : acc.val.length = pos.val) (size : ds.length = ids.val.length) (flat : Vec Raw) :
-    ∃ out, tablescan.table_hashes_loop copier (leafReader a (ds.map dig)) ctx cs hs
+    ∃ out, tablescan.table_hashes_loop copier f ctx cs hs
       lifted ids width ms acc flat pos = ok (Ok out) ∧ out.val = ds := by
   induction more generalizing pos acc flat with
   | nil =>
@@ -123,7 +129,7 @@ theorem replay_loop (fields : LeafFields a ctx cs hs lifted ids width ms)
     have got : ds[pos.val]? = some d := by
       rw [split₀,← count,List.getElem?_append_right (Nat.le_refl _),Nat.sub_self]
       rfl
-    obtain ⟨row,ix,join,idx,hash⟩ := replay_one fields checked ready lt got flat
+    obtain ⟨row,ix,join,idx,hash⟩ := one pos d lt got flat
     have bound : ids.val.length ≤ Usize.max := ids.property
     obtain ⟨j,inc,eq⟩ := WP.spec_imp_exists
       (Usize.add_spec (x := pos) (y := 1#usize) (by change pos.val + 1 ≤ _; omega))
@@ -138,6 +144,15 @@ theorem replay_loop (fields : LeafFields a ctx cs hs lifted ids width ms)
     simp only [tablescan.table_hashes_loop.body,ite_eq_left (show pos < ids.len from lt),
       join,core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok,idx,hash,pushed,inc]
     exact run
+
+theorem replay_loop (fields : LeafFields a ctx cs hs lifted ids width ms)
+    (checked : CheckedQueries ids) (ready : RowsReady cs hs lifted ids width ms)
+    (split₀ : ds = acc.val ++ more)
+    (count : acc.val.length = pos.val) (size : ds.length = ids.val.length) (flat : Vec Raw) :
+    ∃ out, tablescan.table_hashes_loop copier (leafReader a (ds.map dig)) ctx cs hs
+      lifted ids width ms acc flat pos = ok (Ok out) ∧ out.val = ds := by
+  exact replay_hashes (fun _ _ lt got v => replay_one fields checked ready lt got v)
+    split₀ count size flat
 /-- Replay all the helper calls and all the observed digests in
     order. The final visit records the result. -/
 theorem leaves_code (fields : LeafFields a ctx cs hs lifted ids width ms)
@@ -157,6 +172,7 @@ end StackRun
 end Native
 
 #print axioms Native.StackRun.Tables.replay_one
+#print axioms Native.StackRun.Tables.replay_hashes
 #print axioms Native.StackRun.Tables.replay_loop
 
 #print axioms Native.StackRun.Tables.leaves_code

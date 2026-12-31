@@ -1,0 +1,103 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafSlots (result)
+open ProofMemory (digest digest_inj)
+open RustPack (sizes)
+open HayateRustUllbcRelocate (push value)
+variable {after : Heap} {ds es : List Digest}
+open Aeneas.Std.core.result.Result (Ok Err)
+open WhirMultiProof (Raw)
+open tablescan (copier)
+open Runtime.Packets (base_call column_call lift_call)
+variable {ctx : Digest} {idx count pos : Usize} {lifted : Bool}
+    {blk : Slice Raw} {dg : Digest} {b : Tables.LeafData}
+
+def AllExecuted (w : World) (data₀ : Tables.Data) :=
+  ∀ j : Usize, j.val < data₀.table.groups.val.length →
+    tablescan.verify_table_group copier (reader w) data₀.table data₀.ids
+      data₀.depth data₀.width j = ok (Ok ())
+
+theorem every_execution (width : ReleaseWidth) (stored : Tables.Stored host l data₀)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id gas (some 0) (enter tablePaths.id host l.params) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    t = state ∧ AllExecuted w data₀ := by
+  obtain ⟨eq,all⟩ := all_groups stored run yes
+  refine ⟨eq,?_⟩
+  intro j lt
+  obtain ⟨n,u,ix,r,m,p,_,index,choice,frames⟩ := all j.val lt
+  have same : ix = j := UScalar.eq_of_val_eq (choice.selected.pos.trans index)
+  rw [← same]
+  exact group_execution width choice frames
+
+/-- The call tree and the extracted per-group return values come from the
+    same accepted table invocation, with the same table and query slice. -/
+theorem table_execution (width : ReleaseWidth) (batch : Tables.Batch a host vals)
+    (run : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      tablePaths.id fuel (some 0) (enter tablePaths.id host vals) state = some (post,t))
+    (yes : post (.localSlot 0) = HayateRustUllbcParallel.accepted.value) :
+    Recorded system enc w id fuel depth tablePaths.id a host vals (.fields []) ∧
+    t = state ∧ ∃ l d, vals = Layout.params l ∧ Tables.Stored host l d ∧
+      Tables.Params a d ∧ AllExecuted w d ∧
+      ∀ k, k < d.table.groups.val.length → CheckedAt w d k := by
+  have trace := table (enc := enc) width batch run yes
+  obtain ⟨layout,d,rfl,stored,params⟩ := batch
+  obtain ⟨eq,exec⟩ := every_execution width stored run yes
+  exact ⟨trace,eq,layout,d,rfl,stored,params,exec,(every_group width stored run yes).2⟩
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.every_execution
+#print axioms Native.StackRun.TableRun.table_execution
+end
+end RustMachine

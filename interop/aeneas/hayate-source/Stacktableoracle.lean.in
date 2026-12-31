@@ -1,0 +1,101 @@
+
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (World Input)
+open HayateRustCalls HayateRustSource
+open RustKernels
+open stream (Block)
+open NativeRootMessage (Digest)
+open scoped Classical
+set_option maxHeartbeats 3200000
+set_option maxRecDepth 40000
+noncomputable section
+namespace Native
+open Unlogged (Session)
+open RustMachine.Runtime (Locals env verdict assignment producer views)
+open HayateRustMir (SiteRef Instruction Register Rhs)
+open HayateRustReturnValues (target)
+namespace StackRun
+open SourceRun
+open Ordinary (BodyCall Apply)
+open Weights (fixed)
+open Ullbc (Program lookup)
+open Stateful (commands)
+open HeapRun (Platform computer)
+open Fallible (site)
+open HayateRustUllbc (BasicBlock Invocation)
+open HayateRustUllbcDriver (Handler)
+open HayateRustUllbcExit (Dispose)
+open HayateRustUllbcHeap (Heap Datum)
+open HayateRustUllbcCall (Request Reply)
+open HayateRustUllbcConditions (source_mem)
+open HayateRustUllbcPhases (Phase)
+local notation "cmds" => HayateRustUllbcPhases.instructions
+open HayateRustUllbcMirror (image enter)
+open HayateRustUllbcPrivateImage (Words)
+namespace TableRun
+variable {α G : Type} {a c : C α} {w : World} {id : Block} {fuel depth i j : Nat}
+    {system : System G} {enc : Encoding α} {api : Platform α}
+    {state t : G} {heap host post : Heap} {vals : List Datum} {left : Session}
+
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcGroupRoute (Witness Frames)
+open HayateRustUllbcTableVerified (Group)
+open HayateRustUllbcPrivateImage (Words)
+open PathCheck (ReleaseWidth hashes)
+open Aeneas.Std.alloc.vec (Vec)
+variable {data₀ : Tables.Data} {l : Layout} {u : Witness}
+    {ix : Usize} {root : Digest} {ms : Vec Usize} {proof : Tables.Path} {k gas : Nat}
+
+
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcLeafSlots (result)
+open ProofMemory (digest digest_inj)
+open RustPack (sizes)
+open HayateRustUllbcRelocate (push value)
+variable {after : Heap} {ds es : List Digest}
+open Aeneas.Std.core.result.Result (Ok Err)
+open WhirMultiProof (Raw)
+open tablescan (copier)
+open Runtime.Packets (base_call column_call lift_call)
+variable {ctx : Digest} {idx count pos : Usize} {lifted : Bool}
+    {blk : Slice Raw} {dg : Digest} {b : Tables.LeafData}
+
+/-- One reader for both leaf encodings and the parent computations. -/
+def reader (w : World) : tablescan.Hash Unit Raw Digest where
+  encode_base := fun z => ok (HayateOracleSetup.hash w (tablescan.encodeBase z))
+  encode_column := fun z => ok (HayateOracleSetup.hash w (tablescan.encodeColumn z))
+  check_multi := fun root height ids ds p =>
+    branches.check_multi (nodes.reader (fun bs => ok (HayateOracleSetup.hash w bs)))
+      root height ids ds ⟨p.aux_hashes⟩
+
+theorem compatible (w : World) : tablescan.Compatible (reader w) (hashes w) where
+  base _ _ pass := congrArg some (Result.ok.inj pass)
+  column _ _ pass := congrArg some (Result.ok.inj pass)
+  path _ _ _ _ _ pass := nodes.sound (fun _ _ h => congrArg some (Result.ok.inj h)) pass
+
+theorem read_block (h : hashes w
+    (tablescan.address lifted ctx count.val idx.val blk.val) = some dg) :
+    tablescan.hash_table_block (reader w) lifted ctx idx count blk = ok dg := by
+  have eq := Option.some.inj h
+  cases lifted
+  · by_cases single : count = 1#usize
+    · subst count
+      simp only [tablescan.hash_table_block,Bool.false_eq_true,ite_false,ite_true,base_call,
+        reader,base_message]
+      exact congrArg Result.ok eq
+    rw [column_call _ _ _ _ _ single]
+    have many : count.val ≠ 1 := fun h => single (UScalar.eq_of_val_eq h)
+    simp only [reader,column_message false count.val (fun _ => many)]
+    exact congrArg Result.ok eq
+  simp only [tablescan.hash_table_block,ite_true,lift_call,reader,
+    column_message true count.val (by intro h; contradiction)]
+  exact congrArg Result.ok eq
+end TableRun
+end StackRun
+end Native
+
+#print axioms Native.StackRun.TableRun.compatible
+#print axioms Native.StackRun.TableRun.read_block
+end
+end RustMachine
