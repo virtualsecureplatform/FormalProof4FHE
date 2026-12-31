@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceAccepted"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceRequiredGroup"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -437,6 +437,14 @@ THEOREMS = [
     "Caller.handed", "Caller.key_return", "Caller.forwarded", "Caller.last_check",
     "Caller.scheduled", "Caller.role_run", "Caller.accepted", "Caller.Trace.Accepted.submitted_proofs",
     "Caller.Trace.Accepted.common_setup",
+    "Caller.configured", "Caller.counted", "Caller.Span.Valid.count", "Caller.Span.Valid.digits_checked",
+    "Caller.Span.Valid.accumulators", "Caller.Trace.Accepted.gates_match", "Caller.Trace.Accepted.same_count", "Caller.required",
+    "Caller.invoked", "Caller.borrow_test", "Caller.borrow_checked", "Caller.Span.Valid.borrowed",
+    "Caller.Columns.counted_digits", "Caller.Columns.checked_length", "Caller.Columns.digit_result", "Caller.Columns.count_result",
+    "Caller.Columns.borrow_length", "Caller.rotation_empty", "Caller.switching_empty", "Caller.group_empty",
+    "Caller.Span.Valid.keys", "Caller.group_called", "Caller.early_count", "Caller.later_ne_zero",
+    "Caller.Span.Valid.digit_count", "Caller.Span.Valid.loaded_count", "Caller.Span.Valid.late_count", "Caller.Span.Valid.group",
+    "Caller.direct.shortCircuit", "Caller.key.shortCircuit",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

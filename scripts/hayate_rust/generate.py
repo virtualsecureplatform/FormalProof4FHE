@@ -151,6 +151,27 @@ def layout_entry(key, edges, guards, names, selected, projected=False):
         require(len(sites) == 1, key, suffix, sites)
         witness(label, sites.pop())
 
+    if projected and key in {"direct", "key"}:
+        # With a false group result, the only possible successful branch
+        # must have compared the borrow slice length with zero.
+        [call] = {i for _, i, n, _ in selected.values() if n.endswith("::deferred_witness_group")}
+        [empty] = {i for _, i, n, _ in selected.values() if n == "mir::empty_trailer"}
+        ret = ("ret", call)
+        blocked = {(i, j) for i, j, v, pos, tags in guards if v == ret and (0 in tags) != pos}
+        require(len(blocked) == 1, key, blocked, "group return guard")
+        narrowed = [e for e in edges if (e[0], e[2]) not in blocked]
+        mark = forced(narrowed, empty)
+        lines.extend([
+            "def noGroup (g : Guard) : Bool :=",
+            f"  match g.expr with | .ret {call} => g.admits 0 | _ => true",
+            f"private def shortTable : Table := unpack 0x{packed(mark):x}",
+            "theorem shortCircuit {α : Type} {t : List (Event α)}",
+            "    (ok : Accepts (narrow code guards noGroup) t) :",
+            f"    ∃ e ∈ t, e.letter = {empty} :=",
+            "  forced (m := shortTable) (by decide +kernel) ok",
+            "",
+        ])
+
     def flow(*xs):
         return [([], [x]) if type(x) == int else x for x in xs]
 
