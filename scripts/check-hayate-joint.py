@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRowRecorded", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCostSources", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1367,6 +1367,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.row_child_arc", "Caller.MachineCode.Blocks.Fresh.RowFlow.initial", "Caller.MachineCode.Blocks.Fresh.row_label",
     "Caller.MachineCode.Blocks.Fresh.row_quiet", "Caller.MachineCode.Blocks.Fresh.RowFlow.descend", "Caller.MachineCode.Blocks.Fresh.ActionSource.row_flow",
     "Caller.MachineCode.Blocks.Fresh.mult_entry", "Caller.MachineCode.Blocks.Fresh.ReadMatrix.submitted", "Caller.MachineCode.Blocks.Fresh.CurrentLookup.submitted",
+    "Caller.MachineCode.Blocks.Fresh.eventBudget.fixed", "Caller.MachineCode.Blocks.Fresh.eventBudget.repeated", "Caller.MachineCode.Blocks.Fresh.Charges.restrict",
+    "Caller.MachineCode.Blocks.Fresh.Charges.total", "Caller.MachineCode.Blocks.Fresh.Charges.fixed", "Caller.MachineCode.Blocks.Fresh.Charges.loop",
+    "Caller.MachineCode.Blocks.Fresh.FrameCost.site", "Caller.MachineCode.Blocks.Fresh.FrameCharges.fixed", "Caller.MachineCode.Blocks.Fresh.FrameCharges.repeated",
+    "Caller.MachineCode.Blocks.Fresh.ActionTree.digest_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.context_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.context_cost",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.slot_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.slots_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.used_charges",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.used_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.ordinal_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.ordinal_cost",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
