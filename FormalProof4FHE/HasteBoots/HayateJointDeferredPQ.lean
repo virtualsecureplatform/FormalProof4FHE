@@ -71,7 +71,7 @@ theorem included (a : Setup) (w : World) (z : Output L R) (h : failure log dense
   · exact False.elim (halt bad)
   have ok : ¬judge.main.stopped (response L w) z ∧ ¬judge.key.stopped (response L w) z := by
     rw [raw]
-    exact not_or.mp halt
+    exact ⟨fun h => halt (.inl h),fun h => halt (.inr (.inl h))⟩
   exact .inr ⟨c,page,rot,sw,executes left (fun j bad => ok.1 ⟨j,.inl bad⟩),
     executes right (fun j bad => ok.2 ⟨j,.inl bad⟩),wrong⟩
 

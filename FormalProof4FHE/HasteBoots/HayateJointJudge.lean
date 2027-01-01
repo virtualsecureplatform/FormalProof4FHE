@@ -100,7 +100,11 @@ variable (v : Judge D χ W a m s) (enc : χ ↪ Bytes) (rest : SetupTail)
 def record : Record D χ W m.schedule s.schedule :=
   ⟨v.main.tests,v.key.tests,m.budget,s.budget,v.rotNames,v.swNames,v.log,v.cap⟩
 
-def halted := v.main.stopped (outer f) z ∨ v.key.stopped (outer f) z
+/-- The reported answers rule out every collision-free record that contains them.
+Only the entries in this log are tested. -/
+def clashed := ∀ d : Memory χ, seen (v.log f z) d → ¬d.CollisionFree
+
+def halted := v.main.stopped (outer f) z ∨ v.key.stopped (outer f) z ∨ v.clashed f z
 
 def accepts (dense : ℕ) (c : Statement k) :=
   ∃ page, m.admitted v.main enc rest f z dense (v.rotNames z) (v.log f z) c page ∧
@@ -126,7 +130,8 @@ include clean
 
 theorem uninterrupted : ¬v.halted f z :=
   not_or.mpr ⟨HayateRequests.Reader.uninterrupted (outer f) enc v.main (z,d) clean.free clean.rot,
-    HayateRequests.Reader.uninterrupted (outer f) enc v.key (z,d) clean.free clean.sw⟩
+    not_or.mpr ⟨HayateRequests.Reader.uninterrupted (outer f) enc v.key (z,d) clean.free clean.sw,
+      fun clash => clash d clean.seen clean.free⟩⟩
 
 theorem recover_roles {c : Statement k} (ok : v.accepts enc rest f z dense c) :
     c.main ∧ c.key := by
