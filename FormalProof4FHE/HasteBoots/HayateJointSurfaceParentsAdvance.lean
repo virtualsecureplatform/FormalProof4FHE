@@ -103,6 +103,14 @@ theorem InputKey.v17 (input : InputKey packet (versioned s) mem)
   have sent := ok.v17 safe key ptr
   exact ⟨⟨_,sent.setup,cfg.enter sent.storage⟩,sent.referenced fixed cell _ (versioned_push s ℓ)⟩
 
+theorem InputKey.direct (input : InputKey packet atCell mem)
+    (ok : Nested lib v16.id 51 direct.id mem after)
+    (safe : Foreign lib) (fixed : value push packet = packet) :
+    Main packet .direct16 after := by
+  obtain ⟨⟨a,key,cfg⟩,ℓ,cell,ptr⟩ := input
+  have sent := ok.v16 safe key ptr
+  exact ⟨⟨_,sent.setup,cfg.enter sent.storage⟩,sent.referenced fixed cell _ rfl⟩
+
 theorem InputKey.batch (input : InputKey packet atCell mem)
     (ok : Nested lib batch16.id 51 fused.id mem after) (gates : GateSlice k mem 3)
     (safe : Foreign lib) (fixed : value push packet = packet) :

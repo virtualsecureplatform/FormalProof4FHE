@@ -102,6 +102,11 @@ def batchPrior : Incoming
   | _ => none
 
 set_option maxHeartbeats 120000000 in
+theorem Before.v16_path (run : Before lib v16.id 51 mem after) :
+    Walk lib v16.id batchPath mem after :=
+  run.walk (back := batchPrior) (by decide +kernel) (by decide) (by decide +kernel)
+
+set_option maxHeartbeats 120000000 in
 theorem Before.batch16_path (run : Before lib batch16.id 51 mem after) :
     Walk lib batch16.id batchPath mem after :=
   run.walk (back := batchPrior) (by decide +kernel) (by decide) (by decide +kernel)

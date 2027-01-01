@@ -121,6 +121,17 @@ theorem Issued.receiver (run : Issued i j mem req) (pc : receiverSlot i j = some
   cases pc
   exact ⟨run.first (n := 0) (k := 1) (d := 119) rfl rfl (fun _ => rfl),rfl⟩
 
+/-- All three classical adapters pass the transcript in slot 31 as
+the mutable receiver of the suite-label append at block 44. -/
+theorem Issued.transcript_write (run : Issued i 44 mem req)
+    (api : i = v16.id ∨ i = batch16.id ∨ i = general.id) :
+    localWrite (writableAt i 44) mem req.values (.update (.arg 0) v) = true := by
+  have ptr : req.values[0]? = some (.pointer (.root (.localSlot 31)) none) := by
+    rcases api with rfl | rfl | rfl <;>
+      exact run.first (n := 10) (k := 1) (d := 43) rfl rfl (fun _ => rfl)
+  rw [localWrite,destination,follow,ptr]
+  rcases api with rfl | rfl | rfl <;> rfl
+
 theorem receiver_write (run : Issued i j mem req) (pc : receiverSlot i j = some d) :
     localWrite (writableAt i j) mem req.values (.update (.arg 0) v) = true := by
   obtain ⟨hit,allowed⟩ := run.receiver pc

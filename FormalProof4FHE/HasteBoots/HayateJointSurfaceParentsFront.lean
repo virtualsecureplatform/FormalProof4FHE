@@ -85,13 +85,16 @@ structure Seed (s : Surface) (n : Nat) (mem : Heap) (packet : Datum) (k : Nat) :
   data : Port.entered s n mem (.allocation 15) = packet
 
 structure Front (s : Surface) (packet : Datum) (k i : Nat) (mem : Heap) : Prop where
+  firstDirect : i ≠ 31
   firstBatch : i ≠ 32
   firstPrefix : i ≠ 33
   firstWired : i ≠ 34
+  single : i = 0 → s = .direct16 ∧ InputKey packet atCell mem
   batch : i = 1 → s = .batch16 ∧ InputKey packet atCell mem ∧ GateSlice k mem 3
   wired : i = 2 → s = .wired17 ∧ InputKey packet atCell mem
   nand : i = 3 → PrefixSurface s ∧ InputKey packet (versioned s) mem
   general : i = 4 → PrefixSurface s ∧ InputKey packet (versioned s) mem
+  direct : i = 5 → s = .direct16 ∧ Main packet s mem
   fused : i = 6 → s = .batch16 ∧ Main packet s mem ∧ GateSlice k mem 3
   prefixed : i = 7 → PrefixSurface s ∧ Main packet s mem
 
@@ -101,6 +104,7 @@ theorem Seed.front (start : Seed s n mem packet k) :
   have initial : InputKey packet atCell (Port.entered s n mem) :=
     ⟨⟨atCell 7,by cases s <;> rfl,cfg⟩,15,cell,by cases s <;> rfl⟩
   cases s <;> constructor <;> intro h <;> try contradiction
+  · exact ⟨rfl,initial⟩
   · exact ⟨rfl,initial,atCell 11,rfl⟩
   · exact ⟨.inl rfl,initial⟩
   exact ⟨rfl,initial⟩
@@ -117,6 +121,10 @@ theorem Front.next {callee : Nat}
   · rintro rfl
     contradiction
   · rintro rfl
+    contradiction
+  · rintro rfl
+    exact (prev.firstDirect (beq_iff_eq.mp admissible)).elim
+  · rintro rfl
     exact (prev.firstBatch (beq_iff_eq.mp admissible)).elim
   · rintro rfl
     exact (prev.firstWired (beq_iff_eq.mp admissible)).elim
@@ -131,6 +139,11 @@ theorem Front.next {callee : Nat}
     obtain ⟨rfl,rfl⟩ := admissible
     obtain ⟨variant,input⟩ := prev.nand rfl
     exact ⟨variant,input.v17 call safe fixed⟩
+  · rintro rfl
+    simp only [allowed,Bool.and_eq_true,beq_iff_eq] at admissible
+    obtain ⟨rfl,rfl⟩ := admissible
+    obtain ⟨rfl,input⟩ := prev.single rfl
+    exact ⟨rfl,input.direct call safe fixed⟩
   · rintro rfl
     simp only [allowed,Bool.and_eq_true,beq_iff_eq] at admissible
     obtain ⟨rfl,rfl⟩ := admissible

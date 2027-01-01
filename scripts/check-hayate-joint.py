@@ -991,6 +991,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.traffic_table", "Caller.MachineCode.Blocks.Fresh.traffic_root", "Caller.MachineCode.Blocks.Fresh.Traffic.Sync.then_sync",
     "Caller.MachineCode.Blocks.Fresh.traffic_leaf", "Caller.MachineCode.Blocks.Fresh.traffic_plan", "Caller.MachineCode.Blocks.Fresh.RawTree.sync",
     "Caller.MachineCode.Blocks.Fresh.service_tree", "Caller.MachineCode.Blocks.Fresh.service_count", "Caller.MachineCode.Blocks.Fresh.service_pair",
+    "Caller.MachineCode.Blocks.Parents.Before.v16_path", "Caller.MachineCode.Blocks.Parents.Nested.v16", "Caller.MachineCode.Blocks.Parents.InputKey.direct",
+    "Caller.MachineCode.Blocks.Parents.Issued.transcript_write",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

@@ -132,6 +132,31 @@ theorem Nested.batch16 (ok : Nested lib batch16.id 51 fused.id mem after)
   exact ⟨link,migrate push addr,(args 2 55 rfl).trans (congrArg (value push) bounds)⟩
 
 set_option maxHeartbeats 31000000 in
+theorem Nested.v16 (ok : Nested lib v16.id 51 direct.id mem after)
+    (safe : Foreign lib) (key : mem (.localSlot 2) = .pointer a₀ none)
+    (proof : mem (.localSlot 4) = .pointer a₁ none) :
+    Pass direct.id mem after (mainAddress a₀) (bundleAddress 6 a₁) := by
+  obtain ⟨endMem,prior,sent⟩ := ok
+  have saved := walk_kept (keep := [2,3,4]) prior.v16_path safe (by decide +kernel)
+  obtain ⟨mid,t,ys,body,kept,out,args⟩ := sent.unpack (keep := []) rfl
+  have setup : mid (.localSlot 53) = .pointer (mainAddress a₀) none := by
+    apply body.extract (lo := 5) (len := 2) ((saved.slot_eq (by decide)).trans key) rfl
+    intro m live
+    rw [←overwrite live]
+    rfl
+  have data : mid (.localSlot 56) = .pointer (bundleAddress 6 a₁) none := by
+    apply body.extract (lo := 11) (len := 2) ((saved.slot_eq (by decide)).trans proof) rfl
+    intro m live
+    rw [←overwrite live]
+    rfl
+  have stored : ambient direct.id mem after :=
+    ⟨t,ys,(saved.thin (by simp)).trans kept,out⟩
+  have link : Pass direct.id mem after (mainAddress a₀) (bundleAddress 6 a₁) :=
+    ⟨stored,(args 1 53 rfl).trans (congrArg (value push) setup),
+      (args 3 56 rfl).trans (congrArg (value push) data)⟩
+  exact link
+
+set_option maxHeartbeats 31000000 in
 theorem Nested.general (ok : Nested lib general.id 51 prefixed.id mem after)
     (safe : Foreign lib) (key : mem (.localSlot 2) = .pointer a₀ none)
     (proof : mem (.localSlot 4) = .pointer a₁ none) :

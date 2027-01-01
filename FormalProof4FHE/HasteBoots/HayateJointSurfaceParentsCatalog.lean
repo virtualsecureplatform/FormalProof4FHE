@@ -74,13 +74,15 @@ open HayateRustUllbcRelocate (value push)
 variable {m₀ m₁ m₂ m₃ : Heap} {a₀ a₁ : Addr} {ev : Receipt} {P : Nat → Heap → Prop}
     {keep : List Nat} {pcs : List Nat}
 
-/-- All possible incoming private calls to the public entries and both
-batched roles, before taking reachability from the public API into account. -/
+/-- All possible incoming private calls to the public entries, rotation
+roles and batched switch, before checking reachability from the public API. -/
 def allowed (i j : Nat) : Nat → Bool
+  | 0 => i == 31
   | 1 => i == 32
   | 2 => i == 34
   | 3 => (i == 2 && j == 14) || i == 33
   | 4 => i == 3 && j == 12
+  | 5 => i == 0 && j == 51
   | 6 => i == 1 && j == 51
   | 7 => i == 4 && j == 51
   | 18 => (i == 6 && j == 396) || (i == 7 && j == 545)

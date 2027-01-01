@@ -110,14 +110,14 @@ theorem local_effects (ok : cs.foldlM (HayateRustUllbcEffects.apply mem xs) m₀
     obtain ⟨head,tail⟩ := Bool.and_eq_true_iff.mp check
     exact (local_effect first head away).trans (ih rest tail)
 
-def monitored (i : Nat) := [1,2,3,4,6,7].contains i
+def monitored (i : Nat) := [0,1,2,3,4,6,7].contains i
 
 /-- Public setup and proof references are immutable. The public transcript
 receiver is slot 31. The pure operations that prepare a private loan or a
 slice are required to leave all slots intact. -/
 def writableAt (i j d : Nat) :=
   match i with
-  | 1 | 4 => j == 44 && d == 31
+  | 0 | 1 | 4 => j == 44 && d == 31
   | 6 => !([196,340,343,369,373,377,381,385,389,393].contains j) && d != 2 && d != 4
   | 7 => !([220,268,275,459,462,465,468,475,507,519,524,528,532,536,539,542].contains j) && d != 2 && d != 4
   | _ => false
