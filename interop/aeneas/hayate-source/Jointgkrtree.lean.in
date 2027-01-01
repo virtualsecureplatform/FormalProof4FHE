@@ -1,0 +1,107 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open Caller.Documents (Tables ProductData FoldData)
+open HayateMultiplicity (Counts)
+open HayateLocations (Version)
+open transitions (Entries fixedVector readPath)
+variable {j n i : Nat} {v : Version} {lk : LookupProof types}
+    {data : Counts j} {ev : transitions.Entries j} {p₀ : TreePath j n}
+
+variable {S : Type} {fb : transitions.Feedback S Sextic}
+    {base first last : S} {ys ws point claims : Vec Sextic} {all : Vec (Vec Sextic)}
+
+theorem Gkr.path_eq (seen : (Gkr.top lk).val.map transitions.separate = List.ofFn ev)
+    (size : (Gkr.layers lk).val.length = n)
+    (read : readPath ev (Gkr.layers lk) n = some p₀) :
+    Gkr.path lk j n = some p₀ := by
+  rw [Gkr.path,seen,transitions.fixedVector_eq]
+  exact (ite_eq_left size).trans read
+
+/-- The path decoded from the submitted lookup proof agrees with the
+translated top and layer verifier, including its point and terminal claims. -/
+theorem Gkr.recorded (jobs : lk.top_evals.val.length = j+1)
+    (depth : lk.layers.val.length = n)
+    (initial : transitions.begin_tree transitions.field fb base (Gkr.top lk) = ok ((ys,ws),first))
+    (run : transitions.verify_layers transitions.field fb first (Gkr.layers lk) (ys,ws) none =
+      ok (.Ok (all,point,claims),last)) :
+    ∃ (ev : transitions.Entries (j+1)) (path : TreePath (j+1) n)
+        (p : HayateCubic.Point (n+1)) (v : HayateProductLayer.Claims (j+1)),
+      lk.top_evals.val.map line = List.ofFn ev ∧ Gkr.path lk (j+1) n = some path ∧
+      transitions.Tree fb base ev last path p v (transitions.coordinates all) ∧
+      transitions.At p v point claims := by
+  have length := (Gkr.size lk).trans depth
+  clear depth
+  subst n
+  obtain ⟨ev,seen⟩ := transitions.vector (l := (Gkr.top lk).val.map transitions.separate)
+    (show ((Gkr.top lk).val.map transitions.separate).length = j+1 by
+      erw [Gkr.top_pairs,List.length_map,jobs])
+  obtain ⟨path,p,v,read,tree,done⟩ := transitions.recorded_tree seen initial run
+  refine ⟨ev,path,p,v,(Gkr.top_pairs lk).symm.trans seen,?_,tree,done⟩
+  exact Gkr.path_eq seen rfl read
+
+theorem Gkr.forced {q : TreePath (j+1) n} (jobs : lk.top_evals.val.length = j+1)
+    (depth : lk.layers.val.length = n)
+    (initial : transitions.begin_tree transitions.field fb base (Gkr.top lk) = ok ((ys,ws),first))
+    (run : transitions.verify_layers transitions.field fb first (Gkr.layers lk) (ys,ws) none =
+      ok (.Ok (all,point,claims),last))
+    (read : Gkr.path lk (j+1) n = some q) :
+    ∃ ev p v, lk.top_evals.val.map line = List.ofFn ev ∧
+      transitions.Tree fb base ev last q p v (transitions.coordinates all) ∧
+      transitions.At p v point claims := by
+  obtain ⟨ev,path,p,v,top,parsed,tree,done⟩ := Gkr.recorded jobs depth initial run
+  cases Option.some.inj (parsed.symm.trans read)
+  exact ⟨ev,p,v,top,tree,done⟩
+
+#print axioms Gkr.path_eq
+#print axioms Gkr.recorded
+#print axioms Gkr.forced
+end Execution
+end
+end ProjectedTyped

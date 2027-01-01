@@ -1,0 +1,131 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open Caller.Documents (ProductData FoldData)
+open Caller.Documents renaming Tables → LookupTables
+open HayateMultiplicity (Counts)
+open HayateLocations (Version)
+open transitions (Entries fixedVector readPath)
+variable {j n i : Nat} {v : Version} {lk : LookupProof types}
+    {data : Counts j} {ev : transitions.Entries j} {p₀ : TreePath j n}
+
+open HayateLookupRequests (Sources Spec)
+open HayateLookupSources (rotationPlan switchingPlan rotation switched)
+open RustMachine (Uniform validated_totals)
+variable {I : Type} {d logical : Nat} {spec : Fin j → Spec d}
+    {rs : Slice (tuples.Request Raw)} {budget : U64} {width : j < 2^64}
+    {sources : Sources d I} {main key : LookupProof types}
+
+open HayateNative (Batch)
+
+/-- The lookup objects are taken from the two roles of the same Rust proof,
+including the nested payload for a wired statement. -/
+def Gkr.lookups : (s : Surface) → Object s → LookupProof types × LookupProof types
+  | .direct16,p =>
+      (p.payload.decomposition.comparisons,p.payload.key_switch.decomposition.comparisons)
+  | .batch16,p =>
+      (p.payload.fused_decomposition.comparisons,p.payload.key_switches.fused_decomposition.comparisons)
+  | .nand17,p =>
+      (p.payload.fused_decomposition.comparisons,p.payload.key_switches.fused_decomposition.comparisons)
+  | .wired17,p =>
+      (p.v17_proof.payload.fused_decomposition.comparisons,
+       p.v17_proof.payload.key_switches.fused_decomposition.comparisons)
+
+def Gkr.read (v : Version) (k n : Nat) (s : Surface) (p : Object s) :
+    Option (LookupTables v k n) := do
+  let (main,key) := Gkr.lookups s p
+  let ms ← Gkr.counts main 18
+  let cs ← Gkr.counts key 13
+  let front ← Gkr.path main 18 (20+n)
+  let back ← Gkr.path key 13 (10+n)
+  if h : HayateMultiplicity.Valid (rotationPlan v k n) (20+n+1) ms ∧
+      HayateMultiplicity.Valid (switchingPlan v k n) (10+n+1) cs ∧ 20+n+1 ≤ 31 then
+    some ⟨ms,cs,h.1,h.2.1,front,back,h.2.2⟩
+  else none
+
+theorem Gkr.read_iff {tab : LookupTables v k n} :
+    Gkr.read v k n s p = some tab ↔
+      Gkr.Decoded (Gkr.lookups s p).1 (Gkr.lookups s p).2 tab := by
+  constructor
+  · unfold Gkr.read
+    simp only [Bind.bind,Option.bind_eq_some_iff]
+    rintro ⟨ms,m,cs,c,front,f,back,b,ok⟩
+    split at ok
+    · cases Option.some.inj ok
+      exact ⟨m,c,f,b⟩
+    · contradiction
+  · intro ok
+    simp only [Gkr.read,ok.rotation,ok.switching,ok.mainPath,ok.keyPath,Bind.bind,Option.bind_some]
+    rw [dite_eq_left ⟨tab.rotation,tab.switching,tab.height⟩]
+
+structure Gkr.Ready (s : Surface) (p : Object s) (n : Nat) : Prop where
+  rotation : Gkr.Accepted (Gkr.lookups s p).1 HayateLookupRequests.main (20+n)
+  switching : Gkr.Accepted (Gkr.lookups s p).2 HayateLookupRequests.key (10+n)
+
+theorem Gkr.Ready.submitted (ready : Gkr.Ready s p n)
+    (v : Version) (k : Nat) (height : 20+n+1 ≤ 31) :
+    ∃! tab, Gkr.read v k n s p = some tab := by
+  obtain ⟨tab,ok,unique⟩ := Gkr.tables v k height ready.rotation ready.switching
+  exact ⟨tab,Gkr.read_iff.mpr ok,fun _ q => unique _ (Gkr.read_iff.mp q)⟩
+
+theorem Gkr.Ready.batch (b : Batch) (ready : Gkr.Ready s p b.bits) (v : Version) :
+    ∃! tab, Gkr.read v b.gates b.bits s p = some tab :=
+  ready.submitted v b.gates (by have := b.limits.1; omega)
+
+theorem Gkr.Ready.single (ready : Gkr.Ready s p 0) (v : Version) :
+    ∃! tab, Gkr.read v 1 0 s p = some tab :=
+  ready.submitted v 1 (by decide)
+
+#print axioms Gkr.read_iff
+#print axioms Gkr.Ready.submitted
+#print axioms Gkr.Ready.batch
+#print axioms Gkr.Ready.single
+end Execution
+end
+end ProjectedTyped

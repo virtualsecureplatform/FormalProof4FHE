@@ -1,0 +1,112 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open Caller.Documents (Tables ProductData FoldData)
+open HayateMultiplicity (Counts)
+open HayateLocations (Version)
+open transitions (Entries fixedVector readPath)
+variable {j n i : Nat} {v : Version} {lk : LookupProof types}
+    {data : Counts j} {ev : transitions.Entries j} {p₀ : TreePath j n}
+
+/-- Convert every element while preserving the verified Rust vector bound. -/
+def Gkr.map (f : X → Y) (xs : Vec X) : Vec Y := ⟨xs.val.map f,by
+  rw [List.length_map]
+  exact xs.property⟩
+
+def Gkr.cubic (p : CubicPoly types) : transitions.Cubic :=
+  ⟨sextic p.c0,sextic p.c1,sextic p.c2,sextic p.c3⟩
+
+def Gkr.evals (p : Array wide.Element 2#usize) : tuples.Pair :=
+  ⟨p.val.map sextic,by rw [List.length_map]; exact p.property⟩
+
+def Gkr.layer (p : LayerProof types) : transitions.LayerProof Sextic :=
+  ⟨Gkr.map Gkr.cubic p.sumcheck,Gkr.map Gkr.evals p.child_evals⟩
+
+def Gkr.layers (p : LookupProof types) := (Gkr.map Gkr.layer p.layers).deref
+def Gkr.top (p : LookupProof types) := (Gkr.map Gkr.evals p.top_evals).deref
+
+def Gkr.counts (p : LookupProof types) (j : Nat) : Option (Counts j) :=
+  fixedVector j (p.multiplicities.val.map (convert index))
+
+def Gkr.path (p : LookupProof types) (j n : Nat) : Option (TreePath j n) := do
+  let ev ← fixedVector j ((Gkr.top p).val.map transitions.separate)
+  if (Gkr.layers p).val.length = n then readPath ev (Gkr.layers p) n else none
+
+theorem Gkr.pair (p : Array wide.Element 2#usize) :
+    transitions.separate (Gkr.evals p) = line p := by
+  have first : 0 < p.val.length := by rw [Array.length_eq]; decide
+  have next : 1 < p.val.length := by rw [Array.length_eq]; decide
+  simp only [transitions.separate,Gkr.evals,List.getElem?_map,List.getElem?_eq_getElem first,
+    List.getElem?_eq_getElem next,Option.map_some,Option.getD_some,line]
+
+theorem Gkr.top_pairs (p : LookupProof types) :
+    (Gkr.top p).val.map transitions.separate = p.top_evals.val.map line := by
+  change (p.top_evals.val.map Gkr.evals).map transitions.separate = _
+  erw [List.map_map,show transitions.separate ∘ Gkr.evals = line from funext Gkr.pair]
+
+theorem Gkr.children (p : LayerProof types) :
+    (Gkr.layer p).child_evals.val.map transitions.separate = p.child_evals.val.map line := by
+  change (p.child_evals.val.map Gkr.evals).map transitions.separate = _
+  erw [List.map_map,show transitions.separate ∘ Gkr.evals = line from funext Gkr.pair]
+
+theorem Gkr.counts_iff :
+    Gkr.counts lk j = some data ↔ lk.multiplicities.val.map (convert index) = List.ofFn data :=
+  transitions.fixedVector_iff _ _
+
+theorem Gkr.size (p : LookupProof types) :
+    (Gkr.layers p).val.length = p.layers.val.length := List.length_map Gkr.layer
+
+#print axioms Gkr.pair
+#print axioms Gkr.top_pairs
+#print axioms Gkr.children
+#print axioms Gkr.counts_iff
+#print axioms Gkr.size
+end Execution
+end
+end ProjectedTyped
