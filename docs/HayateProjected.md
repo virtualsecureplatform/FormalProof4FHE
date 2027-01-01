@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_frames`](../interop/aeneas/hayate-source/Jointbyframes.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_run`](../interop/aeneas/hayate-source/Jointbyrun.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -61,30 +61,55 @@ NAND and wired entry points of v17.
 
 ### Successful helper calls on the recorded operations
 
-[`Experiment.pq128_of_frames`](../interop/aeneas/hayate-source/Jointbyframes.lean.in)
-uses a checked parameter inventory and agreement between device imports
-and the selected method table. For the evaluator with that table installed,
-`Experiment.pq128_service_frames` proves import agreement by construction.
-Both theorems use `Experiment.FrameChecked` on decoded, successful returns
-that would violate correctness. The failure event still runs the original
-evaluator without instrumentation.
+The main evaluator theorem,
+[`Experiment.pq128_of_run`](../interop/aeneas/hayate-source/Jointbyrun.lean.in),
+requires a checked parameter inventory and agreement between device
+imports and the selected method table. For the evaluator with that table
+installed, `Experiment.pq128_service_run` proves import agreement by
+construction. Both use `Experiment.RunChecked` on decoded, successful
+returns that would violate correctness. The failure event still uses
+the original evaluator without instrumentation.
 
-The implementation obligations are as follows.
+The two remaining conditions refer to the same return.
 
-* [`FramesAt`](../interop/aeneas/hayate-source/Jointframes.lean.in) checks
-  frames reached in the successful execution. The supplied data consists
-  of ordinary saved results, erased arguments and unsaved outputs.
-  [`LocalRun`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLocalRun.lean)
-  requires the observed branches, equality tests, return values, operands
-  at the two PCS wrappers and successful evaluation of each visited primitive.
-  The API and gate count must fit the suite. Batch v16 needs at least two gates.
-* [`InOrder`](../interop/aeneas/hayate-source/Jointinorder.lean.in) requires
-  ordinary operation histories up to the two observed opening calls.
-  [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
-  specifies their layout, including the encoded public headers, the shared
-  product and the linked lookup. It checks local helper invocations, copied
-  cells and opening queries against the submitted proof. Each gate supplies
-  only its own input operations.
+* [`CheckAt`](../interop/aeneas/hayate-source/Jointrunat.lean.in) checks
+  the visited Rust frames at the fuel and depth used for that return.
+  The supplied data consists of ordinary saved results, erased arguments
+  and unsaved outputs. For each recorded step, [`checkTick`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshChecklist.lean)
+  checks the branch, operand equalities, return constraints, PCS wrapper
+  operands or successful primitive evaluation as applicable.
+* [`FromLog`](../interop/aeneas/hayate-source/Jointfromlog.lean.in)
+  checks [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
+  against the two recorded operation lists. The form selects the suite
+  and gate layout. Batch v16 needs at least two gates. The remaining
+  checks concern the positions of the local segments, the headers,
+  the shared product and lookup, successful helper calls, copied cells
+  and opening queries.
+
+A [single traversal](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshCoverage.lean)
+at any successful resource bounds covers every reachable private frame.
+[Path uniqueness](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshFuel.lean)
+fixes the passages, final heap and state across successful bounds.
+[`checkAt_same`](../interop/aeneas/hayate-source/Jointrunat.lean.in)
+proves that changing these bounds preserves the checklist result.
+The traversal is a finite mathematical specification. It uses unique
+choice to recover passages of a frame and does not require equality
+testing on Rust heaps.
+
+The [instrumentation](../FormalProof4FHE/HasteBoots/HayateJointSurfaceRecordedTokens.lean)
+records exactly the two operation lists and an empty trailing segment.
+[`submittedCall_eq`](../interop/aeneas/hayate-source/Jointreadinput.lean.in)
+recovers the prepared vector from each typed submission, including the
+translated NAND conversion and wired statement resolution.
+[`readback_iff`](../interop/aeneas/hayate-source/Jointreadback.lean.in)
+identifies the unique matching pair of opening calls and header.
+[`FramesAt.readable`](../interop/aeneas/hayate-source/Jointreadsuccess.lean.in)
+proves existence on successful returns with checked frames.
+[`runChecked_iff`](../interop/aeneas/hayate-source/Jointbyrun.lean.in)
+and [`logChecked_iff`](../interop/aeneas/hayate-source/Jointbylog.lean.in)
+connect these checks to the earlier `FrameChecked` hypothesis under the
+same inventory and import assumptions. The caller supplies neither an
+internal execution trace nor separate operation histories.
 
 [`Form.Ordered.placed`](../interop/aeneas/hayate-source/Jointorderplaced.lean.in)
 derives the global positions of the headers, packets, lookup children,
