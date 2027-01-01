@@ -1,0 +1,97 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+/-- The key of a primitive invocation contains only the source name
+and retained operands. It has no return field or trace information. -/
+def Offer.operands : Offer α → List (V α)
+  | .resolve q zs => [wireProgram q,rows .gateOutput zs,.word nativeConfig.lwe.val]
+  | .convert ss => [config nativeConfig,rows .statement ss,.atom .mapper]
+  | .columns p ds => [p,Caller.Values.roots ds.val]
+  | .borrow d one pair late => [sizes d,.flag one,.flag pair,sizes late]
+  | .groupScan p pf e keys late =>
+    [p,Caller.Values.opening pf,.word e,.word keys,.word late]
+  | .schedule n lwe count degree gates lifted direct prefixed width rs reg ls =>
+    [sizes n,sizes lwe,sizes count,sizes degree,sizes gates,.flag lifted,.flag direct,
+      .flag prefixed,sizes width,ProjectedSchedule.roots rs,stageList reg,layouts ls]
+  | .single ds acc os bs =>
+    [Caller.Values.roots ds.val,wrap item acc,arrayOf oracle os.val,Caller.Values.roots bs.val]
+  | .batch k stride cs acc br os =>
+    [sizes k,sizes stride,nested cs,inputs acc,nested br,arrayOf oracle os.val]
+
+def Offer.key (o : Offer α) := (o.label,o.operands)
+
+theorem Offer.fields (o : Offer α) (h : o.run info = some c) :
+    ∀ j, c.arg j = o.operands[j]?.getD (.fields []) := by
+  cases o <;> rw [Offer.run] at h
+  all_goals
+    first
+    | obtain ⟨_,_,rfl⟩ := returned_some h
+    | obtain ⟨_,_,rfl⟩ := unwrapped_some h
+    | obtain ⟨_,_,rfl⟩ := scanned_some h
+    intro j
+    rfl
+theorem slice_vals {X : Type} {a b : Slice X} : a.val = b.val ↔ a = b :=
+  ⟨Subtype.ext,fun e => congrArg (fun x : Slice X => x.val) e⟩
+
+theorem Offer.key_injective : Function.Injective (Offer.key (α := α)) := by
+  intro x y eq
+  obtain ⟨label,args⟩ := Prod.mk.inj eq
+  cases x <;> cases y <;> rw [Offer.label,Offer.label] at label <;> try contradiction
+  all_goals
+    simp only [Offer.operands,List.cons.injEq,Value.flag.injEq,Value.word.injEq,
+      RustKernels.wireProgram_inj.eq_iff,gate_rows_injective.eq_iff,
+      statement_rows_injective.eq_iff,RustPack.sizes_inj.eq_iff,
+      Caller.Values.roots_injective.eq_iff,Caller.Values.opening_injective.eq_iff,
+      scheduled_roots_injective.eq_iff,RustPack.stageList_inj.eq_iff,RustPack.layouts_inj.eq_iff,
+      wrapped_item_injective.eq_iff,roster_inputs_injective.eq_iff,
+      (RustPack.array_injective key_oracle_injective).eq_iff,nested_roots_injective.eq_iff,
+      slice_vals,and_true,true_and] at args
+    simp only [Offer.resolve.injEq,Offer.convert.injEq,Offer.columns.injEq,Offer.borrow.injEq,
+      Offer.groupScan.injEq,Offer.schedule.injEq,Offer.single.injEq,Offer.batch.injEq]
+    exact args
+
+def Offer.read (name : String) (args : List (V α)) : Option (Offer α) :=
+  Function.partialInv Offer.key (name,args)
+
+theorem Offer.read_iff {args : List (V α)} {o : Offer α} :
+    Offer.read name args = some o ↔ o.label = name ∧ o.operands = args := by
+  rw [Offer.read,Offer.key_injective.isPartialInv o (name,args)]
+  exact (Prod.mk.injEq ..).to_iff
+#print axioms Offer.fields
+#print axioms slice_vals
+#print axioms Offer.key_injective
+#print axioms Offer.read_iff
+end Execution
+end
+end ProjectedTyped

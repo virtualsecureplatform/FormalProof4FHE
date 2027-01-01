@@ -1,0 +1,72 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+theorem gate_rows_injective : Function.Injective (rows (α := α) .gateOutput) :=
+  fun _ _ => RustKernels.rows_inj (fun _ _ => Item.gateOutput.inj)
+
+theorem statement_rows_injective : Function.Injective (rows (α := α) .statement) :=
+  fun _ _ => RustKernels.rows_inj (fun _ _ => Item.statement.inj)
+
+theorem key_oracle_injective : Function.Injective (oracle (α := α)) := by
+  rintro ⟨p,d⟩ ⟨q,e⟩ h
+  simpa [oracle,Caller.Values.item_injective.eq_iff] using h
+
+theorem scheduled_roots_injective : Function.Injective (ProjectedSchedule.roots (α := α)) := by
+  intro rs ss h
+  have one : Function.Injective (Commitment.root (O := Digest)) := by
+    rintro ⟨d⟩ ⟨e⟩ eq
+    exact congrArg Commitment.mk eq
+  exact Subtype.ext (List.map_injective_iff.mpr one (Caller.Values.roots_injective h))
+
+theorem wrapped_item_injective : Function.Injective (wrap (α := α) item) := by
+  rintro (_|d) (_|e) h <;> simp [wrap,Caller.Values.item_injective.eq_iff] at h ⊢
+  exact h
+
+theorem roster_inputs_injective : Function.Injective (inputs (α := α)) := by
+  rintro (_|ds) (_|es) h <;> simp [ProjectedRoster.inputs,wrap,Caller.Values.roots_injective.eq_iff] at h ⊢
+  exact Subtype.ext h
+
+theorem nested_roots_injective : Function.Injective (nested (α := α)) :=
+  fun _ _ h => Subtype.ext (RustPack.array_injective (RustPack.vec_injective
+    Caller.Values.item_injective) h)
+#print axioms gate_rows_injective
+#print axioms statement_rows_injective
+#print axioms key_oracle_injective
+#print axioms scheduled_roots_injective
+#print axioms wrapped_item_injective
+#print axioms roster_inputs_injective
+#print axioms nested_roots_injective
+end Execution
+end
+end ProjectedTyped
