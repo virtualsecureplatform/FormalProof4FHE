@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCurrentCuts", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLinkMethods", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1326,6 +1326,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.CurrentFrame.read", "Caller.MachineCode.Blocks.Fresh.Descent.current", "Caller.MachineCode.Blocks.Fresh.ReaderRole.current",
     "Caller.MachineCode.Blocks.Fresh.SessionRole.current", "Caller.MachineCode.Blocks.Fresh.current_foreign", "Caller.MachineCode.Blocks.Fresh.current_cut",
     "Caller.MachineCode.Blocks.Fresh.CurrentLookup.calls",
+    "Caller.MachineCode.Blocks.Fresh.FixedToken.unique", "Caller.MachineCode.Blocks.Fresh.FixedScript.recorded", "Caller.MachineCode.Blocks.Fresh.issue_fixed",
+    "Caller.MachineCode.Blocks.Fresh.fixed_erase", "Caller.MachineCode.Blocks.Fresh.Writes.observed", "Caller.MachineCode.Blocks.Fresh.writes_at",
+    "Caller.MachineCode.Blocks.Fresh.CurrentCall.emitted", "Caller.MachineCode.Blocks.Fresh.count_vector", "Caller.MachineCode.Blocks.Fresh.count_row",
+    "Caller.MachineCode.Blocks.Fresh.count_argument", "Caller.MachineCode.Blocks.Fresh.link_word", "Caller.MachineCode.Blocks.Fresh.link_row",
+    "Caller.MachineCode.Blocks.Fresh.flat_argument", "Caller.MachineCode.Blocks.Fresh.sources_argument", "Caller.MachineCode.Blocks.Fresh.write_action",
+    "Caller.MachineCode.Blocks.Fresh.command_action", "Caller.MachineCode.Blocks.Fresh.fork_fixed", "Caller.MachineCode.Blocks.Fresh.close_fixed",
+    "Caller.MachineCode.Blocks.Fresh.fork_enter", "Caller.MachineCode.Blocks.Fresh.link_select", "Caller.MachineCode.Blocks.Fresh.LinkServices.installed",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
