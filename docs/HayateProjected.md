@@ -139,6 +139,32 @@ fit the scan into the same 2⁴⁰ queries. The Rust verifier is unchanged.
 [`Experiment.Screened.envelope`](../interop/aeneas/hayate-source/Jointbyscreen.lean.in)
 bounds the failure mass pointwise by a function with average at most 2⁻¹²⁸.
 
+### Shared rows on an accepted return
+
+The [screened proof](../interop/aeneas/hayate-source/Jointexposed.lean.in)
+also handles conflicts in a directory. It [replays both openings](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAliasReplay.lean)
+from their operands and successful returns before using the circuit
+equations. The proof collects the usual digest receipt and stays within
+the [same query allowance](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAliasCost.lean).
+There are two cases.
+
+* If no collision-free record contains those answers, the receipt
+  [exposes a conflict](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAliasReceipt.lean).
+  The clean measurement event already supplies such a record, so the
+  same bound covers this case.
+* Otherwise both openings resolve in that record. Equal commitments
+  give identical descriptors. In a shared group the slot determines the
+  table. Rust assigns a distinct group to each singleton, so Lean
+  [proves separately](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAliasSingle.lean)
+  that its width and row index agree with the original table. This gives
+  [the same physical row](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAliasAddress.lean)
+  whenever the caller aliases two logical rows.
+
+The [remaining checks](../FormalProof4FHE/HasteBoots/HayateJointSurfaceAliasDelivered.lean)
+receive both successful openings, their profiles, validated stages, root
+orders, row compatibility and transcript replays. The verifier obtains
+this evidence separately for each successful return.
+
 ### Decoding the submitted circuit proofs
 
 [`Experiment.pq128_of_documents`](../interop/aeneas/hayate-source/Jointbydocuments.lean.in)
@@ -184,6 +210,19 @@ produce that pair.
   [accumulator and proof at the same gate index](../interop/aeneas/hayate-source/Jointpackedgates.lean.in).
   [Registration](../FormalProof4FHE/HasteBoots/HayateJointSurfaceDocumentPair.lean)
   follows for both roles of the resulting pair for every outcome.
+
+### Replaying the lookup verifier
+
+For an ordinary segment, [replay](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFeedbackReplay.lean)
+can be split at a helper call. A [successful field draw](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFeedbackReplies.lean)
+then yields the value from the corresponding oracle tape. The
+[translated lookup checks](../interop/aeneas/hayate-source/Jointlookupexec.lean.in)
+recover the count tests, products, tree, terminal comparison and
+batched projection from those draws and the submitted data. For each
+of the two roles, [the terminal reduction](../interop/aeneas/hayate-source/Jointlookuppulls.lean.in)
+reduces the last comparison to matching the per-gate source values with
+the physical opening pulls. These lemmas take the translated helper
+executions and their segment boundaries as inputs.
 
 The theorem is conditional. The remaining implementation work includes
 deriving these helper executions and their arguments from the actual

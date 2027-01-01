@@ -137,9 +137,9 @@ structure ReturnedAt (t : Submission k) (domain : Domain t cfg) (obj : Setup →
     log.Publication cfg obj a pk w h (HayateFlow.start app y.id)
   exposes : log.Publication cfg obj a pk w h (HayateFlow.start app y.id) →
     log.Exposes cfg obj y.bank a pk w
-  ordinary : log.within → Caller.Audit.Clear w log.checkedDraws →
+  routed : log.within → Caller.Audit.Clear w log.checkedDraws →
     ∀ p : Caller.Documents.Pair cfg (HayatePublicClaim.recorded pk h.x),
-      p.Ordinary (header := h) log obj a w (HayateFlow.start app y.id) →
+      p.Routed (header := h) log obj a w (HayateFlow.start app y.id) →
       log.Reviewed cfg obj y.bank a pk w
 
 theorem ValuesAt.returned
@@ -189,11 +189,10 @@ theorem ValuesAt.returned
   · intro publication
     exact publication.exposes (view := Prod.fst) (u := rt.start w) ok completed methods
       (calls.localCalls pk).verifier init cursor root repeated packet matchClaim wrong
-  · intro bound clear p ordinary
-    have publication := Caller.Documents.Pair.publication (view := Prod.fst)
-      (u := rt.start w) ordinary ok completed main key cursor sized.1 bound clear
-    exact publication.reviewed (view := Prod.fst) (u := rt.start w) ok completed methods
-      (calls.localCalls pk).verifier init cursor root repeated packet matchClaim wrong clear
+  · intro bound clear p routed
+    exact Caller.Documents.Pair.reviewed (view := Prod.fst) (u := rt.start w) ok
+      completed main key cursor root bound clear routed methods (calls.localCalls pk).verifier
+      init repeated packet matchClaim wrong
 
 /-- Convert one successful return into the false-acceptance report used by the
 adaptive verifier game. The log can have any replay satisfying the receipt. -/

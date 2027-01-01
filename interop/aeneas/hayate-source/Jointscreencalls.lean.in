@@ -65,13 +65,14 @@ variable {g : Experiment k T R} {d : Device T} {y : Labels}
     {stop : Reported α T} {log : Caller.CallLog (Item α)}
 
 /-- Tie arithmetic checks to the proof and the verifier's late calls.
-The equations for this receipt are needed only for ordinary challenges. -/
+The two accepted directories, their query histories and the absence of
+charged sampling and digest exceptions are supplied to the remaining checks. -/
 structure Form.Regular (t : Submission k) (f : Form t.api cfg) (obj : Setup → Bool → V α)
     (a : Setup) (y : Labels) (pk : Key) (w : World) (log : Caller.CallLog (Item α)) : Prop where
   calls : f.Calls t.proof
   recorded : ∀ docs, f.read t.proof = some docs → ∀ header,
     SourceHeader α t (f.domain (t := t)) a y pk w header →
-    (docs (HayatePublicClaim.recorded pk header.x)).Ordinary (header := header) log obj a w
+    (docs (HayatePublicClaim.recorded pk header.x)).Routed (header := header) log obj a w
       (HayateFlow.start app y.id)
 
 /-- An exceptional draw can be accounted for before recovering private frame
@@ -96,7 +97,7 @@ theorem ScreenReturn.reviewed
   · obtain ⟨⟨f,check⟩,sym,facts⟩ := proof.2 clear
     obtain ⟨header,got⟩ := facts.returned inventory (f.domain (t := t)) imports raw bad
     obtain ⟨docs,load,_⟩ := check.calls.read
-    exact got.ordinary proof.1 clear _ (check.recorded docs load header got.source)
+    exact got.routed proof.1 clear _ (check.recorded docs load header got.source)
   exact Caller.CallLog.flagged proof.1 clear
 
 #print axioms ScreenReturn.reviewed
