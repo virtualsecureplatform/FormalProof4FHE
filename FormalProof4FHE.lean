@@ -8257,6 +8257,9 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceObserver
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceLogged
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceCommands
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceScript
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceSinglePort
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceMethods
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceRouter
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
