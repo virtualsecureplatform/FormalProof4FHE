@@ -1,0 +1,150 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+theorem format (s : Surface) (p : Object s) :
+    Format (arrays s p) s := by
+  cases s
+  · exact ⟨fun _ => ⟨rfl,rfl,rfl,rfl,rfl⟩,fun h => by contradiction⟩
+  · exact ⟨fun h => by contradiction,fun h => by contradiction⟩
+  all_goals exact ⟨fun h => by contradiction,fun _ => rfl⟩
+
+theorem currentProof (s : Surface) (p : Object s) :
+    submitted s ((encoder (α := α) s).emit p) = original s (argument s p) := by
+  cases s <;> rfl
+
+theorem measured (hdr : Header s x p id)
+    (len : OutputSize s ((encoder (α := α) s).emit p) (gateCount s x)) :
+    Widths s x p := by
+  intro i
+  have hi : i.val < (accumulators s p).length := by rw [hdr.rows];exact i.isLt
+  let v := (accumulators s p)[i.val]'hi
+  have hv : (accumulators s p)[i.val]? = some v := List.getElem?_eq_getElem _
+  rw [OutputSize,currentProof] at len
+  have out : (submittedAccumulator s (argument (α := α) s p) i.val).len = 2048 :=
+    len _ i.isLt
+  rw [read_row hv] at out
+  rw [words,hv]
+  simpa [row,Value.len] using out
+
+def Inside (α : Type) (t : Submission k) :=
+  PerGate t.api ((encoder (α := α) t.api).emit t.proof) k
+
+theorem determined (inventory : rt.source.Checked) (domain : Domain t cfg)
+    (ok : Caller.Both cfg obj a w Prod.fst
+      ((rt.verifier (obj a) (rep.semantics obj a)).semantics w)
+      ((rep.semantics obj a).effects w) t.api (rt.call (obj a) t a pk w)
+      (rt.start w) stop trace rot sw)
+    (inside : Inside α t) :
+    Dimensions t ∧ Caller.Profiled t.api.kind cfg.version k := by
+  have args := api rt (obj a) (rep.semantics obj a) t a pk w
+  have hdr := ProjectedTyped.metadata (u := rt.verifier (obj a) (rep.semantics obj a))
+    (s := t.api) (x := t.input) (p := t.proof) (a := a) (pk := pk) args ok.run
+  have prof : (rt.verifier (obj a) (rep.semantics obj a)).Profile t.ticket cfg :=
+    ⟨profile inventory,rfl,domain.version,hdr.count.trans_eq t.count,domain.batch⟩
+  have init := prof.ready.initial (arguments args (empty pk k))
+  have methods := ((rep.foreign (rt := rt) (obj := obj) (w := w) (a := a)).localCalls pk).methods
+  have eq : (rt.call (obj a) t a pk w).arg 3 = (encoder t.api).emit t.proof :=
+    args.2.2.2.trans (ProjectedTyped.root _ _)
+  have toRows := Caller.Manifest.dimensions ok methods init
+    (q' := arrays t.api t.proof) (by rw [eq];exact projected _ _) (format _ _)
+    (by rw [eq];exact inside)
+  rw [eq,←domain.version] at toRows
+  refine ⟨⟨measured (α := α) hdr ?_,?_⟩,init.registered.profile⟩
+  · rw [t.count]
+    exact toRows.2
+  rw [t.count]
+  exact toRows.1
+
+#print axioms format
+#print axioms currentProof
+#print axioms measured
+#print axioms determined
+end Execution
+end
+end ProjectedTyped
