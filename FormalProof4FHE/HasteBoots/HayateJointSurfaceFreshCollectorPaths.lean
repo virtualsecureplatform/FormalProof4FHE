@@ -103,6 +103,7 @@ def VectorLoans (lib : Imports S) :=
   ∀ s : ScheduleSite, ∀ j ∈ s.inputs, ReadOnlyAt lib s.path.method j derefVec
 
 def vectorLoan : Nat → Nat → Option PureFn
+  | 42,16 | 60,16
   | 5,245 | 5,249 | 5,252
   | 6,314 | 6,318 | 6,321 | 6,323
   | 7,410 | 7,417 | 7,423

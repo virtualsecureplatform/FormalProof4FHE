@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshOracleVector", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshOracleServices", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1170,6 +1170,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.oracle_prior", "Caller.MachineCode.Blocks.Fresh.oracle_path", "Caller.MachineCode.Blocks.Fresh.oracle_transfer",
     "Caller.MachineCode.Blocks.Fresh.oracle_success", "Caller.MachineCode.Blocks.Fresh.child_invocation", "Caller.MachineCode.Blocks.Fresh.child_frame",
     "Caller.MachineCode.Blocks.Fresh.forward_bank", "Caller.MachineCode.Blocks.Fresh.OracleMethods.extracted",
+    "Caller.MachineCode.Blocks.Fresh.column_intervals", "Caller.MachineCode.Blocks.Fresh.column_clear", "Caller.MachineCode.Blocks.Fresh.foreign_shield",
+    "Caller.MachineCode.Blocks.Fresh.guarded_parent", "Caller.MachineCode.Blocks.Fresh.slot_loan", "Caller.MachineCode.Blocks.Fresh.prior_loan",
+    "Caller.MachineCode.Blocks.Fresh.batch_closure_columns", "Caller.MachineCode.Blocks.Fresh.batch_column_loans", "Caller.MachineCode.Blocks.Fresh.prefix_column_loans",
+    "Caller.MachineCode.Blocks.Fresh.box_slot", "Caller.MachineCode.Blocks.Fresh.box_write_slot", "Caller.MachineCode.Blocks.Fresh.boxes_keep_columns",
+    "Caller.MachineCode.Blocks.Fresh.columns_step", "Caller.MachineCode.Blocks.Fresh.column_lifetime", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.columns",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.collector_columns", "Caller.MachineCode.Blocks.Fresh.installed_oracles",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
