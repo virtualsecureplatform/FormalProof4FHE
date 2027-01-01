@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRotationPositions", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRotationSend", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1191,6 +1191,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.directBranch", "Caller.MachineCode.Blocks.Fresh.directRead", "Caller.MachineCode.Blocks.Fresh.direct_digit_path",
     "Caller.MachineCode.Blocks.Fresh.direct_digits_ready", "Caller.MachineCode.Blocks.Fresh.direct_begin", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.rotation_numbers",
     "Caller.MachineCode.Blocks.Fresh.RotationNumbers.collect", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.query",
+    "Caller.MachineCode.Blocks.Fresh.height_paths", "Caller.MachineCode.Blocks.Fresh.height_written", "Caller.MachineCode.Blocks.Fresh.layout_height",
+    "Caller.MachineCode.Blocks.Fresh.RotationBorrow.kept", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.height", "Caller.MachineCode.Blocks.Fresh.copied_config_field",
+    "Caller.MachineCode.Blocks.Fresh.RotationWords.kept", "Caller.MachineCode.Blocks.Fresh.RotationBorrow.copied", "Caller.MachineCode.Blocks.Fresh.RotationBorrow.words",
+    "Caller.MachineCode.Blocks.Fresh.RotationWords.sent", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.request",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
