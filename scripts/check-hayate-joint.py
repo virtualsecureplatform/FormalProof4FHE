@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitArgAlgebra", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitVirtualEnter", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1416,6 +1416,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.stable_walk", "Caller.MachineCode.Blocks.Fresh.MapStorage.early", "Caller.MachineCode.Blocks.Fresh.MapStorage.vector",
     "Caller.MachineCode.Blocks.Fresh.RegisteredRequests.cross", "Caller.MachineCode.Blocks.Fresh.StackStorage.held", "Caller.MachineCode.Blocks.Fresh.StackStorage.relay",
     "Caller.MachineCode.Blocks.Fresh.AtEntry.algebra_live", "Caller.MachineCode.Blocks.Fresh.RegistryStorage.ready",
+    "Caller.MachineCode.Blocks.Fresh.registry_size", "Caller.MachineCode.Blocks.Fresh.ordinal_width", "Caller.MachineCode.Blocks.Fresh.registry_shape",
+    "Caller.MachineCode.Blocks.Fresh.virtual_shape", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.result", "Caller.MachineCode.Blocks.Fresh.virtual_extracted",
+    "Caller.MachineCode.Blocks.Fresh.virtual_extract", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.built", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.borrow",
+    "Caller.MachineCode.Blocks.Fresh.VirtualMethods.reborrow", "Caller.MachineCode.Blocks.Fresh.virtual_back", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.view",
+    "Caller.MachineCode.Blocks.Fresh.VirtualMethods.sent", "Caller.MachineCode.Blocks.Fresh.AtEntry.stack", "Caller.MachineCode.Blocks.Fresh.AtEntry.registered",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
