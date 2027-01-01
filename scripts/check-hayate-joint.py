@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceRouter"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceVisits"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -588,6 +588,14 @@ THEOREMS = [
     "Caller.Logged.within", "Caller.Logged.opening_cost", "Caller.Logged.open_ok", "Caller.Logged.port_ok",
     "Caller.Logged.Method.Responds.gives", "Caller.Logged.Method.pure", "Caller.Logged.Method.Responds.unique", "Caller.Logged.Method.run_iff",
     "Caller.Logged.Router.handles", "Caller.Logged.Router.Handles.realizes", "Caller.Logged.Router.Handles.exact",
+    "Caller.MachineCode.Blocks.oneLocal", "Caller.MachineCode.Blocks.oneOp", "Caller.MachineCode.Blocks.oneLast", "Caller.MachineCode.Blocks.assigned_hook",
+    "Caller.MachineCode.Blocks.local_hook", "Caller.MachineCode.Blocks.ret_hook", "Caller.MachineCode.Blocks.last_hook", "Caller.MachineCode.Blocks.local_site",
+    "Caller.MachineCode.Blocks.last_site", "Caller.MachineCode.Blocks.op_site", "Caller.MachineCode.Blocks.inline_only", "Caller.MachineCode.Passage.Valid.sparse",
+    "Caller.MachineCode.Blocks.scan_append", "Caller.MachineCode.Blocks.guardSteps", "Caller.MachineCode.Blocks.scan_tests", "Caller.MachineCode.Blocks.events_tests",
+    "Caller.MachineCode.Blocks.trailing", "Caller.MachineCode.Blocks.Sparse.execute", "Caller.MachineCode.Blocks.clear_nil", "Caller.MachineCode.Blocks.checked",
+    "Caller.MachineCode.Blocks.frame_writes", "Caller.MachineCode.Blocks.Changes.safe", "Caller.MachineCode.Blocks.absent", "Caller.MachineCode.Blocks.Changes.idle",
+    "Caller.MachineCode.Blocks.Visited.checked", "Caller.MachineCode.Blocks.first", "Caller.MachineCode.Blocks.later", "Caller.MachineCode.Blocks.path",
+    "Caller.MachineCode.Blocks.Correspondence.frames", "Caller.MachineCode.Blocks.Correspondence.run",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
