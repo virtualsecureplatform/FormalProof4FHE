@@ -1,0 +1,296 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+open HayateRustUllbcRelocate (address)
+open HayateRustRoles (keySlot)
+open Caller.MachineCode (Passage)
+open HayateRustVerifiers (role packet gates)
+open HayateRustCalls (Call)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (RotationData SwitchData)
+variable {ℓ : Nat} {ac : Call (Item α)} {ps : List (Passage (Reported α T))}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Cell FieldsAt Enters)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (Protected)
+open Caller.MachineCode.Blocks (Input)
+variable {ptr : Datum} {slots : List Nat}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Radix Other Methods
+  mainConfig keyConfig rotationConfig switchingConfig okValue)
+open Aeneas.Std.core.result.Result (Ok)
+variable {radix : Radix} {ops : Other} {v₀ : Datum} {ty : UScalarTy}
+/-- The two concrete decomposition configurations of the release
+profile. The success proofs below cover both Aeneas usize widths. -/
+def releaseRadix (b : Bool) : radices.Config :=
+  if b then ⟨8#u32,2097152#usize,1#usize⟩ else ⟨5#u32,2048#usize,1#usize⟩
+
+theorem checked_times {x y z : Usize} (h : x.val * y.val = z.val) :
+    Usize.checked_mul x y = some z := by
+  have rule := Usize.checked_mul_bv_spec x y
+  cases hv : Usize.checked_mul x y with
+  | none =>
+    rw [hv] at rule
+    have upper : z.val ≤ Usize.max := by
+      rw [Usize.max,Usize.numBits]
+      exact Nat.le_sub_one_of_lt z.hmax
+    exact False.elim (Nat.not_lt_of_ge upper (h ▸ rule))
+  | some q =>
+    rw [hv] at rule
+    exact congrArg some (UScalar.eq_of_val_eq (rule.2.1.trans h))
+
+theorem selected_base (b : Bool) :
+    (releaseRadix b).radix = ok (Ok (radices.base b)) :=
+  radices.selected (by cases b <;> rfl)
+
+theorem validation_passes (b : Bool) : (releaseRadix b).validate = ok (Ok ()) := by
+  have large : (releaseRadix b).logical_len ≠ 0#usize := by cases b <;> decide
+  have copies : (releaseRadix b).repetitions ≠ 0#usize := by cases b <;> decide
+  have wide : UScalar.cast .U128 (releaseRadix b).logical_len =
+      (if b then 2097152#u128 else 2048#u128) := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.val,UScalar.cast,BitVec.toNat_setWidth]
+    change (releaseRadix b).logical_len.val % 2^128 = _
+    cases b <;> decide
+  have twice : Usize.checked_mul (radices.base b) 2#usize =
+      some (if b then 512#usize else 64#usize) := checked_times (by cases b <;> decide)
+  simp only [radices.Config.validate,selected_base,bind_tc_ok,Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,
+    large,copies,↓reduceIte,radices.converted,wide,twice]
+  cases b <;> rfl
+
+def mainRotation : radices.Rotation :=
+  ⟨1024#usize,728#usize,8#u32,5#u32,1#usize,1#usize⟩
+
+def mainSwitch : radices.Switching := ⟨1024#usize,728#usize,5#u32,1#usize⟩
+
+theorem make_radix (b : Bool) :
+    let q := releaseRadix b
+    radices.Config.new q.basis_bits q.logical_len q.repetitions = ok (Ok q) := by
+  dsimp only
+  rw [radices.Config.new,validation_passes]
+  rfl
+
+theorem next_728 : radices.core.num.Usize.checked_next_power_of_two 728#usize =
+    ok (some 1024#usize) := by
+  have small : 1024 < Usize.size := by
+    rw [Usize.size,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+  rw [radices.core.num.Usize.checked_next_power_of_two]
+  change ok (if 1024 < Usize.size then some (⟨BitVec.ofNat UScalarTy.Usize.numBits 1024⟩ : Usize)
+    else none) = _
+  rw [ite_eq_left small]
+  apply congrArg (fun x => ok (some x))
+  apply UScalar.eq_of_val_eq
+  rw [Usize.size,Usize.numBits] at small
+  rw [UScalar.val,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small]
+  rfl
+
+theorem make_rotation : mainRotation.decomposition = ok (Ok (releaseRadix true)) := by
+  have square : Usize.checked_mul 1024#usize 1024#usize = some 1048576#usize :=
+    checked_times (by decide)
+  have twice : Usize.checked_mul 1048576#usize 2#usize = some 2097152#usize :=
+    checked_times (by decide)
+  simp only [mainRotation,radices.Rotation.decomposition,next_728,bind_tc_ok,
+    radices.core.option.Option.ok_or,Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,
+    square,radices.core.option.Option.and_then,
+    lift,
+    radices.Rotation.decomposition.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize.call_once,
+    twice]
+  exact make_radix true
+
+theorem make_switch : mainSwitch.decomposition = ok (Ok (releaseRadix false)) := by
+  have twice : Usize.wrapping_mul 2#usize 1024#usize = 2048#usize := by
+    apply UScalar.eq_of_val_eq
+    rw [Usize.wrapping_mul_val_eq,Nat.mod_eq_of_lt]
+    · decide
+    rw [UScalar.size,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+  simp only [mainSwitch,radices.Switching.decomposition,twice]
+  exact make_radix false
+
+theorem count_terminates {top radix : U128} (n : Nat) (m : Usize)
+    (pos : radix.val ≠ 0) (bound : top.val / radix.val ^ n = 0) :
+    ∃ d, radices.count_digits_loop top radix m = ok d := by
+  induction n generalizing m top with
+  | zero =>
+    simp at bound
+    have zero : top = 0#u128 := by scalar_tac
+    refine ⟨m,?_⟩
+    rw [radices.count_digits_loop,loop.eq_1,zero]
+    rfl
+  | succ n ih =>
+    by_cases zero : top = 0#u128
+    · refine ⟨m,?_⟩
+      rw [radices.count_digits_loop,loop.eq_1,zero]
+      rfl
+    obtain ⟨q,div,val⟩ := UScalar.div_spec top pos
+    obtain ⟨d,step⟩ := ih (top := q) (Usize.wrapping_add m 1#usize)
+      (by rw [val,Nat.div_div_eq_div_mul,← pow_succ',bound])
+    refine ⟨d,?_⟩
+    rw [radices.count_digits_loop,loop.eq_1]
+    simp only [radices.count_digits_loop.body,bne_iff_ne.mpr zero,↓reduceIte,div,bind_tc_ok,lift]
+    exact step
+
+theorem digits_return (b : Bool) :
+    ∃ d, (releaseRadix b).num_digits = ok (Ok d) := by
+  obtain ⟨d,loop⟩ := count_terminates (top := group.goldTop) (radix := radices.radixValue b)
+    13 0#usize (by cases b <;> decide) (by cases b <;> decide)
+  refine ⟨d,?_⟩
+  have sub : U128.wrapping_sub 18446744069414584321#u128 1#u128 = group.goldTop := by
+    apply UScalar.eq_of_val_eq
+    decide
+  simp only [radices.Config.num_digits,validation_passes,selected_base,sub,radices.converted,
+    Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok,lift,
+    radices.count_digits,loop]
+
+theorem unpack_bits (x : UScalar ty) : fromBits ty x.val = some x := by
+  simp only [fromBits,dite_eq_left x.hmax]
+  exact congrArg some (UScalar.eq_of_val_eq (UScalar.ofNatCore_val_eq _))
+
+theorem release_decomposition : radixMethod 78 mainConfig =
+    some (okValue 124 (Wiring.Prelude.decomp 2097152 1)) := by
+  have n : fromBits .Usize 1024 = some 1024#usize := unpack_bits 1024#usize
+  have lwe : fromBits .Usize 728 = some 728#usize := unpack_bits 728#usize
+  have bits : fromBits .U32 8 = some 8#u32 := unpack_bits 8#u32
+  have other : fromBits .U32 5 = some 5#u32 := unpack_bits 5#u32
+  have copies : fromBits .Usize 1 = some 1#usize := unpack_bits 1#usize
+  simp only [mainConfig,radixMethod,n,lwe,bits,other,copies,Option.bind_eq_bind,Option.bind_some]
+  change typedResponse 124 putDecomp mainRotation.decomposition = _
+  rw [make_rotation]
+  rfl
+
+theorem release_rotation : radixMethod 80 (Wiring.Prelude.decomp 2097152 1) =
+    some (okValue 127 (.bits 8)) := by
+  have bits : fromBits .U32 8 = some 8#u32 := unpack_bits 8#u32
+  have size : fromBits .Usize 2097152 = some 2097152#usize := unpack_bits 2097152#usize
+  have copies : fromBits .Usize 1 = some 1#usize := unpack_bits 1#usize
+  obtain ⟨d,result⟩ := digits_return true
+  simp only [Wiring.Prelude.decomp,radixMethod,bits,size,copies,Option.bind_eq_bind,Option.bind_some]
+  change typedResponse 127 putCount (releaseRadix true).num_digits = _
+  have count := group.byte_digits (radices.digits (b := true) (q := releaseRadix true) rfl result)
+  rw [result,typedResponse,putCount,count]
+
+theorem release_switching : radixMethod 947 keyConfig = some (okValue 587 (.bits 13)) := by
+  have n : fromBits .Usize 1024 = some 1024#usize := unpack_bits 1024#usize
+  have lwe : fromBits .Usize 728 = some 728#usize := unpack_bits 728#usize
+  have bits : fromBits .U32 5 = some 5#u32 := unpack_bits 5#u32
+  have copies : fromBits .Usize 1 = some 1#usize := unpack_bits 1#usize
+  obtain ⟨d,result⟩ := digits_return false
+  have done : mainSwitch.digits = ok (Ok d) := by
+    rw [radices.Switching.digits,make_switch]
+    exact result
+  simp only [keyConfig,radixMethod,n,lwe,bits,copies,Option.bind_eq_bind,Option.bind_some]
+  change typedResponse 587 putCount mainSwitch.digits = _
+  have count := group.key_digits (radices.switch_count done rfl)
+  rw [done,typedResponse,putCount,count]
+
+#print axioms checked_times
+#print axioms selected_base
+#print axioms validation_passes
+#print axioms make_radix
+#print axioms next_728
+#print axioms make_rotation
+#print axioms make_switch
+#print axioms count_terminates
+#print axioms digits_return
+#print axioms unpack_bits
+#print axioms release_decomposition
+#print axioms release_rotation
+#print axioms release_switching
+end Execution
+end
+end ProjectedTyped
