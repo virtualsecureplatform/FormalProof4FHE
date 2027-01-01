@@ -82,10 +82,11 @@ theorem header_order_of_reads
     (raw : (instrumented d (sourceTables stock (checkedLoans ad services)) obj a y).returns
       α t a pk w stop)
     (fit : SizedCommitments t)
-    (cols : SubmittedColumns d (sourceTables stock (checkedLoans ad services)) obj t a y pk w stop)
     (ordered : OrderedReads d (sourceTables stock (checkedLoans ad services)) cfg obj t a y pk w stop) :
     HeaderAndOrder d (sourceTables stock (checkedLoans ad services)) cfg obj t a y pk w stop := by
   obtain ⟨form,proof⟩ := ordered
+  have cols := submitted_columns (stock := stock) (ad := ad) (services := services)
+    cfg.small imports raw
   refine ⟨form,?_⟩
   intro h first second x y ports left right
   exact ⟨ReadAt.roots (ad := ad) (stock := stock) (services := services)
@@ -103,7 +104,7 @@ def Experiment.TracesChecked (g : Experiment k T R) (stock : Setup → Labels �
              let rt := instrumented d tables obj a y
              g.decode a y z = some t → ∀ stop,
                rt.returns α t a (g.key a) w stop → ¬ t.correct (g.key a) y.id →
-               SizedCommitments t ∧ SubmittedColumns d tables obj t a y (g.key a) w stop ∧
+               SizedCommitments t ∧
                OrderedReads d tables cfg obj t a y (g.key a) w stop
 
 theorem Experiment.TracesChecked.header_order
@@ -112,9 +113,9 @@ theorem Experiment.TracesChecked.header_order
       obj a w ((g.device a).imports y w)) :
     g.HeaderOrdered stock ad (loanServices services) obj cfg := by
   intro a w z t d y tables rt parsed stop raw bad
-  obtain ⟨fit,cols,ordered⟩ := proof a w z t parsed stop raw bad
+  obtain ⟨fit,ordered⟩ := proof a w z t parsed stop raw bad
   exact header_order_of_reads (stock := stock) (ad := ad) (services := services)
-    (imports a y w) raw fit cols ordered
+    (imports a y w) raw fit ordered
 
 variable [Fintype R] [DecidableEq R]
 
