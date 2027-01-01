@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopTargets"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopBranches"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -610,6 +610,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Rows.key", "Caller.MachineCode.Blocks.Checks.inside",
     "Caller.MachineCode.Blocks.marked", "Caller.MachineCode.Blocks.block_at", "Caller.MachineCode.Blocks.locate", "Caller.MachineCode.Blocks.Ordered.reached",
     "Caller.MachineCode.Blocks.fused_goal", "Caller.MachineCode.Blocks.prefix_goal", "Caller.MachineCode.Blocks.switch_goal", "Caller.MachineCode.Blocks.Terminal.touched",
+    "Caller.MachineCode.Blocks.Loop.finish", "Caller.MachineCode.Blocks.Loop.extend", "Caller.MachineCode.Blocks.Loop.move", "Caller.MachineCode.Blocks.Loop.edge_sound",
+    "Caller.MachineCode.Blocks.Loop.Exit_out", "Caller.MachineCode.Blocks.Loop.outgoing_step", "Caller.MachineCode.Blocks.Loop.checked", "Caller.MachineCode.Blocks.Loop.follows",
+    "Caller.MachineCode.Blocks.Loop.next_index", "Caller.MachineCode.Blocks.Loop.progress", "Caller.MachineCode.Blocks.Loop.complete", "Caller.MachineCode.Blocks.Loop.to_end",
+    "Caller.MachineCode.Blocks.Loop.rotation_ok", "Caller.MachineCode.Blocks.Loop.prefix_ok", "Caller.MachineCode.Blocks.Loop.switching_ok",
+    "Caller.MachineCode.Blocks.Loop.zero_at", "Caller.MachineCode.Blocks.Loop.references", "Caller.MachineCode.Blocks.Loop.reads", "Caller.MachineCode.Blocks.Loop.main_pins",
+    "Caller.MachineCode.Blocks.Loop.side_pins", "Caller.MachineCode.Blocks.Loop.prefix_pins",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
