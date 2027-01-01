@@ -10,6 +10,7 @@ set_option maxHeartbeats 2600000
 set_option maxRecDepth 32000
 set_option exponentiation.threshold 1024
 open Filter HayateRustUllbc
+open Wire (Bytes)
 open HayateRustUllbcHeap (Heap Datum)
 open HayateRustUllbcCall (Request Reply prepare)
 open HayateRustUllbcEffects (effects)
@@ -27,21 +28,21 @@ variable {L i j visits fuel depth d n : ℕ} {S X Y : Type} {w : World}
     {x y z : S} {v : X} {b : Y} {lib : Imports S}
     {mem current after post : Heap} {req : Request} {ans : Reply} {pc : Option Nat}
     {raw : BasicBlock} {inv : Invocation} {exit : End} {xs : List Datum}
-    {charge : S → ℕ}
+    {charge : S → ℕ} {track : S → List Bytes}
 variable {api : Library L S} {h : Handler S} {callers : ℕ → ℕ → Service L S}
 
 def Complete (charge : S → ℕ) (w : World) (api : Library L S)
-    (lib : Imports S) (fuel depth : ℕ) :=
+    (lib : Imports S) (fuel depth : ℕ) (track : S → List Bytes := fun _ => []) :=
   ∀ i x mem xs ans y, children lib fuel depth i x mem xs = some (ans,y) →
     ∀ᶠ d in atTop, ∀ f t, fuel ≤ f → depth ≤ t →
-      Reaches charge w d (stack api f t i x mem xs) x ans y
+      Reaches charge w d (stack api f t i x mem xs) x ans y track
 
 namespace Implements
-variable (ok : Implements charge w api lib)
+variable (ok : Implements charge w api lib track)
 include ok
 
-theorem routed (child : Complete charge w api lib fuel depth) :
-    Serves charge w (handler lib fuel depth) (fun f t => route api (stack api f t)) fuel depth := by
+theorem routed (child : Complete charge w api lib fuel depth track) :
+    Serves charge w (handler lib fuel depth) (fun f t => route api (stack api f t)) fuel depth track := by
   intro i j x mem req ans y issued
   unfold handler dispatch at issued
   cases localCall : implementation i j req.func with
@@ -66,7 +67,7 @@ theorem routed (child : Complete charge w api lib fuel depth) :
       simp only [route,localCall,result,h,Option.map_some]
       exact pure_return rfl
 
-theorem complete (fuel depth : ℕ) : Complete charge w api lib fuel depth := by
+theorem complete (fuel depth : ℕ) : Complete charge w api lib fuel depth track := by
   induction depth with
   | zero =>
     intro i x mem xs ans y h
@@ -85,7 +86,7 @@ theorem complete (fuel depth : ℕ) : Complete charge w api lib fuel depth := by
     rfl
 
 theorem search_ok (run : children lib fuel depth i x mem xs = some (ans,y)) :
-    Delivers charge w (search api i x mem xs) x ans y := by
+    Delivers charge w (search api i x mem xs) x ans y track := by
   filter_upwards [ok.complete fuel depth i x mem xs ans y run,
     eventually_ge_atTop fuel,eventually_ge_atTop depth] with d hit fv tv
   exact hit d d fv tv

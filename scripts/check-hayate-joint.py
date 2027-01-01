@@ -571,6 +571,8 @@ THEOREMS = [
     "Caller.Inventory.positions", "Caller.Inventory.query_ok", "Caller.Inventory.matrix_ok", "Caller.Inventory.load_ok",
     "Caller.Funded.accepts", "Caller.Interface.ordered.funded", "Caller.Game.Prepared.result", "Caller.Game.Prepared.compile",
     "Caller.Game.Prepared.envelope", "Caller.Game.Prepared.sound",
+    "Caller.MachineCode.Queries.visited_length", "Caller.MachineCode.Queries.visited_bind",
+    "Caller.MachineCode.Queries.Extends.refl", "Caller.MachineCode.Queries.Extends.trans",
     "Caller.MachineCode.Queries.pure_return", "Caller.MachineCode.Queries.Reaches.sequence", "Caller.MachineCode.Queries.delivers", "Caller.MachineCode.Queries.Delivers.gives",
     "Caller.MachineCode.Queries.placed", "Caller.MachineCode.Queries.operation_ok", "Caller.MachineCode.Queries.step_ok", "Caller.MachineCode.Queries.loop_ok",
     "Caller.MachineCode.Queries.Implements.routed", "Caller.MachineCode.Queries.Implements.complete", "Caller.MachineCode.Queries.Implements.search_ok", "Caller.MachineCode.Queries.Implements.return_ok",

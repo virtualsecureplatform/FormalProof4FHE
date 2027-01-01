@@ -10,6 +10,7 @@ set_option maxHeartbeats 2600000
 set_option maxRecDepth 32000
 set_option exponentiation.threshold 1024
 open Filter HayateRustUllbc
+open Wire (Bytes)
 open HayateRustUllbcHeap (Heap Datum)
 open HayateRustUllbcCall (Request Reply prepare)
 open HayateRustUllbcEffects (effects)
@@ -27,22 +28,22 @@ variable {L i j visits fuel depth d n : ℕ} {S X Y : Type} {w : World}
     {x y z : S} {v : X} {b : Y} {lib : Imports S}
     {mem current after post : Heap} {req : Request} {ans : Reply} {pc : Option Nat}
     {raw : BasicBlock} {inv : Invocation} {exit : End} {xs : List Datum}
-    {charge : S → ℕ}
+    {charge : S → ℕ} {track : S → List Bytes}
 variable {api : Library L S} {h : Handler S} {callers : ℕ → ℕ → Service L S}
 
 /-- The operational reply is stable as either execution limit grows.
 The prefix length needed by a particular call may depend on its arguments. -/
 def Serves (charge : S → ℕ) (w : World) (h : Handler S) (callers : ℕ → ℕ → Service L S)
-    (fuel depth : ℕ) :=
+    (fuel depth : ℕ) (track : S → List Bytes := fun _ => []) :=
   ∀ i j x mem req ans y, h i j x mem req = some (ans,y) → ∀ᶠ d in atTop,
-    ∀ f t, fuel ≤ f → depth ≤ t → Reaches charge w d (callers f t i j x mem req) x ans y
+    ∀ f t, fuel ≤ f → depth ≤ t → Reaches charge w d (callers f t i j x mem req) x ans y track
 
-variable (service : Serves charge w h callers fuel depth)
+variable (service : Serves charge w h callers fuel depth track)
 include service
 
 theorem operation_ok (ok : call h i j x mem exit = some (after,y)) :
     ∀ᶠ d in atTop, ∀ f t, fuel ≤ f → depth ≤ t →
-      Reaches charge w d (operation (callers f t) i j x mem exit) x after y := by
+      Reaches charge w d (operation (callers f t) i j x mem exit) x after y track := by
   cases exit with
   | call inv dest unwind =>
     obtain ⟨req,cur,ans,updated,pass⟩ := invoked ok
@@ -56,7 +57,7 @@ theorem operation_ok (ok : call h i j x mem exit = some (after,y)) :
 
 theorem step_ok {cleanup : Dispose} (ok : block h cleanup i raw mem x = some (pc,after,y)) :
     ∀ᶠ d in atTop, ∀ f t, fuel ≤ f → depth ≤ t →
-      Reaches charge w d (step (callers f t) cleanup i raw mem x) x (pc,after) y := by
+      Reaches charge w d (step (callers f t) cleanup i raw mem x) x (pc,after) y track := by
   obtain ⟨middle,curr,front,op,last⟩ := block_parts ok
   filter_upwards [operation_ok service op] with d issued
   intro f t fv tv
@@ -68,7 +69,7 @@ theorem step_ok {cleanup : Dispose} (ok : block h cleanup i raw mem x = some (pc
 
 theorem loop_ok {cleanup : Dispose} (ok : run h cleanup i visits pc mem x = some (post,y)) :
     ∀ᶠ d in atTop, ∀ f t g, fuel ≤ f → depth ≤ t → visits ≤ g →
-      Reaches charge w d (loop (callers f t) cleanup i g pc mem x) x post y := by
+      Reaches charge w d (loop (callers f t) cleanup i g pc mem x) x post y track := by
   induction visits generalizing pc mem x with
   | zero =>
     cases pc with
