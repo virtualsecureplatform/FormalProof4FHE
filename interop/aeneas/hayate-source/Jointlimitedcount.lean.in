@@ -65,16 +65,23 @@ theorem Gkr.Methods.counted
     (calls : Gkr.Methods lk spec n ts us vs coins trials point claims)
     (prefixRead : Known w base ts) (room : base + 4*(j+1) ≤ quota)
     (legal : Ordinary spec) (sources : Sources d I) (width : j+1 < 2^64) :
-    Caller.Draws.count (ts ++ (us ++ vs)) = (HayateGkr.calls j n).length := by
+    Caller.Draws.count (ts ++ (us ++ vs)) = (HayateGkr.calls j n).length ∧
+    (∀ t ∈ ts ++ (us ++ vs), Caller.Messages.interior t) := by
   obtain ⟨path,read⟩ := calls.accepted.path
   obtain ⟨notes,code,sent⟩ := calls.printed read width
   obtain ⟨rs,logical,budget,normal,valid,power,run⟩ := calls.totals
   obtain ⟨cs,reg⟩ := RustMachine.validated_totals normal valid power width sources
   obtain ⟨_,seq⟩ := tuples.requested normal.once run
   have head := Gkr.initial_requests (reg.aligned legal) seq prefixRead room
-  rw [Caller.Messages.count_append,head,sent.count,code.length,
-    HayateGkr.calls,List.length_append,List.length_replicate]
-  rfl
+  constructor
+  · rw [Caller.Messages.count_append,head.1,sent.count,code.length,
+      HayateGkr.calls,List.length_append,List.length_replicate]
+    rfl
+  have spentAll : spent ts = 4*(j+1) := by rw [head.2];rfl
+  obtain ⟨ds,_,x,y,seen⟩ := prefixRead.paid (by rw [spentAll];exact room)
+  have front := (Gkr.print_requests (reg.aligned legal) seq
+    ⟨ts,(List.append_nil _).symm,seen⟩).done
+  exact (front.join sent).clean
 
 theorem Gkr.Invoked.counted {k' r : Nat} {v : HayateLocations.Version}
     {l : HayateStack.Layout} {data : Option tuples.GateData}
@@ -82,7 +89,8 @@ theorem Gkr.Invoked.counted {k' r : Nat} {v : HayateLocations.Version}
     (pass : Gkr.Invoked lk spec n l k' data v b op q)
     (known : Known w base q.lookup) (bound : base + 4*(j+1) ≤ quota)
     (legal : Ordinary spec) (sources : Sources d I) (width : j+1 < 2^64) :
-    Caller.Draws.count q.lookup = (HayateGkr.calls j n).length := by
+    Caller.Draws.count q.lookup = (HayateGkr.calls j n).length ∧
+    (∀ t ∈ q.lookup, Caller.Messages.interior t) := by
   obtain ⟨_,_,_,_,calls,_⟩ := pass.steps
   unfold Packed.Streams.lookup at known
   exact calls.counted known.front bound legal sources width

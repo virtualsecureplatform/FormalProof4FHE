@@ -87,7 +87,8 @@ theorem Gkr.first_attempt (reg : RegistryItem job rq counts)
 theorem Gkr.initial_requests (jobsOk : LookupJobs rs mults jobs)
     (run : tuples.Sequence play ticketPost rs mults top coins off ts us)
     (seen : Known w base ts) (room : base + 4*(j-off) ≤ quota) :
-    Caller.Draws.count ts = 2*(j-off) + Caller.Draws.count us := by
+    Caller.Draws.count ts = 2*(j-off) + Caller.Draws.count us ∧
+    spent ts = 4*(j-off) + spent us := by
   induction run generalizing base with
   | halt => rw [jobsOk.size,Nat.sub_self];simp
   | @step s z u t i q m a c send req count layer paid pass tail ih =>
@@ -100,9 +101,9 @@ theorem Gkr.initial_requests (jobsOk : LookupJobs rs mults jobs)
     obtain ⟨prefix₀,used,cost,draws⟩ := Gkr.first_attempt reg pass after (by omega)
     rw [used] at after
     have last := ih after.after (by rw [cost];omega)
-    change 0 + Caller.Draws.count z = _
-    rw [used,Caller.Messages.count_append,draws,last]
-    omega
+    change 0 + Caller.Draws.count z = _ ∧ 0 + spent z = _
+    rw [used,Caller.Messages.count_append,draws,last.1,spent_append,cost,last.2]
+    constructor <;> omega
 #print axioms Gkr.first_attempt
 #print axioms Gkr.initial_requests
 end Execution

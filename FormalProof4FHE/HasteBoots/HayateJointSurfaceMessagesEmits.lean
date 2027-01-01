@@ -42,6 +42,12 @@ def Buffer.inChild : Buffer → Bool
 def Buffer.current : Buffer → Stream
   | .top xs | .nested _ xs => xs
 
+/-- Ordinary operations cannot open, reset or close a child transcript. -/
+def interior : Token → Prop
+  | .append .. | .bytes .. => True
+  | .field label _ _ => label ≠ HayateFlow.identity
+  | _ => False
+
 /-- A list of messages, each indexed by the following draw. The observer
 can be restricted to a particular family of message labels. -/
 structure Emits (listen : String → Prop) (ts : List Token) (ms : List Note) : Prop where
@@ -52,9 +58,10 @@ structure Emits (listen : String → Prop) (ts : List Token) (ms : List Note) : 
   read : ∀ {s : Buffer} {j : ℕ} {b : Buffer}, (s.samples ts)[j]? = some b →
     b.inChild = s.inChild ∧ ∀ tag, listen tag →
       fields tag b.current = fields tag s.current ++ printed tag (ms.take (j+1))
+  clean : ∀ t ∈ ts, interior t
 
 theorem Emits.nil (listen : String → Prop) : Emits listen [] [] := by
-  refine ⟨rfl,fun s => rfl,?_,?_⟩
+  refine ⟨rfl,fun s => rfl,?_,?_,by simp⟩
   · intro s tag _
     exact (List.append_nil _).symm
   intro s j b hit
@@ -66,7 +73,8 @@ theorem count_append (ts us : List Token) :
 
 theorem Emits.join (first : Emits listen ts ms) (tail : Emits listen us ns) :
     Emits listen (ts ++ us) (ms ++ ns) := by
-  refine ⟨by rw [count_append,first.count,tail.count,List.length_append],?_,?_,?_⟩
+  refine ⟨by rw [count_append,first.count,tail.count,List.length_append],?_,?_,?_,
+    fun t mem => (List.mem_append.mp mem).elim (first.clean t) (tail.clean t)⟩
   · intro s
     rw [Buffer.final_append,tail.level,first.level]
   · intro s tag ok

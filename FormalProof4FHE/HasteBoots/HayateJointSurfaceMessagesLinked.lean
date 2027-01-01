@@ -26,11 +26,6 @@ open HayateRustGkr (sourceName expanded)
 variable {flat sources : Bytes} {inner : Stream}
 /-- The linked child processes ordinary message and challenge operations
 until it posts the terminal source vector and closes the parent link. -/
-def interior : Token → Prop
-  | .append .. | .bytes .. => True
-  | .field label _ _ => label ≠ HayateFlow.identity
-  | _ => False
-
 def closing (sources : Bytes) : List Token :=
   [.append (utf8 sourceName) sources,.snapshot true,.finish]
 

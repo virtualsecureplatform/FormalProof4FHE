@@ -42,12 +42,19 @@ theorem Buffer.append (s : Buffer) (a b : Bytes) :
       (s.push (.append a b)).current = s.current ++ [⟨1,a,b⟩] := by
   cases s <;> exact ⟨rfl,rfl⟩
 
+theorem Emits.prepend (emit : Emits listen ts ms) (a b : Bytes) :
+    ∀ t ∈ Token.append a b :: ts, interior t := by
+  intro t mem
+  rcases List.mem_cons.mp mem with rfl|tail
+  · exact True.intro
+  exact emit.clean _ tail
+
 theorem Emits.skip (emit : Emits listen ts ms) (miss : ∀ tag, listen tag → a ≠ utf8 tag)
     (b : Bytes) : Emits listen (.append a b :: ts) ms := by
   have eq (s : Buffer) (tag) (ok : listen tag) :
       fields tag (s.push (.append a b)).current = fields tag s.current := by
     rw [(s.append a b).2,fields_snoc,ite_eq_right (miss tag ok),List.append_nil]
-  refine ⟨?_,fun s => (emit.level _).trans (s.append a b).1,?_,?_⟩
+  refine ⟨?_,fun s => (emit.level _).trans (s.append a b).1,?_,?_,emit.prepend a b⟩
   · simpa [Draws.count,Draws.cost] using emit.count
   · intro s tag ok
     exact (emit.finish _ _ ok).trans (by rw [eq _ _ ok])
@@ -58,7 +65,7 @@ theorem Emits.skip (emit : Emits listen ts ms) (miss : ∀ tag, listen tag → a
 
 theorem Emits.field (ne : a ≠ HayateFlow.identity) (n : ℕ) (values : List ℕ) :
     Emits listen [.field a n values] [none] := by
-  refine ⟨by simp [Draws.count,Draws.cost,ne],fun _ => rfl,?_,?_⟩
+  refine ⟨by simp [Draws.count,Draws.cost,ne],fun _ => rfl,?_,?_,by simpa [interior] using ne⟩
   · intro s _ _
     exact (List.append_nil _).symm
   intro s j v idx
@@ -90,7 +97,7 @@ theorem Emits.tell (emit : Emits listen ts [none]) (a b : Bytes) :
         fields tag s.current ++ printed tag [some (a,b)] := by
     rw [(s.append a b).2,fields_snoc]
     by_cases same : a = utf8 tag <;> simp [printed,HayateRustMessages.select,same]
-  refine ⟨?_,fun s => (emit.level _).trans (s.append a b).1,?_,?_⟩
+  refine ⟨?_,fun s => (emit.level _).trans (s.append a b).1,?_,?_,emit.prepend a b⟩
   · simpa [Draws.count,Draws.cost] using emit.count
   · intro s tag ok
     change fields tag ((s.push (.append a b)).final ts).current = _

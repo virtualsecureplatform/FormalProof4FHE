@@ -851,7 +851,7 @@ THEOREMS = [
     "Caller.Messages.Written.posts",
     "Caller.Messages.Emits.nil", "Caller.Messages.count_append", "Caller.Messages.Emits.join",
     "Caller.Messages.Prints.join", "Caller.Messages.Prints.done", "Caller.Messages.Prints.nil",
-    "Caller.Messages.Buffer.append", "Caller.Messages.Emits.skip", "Caller.Messages.Emits.field",
+    "Caller.Messages.Buffer.append", "Caller.Messages.Emits.prepend", "Caller.Messages.Emits.skip", "Caller.Messages.Emits.field",
     "Caller.Messages.Emits.coin", "Caller.Messages.Emits.prime", "Caller.Messages.Emits.tell",
     "Caller.Messages.prior_printed", "Caller.Messages.Buffer.child_eq", "Caller.Messages.Buffer.top_eq",
     "Caller.Messages.Emits.child", "Caller.Messages.samples_at", "Caller.Messages.Emits.tree",
