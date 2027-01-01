@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBinderLength", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTapeRole", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1201,6 +1201,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.binder_enter", "Caller.MachineCode.Blocks.Fresh.binder_digits", "Caller.MachineCode.Blocks.Fresh.binder_branch",
     "Caller.MachineCode.Blocks.Fresh.binder_read", "Caller.MachineCode.Blocks.Fresh.binder_len", "Caller.MachineCode.Blocks.Fresh.binder_signal",
     "Caller.MachineCode.Blocks.Fresh.binder_arguments", "Caller.MachineCode.Blocks.Fresh.binder_length", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.switch_length",
+    "Caller.MachineCode.Blocks.Fresh.session_empty", "Caller.MachineCode.Blocks.Fresh.session_closed", "Caller.MachineCode.Blocks.Fresh.session_enter",
+    "Caller.MachineCode.Blocks.Fresh.session_issue", "Caller.MachineCode.Blocks.Fresh.Emits.nil", "Caller.MachineCode.Blocks.Fresh.Emits.then_emit",
+    "Caller.MachineCode.Blocks.Fresh.Emits.unique", "Caller.MachineCode.Blocks.Fresh.Emits.read", "Caller.MachineCode.Blocks.Fresh.emitted_leaf",
+    "Caller.MachineCode.Blocks.Fresh.RawTree.emits", "Caller.MachineCode.Blocks.Fresh.emits_across", "Caller.MachineCode.Blocks.Fresh.ExtendsTape.refl",
+    "Caller.MachineCode.Blocks.Fresh.ExtendsTape.trans", "Caller.MachineCode.Blocks.Fresh.leaf_extends", "Caller.MachineCode.Blocks.Fresh.RawTree.extendsTape",
+    "Caller.MachineCode.Blocks.Fresh.extends_at", "Caller.MachineCode.Blocks.Fresh.event_tree", "Caller.MachineCode.Blocks.Fresh.tape_reach",
+    "Caller.MachineCode.Blocks.Fresh.role_clock", "Caller.MachineCode.Blocks.Fresh.role_tape",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
