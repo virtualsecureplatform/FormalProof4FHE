@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_registers`](../interop/aeneas/hayate-source/Jointbyregisters.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_checks`](../interop/aeneas/hayate-source/Jointbychecks.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -61,31 +61,66 @@ NAND and wired entry points of v17.
 
 ### Public checks on the two recorded calls
 
-[`Experiment.pq128_service_registers`](../interop/aeneas/hayate-source/Jointbyregisters.lean.in)
-applies to the original failure event with the source service table
-installed. It has two implementation hypotheses. The device must use the
-registered profile bytes and each decoded success that violates
-correctness must satisfy `Experiment.RegisterChecked`. For a general
-device, `pq128_of_registers` also requires its imports to match the
-table. A [checked inventory](../interop/aeneas/hayate-source/Jointbyports.lean.in)
-implies the profile byte equality.
+[`Experiment.pq128_service_checks`](../interop/aeneas/hayate-source/Jointbychecks.lean.in)
+bounds the original evaluator's failure probability with
+[`standardChecks`](../interop/aeneas/hayate-source/Jointportlengths.lean.in)
+installed. Use [`translatedAdapters`](../interop/aeneas/hayate-source/Jointadapterlaws.lean.in)
+for the two v17 statement converters. The device must use the registered
+profile bytes. A [checked inventory](../interop/aeneas/hayate-source/Jointbyports.lean.in)
+implies this condition. For a general device, `pq128_of_checks` also
+requires agreement of its imports with the selected table.
 
-[`RegisterLog`](../interop/aeneas/hayate-source/Jointregisterlog.lean.in)
-separates the checks for one successful return into three parts.
+For each decoded successful return that violates correctness,
+`Experiment.PortsChecked` requires two facts about the observed calls.
+[`PortChecks`](../interop/aeneas/hayate-source/Jointregisterlog.lean.in)
+uses the submitted proof and the two recorded token lists.
 
-1. The [submitted metadata](../interop/aeneas/hayate-source/Jointportcount.lean.in)
-   matches the computed profile and protocol. Batch and prefix proofs
-   must have no extra accumulator rows. The v17 gate count must agree
-   with the submission.
-2. The [register checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRegisters.lean)
+1. The [register checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRegisters.lean)
    compare both vectors of commitments with the [computed header](../interop/aeneas/hayate-source/Jointportheader.lean.in).
    They inspect the rotation height at table index 17, the plain
    switching layout tag and, for one gate, the first table of switching
    stage 2. Its index is 14 for v16 and 26 for v17.
-3. [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
+2. [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
    must hold for the matching openings. It checks the order of the
    operations, the helper calls, their operands and the copied cells on
    the two recorded token lists.
+
+### Checks recovered from execution
+
+[`verified_markers`](../interop/aeneas/hayate-source/Jointportlengths.lean.in)
+proves the remaining submission metadata checks on **every** successful
+return. This result only needs the suite bound of 1,024 gates and import
+agreement. It does not assume that the claimed output is incorrect.
+
+* [`protocol_word`](../interop/aeneas/hayate-source/Jointportversion.lean.in)
+  traces the comparison of the packet word with Rust's protocol constant.
+  The value is 16 for direct and batch entry, and 17 for NAND and wired entry.
+* [`submitted_identifier`](../interop/aeneas/hayate-source/Jointportidentifier.lean.in)
+  follows the two `PartialEq::ne` calls to the same local value. The
+  [comparison method](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshProfileBytes.lean)
+  rejects malformed identifiers and compares all 64 bytes. A successful
+  return implies that the proof and setup have equal identifiers.
+  Binding the setup to the registered profile bytes is a separate condition.
+* [`submitted_sizes`](../interop/aeneas/hayate-source/Jointportlengths.lean.in)
+  proves that the batch and prefix accumulator vectors have exactly the
+  submitted gate count. It also checks the v17 `num_gates` field, including
+  its conversion from `u32` to `usize`. The control proof checks all
+  [incoming paths](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshRowPaths.lean)
+  to the required calls. It tracks the lengths through the
+  [nested verifiers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshForwardedGates.lean).
+
+The v17 adapters [read typed values](../interop/aeneas/hayate-source/Jointadapterinputs.lean.in)
+from the heap by inverting injective writers on their images. This
+noncomputable Lean model runs the translated wired resolver and NAND
+conversion. The [wired rows](../interop/aeneas/hayate-source/Jointadapterrows.lean.in)
+borrow the corresponding program inputs and gate outputs. The translated
+NAND kernel erases the diagnostic string on error. The [branch proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshResultSteps.lean)
+excludes the error variant on every path to vector extraction.
+
+The earlier [`pq128_of_registers`](../interop/aeneas/hayate-source/Jointbyregisters.lean.in)
+remains available for custom services. Its `RegisterLog` pairs `PortChecks`
+with explicit identifier, row bound and declared count checks. The
+protocol word is derived in both theorems.
 
 For all four entry points, [`counted_ports`](../interop/aeneas/hayate-source/Jointportcount.lean.in)
 proves that every successful evaluation with the specified imports has
@@ -99,7 +134,7 @@ and between the second opening and return.
 The proof [tracks the two logs together](../FormalProof4FHE/HasteBoots/HayateJointSurfaceBalancedStack.lean)
 through nested evaluator calls. A successful service reply supplies
 the opening and its actual receiver. [`Balanced.selected`](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortLinked.lean)
-establishes existence of the matching openings, so the third condition
+establishes existence of the matching openings, so the order condition
 cannot pass vacuously. [`ArgumentsAt.Opens.agree`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceOperandWidth.lean)
 fixes the result independently of the parsing indices.
 
@@ -113,8 +148,9 @@ uses those facts, charges exceptional draws and handles repeated oracle
 addresses. No private frame assignments are required.
 
 The service table still takes ordinary method implementations as
-parameters. Proving the three checks above for all successful returns
-of a concrete implementation remains necessary to apply this bound.
+parameters. The two obligations in `PortChecks` remain to be proved for
+these methods on decoded false returns. The metadata proofs alone do
+not establish the complete source-level theorem.
 
 ### Successful helper calls on the recorded operations
 
