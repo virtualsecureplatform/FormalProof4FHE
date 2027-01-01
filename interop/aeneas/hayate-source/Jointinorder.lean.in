@@ -1,0 +1,92 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {obj : Setup → Bool → V α} {pk : Key} {a : Setup}
+    {hdr : Session cfg.version k} {xs ys : List Bytes}
+open Caller.Inventory (Labels)
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode.Erasure (watch)
+variable {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {stop : Reported α T}
+
+open Caller.Accounting (spent)
+variable {rt : Runtime (Reported α T)} {rep : Representation α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+open PublicMemory (ran)
+open Caller.Capped (Observed early quota cap)
+open Caller.Accounting (spent)
+open Caller.Inventory (derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateProfileBytes (app)
+variable {tables : Tables α T}
+open Caller.Capped (Known affordable_reads)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Accounting (count_trace)
+variable {sym : Symbols α T}
+
+/-- A source obligation about two concrete histories. No world reads,
+query totals, packet offsets, or timelines are supplied by the caller. -/
+def InOrder (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
+    (rep : Representation α T) (t : Submission k) (a : Setup) (pk : Key)
+    (w : World) (stop : Reported α T) (domain : Domain t cfg) :=
+  let sem := rep.semantics obj a
+  let model := (rt.verifier (obj a) sem).semantics w
+  ∀ e rot sw, Caller.Both cfg obj a w Prod.fst model (sem.effects w) t.api
+      (rt.call (obj a) t a pk w) (rt.start w) stop e rot sw →
+    ∃ ts xs us ys,
+      Caller.History model (sem.effects w) (rep.emissions w)
+        (rt.start w) e.left.beforePCS ts xs ∧
+      Caller.History model (sem.effects w) (rep.emissions w)
+        e.left.stop e.right.beforePCS us ys ∧
+      ∀ h, Derived rt t domain a pk w e.left.call h →
+        ∃ (form : Form t.api cfg) (left right : Streams),
+          form.Ordered t t.proof e.left.call rot sw ts us
+            ((HayateParentBytes.rotation cfg.version k cfg.small).encode h.x)
+            ((HayateParentBytes.key cfg.version k cfg.small).encode h.y) left right
+
+theorem InOrder.guarded (steps : InOrder rt obj rep t a pk w stop domain) :
+    Guarded rt obj rep t a pk w stop domain := by
+  intro e rot sw both
+  obtain ⟨ts,xs,us,ys,first,second,invoked⟩ := steps e rot sw both
+  refine ⟨ts,xs,us,ys,first,second,?_⟩
+  intro one two h built
+  obtain ⟨form,left,right,calls⟩ := invoked h built
+  obtain ⟨small,header,key,methods,cuts⟩ := calls.placed one two
+  exact ⟨small,⟨header,key⟩,form,left,right,methods,cuts⟩
+#print axioms InOrder.guarded
+end Execution
+end
+end ProjectedTyped
