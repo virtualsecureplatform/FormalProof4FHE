@@ -1,0 +1,116 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+open HayateEquality (Track)
+open RustMachine (coordinate_spent encoded_coins encodes)
+variable {label : Slice U8} {width vars : Usize}
+    {gateCount : Nat} {J : Type} {track : J → Track n}
+    {tbl : ∀ j, HayateMatrix.Source r dim (track j).vars}
+
+theorem Packed.coordinates (tag : data label = utf8 name) (ne : utf8 name ≠ HayateFlow.identity)
+    (lanes : width.val = 8)
+    (draw : curves.Coordinates packedFeedback label width n ts us pairs)
+    (read : Read w x ts us y ds) :
+    ds.length = n ∧ List.Forall₂ (encodes w) pairs ds := by
+  induction draw generalizing x ds with
+  | nil => rw [read.nil.2]; exact ⟨rfl,.nil⟩
+  | cons get formed tail ih =>
+    have call := RustMachine.got tag lanes get
+    obtain ⟨z,left,right,rfl,front,back⟩ := read.split call.spent (coordinate_spent tail)
+    obtain ⟨a,rfl,ans⟩ := Packed.prime call front ne
+    obtain ⟨size,encoded⟩ := ih back
+    exact ⟨by simp only [List.singleton_append,List.length_cons,size],
+      .cons (curves.pair (vs := Vec.deref _) ans formed) encoded⟩
+
+structure Packed.Coordinates (w : World) (ds : List Bytes) (n : Nat)
+    (qs : List (MatrixPair Raw)) : Prop where
+  size : ds.length = n
+  encoded : List.Forall₂ (encodes w) qs ds
+
+theorem Packed.sample (tag : data label = utf8 name) (ne : utf8 name ≠ HayateFlow.identity)
+    (lanes : width.val = 8) (size : vars.val = n)
+    (draw : curves.point curves.gold packedFeedback ts vars width label = ok (.Ok ev,us))
+    (read : Read w x ts us y ds) : Packed.Coordinates w ds n ev.val := by
+  obtain ⟨len,enc⟩ := Packed.coordinates tag ne lanes (curves.point_drawn draw) read
+  exact ⟨len.trans size,enc⟩
+
+theorem Packed.Coordinates.verified (samples : Packed.Coordinates w ds n pairs)
+    (pool : Pool (Tuple r))
+    (links : ∀ res, curves.Matches pairs ((Track.full n).query res) →
+      ∀ j, Nonempty (HayateMatrix.Certificate (tbl j) ent.2 ((track j).query res) 0)) :
+    (Circuit.Part.equality pool track tbl).Verified w ds ent := by
+  refine ⟨by rw [List.length_replicate,samples.size],?_⟩
+  intro rest
+  exact ⟨trivial,links _ (encoded_coins pool track
+    (fun u j => (tbl j).table (HayateBase.rows dim u)) rest samples.size samples.encoded)⟩
+
+#print axioms Packed.coordinates
+#print axioms Packed.sample
+#print axioms Packed.Coordinates.verified
+end Execution
+end
+end ProjectedTyped

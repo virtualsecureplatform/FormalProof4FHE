@@ -1,0 +1,151 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+open HayateEquality (Track)
+open RustMachine (coordinate_spent encoded_coins encodes)
+variable {label : Slice U8} {width vars : Usize}
+    {gateCount : Nat} {J : Type} {track : J → Track n}
+    {tbl : ∀ j, HayateMatrix.Source r dim (track j).vars}
+open HayateLocations (keyCount Version)
+open HayateDesign (Setup)
+open HayateRustCalls (Value)
+open Notice.Headers (Session)
+open Caller.Physical (extractAt registered)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction)
+open curves.endpoints (Config View PackedTable)
+variable {α : Type} {v : Version} {setup : Setup}
+    {obj : Setup → Bool → Value α} {hdr : Session v gateCount} {start : Cursor}
+    {regs : Caller.ArgumentsAt α} {xs : List Bytes}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+
+theorem Packed.lane_read {src : Vec Raw} {dst : WhirProofBytes.Vec Raw}
+    (copied : support.words src.deref = dst) :
+    lanes dst 0 = curves.readCell src.val 0 := by
+  subst dst
+  funext j
+  simp only [lanes,curves.readCell,Nat.zero_add,Nat.mul_zero,HayateDeferredLayout.item,
+    support.words,Vec.deref]
+
+theorem Packed.digit_rows (len : (Packed.matrix digits).val.length = 13)
+    (copies : ∀ j : Fin 13, Packed.Copy (Packed.matrix digits).val[j.val]?
+      (atVector opened gate.val j.val 0)) :
+    curves.DigitWords (Packed.matrix digits).deref
+      (fun j => lanes (atVector opened gate.val j.val 0) 0) := by
+  refine ⟨len,?_⟩
+  intro j
+  obtain ⟨v,hit,copy⟩ := copies j
+  exact ⟨v,hit,(Packed.lane_read copy).symm⟩
+
+/-- Gate-local arguments to the known-input helper. The public table is
+built from the very accumulator passed into this key-switch invocation. -/
+def Packed.InputRun (opened : Opening (keyCount gateCount)) (gate : Fin gateCount)
+    (w : World) (ds : List Bytes) (ac : Vec U64) (digits : Vec (Vec U64)) :=
+  ∃ (cfg : Config) (view : View) (input : PackedTable Raw) (ev : MVec)
+      (label : Slice U8) (ts us : List Token) (x y : Cursor),
+    cfg.n.val = 1024 ∧ view.width.val = 8 ∧ view.num_vars.val = 8 ∧
+    curves.endpoints.input_dimensions curves.gold view.num_vars view.width cfg
+      (Gkr.map raw ac).deref = ok (.Ok input) ∧
+    data label = utf8 "canonical key-switch virtual input challenges v16" ∧
+    curves.point curves.gold packedFeedback ts view.num_vars view.width label = ok (.Ok ev,us) ∧
+    Read w x ts us y ds ∧
+    (Packed.matrix digits).val.length = 13 ∧
+    curves.endpoints.known curves.gold view 5#u32 input ev.deref (Packed.matrix digits).deref =
+      ok (.Ok ()) ∧
+    atQuery opened gate.val 0 = Packed.question ev ∧
+    ∀ j : Fin 13, Packed.Copy (Packed.matrix digits).val[j.val]? (atVector opened gate.val j.val 0)
+
+theorem Packed.InputRun.verified
+    (run : Packed.InputRun opened gate w ds ac digits)
+    (words : curves.AccWords (Gkr.map raw ac).val acc)
+    (sent : Caller.Documents.Delivered obj false hdr setup w opened start regs xs)
+    (valid : NativeBatch.Valid opened.request.stages opened.proof)
+    (pool : Pool (Tuple (keyCount gateCount))) :
+    (Circuit.Part.equality pool (fun _ : Unit => Track.full 8)
+      (fun _ => HayatePackedSwitching.input gate acc)).Verified w ds (registered opened valid) := by
+  obtain ⟨cfg,view,input,ev,label,ts,us,x,y,dim,stride,vars,build,tag,draw,
+    read,len,run,asked,copies⟩ := run
+  obtain ⟨wid,stored⟩ := curves.input_table dim words build
+  have samples := Packed.sample tag (by decide +kernel) stride vars draw read
+  apply samples.verified pool
+  intro res matchAt j
+  have inputWidth : input.width.val = 8 := by rw [wid]; exact stride
+  have eq := curves.known_equation (bits := 5#u32) rfl (input := input) inputWidth stored
+    (qs := ev.deref) matchAt (Packed.digit_rows (digits := digits) len copies) run
+  exact Caller.Physical.input_link gate sent valid
+    (by rw [asked]; exact Packed.point matchAt) _ (fun _ => rfl) eq
+
+#print axioms Packed.lane_read
+#print axioms Packed.digit_rows
+#print axioms Packed.InputRun.verified
+
+end Execution
+end
+end ProjectedTyped
