@@ -4123,7 +4123,7 @@ THEOREMS = [
     "ProjectedTyped.Execution.Form.Played.routed",
     "ProjectedTyped.Execution.Packed.Complete.computed",
     "ProjectedTyped.Execution.Form.Played.computed",
-    "ProjectedTyped.Execution.ValuesAt.playback",
+    "ProjectedTyped.Execution.Form.byFields", "ProjectedTyped.Execution.ValuesAt.playback",
     "ProjectedTyped.Execution.Experiment.Replayed.observed",
     "ProjectedTyped.Execution.Experiment.Replayed.envelope",
     "ProjectedTyped.Execution.Experiment.pq128_of_replayed",
