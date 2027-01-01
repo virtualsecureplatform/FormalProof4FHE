@@ -1,0 +1,121 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+theorem stored_identifier (α : Type) (s : Surface) (p : Object s) :
+    Fresh.ProfileStored s (stored α s p) (bytes (profileBytes (identifier s p))) := by
+  intro mem idx cell
+  have shape : ∀ id : Digest, bytes id =
+      Storage.wrapped 3 (((List.ofFn id).map Fin.val).map HayateRustUllbcHeap.Datum.bits) := by
+    intro id
+    rw [bytes,List.map_map]
+    rfl
+  rw [shape]
+  cases s <;> simp only [Fresh.profileField,Parents.versioned,Parents.bundleAddress,
+    Parents.atCell,reduceCtorEq,ite_true,ite_false,Addr.load,cell] <;> rfl
+
+theorem id_relocated (id : Digest) : value push (bytes id) = bytes id := by
+  rw [bytes,Storage.wrapped,value,map_eq,List.map_cons,List.map_nil,value,map_eq,List.map_map]
+  rfl
+
+theorem setup_identifier (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
+    (a : Setup) (pk : Key) (w : World) (t : Submission k) (stop : Reported α T) :
+    let e := rt.input obj a pk w t stop
+    (Fresh.profileField 2 (Parents.atCell 7)).load (Port.entered e.api e.gates e.heap) =
+      some (bytes rt.id) := by
+  rfl
+
+def comparing (services : Setup → Labels → Services (Item α) T) :
+    Setup → Labels → Services (Item α) T := fun a y => Fresh.withComparison (services a y)
+
+theorem submitted_identifier
+    (imports : (sourceTables stock (comparing services) a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (comparing services)) obj a y).returns α t a pk w stop) :
+    profileBytes (identifier t.api t.proof) = y.id := by
+  let table := sourceTables stock (comparing services)
+  let source := instrumented d table obj a y
+  let e := source.input obj a pk w t stop
+  let svc := comparing services a y
+  have safe := ((all_contracts svc.parents svc.router radixCode (stock a y) obj a w).of_handles
+    imports).instrumented (observer table obj a y w)
+  have bounds : Cells.Boundary (source.imports w) := svc.boundary imports
+  have checked : Fresh.ComparesProfiles (source.imports w) :=
+    Fresh.comparison_installed (radix := radixCode) (other := stock a y)
+      (svc := services a y) (note := observer table obj a y w) imports
+  obtain ⟨fuel,depth,done⟩ := raw
+  have root := Fresh.Entered.first (pick := fun _ c _ => c) (entry := e) done
+  apply bytes_inj
+  exact Fresh.profile_guard bounds safe.foreign checked (source.seed obj a pk w t stop)
+    (proof_relocated α t.api t.proof push) (id_relocated y.id)
+    (setup_identifier source obj a pk w t stop) (stored_identifier α t.api t.proof)
+    (root.outer (s := e.api) bounds)
+#print axioms stored_identifier
+#print axioms id_relocated
+#print axioms setup_identifier
+#print axioms submitted_identifier
+
+end Execution
+end
+end ProjectedTyped
