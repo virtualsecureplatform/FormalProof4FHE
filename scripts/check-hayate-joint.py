@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshParameterMethod", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCollectInputs", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1146,6 +1146,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RotationOrigin.at_query", "Caller.MachineCode.Blocks.Fresh.copied_borrow", "Caller.MachineCode.Blocks.Fresh.read_coefficient",
     "Caller.MachineCode.Blocks.Fresh.query_receiver", "Caller.MachineCode.Blocks.Fresh.ParameterRows.response", "Caller.MachineCode.Blocks.Fresh.rows_reply_inj",
     "Caller.MachineCode.Blocks.Fresh.RotationOrigin.logical_rows", "Caller.MachineCode.Blocks.Fresh.installed_parameters",
+    "Caller.MachineCode.Blocks.Fresh.collect_prior", "Caller.MachineCode.Blocks.Fresh.collect_walk", "Caller.MachineCode.Blocks.Fresh.check_pure",
+    "Caller.MachineCode.Blocks.Fresh.extra_reader", "Caller.MachineCode.Blocks.Fresh.installed_loans", "Caller.MachineCode.Blocks.Fresh.vector_argument",
+    "Caller.MachineCode.Blocks.Fresh.PureStep.saved_locals", "Caller.MachineCode.Blocks.Fresh.PureStep.borrowed", "Caller.MachineCode.Blocks.Fresh.PureStep.columns",
+    "Caller.MachineCode.Blocks.Fresh.full_outer", "Caller.MachineCode.Blocks.Fresh.full_local", "Caller.MachineCode.Blocks.Fresh.direct_inputs",
+    "Caller.MachineCode.Blocks.Fresh.singleKey_inputs", "Caller.MachineCode.Blocks.Fresh.fused_inputs", "Caller.MachineCode.Blocks.Fresh.prefixed_inputs",
+    "Caller.MachineCode.Blocks.Fresh.batchKey_inputs", "Caller.MachineCode.Blocks.Fresh.VectorLoans.inputs", "Caller.MachineCode.Blocks.Fresh.VectorLoans.request",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
