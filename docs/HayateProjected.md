@@ -218,19 +218,24 @@ can be split at a helper call. A [successful field draw](../FormalProof4FHE/Hast
 then yields the value from the corresponding oracle tape. The
 [translated lookup checks](../interop/aeneas/hayate-source/Jointlookupexec.lean.in)
 recover the count tests, products, tree, terminal comparison and
-batched projection from those draws and the submitted data. For each
-of the two roles, [the terminal reduction](../interop/aeneas/hayate-source/Jointlookuppulls.lean.in)
-reduces the last comparison to matching the per-gate source values with
-the physical opening pulls. These lemmas take the translated helper
-executions and their segment boundaries as inputs.
+batched projection from those draws and the submitted data. For rotation and key switching,
+[the stage proofs](../interop/aeneas/hayate-source/Jointstageterminal.lean.in)
+use the gate index, six copied coefficients, issued query and recorded
+opening operands to establish the terminal equations. The
+[segment check](../interop/aeneas/hayate-source/Jointsegmentchecks.lean.in)
+uses the registry selected by the early result on the recorded tapes.
 
-The theorem is conditional. The remaining implementation work includes
-deriving these helper executions and their arguments from the actual
-frame trace, relating feedback to the recorded oracle draws, and
-establishing the [log checks](../FormalProof4FHE/HasteBoots/HayateJointSurfaceDocumentResult.lean)
-on the decoded pair. Those checks cover the query bound, draw counts,
-header and message publication, arithmetic, physical opening links and
-lookup terminals. The decoder alone does not establish those checks.
+[Form.Regular.of_segments](../interop/aeneas/hayate-source/Jointbysegments.lean.in)
+combines both roles on one public claim and log. It requires the form's
+call checks and, for each role, the segment boundaries and translated
+stage, message publication, and either a retry or early and late product
+checks linked to the registered opening.
+
+The result remains conditional. An arbitrary successful Rust execution
+still needs to supply these facts from frame values and helper returns,
+including the copied cells, issued queries and feedback from recorded
+draws. The screened security theorem also requires the query bound and
+header checks.
 
 ### How the evaluator establishes the frame checks
 

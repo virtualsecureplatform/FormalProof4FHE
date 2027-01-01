@@ -1,0 +1,118 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+open HayateLookupSources (rotation switched)
+open HayateLocations (Version)
+open Caller.Documents renaming Tables → LookupTables
+variable {s : Surface} {p : Object s} {v : Version} {e : Nat} {tab : LookupTables v k e}
+open wiring.Concrete (raw)
+open WhirAuxLinear (combine)
+open Caller.Feedback (Equation)
+open tuples (Forms Requests FormsVec)
+variable {forms : Forms} {reqs : Requests} {len : Usize} {scs : Vec Sextic}
+    {source : Fin d → K} {outcome : HayateGkr.Output j n}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Caller.Feedback (aggregate contribution)
+open HayateGateProjection (weighted)
+variable {l : HayateStack.Layout} {data : Option tuples.GateData} {vals : List K}
+    {rows : tuples.GateData} {b : Bool} {slots : Usize} {gs : Vec Sextic}
+open HayateStack (roundOuter)
+open HayateBundles (Tuple)
+open HayateReadOpening (Entry)
+open HayateLocations (keyCount)
+open Caller.Feedback (main_aggregate key_aggregate)
+open Circuit (Lookup)
+
+open Caller (Opening)
+open HayateDesign (Setup)
+open Notice.Headers (Session)
+variable {α : Type} {a : Setup} {op : Opening n} {prefixCalls : List Bytes}
+    {obj : Setup → Bool → HayateRustCalls.Value α}
+    {header : Session v k} {regs : Caller.ArgumentsAt α}
+    {sc : Vec Sextic} {ql : dense.BroadcastQuery Raw}
+variable {r : Nat} {o : Opening r} {ready : Cursor}
+    {z₀ : HayateCubic.Point (j+1)}
+
+open HayateCallList (effective)
+open HayatePayload (Stream)
+variable {goal : Circuit.Statement k → Prop}
+    {task : Circuit.Replay.Spec (Vectors.index b) k goal}
+    {rdr : Notice.RoleReader v b task} {small : k ≤ 1024} {book : Stream}
+    {body : task.P} {opened : Opening task.r}
+
+structure Gkr.RoleChecks (p : Object s) (small : k ≤ 1024)
+    (rdr : Notice.RoleReader v b task) (header : Session v k)
+    (a : Setup) (w : World) (opened : Opening task.r) (ready stop : Cursor)
+    (xs : List Bytes) (body : task.P) (book : Stream) : Prop where
+  segments : ∃ front middle tail, effective xs = front ++ middle ++ tail ∧
+    front.length = task.xs.length ∧ tail.length = task.ys.length ∧
+    let x := (Notice.execute task a body (Caller.Draws.tapes w xs)).x
+    Gkr.Segment p w v k middle b opened ((task.role body).registry x)
+  posted : ∀ j key, (effective xs)[j]? = some key → ∀ z ∈ Caller.Pages.candidates ready stop key,
+    header.frame small b z ∧ rdr.parser.transmitted a body (Caller.Draws.tapes w xs) book z j
+  products : let z := Notice.execute task a body (Caller.Draws.tapes w xs)
+             (task.role body).retry z ∨ ∀ valid, Caller.Documents.Products (b := b) task a body z
+               (Caller.Physical.registered opened valid)
+
+theorem Gkr.RoleChecks.checked
+    (checks : Gkr.RoleChecks p small rdr header a w opened ready regs.receiver prefixCalls body book)
+    (sent : Caller.Documents.Delivered obj b header a w opened ready regs prefixCalls) :
+    Caller.Documents.Checked small rdr header a w opened ready regs.receiver prefixCalls body book := by
+  obtain ⟨front,middle,tail,cut,early,late,seg⟩ := checks.segments
+  exact Caller.Documents.checked_segment front middle tail cut early late
+    (seg.verified sent)
+    checks.posted checks.products
+
+#print axioms Gkr.RoleChecks.checked
+end Execution
+end
+end ProjectedTyped

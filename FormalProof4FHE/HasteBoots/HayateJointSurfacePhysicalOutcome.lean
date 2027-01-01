@@ -81,7 +81,8 @@ theorem lookup_segment (task : Circuit.Replay.Spec (Vectors.index b) k goal)
     (body : task.P) (op : Opening task.r) (front middle tail : List Bytes)
     (cut : effective xs = front ++ middle ++ tail)
     (size : front.length = task.xs.length)
-    (pass : ∀ x pool suffix,
+    (pass : let x := (Notice.execute task a body (Draws.tapes w xs)).x
+      ∀ pool suffix,
       Physical.Verified ((task.role body).registry x)
         ((((task.role body).registry x).data.play pool).run
           (middle.map (HayateRustAccess.page w) ++ suffix)) op a w) :
@@ -95,7 +96,7 @@ theorem lookup_segment (task : Circuit.Replay.Spec (Vectors.index b) k goal)
     rw [cut,List.append_assoc,List.map_append,←size,←List.length_map (f := HayateRustAccess.page w),
       List.drop_left,List.map_append]
   rw [eq]
-  exact pass _ _ _
+  exact pass _ _
 
 end Documents
 

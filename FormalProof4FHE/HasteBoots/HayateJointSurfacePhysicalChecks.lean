@@ -82,7 +82,8 @@ theorem checked_segment (front middle tail : List Bytes)
     (cut : effective xs = front ++ middle ++ tail)
     (early : front.length = task.xs.length) (late : tail.length = task.ys.length)
     (lookup : middle.length = (HayateGkr.calls task.j task.n).length ∧
-      ∀ x pool suffix, Physical.Verified ((task.role d).registry x)
+      let x := (Notice.execute task a d (Draws.tapes w xs)).x
+      ∀ pool suffix, Physical.Verified ((task.role d).registry x)
         ((((task.role d).registry x).data.play pool).run
           (middle.map (HayateRustAccess.page w) ++ suffix)) op a w)
     (posted : ∀ j key, (effective xs)[j]? = some key → ∀ z ∈ Pages.candidates start stop key,
