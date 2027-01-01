@@ -21,6 +21,7 @@ public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.LinearAlgebra.Dimension.RankNullity
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Ring
 public import Mathlib.Tactic.Positivity
@@ -40,7 +41,9 @@ The concrete game-hybrid reductions are natively re-formalized over finite `PMF`
    (*"A Toolkit of Reductions from LPN and LWE"*,
    <https://github.com/anthropics/crypto-notes>, dual-licensed under MIT / CC0 1.0,
    Copyright Anthropic PBC):
-   - Theorem 4.4 (`primal_dual_parity_check_equiv`): Primal-LPN ↔ Dual-LPN syndrome equivalence.
+   - Theorem 4.4 (`primal_dual_parity_check_equiv`, `primal_dual_random_field_pmf`,
+     `primal_dual_random_local_ring_pmf`): Primal-LPN ↔ Dual-LPN syndrome equivalence over
+     arbitrary finite fields and prime-power local rings `ZMod (p ^ e)`.
    - Theorem 5.1 (`secret_leak_one_unknown_pmf`): Leaked linear equation on secret (0 loss).
    - Theorem 5.2 (`error_leak_field_pmf` & `error_leak_field_pmf_subset`): Leaked linear
      equations on error over a finite field `F` (`|F|^k` factor + rank-deficiency bound).
@@ -51,6 +54,10 @@ The concrete game-hybrid reductions are natively re-formalized over finite `PMF`
    - Theorem 6.5 (`cheap_sampler_signed_decomp_pmf`): Single-call probabilistic error
      cancellation with signed shift weights and Chernoff bound.
 2. **Liu–Wang–Yang–Yu (`LWYY24`, EUROCRYPT 2024, ePrint `2022/712`)**:
+   - Theorem 2 (`exact_to_regular_lpn_pmf`, `exact_to_regular_lpn_zmod2_pmf`,
+     `fjr22_exact_to_regular_lpn_search_pmf`, `fjr22_exact_to_regular_lpn_decisional_pmf`):
+     Exact-noise LPN → Regular-noise LPN (`2^{t / α}` loss with zero additive error via
+     zero-loss field error-free sample lifting + block-completion randomization).
    - Theorem 5 (`f2_lpn_to_z2k_lpn_pmf`): Bit-by-bit lift from `F_2`-LPN to `Z_{2^λ}`-LPN.
 
 All proofs use strictly Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
@@ -7168,6 +7175,2973 @@ theorem certifyTruncatedGaussianTailCut_gaussian_sound
       (2 : ℝ) ^ (-(targetBits : ℝ)) :=
   certifyTruncatedGaussianTailCut_sound R ψ S hcert hnu
     (le_trans hδ_gauss (discreteGaussianTailUpper_sound hσ B prec)) D hSrc
+
+/-! ### 10. Random-Matrix Primal ↔ Dual Equivalence over Prime-Power Local Rings `ZMod (p ^ e)` (`000063` Thm 4.4) -/
+
+/-- Canonical ring projection `π : ZMod (p ^ e) →+* ZMod p` for `e ≥ 1`. -/
+def zmodPowProj {p e : ℕ} (he : 1 ≤ e) : ZMod (p ^ e) →+* ZMod p :=
+  ZMod.castHom (dvd_pow_self p (by omega : e ≠ 0)) (ZMod p)
+
+private theorem zmodPowProj_eq_zero_iff {p e : ℕ} (he : 1 ≤ e)
+    [NeZero (p ^ e)] (z : ZMod (p ^ e)) :
+    zmodPowProj he z = 0 ↔ ∃ w : ZMod (p ^ e), z = (p : ZMod (p ^ e)) * w := by
+  constructor
+  · intro hz
+    have hcast : ((z.val : ℕ) : ZMod p) = 0 := by
+      rw [← map_natCast (zmodPowProj he), ZMod.natCast_zmod_val]
+      exact hz
+    have hdvd : p ∣ z.val := (ZMod.natCast_eq_zero_iff z.val p).mp hcast
+    refine ⟨((z.val / p : ℕ) : ZMod (p ^ e)), ?_⟩
+    have hmul : p * (z.val / p) = z.val := Nat.mul_div_cancel' hdvd
+    rw [← Nat.cast_mul, hmul, ZMod.natCast_zmod_val]
+  · rintro ⟨w, rfl⟩
+    rw [map_mul, map_natCast, ZMod.natCast_self, zero_mul]
+
+private theorem zmodPow_pow_mul_eq_zero_imp_proj_zero {p e k : ℕ} (hp : Nat.Prime p)
+    (he : 1 ≤ e) [NeZero (p ^ e)] (hk : k < e) (z : ZMod (p ^ e))
+    (hz : ((p : ZMod (p ^ e)) ^ k) * z = 0) :
+    zmodPowProj he z = 0 := by
+  have hnat : ((p ^ k * z.val : ℕ) : ZMod (p ^ e)) = 0 := by
+    push_cast
+    simpa [ZMod.natCast_zmod_val] using hz
+  have hdvd : p ^ e ∣ p ^ k * z.val := (ZMod.natCast_eq_zero_iff _ _).mp hnat
+  have hsplit : p ^ e = p ^ k * p ^ (e - k) := by
+    rw [← pow_add, Nat.add_sub_of_le hk.le]
+  have hdvd' : p ^ k * p ^ (e - k) ∣ p ^ k * z.val := hsplit ▸ hdvd
+  have hpos : 0 < p ^ k := pow_pos hp.pos k
+  have hdvd2 : p ^ (e - k) ∣ z.val := (Nat.mul_dvd_mul_iff_left hpos).mp hdvd'
+  have hdvdP : p ∣ z.val := dvd_trans (dvd_pow_self p (by omega : e - k ≠ 0)) hdvd2
+  have hcast : ((z.val : ℕ) : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff z.val p).mpr hdvdP
+  rw [← ZMod.natCast_zmod_val z, map_natCast, hcast]
+
+private theorem zmodPowProj_map_mulVec {p e r m : ℕ} (he : 1 ≤ e)
+    (H : Matrix (Fin r) (Fin m) (ZMod (p ^ e))) (x : Fin m → ZMod (p ^ e)) :
+    (H.map (zmodPowProj he)) *ᵥ (fun j => zmodPowProj he (x j)) =
+      fun i => zmodPowProj he ((H *ᵥ x) i) := by
+  funext i
+  simp only [Matrix.mulVec, dotProduct, Matrix.map_apply, map_sum, map_mul]
+
+/-- **Hensel Lifting Surjectivity Criterion over `ZMod (p ^ e)`**:
+For any prime `p`, exponent `e ≥ 1`, and matrix `H : Matrix (Fin r) (Fin m) (ZMod (p ^ e))`,
+`Matrix.mulVec H` is surjective onto `(ZMod (p ^ e))^r` if and only if its mod-`p` reduction
+`(H.map (zmodPowProj he)).mulVec` is surjective onto `(ZMod p)^r`. -/
+theorem zmod_pow_mulVec_surjective_iff {p e r m : ℕ} (hp : Nat.Prime p) (he : 1 ≤ e)
+    [NeZero (p ^ e)] (H : Matrix (Fin r) (Fin m) (ZMod (p ^ e))) :
+    Function.Surjective (Matrix.mulVec H) ↔
+      Function.Surjective (Matrix.mulVec (H.map (zmodPowProj he))) := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  constructor
+  · intro hsurj y
+    let yLift : Fin r → ZMod (p ^ e) := fun i => ((y i).val : ZMod (p ^ e))
+    rcases hsurj yLift with ⟨x, hx⟩
+    refine ⟨fun j => zmodPowProj he (x j), ?_⟩
+    rw [zmodPowProj_map_mulVec, hx]
+    funext i
+    simp [yLift]
+  · intro hsurjMod y
+    have hstep : ∀ k : ℕ, ∃ (x : Fin m → ZMod (p ^ e)) (w : Fin r → ZMod (p ^ e)),
+        y - H *ᵥ x = ((p : ZMod (p ^ e)) ^ k) • w := by
+      intro k
+      induction k with
+      | zero =>
+        exact ⟨0, y, by simp [Matrix.mulVec_zero]⟩
+      | succ k ih =>
+        rcases ih with ⟨x, w, hxw⟩
+        rcases hsurjMod (fun i => zmodPowProj he (w i)) with ⟨δ₀, hδ₀⟩
+        let δ : Fin m → ZMod (p ^ e) := fun j => ((δ₀ j).val : ZMod (p ^ e))
+        have hprojδ : ∀ i : Fin r, zmodPowProj he ((w - H *ᵥ δ) i) = 0 := by
+          intro i
+          simp only [Pi.sub_apply, map_sub]
+          have h1 : zmodPowProj he ((H *ᵥ δ) i) =
+              ((H.map (zmodPowProj he)) *ᵥ (fun j => zmodPowProj he (δ j))) i := by
+            rw [zmodPowProj_map_mulVec]
+          have h2 : (fun j => zmodPowProj he (δ j)) = δ₀ := by
+            funext j; simp [δ]
+          rw [h1, h2, hδ₀, sub_self]
+        have hexW' : ∀ i : Fin r, ∃ wi : ZMod (p ^ e),
+            (w - H *ᵥ δ) i = (p : ZMod (p ^ e)) * wi :=
+          fun i => (zmodPowProj_eq_zero_iff he _).mp (hprojδ i)
+        choose w' hw' using hexW'
+        refine ⟨x + ((p : ZMod (p ^ e)) ^ k) • δ, w', ?_⟩
+        funext i
+        have h1 := congrFun hxw i
+        have h2 := hw' i
+        simp only [Matrix.mulVec_add, Matrix.mulVec_smul, Pi.sub_apply, Pi.add_apply,
+          Pi.smul_apply, smul_eq_mul] at h1 h2 ⊢
+        calc y i - ((H *ᵥ x) i + (p : ZMod (p ^ e)) ^ k * (H *ᵥ δ) i)
+            = (y i - (H *ᵥ x) i) - (p : ZMod (p ^ e)) ^ k * (H *ᵥ δ) i := by ring
+          _ = (p : ZMod (p ^ e)) ^ k * (w i - (H *ᵥ δ) i) := by rw [h1]; ring
+          _ = (p : ZMod (p ^ e)) ^ k * ((p : ZMod (p ^ e)) * w' i) := by rw [h2]
+          _ = (p : ZMod (p ^ e)) ^ (k + 1) * w' i := by rw [pow_succ]; ring
+    rcases hstep e with ⟨x, w, hxw⟩
+    have hpe0 : ((p : ZMod (p ^ e)) ^ e) = 0 := by
+      rw [← Nat.cast_pow, ZMod.natCast_self]
+    rw [hpe0, zero_smul] at hxw
+    exact ⟨x, (sub_eq_zero.mp hxw).symm⟩
+
+/-- **Injectivity Lifting Criterion over `ZMod (p ^ e)`**:
+`Matrix.mulVec A` is injective on `(ZMod (p ^ e))^n` if and only if its mod-`p` reduction
+`(A.map (zmodPowProj he)).mulVec` is injective on `(ZMod p)^n`. -/
+theorem zmod_pow_mulVec_injective_iff {p e m n : ℕ} (hp : Nat.Prime p) (he : 1 ≤ e)
+    [NeZero (p ^ e)] (A : Matrix (Fin m) (Fin n) (ZMod (p ^ e))) :
+    Function.Injective (Matrix.mulVec A) ↔
+      Function.Injective (Matrix.mulVec (A.map (zmodPowProj he))) := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  constructor
+  · intro hinj v₁ v₂ hEq
+    have hdiff0 : (A.map (zmodPowProj he)) *ᵥ (v₁ - v₂) = 0 := by
+      rw [Matrix.mulVec_sub, hEq, sub_self]
+    let vLift : Fin n → ZMod (p ^ e) := fun j => (((v₁ - v₂) j).val : ZMod (p ^ e))
+    have hprojAv : ∀ i : Fin m, zmodPowProj he ((A *ᵥ vLift) i) = 0 := by
+      intro i
+      have h1 : zmodPowProj he ((A *ᵥ vLift) i) =
+          ((A.map (zmodPowProj he)) *ᵥ (fun j => zmodPowProj he (vLift j))) i := by
+        rw [zmodPowProj_map_mulVec]
+      have h2 : (fun j => zmodPowProj he (vLift j)) = v₁ - v₂ := by
+        funext j; simp [vLift]
+      rw [h1, h2, hdiff0]; rfl
+    have hexW : ∀ i : Fin m, ∃ wi : ZMod (p ^ e), (A *ᵥ vLift) i = (p : ZMod (p ^ e)) * wi :=
+      fun i => (zmodPowProj_eq_zero_iff he _).mp (hprojAv i)
+    choose w hw using hexW
+    have hkill : A *ᵥ (((p : ZMod (p ^ e)) ^ (e - 1)) • vLift) = A *ᵥ 0 := by
+      rw [Matrix.mulVec_smul, Matrix.mulVec_zero]
+      funext i
+      simp only [Pi.smul_apply, smul_eq_mul, Pi.zero_apply, hw i]
+      calc (p : ZMod (p ^ e)) ^ (e - 1) * ((p : ZMod (p ^ e)) * w i)
+          = ((p : ZMod (p ^ e)) ^ (e - 1) * (p : ZMod (p ^ e))) * w i := by ring
+        _ = (p : ZMod (p ^ e)) ^ e * w i := by
+            rw [← pow_succ, Nat.sub_add_cancel he]
+        _ = 0 := by rw [← Nat.cast_pow, ZMod.natCast_self, zero_mul]
+    have hv0 : ((p : ZMod (p ^ e)) ^ (e - 1)) • vLift = 0 := hinj hkill
+    apply sub_eq_zero.mp
+    funext j
+    have hj := congrFun hv0 j
+    simp only [Pi.smul_apply, smul_eq_mul, Pi.zero_apply] at hj
+    have hproj0 := zmodPow_pow_mul_eq_zero_imp_proj_zero hp he (by omega : e - 1 < e) (vLift j) hj
+    simpa [vLift] using hproj0
+  · intro hinjMod s₁ s₂ hEq
+    have hdiff0 : A *ᵥ (s₁ - s₂) = 0 := by rw [Matrix.mulVec_sub, hEq, sub_self]
+    have hstep : ∀ k : ℕ, k ≤ e → ∃ u : Fin n → ZMod (p ^ e),
+        s₁ - s₂ = ((p : ZMod (p ^ e)) ^ k) • u := by
+      intro k
+      induction k with
+      | zero =>
+        intro _; exact ⟨s₁ - s₂, by simp⟩
+      | succ k ih =>
+        intro hke
+        rcases ih (by omega) with ⟨u, hu⟩
+        have hAu0 : ((p : ZMod (p ^ e)) ^ k) • (A *ᵥ u) = 0 := by
+          rw [← Matrix.mulVec_smul, ← hu, hdiff0]
+        have hprojAu : (A.map (zmodPowProj he)) *ᵥ (fun j => zmodPowProj he (u j)) =
+            (A.map (zmodPowProj he)) *ᵥ 0 := by
+          rw [zmodPowProj_map_mulVec, Matrix.mulVec_zero]
+          funext i
+          have hi := congrFun hAu0 i
+          simp only [Pi.smul_apply, smul_eq_mul, Pi.zero_apply] at hi
+          exact zmodPow_pow_mul_eq_zero_imp_proj_zero hp he (by omega : k < e) ((A *ᵥ u) i) hi
+        have hprojU0 : (fun j => zmodPowProj he (u j)) = 0 := hinjMod hprojAu
+        have hexU' : ∀ j : Fin n, ∃ uj : ZMod (p ^ e), u j = (p : ZMod (p ^ e)) * uj :=
+          fun j => (zmodPowProj_eq_zero_iff he _).mp (congrFun hprojU0 j)
+        choose u' hu' using hexU'
+        refine ⟨u', ?_⟩
+        funext j
+        have hj := congrFun hu j
+        simp only [Pi.smul_apply, smul_eq_mul] at hj ⊢
+        rw [hj, hu' j, pow_succ]; ring
+    rcases hstep e le_rfl with ⟨u, hu⟩
+    have hpe0 : ((p : ZMod (p ^ e)) ^ e) = 0 := by
+      rw [← Nat.cast_pow, ZMod.natCast_self]
+    rw [hpe0, zero_smul] at hu
+    exact sub_eq_zero.mp hu
+
+/-- Over `ZMod (p ^ e)`, `Matrix.mulVec A` is injective iff `Matrix.mulVec Aᵀ` is surjective. -/
+theorem zmod_pow_mulVec_injective_iff_transpose_surjective {p e m n : ℕ} (hp : Nat.Prime p)
+    (he : 1 ≤ e) [NeZero (p ^ e)] (A : Matrix (Fin m) (Fin n) (ZMod (p ^ e))) :
+    Function.Injective (Matrix.mulVec A) ↔ Function.Surjective (Matrix.mulVec Aᵀ) := by
+  have : Fact p.Prime := ⟨hp⟩
+  rw [zmod_pow_mulVec_injective_iff hp he, mulVec_injective_iff_transpose_surjective,
+      zmod_pow_mulVec_surjective_iff hp he]
+  rfl
+
+/-- Tight prime-power local-ring full-row-rank failure bound (`000063` Eq. (4.2)):
+a uniform `r × m` matrix over `ZMod (p ^ e)` fails to have surjective `mulVec` with probability
+at most `(p^r - 1) / ((p - 1) · p^m)` — identically matching the residue field `ZMod p`! -/
+theorem prob_not_surj_matrix_zmod_pow_le {p e : ℕ} (hp : Nat.Prime p) (he : 1 ≤ e)
+    [NeZero (p ^ e)] (r m : ℕ) :
+    ∑ M : Matrix (Fin r) (Fin m) (ZMod (p ^ e)),
+        (unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e))) M).toReal *
+          @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0 ≤
+      ((p : ℝ) ^ r - 1) / (((p : ℝ) - 1) * (p : ℝ) ^ m) := by
+  classical
+  have : Fact p.Prime := ⟨hp⟩
+  have : NeZero p := ⟨hp.ne_zero⟩
+  let φ : Matrix (Fin r) (Fin m) (ZMod (p ^ e)) →+ Matrix (Fin r) (Fin m) (ZMod p) :=
+    { toFun := fun M => M.map (zmodPowProj he)
+      map_zero' := by ext i j; simp
+      map_add' := fun M₁ M₂ => by ext i j; simp }
+  have hφ_surj : Function.Surjective φ := by
+    intro M₀
+    refine ⟨Matrix.of fun i j => ((M₀ i j).val : ZMod (p ^ e)), ?_⟩
+    ext i j
+    simp [φ]
+  have hpush : (unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e)))).map φ =
+      unifPMF (Matrix (Fin r) (Fin m) (ZMod p)) :=
+    unifPMF_map_surjective_addMonoidHom φ hφ_surj
+  have hsumEq :
+      (∑ M : Matrix (Fin r) (Fin m) (ZMod (p ^ e)),
+        (unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e))) M).toReal *
+          @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0) =
+      ∑ M₀ : Matrix (Fin r) (Fin m) (ZMod p),
+        (unifPMF (Matrix (Fin r) (Fin m) (ZMod p)) M₀).toReal *
+          @ite ℝ (¬ Function.Surjective (Matrix.mulVec M₀)) (Classical.propDecidable _) 1 0 := by
+    have h1 := pmf_map_pure_bool_toReal (unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e))))
+      (fun M => decide (¬ Function.Surjective (Matrix.mulVec (φ M))))
+    have h2 := pmf_map_pure_bool_toReal (unifPMF (Matrix (Fin r) (Fin m) (ZMod p)))
+      (fun M₀ => decide (¬ Function.Surjective (Matrix.mulVec M₀)))
+    have hmapEq :
+        ((unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e)))).map
+          (fun M => decide (¬ Function.Surjective (Matrix.mulVec (φ M))))) =
+        ((unifPMF (Matrix (Fin r) (Fin m) (ZMod p))).map
+          (fun M₀ => decide (¬ Function.Surjective (Matrix.mulVec M₀)))) := by
+      rw [← hpush, PMF.map_comp]; rfl
+    have heq := congrArg (fun q : PMF Bool => (q true).toReal) hmapEq
+    rw [h1, h2] at heq
+    have hlhs :
+        (∑ M : Matrix (Fin r) (Fin m) (ZMod (p ^ e)),
+          (unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e))) M).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0) =
+        ∑ M : Matrix (Fin r) (Fin m) (ZMod (p ^ e)),
+          (unifPMF (Matrix (Fin r) (Fin m) (ZMod (p ^ e))) M).toReal *
+            (if decide (¬ Function.Surjective (Matrix.mulVec (φ M))) then (1 : ℝ) else 0) := by
+      refine Finset.sum_congr rfl fun M _ => ?_
+      have hiff := not_congr (zmod_pow_mulVec_surjective_iff hp he M)
+      by_cases h : ¬ Function.Surjective (Matrix.mulVec M)
+      · have h' : ¬ Function.Surjective (Matrix.mulVec (φ M)) := hiff.mp h
+        simp [h, h']
+      · have h' : ¬ ¬ Function.Surjective (Matrix.mulVec (φ M)) := fun hc => h (hiff.mpr hc)
+        simp [h, h']
+    have hrhs :
+        (∑ M₀ : Matrix (Fin r) (Fin m) (ZMod p),
+          (unifPMF (Matrix (Fin r) (Fin m) (ZMod p)) M₀).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec M₀)) (Classical.propDecidable _) 1 0) =
+        ∑ M₀ : Matrix (Fin r) (Fin m) (ZMod p),
+          (unifPMF (Matrix (Fin r) (Fin m) (ZMod p)) M₀).toReal *
+            (if decide (¬ Function.Surjective (Matrix.mulVec M₀)) then (1 : ℝ) else 0) := by
+      refine Finset.sum_congr rfl fun M₀ _ => ?_
+      by_cases h : ¬ Function.Surjective (Matrix.mulVec M₀) <;> simp [h]
+    rw [hlhs, hrhs, heq]
+  rw [hsumEq]
+  have hfield := prob_not_surj_matrix_le (ZMod p) r m
+  simpa [ZMod.card p] using hfield
+
+/-- Fiber cardinality lemma over prime-power local rings `ZMod (p ^ e)` (`000063` Thm 4.4):
+for EVERY full-column-rank matrix `A : Matrix (Fin (n + r)) (Fin n) (ZMod (p ^ e))`,
+the set of surjective parity-check matrices `H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e))`
+satisfying `H * A = 0` is in explicit bijection with the invertible `r × r` matrices
+`{ P : Matrix (Fin r) (Fin r) (ZMod (p ^ e)) // Function.Surjective (Matrix.mulVec P) }`! -/
+private theorem exists_equiv_fullRow_orth_zmod_pow {p e n r : ℕ} (hp : Nat.Prime p) (he : 1 ≤ e)
+    [NeZero (p ^ e)] (A : Matrix (Fin (n + r)) (Fin n) (ZMod (p ^ e)))
+    (hA : Function.Injective (Matrix.mulVec A)) :
+    Nonempty ({ H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) //
+        H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } ≃
+      { P : Matrix (Fin r) (Fin r) (ZMod (p ^ e)) // Function.Surjective (Matrix.mulVec P) }) := by
+  have : Fact p.Prime := ⟨hp⟩
+  have : NeZero p := ⟨hp.ne_zero⟩
+  -- Step 1: Complete `Aᵀ mod p` to an invertible `(n + r) × (n + r)` matrix over `ZMod p`.
+  let AT_mod : Matrix (Fin n) (Fin (n + r)) (ZMod p) := Aᵀ.map (zmodPowProj he)
+  have hAT_mod_surj : Function.Surjective (Matrix.mulVec AT_mod) :=
+    (zmod_pow_mulVec_surjective_iff hp he Aᵀ).mp
+      ((zmod_pow_mulVec_injective_iff_transpose_surjective hp he A).mp hA)
+  let W := LinearMap.ker (Matrix.mulVecLin AT_mod)
+  have hrange : LinearMap.range (Matrix.mulVecLin AT_mod) = ⊤ :=
+    LinearMap.range_eq_top.mpr hAT_mod_surj
+  have hrank : Module.finrank (ZMod p) W = r := by
+    have hrn := LinearMap.finrank_range_add_finrank_ker (Matrix.mulVecLin AT_mod)
+    rw [hrange, finrank_top, Module.finrank_fin_fun, Module.finrank_fin_fun] at hrn
+    change n + Module.finrank (ZMod p) W = n + r at hrn
+    omega
+  rcases Submodule.exists_isCompl W with ⟨W', hcompl⟩
+  let eW : W ≃ₗ[ZMod p] (Fin r → ZMod p) :=
+    LinearEquiv.ofFinrankEq W (Fin r → ZMod p) (by rw [hrank, Module.finrank_fin_fun])
+  let φ : (Fin (n + r) → ZMod p) →ₗ[ZMod p] (Fin r → ZMod p) :=
+    eW.toLinearMap.comp (Submodule.projectionOnto W W' hcompl)
+  let B_mod : Matrix (Fin r) (Fin (n + r)) (ZMod p) := fun i j => φ (Pi.single j 1) i
+  have hB_mod_mulVec : ∀ v : Fin (n + r) → ZMod p, B_mod *ᵥ v = φ v := by
+    intro v
+    have hv : v = ∑ j : Fin (n + r), v j • Pi.single j (1 : ZMod p) := by
+      ext k; simp [Finset.sum_apply, Pi.single_apply]
+    conv_rhs => rw [hv, map_sum]
+    funext i
+    simp only [Matrix.mulVec, dotProduct, B_mod, Finset.sum_apply, map_smul, Pi.smul_apply,
+      smul_eq_mul]
+    exact Finset.sum_congr rfl fun j _ => mul_comm _ _
+  -- Step 2: Lift `B_mod` entrywise to `ZMod (p ^ e)` and stack `M = [Aᵀ ; B]`.
+  let B : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) := fun i j => ((B_mod i j).val : ZMod (p ^ e))
+  let M : Matrix (Fin (n + r)) (Fin (n + r)) (ZMod (p ^ e)) :=
+    Matrix.of (Fin.append (fun i : Fin n => Aᵀ i) (fun i : Fin r => B i))
+  have hM_mod_inj : Function.Injective (Matrix.mulVec (M.map (zmodPowProj he))) := by
+    intro v₁ v₂ hEq
+    have hdiff0 : (M.map (zmodPowProj he)) *ᵥ (v₁ - v₂) = 0 := by
+      rw [Matrix.mulVec_sub, hEq, sub_self]
+    have hvW : v₁ - v₂ ∈ W := by
+      rw [LinearMap.mem_ker]
+      funext i
+      have hi := congrFun hdiff0 (Fin.castAdd r i)
+      simpa [M, AT_mod, Matrix.mulVec, dotProduct, Fin.append_left] using hi
+    have hBv0 : B_mod *ᵥ (v₁ - v₂) = 0 := by
+      funext i
+      have hi := congrFun hdiff0 (Fin.natAdd n i)
+      have hrow : ∀ j : Fin (n + r), zmodPowProj he (M (Fin.natAdd n i) j) = B_mod i j := by
+        intro j
+        simp [M, B, Fin.append_right]
+      simp only [Matrix.mulVec, dotProduct, Matrix.map_apply, Pi.zero_apply] at hi ⊢
+      simpa [hrow] using hi
+    rw [hB_mod_mulVec] at hBv0
+    have hproj : Submodule.projectionOnto W W' hcompl (v₁ - v₂) = ⟨v₁ - v₂, hvW⟩ :=
+      Submodule.projectionOnto_apply_left hcompl ⟨v₁ - v₂, hvW⟩
+    have heW0 : eW ⟨v₁ - v₂, hvW⟩ = 0 := by
+      simpa [φ, hproj] using hBv0
+    have hsub0 : (⟨v₁ - v₂, hvW⟩ : W) = 0 := eW.injective (by simpa using heW0)
+    exact sub_eq_zero.mp (congrArg Subtype.val hsub0)
+  have hM_mod_surj : Function.Surjective (Matrix.mulVec (M.map (zmodPowProj he))) :=
+    Finite.injective_iff_surjective.mp hM_mod_inj
+  -- Step 3: Lift surjectivity of `M.mulVec` to `ZMod (p ^ e)` and invert `M`!
+  have hM_surj : Function.Surjective (Matrix.mulVec M) :=
+    (zmod_pow_mulVec_surjective_iff hp he M).mpr hM_mod_surj
+  have hM_bij : Function.Bijective (Matrix.mulVec M) :=
+    ⟨Finite.injective_iff_surjective.mpr hM_surj, hM_surj⟩
+  let eM : (Fin (n + r) → ZMod (p ^ e)) ≃ (Fin (n + r) → ZMod (p ^ e)) :=
+    Equiv.ofBijective (Matrix.mulVec M) hM_bij
+  let M_inv : Matrix (Fin (n + r)) (Fin (n + r)) (ZMod (p ^ e)) :=
+    fun i j => eM.symm (Pi.single j 1) i
+  have hM_mul_inv : M * M_inv = 1 := by
+    ext i j
+    rw [Matrix.mul_apply, Matrix.one_apply]
+    have hcol : M *ᵥ (eM.symm (Pi.single j 1)) = Pi.single j 1 := eM.apply_symm_apply _
+    have hi := congrFun hcol i
+    simpa [Matrix.mulVec, dotProduct, M_inv, Pi.single_apply, eq_comm] using hi
+  have hMinv_mulVec : ∀ y : Fin (n + r) → ZMod (p ^ e), M_inv *ᵥ y = eM.symm y := by
+    intro y
+    apply hM_bij.1
+    rw [Matrix.mulVec_mulVec, hM_mul_inv, Matrix.one_mulVec]
+    exact (eM.apply_symm_apply y).symm
+  have hinv_mul_M : M_inv * M = 1 := by
+    ext i j
+    have hcol : M_inv *ᵥ (M *ᵥ Pi.single j 1) = Pi.single j 1 := by
+      rw [hMinv_mulVec]
+      exact eM.symm_apply_apply (Pi.single j 1)
+    have hi := congrFun hcol i
+    rw [Matrix.mulVec_mulVec] at hi
+    simpa [Matrix.mulVec, dotProduct, Matrix.one_apply, Pi.single_apply, eq_comm] using hi
+  -- Step 4: Extract `H₀` (transpose of last `r` columns of `M_inv`) and establish `H₀ * A = 0`, `H₀ * Bᵀ = 1`!
+  let H₀ : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) :=
+    fun i j => M_inv j (Fin.natAdd n i)
+  have hH₀A : H₀ * A = 0 := by
+    ext i j
+    rw [Matrix.mul_apply, Matrix.zero_apply]
+    have hij := congrFun (congrFun hM_mul_inv (Fin.castAdd r j)) (Fin.natAdd n i)
+    have hne : (Fin.castAdd r j : Fin (n + r)) ≠ Fin.natAdd n i := by
+      intro hEq
+      have hv := congrArg Fin.val hEq
+      simp only [Fin.val_castAdd, Fin.val_natAdd] at hv
+      omega
+    rw [Matrix.mul_apply, Matrix.one_apply, ite_eq_right hne] at hij
+    have hMrow : ∀ k : Fin (n + r), M (Fin.castAdd r j) k = A k j := by
+      intro k; simp [M, Fin.append_left]
+    simp_rw [hMrow] at hij
+    simpa [H₀, mul_comm] using hij
+  have hH₀BT : H₀ * Bᵀ = 1 := by
+    ext i k
+    rw [Matrix.mul_apply, Matrix.one_apply]
+    have hik := congrFun (congrFun hM_mul_inv (Fin.natAdd n k)) (Fin.natAdd n i)
+    have hiff : (Fin.natAdd n k : Fin (n + r)) = Fin.natAdd n i ↔ k = i := by
+      simp [Fin.ext_iff]
+    rw [Matrix.mul_apply, Matrix.one_apply] at hik
+    simp only [hiff] at hik
+    have hMrow : ∀ l : Fin (n + r), M (Fin.natAdd n k) l = B k l := by
+      intro l; simp [M, Fin.append_right]
+    simp_rw [hMrow] at hik
+    simpa [H₀, Matrix.transpose_apply, mul_comm, eq_comm] using hik
+  have hH₀surj : Function.Surjective (Matrix.mulVec H₀) := by
+    intro y
+    refine ⟨Bᵀ *ᵥ y, ?_⟩
+    rw [Matrix.mulVec_mulVec, hH₀BT, Matrix.one_mulVec]
+  have hrecon : ∀ H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)),
+      H * A = 0 → (H * Bᵀ) * H₀ = H := by
+    intro H hHA
+    -- Transpose `M_inv * M = 1`: `Mᵀ * M_invᵀ = 1`, split across `Fin (n + r)` = `Fin n ⊕ Fin r`.
+    have hdecomp : ∀ (a b : Fin (n + r)),
+        (∑ k : Fin n, A a k * M_inv b (Fin.castAdd r k)) +
+        (∑ l : Fin r, Bᵀ a l * H₀ l b) = if b = a then 1 else 0 := by
+      intro a b
+      have hba := congrFun (congrFun hinv_mul_M b) a
+      simp only [Matrix.mul_apply, Matrix.one_apply] at hba
+      rw [Fin.sum_univ_add] at hba
+      have h1 : (∑ k : Fin n, M_inv b (Fin.castAdd r k) * M (Fin.castAdd r k) a) =
+          ∑ k : Fin n, A a k * M_inv b (Fin.castAdd r k) :=
+        Finset.sum_congr rfl fun k _ => by simp [M, Fin.append_left, Matrix.transpose_apply, mul_comm]
+      have h2 : (∑ l : Fin r, M_inv b (Fin.natAdd n l) * M (Fin.natAdd n l) a) =
+          ∑ l : Fin r, Bᵀ a l * H₀ l b :=
+        Finset.sum_congr rfl fun l _ => by simp [M, Fin.append_right, Matrix.transpose_apply, H₀, mul_comm]
+      rw [h1, h2] at hba
+      exact hba
+    ext i b
+    simp only [Matrix.mul_apply]
+    have hrearr :
+        (∑ l : Fin r, (∑ a : Fin (n + r), H i a * Bᵀ a l) * H₀ l b) =
+        ∑ a : Fin (n + r), H i a * ∑ l : Fin r, Bᵀ a l * H₀ l b := by
+      simp_rw [Finset.sum_mul, Finset.mul_sum]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun l _ => by ring
+    rw [hrearr]
+    have hzeroA : (∑ a : Fin (n + r), H i a * ∑ k : Fin n, A a k * M_inv b (Fin.castAdd r k)) = 0 := by
+      simp_rw [Finset.mul_sum]
+      rw [Finset.sum_comm]
+      refine Finset.sum_eq_zero fun k _ => ?_
+      have hik := congrFun (congrFun hHA i) k
+      simp only [Matrix.mul_apply, Matrix.zero_apply] at hik
+      calc ∑ a : Fin (n + r), H i a * (A a k * M_inv b (Fin.castAdd r k))
+          = (∑ a : Fin (n + r), H i a * A a k) * M_inv b (Fin.castAdd r k) := by
+            rw [Finset.sum_mul]; refine Finset.sum_congr rfl fun a _ => by ring
+        _ = 0 := by rw [hik, zero_mul]
+    have hsum1 :
+        (∑ a : Fin (n + r), H i a * ∑ l : Fin r, Bᵀ a l * H₀ l b) =
+        ∑ a : Fin (n + r), H i a * (if b = a then 1 else 0) := by
+      have hadd :
+          (∑ a : Fin (n + r), H i a * ∑ k : Fin n, A a k * M_inv b (Fin.castAdd r k)) +
+          (∑ a : Fin (n + r), H i a * ∑ l : Fin r, Bᵀ a l * H₀ l b) =
+          ∑ a : Fin (n + r), H i a * (if b = a then 1 else 0) := by
+        rw [← Finset.sum_add_distrib]
+        refine Finset.sum_congr rfl fun a _ => ?_
+        rw [← mul_add, hdecomp a b]
+      rw [hzeroA, zero_add] at hadd
+      exact hadd
+    rw [hsum1, Finset.sum_eq_single b]
+    · simp
+    · intro a _ hab; simp [hab.symm]
+    · intro hn; exact absurd (Finset.mem_univ b) hn
+  -- Step 5: Assemble the explicit equivalence `H ↦ H * Bᵀ`, `P ↦ P * H₀`!
+  refine ⟨Equiv.symm ?_⟩
+  refine Equiv.ofBijective
+    (fun P : { P : Matrix (Fin r) (Fin r) (ZMod (p ^ e)) // Function.Surjective (Matrix.mulVec P) } =>
+      ⟨P.1 * H₀,
+        by rw [Matrix.mul_assoc, hH₀A, Matrix.mul_zero],
+        by
+          intro y
+          rcases P.2 y with ⟨z, hz⟩
+          rcases hH₀surj z with ⟨x, hx⟩
+          exact ⟨x, by rw [← Matrix.mulVec_mulVec, hx, hz]⟩⟩)
+    ⟨?_, ?_⟩
+  · intro P₁ P₂ hEq
+    have hM : P₁.1 * H₀ = P₂.1 * H₀ := congrArg Subtype.val hEq
+    apply Subtype.ext
+    calc P₁.1 = P₁.1 * (H₀ * Bᵀ) := by rw [hH₀BT, Matrix.mul_one]
+      _ = (P₁.1 * H₀) * Bᵀ := (Matrix.mul_assoc _ _ _).symm
+      _ = (P₂.1 * H₀) * Bᵀ := by rw [hM]
+      _ = P₂.1 * (H₀ * Bᵀ) := Matrix.mul_assoc _ _ _
+      _ = P₂.1 := by rw [hH₀BT, Matrix.mul_one]
+  · rintro ⟨H, hHA, hHsurj⟩
+    have hPH₀ : (H * Bᵀ) * H₀ = H := hrecon H hHA
+    have hPsurj : Function.Surjective (Matrix.mulVec (H * Bᵀ)) := by
+      intro y
+      rcases hHsurj y with ⟨x, hx⟩
+      refine ⟨H₀ *ᵥ x, ?_⟩
+      rw [Matrix.mulVec_mulVec, hPH₀, hx]
+    exact ⟨⟨H * Bᵀ, hPsurj⟩, Subtype.ext hPH₀⟩
+
+/-- Concrete randomized Primal→Dual reduction over any prime-power local ring `ZMod (p ^ e)`
+(`000063` Theorem 4.4): given `(A, b) ∈ (ZMod (p^e))^{(n+r) × n} × (ZMod (p^e))^{n+r}`,
+if `A` has injective `mulVec`, samples a uniform surjective parity-check matrix `H` with
+`H * A = 0` and outputs `D(H, H *ᵥ b)`; otherwise outputs `false`. -/
+def primalToDualLocalRingRed {p e n r : ℕ} (hp : Nat.Prime p) (he : 1 ≤ e) [NeZero (p ^ e)]
+    (D : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) × (Fin r → ZMod (p ^ e)) → Bool) :
+    Matrix (Fin (n + r)) (Fin n) (ZMod (p ^ e)) × (Fin (n + r) → ZMod (p ^ e)) → PMF Bool :=
+  fun (A, b) =>
+    if hA : Function.Injective (Matrix.mulVec A) then
+      haveI : Nonempty { H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) //
+          H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } := by
+        rcases exists_equiv_fullRow_orth_zmod_pow hp he A hA with ⟨eH⟩
+        exact ⟨eH.symm ⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+      (unifPMF { H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) //
+          H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).map fun H =>
+        D (H.1, H.1 *ᵥ b)
+    else
+      PMF.pure false
+
+/-- **Random-Matrix Primal-LPN ↔ Dual-LPN Equivalence over Prime-Power Local Rings `ZMod (p ^ e)`
+(`000063` Theorem 4.4 `SyndromeForm`)**:
+For any prime `p`, exponent `e ≥ 1`, dimensions `n, r` with `r ≥ 1` (`m = n + r`), error
+distribution `χ`, and Dual-LPN distinguisher `D`:
+  `syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)))) χ D ≤`
+  `(1 / (1 - p^{-r} / (p - 1))) · plainAdvRand (ZMod (p ^ e)) n (n + r) χ (primalToDualLocalRingRed hp he D) + p^{-n} / (p - 1)`.
+In particular, whenever `11 ≤ r`, the factor is `≤ 1001 / 1000 = 1.001`! -/
+theorem primal_dual_random_local_ring_pmf (p e n r : ℕ) (hp : Nat.Prime p) (he : 1 ≤ e)
+    (hr : 1 ≤ r) [NeZero (p ^ e)]
+    (χ : PMF (Fin (n + r) → ZMod (p ^ e)))
+    (D : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) × (Fin r → ZMod (p ^ e)) → Bool) :
+    syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)))) χ D ≤
+      (1 / (1 - (p : ℝ) ^ (-(r : ℤ)) / ((p : ℝ) - 1))) *
+        plainAdvRand (ZMod (p ^ e)) n (n + r) χ (primalToDualLocalRingRed hp he D) +
+      (p : ℝ) ^ (-(n : ℤ)) / ((p : ℝ) - 1) := by
+  classical
+  let R := ZMod (p ^ e)
+  let pR : ℝ := (p : ℝ)
+  have hp2 : 2 ≤ p := hp.two_le
+  have hpR2 : (2 : ℝ) ≤ pR := by dsimp only [pR]; exact_mod_cast hp2
+  have hpRpos : 0 < pR := by linarith
+  have hpRm1 : 0 < pR - 1 := by linarith
+  let FullCol : Finset (Matrix (Fin (n + r)) (Fin n) R) :=
+    Finset.univ.filter (fun A => Function.Injective (Matrix.mulVec A))
+  let FullRow : Finset (Matrix (Fin r) (Fin (n + r)) R) :=
+    Finset.univ.filter (fun H => Function.Surjective (Matrix.mulVec H))
+  let synGap (H : Matrix (Fin r) (Fin (n + r)) R) : ℝ :=
+    ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+    (((unifPMF (Fin r → R)).map fun y => D (H, y)) true).toReal
+  let cH : ℕ := Fintype.card { P : Matrix (Fin r) (Fin r) R // Function.Surjective (Matrix.mulVec P) }
+  let cA : ℕ := Fintype.card { P : Matrix (Fin n) (Fin n) R // Function.Surjective (Matrix.mulVec P) }
+  have hcHpos : 0 < cH := Fintype.card_pos_iff.mpr ⟨⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+  have hcApos : 0 < cA := Fintype.card_pos_iff.mpr ⟨⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+  -- Fiber cardinality of `H` given `A ∈ FullCol` is `cH`.
+  have hfibH : ∀ A ∈ FullCol,
+      (FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R))).card = cH := by
+    intro A hA
+    have hAinj : Function.Injective (Matrix.mulVec A) := (Finset.mem_filter.mp hA).2
+    rcases exists_equiv_fullRow_orth_zmod_pow hp he A hAinj with ⟨eH⟩
+    have h1 : (FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R))).card =
+        Fintype.card { H : Matrix (Fin r) (Fin (n + r)) R //
+          H * A = (0 : Matrix (Fin r) (Fin n) R) ∧ Function.Surjective (Matrix.mulVec H) } := by
+      rw [Fintype.card_subtype]
+      congr 1; ext H; simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and, and_comm]
+    rw [h1, Fintype.card_congr eH]
+  -- Fiber cardinality of `A` given `H ∈ FullRow` is `cA` (by transpose symmetry!).
+  have hfibA : ∀ H ∈ FullRow,
+      (FullCol.filter (fun A => H * A = (0 : Matrix (Fin r) (Fin n) R))).card = cA := by
+    intro H hH
+    have hHsurj : Function.Surjective (Matrix.mulVec H) := (Finset.mem_filter.mp hH).2
+    have hHTinj : Function.Injective (Matrix.mulVec Hᵀ) := by
+      rw [zmod_pow_mulVec_injective_iff_transpose_surjective hp he, Matrix.transpose_transpose]
+      exact hHsurj
+    let eCast : Fin (n + r) ≃ Fin (r + n) := finCongr (Nat.add_comm n r)
+    let HT' : Matrix (Fin (r + n)) (Fin r) R := Matrix.of (fun i j => Hᵀ (eCast.symm i) j)
+    have hHT'inj : Function.Injective (Matrix.mulVec HT') := by
+      intro x₁ x₂ hEq
+      apply hHTinj
+      funext i
+      have hi := congrFun hEq (eCast i)
+      simpa [HT', Matrix.mulVec, dotProduct] using hi
+    rcases exists_equiv_fullRow_orth_zmod_pow hp he HT' hHT'inj with ⟨eB⟩
+    have hbij :
+        { A : Matrix (Fin (n + r)) (Fin n) R // H * A = 0 ∧ Function.Injective (Matrix.mulVec A) } ≃
+        { B : Matrix (Fin n) (Fin (r + n)) R // B * HT' = 0 ∧ Function.Surjective (Matrix.mulVec B) } :=
+      { toFun := fun A =>
+          ⟨Matrix.of (fun i j => A.1 (eCast.symm j) i),
+            by
+              ext i k
+              have hik := congrFun (congrFun A.2.1 k) i
+              simp only [Matrix.mul_apply, Matrix.zero_apply] at hik ⊢
+              change (∑ j : Fin (r + n), A.1 (eCast.symm j) i * HT' j k) = 0
+              have hsum : ∑ j : Fin (r + n), A.1 (eCast.symm j) i * HT' j k =
+                  ∑ j : Fin (n + r), H k j * A.1 j i := by
+                refine Fintype.sum_bijective eCast.symm eCast.symm.bijective _ _ fun j => ?_
+                simp [HT', Matrix.transpose_apply, mul_comm]
+              rw [hsum, hik],
+            by
+              have hATs := (zmod_pow_mulVec_injective_iff_transpose_surjective hp he A.1).mp A.2.2
+              intro y
+              rcases hATs y with ⟨x, hx⟩
+              refine ⟨fun j => x (eCast.symm j), ?_⟩
+              funext i
+              have hi := congrFun hx i
+              simp only [Matrix.mulVec, dotProduct, Matrix.transpose_apply] at hi ⊢
+              change (∑ j : Fin (r + n), A.1 (eCast.symm j) i * x (eCast.symm j)) = y i
+              have hsum : ∑ j : Fin (r + n), A.1 (eCast.symm j) i * x (eCast.symm j) =
+                  ∑ j : Fin (n + r), A.1 j i * x j :=
+                Fintype.sum_bijective eCast.symm eCast.symm.bijective _ _ fun _ => rfl
+              rw [hsum, hi]⟩
+        invFun := fun B =>
+          ⟨Matrix.of (fun i j => B.1 j (eCast i)),
+            by
+              ext k i
+              have hik := congrFun (congrFun B.2.1 i) k
+              simp only [Matrix.mul_apply, Matrix.zero_apply] at hik ⊢
+              change (∑ j : Fin (n + r), H k j * B.1 i (eCast j)) = 0
+              have hsum : ∑ j : Fin (n + r), H k j * B.1 i (eCast j) =
+                  ∑ j : Fin (r + n), B.1 i j * HT' j k := by
+                refine Fintype.sum_bijective eCast eCast.bijective _ _ fun j => ?_
+                simp [HT', Matrix.transpose_apply, mul_comm]
+              rw [hsum, hik],
+            by
+              have hsurjT : Function.Surjective (Matrix.mulVec (Matrix.of (fun i j => B.1 j (eCast i)))ᵀ) := by
+                intro y
+                rcases B.2.2 y with ⟨x, hx⟩
+                refine ⟨fun j => x (eCast j), ?_⟩
+                funext i
+                have hi := congrFun hx i
+                simp only [Matrix.mulVec, dotProduct, Matrix.transpose_apply] at hi ⊢
+                change (∑ j : Fin (n + r), B.1 i (eCast j) * x (eCast j)) = y i
+                have hsum : ∑ j : Fin (n + r), B.1 i (eCast j) * x (eCast j) =
+                    ∑ j : Fin (r + n), B.1 i j * x j :=
+                  Fintype.sum_bijective eCast eCast.bijective _ _ fun _ => rfl
+                rw [hsum, hi]
+              exact (zmod_pow_mulVec_injective_iff_transpose_surjective hp he _).mpr hsurjT⟩
+        left_inv := fun A => by apply Subtype.ext; ext i j; simp
+        right_inv := fun B => by apply Subtype.ext; ext i j; simp }
+    have h1 : (FullCol.filter (fun A => H * A = (0 : Matrix (Fin r) (Fin n) R))).card =
+        Fintype.card { A : Matrix (Fin (n + r)) (Fin n) R //
+          H * A = (0 : Matrix (Fin r) (Fin n) R) ∧ Function.Injective (Matrix.mulVec A) } := by
+      rw [Fintype.card_subtype]
+      congr 1; ext A; simp only [FullCol, Finset.mem_filter, Finset.mem_univ, true_and, and_comm]
+    rw [h1, Fintype.card_congr hbij, Fintype.card_congr eB]
+  -- Double counting identity.
+  have hdouble : ∀ f : Matrix (Fin r) (Fin (n + r)) R → ℝ,
+      (∑ A ∈ FullCol, ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)), f H) =
+      (cA : ℝ) * ∑ H ∈ FullRow, f H := by
+    intro f
+    have hswap :
+        (∑ A ∈ FullCol, ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)), f H) =
+        ∑ H ∈ FullRow, ∑ A ∈ FullCol.filter (fun A => H * A = (0 : Matrix (Fin r) (Fin n) R)), f H := by
+      simp_rw [Finset.sum_filter]
+      exact Finset.sum_comm
+    rw [hswap, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun H hH => ?_
+    rw [Finset.sum_const, hfibA H hH, nsmul_eq_mul]
+  have hcardRel : (FullCol.card : ℝ) * (cH : ℝ) = (FullRow.card : ℝ) * (cA : ℝ) := by
+    have h1 := hdouble (fun _ => (1 : ℝ))
+    have hlhs : (∑ A ∈ FullCol, ∑ _H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)), (1 : ℝ)) =
+        (FullCol.card : ℝ) * (cH : ℝ) := by
+      have hper : ∀ A ∈ FullCol,
+          (∑ _H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)), (1 : ℝ)) = (cH : ℝ) := by
+        intro A hA; rw [Finset.sum_const, hfibH A hA, nsmul_eq_mul, mul_one]
+      rw [Finset.sum_congr rfl hper, Finset.sum_const, nsmul_eq_mul]
+    rw [hlhs, Finset.sum_const, nsmul_eq_mul, mul_one] at h1
+    linarith
+  let N_A : ℝ := (Fintype.card (Matrix (Fin (n + r)) (Fin n) R) : ℝ)
+  let N_H : ℝ := (Fintype.card (Matrix (Fin r) (Fin (n + r)) R) : ℝ)
+  have hNApos : 0 < N_A := by dsimp only [N_A]; exact_mod_cast Fintype.card_pos (α := Matrix (Fin (n + r)) (Fin n) R)
+  have hNHpos : 0 < N_H := by dsimp only [N_H]; exact_mod_cast Fintype.card_pos (α := Matrix (Fin r) (Fin (n + r)) R)
+  let pCol : ℝ := (FullCol.card : ℝ) / N_A
+  let pRow : ℝ := (FullRow.card : ℝ) / N_H
+  have h1subRow : 1 - pRow ≤ pR ^ (-(n : ℤ)) / (pR - 1) := by
+    have hfail := prob_not_surj_matrix_zmod_pow_le hp he r (n + r)
+    have hcompl :
+        ∑ H : Matrix (Fin r) (Fin (n + r)) R,
+          (unifPMF (Matrix (Fin r) (Fin (n + r)) R) H).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec H)) (Classical.propDecidable _) 1 0 =
+        1 - pRow := by
+      have hcardC : (Finset.univ.filter (fun H : Matrix (Fin r) (Fin (n + r)) R =>
+          ¬ Function.Surjective (Matrix.mulVec H))).card =
+          Fintype.card (Matrix (Fin r) (Fin (n + r)) R) - FullRow.card := by
+        have hsum := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+          (p := fun H : Matrix (Fin r) (Fin (n + r)) R => Function.Surjective (Matrix.mulVec H))
+        rw [Finset.card_univ] at hsum; dsimp only [FullRow]; omega
+      have hle : FullRow.card ≤ Fintype.card (Matrix (Fin r) (Fin (n + r)) R) := Finset.card_le_univ _
+      have hfilt :
+          (∑ H : Matrix (Fin r) (Fin (n + r)) R,
+            (unifPMF (Matrix (Fin r) (Fin (n + r)) R) H).toReal *
+              @ite ℝ (¬ Function.Surjective (Matrix.mulVec H)) (Classical.propDecidable _) 1 0) =
+          ((Finset.univ.filter (fun H : Matrix (Fin r) (Fin (n + r)) R =>
+            ¬ Function.Surjective (Matrix.mulVec H))).card : ℝ) / N_H := by
+        dsimp only [N_H]
+        simp_rw [unifPMF_toReal, mul_ite, mul_one, mul_zero, ← Finset.sum_filter,
+          Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv]
+      rw [hfilt, hcardC, Nat.cast_sub hle]
+      dsimp only [pRow, N_H]; field_simp [hNHpos.ne']
+    rw [← hcompl]
+    have hpowEq : pR ^ r / ((pR - 1) * pR ^ (n + r)) = pR ^ (-(n : ℤ)) / (pR - 1) := by
+      rw [_root_.zpow_neg, zpow_natCast, pow_add]
+      field_simp [hpRpos.ne', hpRm1.ne']
+    calc _ ≤ (pR ^ r - 1) / ((pR - 1) * pR ^ (n + r)) := hfail
+      _ ≤ pR ^ r / ((pR - 1) * pR ^ (n + r)) :=
+          div_le_div_of_nonneg_right (by linarith) (by positivity)
+      _ = pR ^ (-(n : ℤ)) / (pR - 1) := hpowEq
+  have h1subCol : 1 - pCol ≤ pR ^ (-(r : ℤ)) / (pR - 1) := by
+    have hfail := prob_not_surj_matrix_zmod_pow_le hp he n (n + r)
+    have hcompl :
+        ∑ M : Matrix (Fin n) (Fin (n + r)) R,
+          (unifPMF (Matrix (Fin n) (Fin (n + r)) R) M).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0 =
+        1 - pCol := by
+      have hcardT : (Finset.univ.filter (fun M : Matrix (Fin n) (Fin (n + r)) R =>
+          Function.Surjective (Matrix.mulVec M))).card = FullCol.card := by
+        refine Finset.card_bij (fun M _ => Mᵀ) ?_ ?_ ?_
+        · intro M hM
+          simp only [FullCol, Finset.mem_filter, Finset.mem_univ, true_and] at hM ⊢
+          rw [zmod_pow_mulVec_injective_iff_transpose_surjective hp he, Matrix.transpose_transpose]
+          exact hM
+        · intro M₁ _ M₂ _ hEq
+          simpa using congrArg Matrix.transpose hEq
+        · intro A hA
+          simp only [FullCol, Finset.mem_filter, Finset.mem_univ, true_and] at hA
+          refine ⟨Aᵀ, ?_, Matrix.transpose_transpose A⟩
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+          exact (zmod_pow_mulVec_injective_iff_transpose_surjective hp he A).mp hA
+      have hcardMatEq : Fintype.card (Matrix (Fin n) (Fin (n + r)) R) =
+          Fintype.card (Matrix (Fin (n + r)) (Fin n) R) :=
+        Fintype.card_congr ⟨Matrix.transpose, Matrix.transpose, Matrix.transpose_transpose,
+          Matrix.transpose_transpose⟩
+      have hcardC : (Finset.univ.filter (fun M : Matrix (Fin n) (Fin (n + r)) R =>
+          ¬ Function.Surjective (Matrix.mulVec M))).card =
+          Fintype.card (Matrix (Fin (n + r)) (Fin n) R) - FullCol.card := by
+        have hsum := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+          (p := fun M : Matrix (Fin n) (Fin (n + r)) R => Function.Surjective (Matrix.mulVec M))
+        rw [Finset.card_univ, hcardT, hcardMatEq] at hsum; omega
+      have hle : FullCol.card ≤ Fintype.card (Matrix (Fin (n + r)) (Fin n) R) := Finset.card_le_univ _
+      have hfilt :
+          (∑ M : Matrix (Fin n) (Fin (n + r)) R,
+            (unifPMF (Matrix (Fin n) (Fin (n + r)) R) M).toReal *
+              @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0) =
+          ((Finset.univ.filter (fun M : Matrix (Fin n) (Fin (n + r)) R =>
+            ¬ Function.Surjective (Matrix.mulVec M))).card : ℝ) / N_A := by
+        dsimp only [N_A]
+        simp_rw [unifPMF_toReal, hcardMatEq, mul_ite, mul_one, mul_zero, ← Finset.sum_filter,
+          Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv]
+      rw [hfilt, hcardC, Nat.cast_sub hle]
+      dsimp only [pCol, N_A]; field_simp [hNApos.ne']
+    rw [← hcompl]
+    have hpowEq : pR ^ n / ((pR - 1) * pR ^ (n + r)) = pR ^ (-(r : ℤ)) / (pR - 1) := by
+      rw [_root_.zpow_neg, zpow_natCast, pow_add]
+      field_simp [hpRpos.ne', hpRm1.ne']
+    calc _ ≤ (pR ^ n - 1) / ((pR - 1) * pR ^ (n + r)) := hfail
+      _ ≤ pR ^ n / ((pR - 1) * pR ^ (n + r)) :=
+          div_le_div_of_nonneg_right (by linarith) (by positivity)
+      _ = pR ^ (-(r : ℤ)) / (pR - 1) := hpowEq
+  have hdenomPos : 0 < 1 - pR ^ (-(r : ℤ)) / (pR - 1) := by
+    have hr1 : (2 : ℝ) ≤ pR ^ r := by
+      calc (2 : ℝ) ≤ pR := hpR2
+        _ = pR ^ 1 := (pow_one _).symm
+        _ ≤ pR ^ r := pow_le_pow_right₀ (by linarith) hr
+    have hlt1 : pR ^ (-(r : ℤ)) / (pR - 1) ≤ 1 / 2 := by
+      rw [_root_.zpow_neg, zpow_natCast, inv_eq_one_div, div_div,
+        div_le_div_iff₀ (by positivity) (by norm_num)]
+      have h1 : (1 : ℝ) ≤ pR - 1 := by linarith
+      nlinarith
+    linarith
+  have hpColPos : 0 < pCol := by linarith
+  have hpRowLe1 : pRow ≤ 1 := by
+    dsimp only [pRow]; rw [div_le_one hNHpos]; dsimp only [N_H]
+    exact_mod_cast Finset.card_le_univ FullRow
+  have hpRowNn : 0 ≤ pRow := div_nonneg (Nat.cast_nonneg _) hNHpos.le
+  have hFullRowPos : (0 : ℝ) < (FullRow.card : ℝ) := by
+    have hColCardPos : (0 : ℝ) < (FullCol.card : ℝ) := by
+      dsimp only [pCol] at hpColPos
+      exact (div_pos_iff_of_pos_right hNApos).mp hpColPos
+    have : (0 : ℝ) < (FullCol.card : ℝ) * (cH : ℝ) := mul_pos hColCardPos (by exact_mod_cast hcHpos)
+    rw [hcardRel] at this
+    exact (mul_pos_iff_of_pos_right (by exact_mod_cast hcApos)).mp this
+  -- Exact advantage of `primalToDualLocalRingRed hp he D`.
+  have hredDiff :
+      ((noisyDist (unifPMF (Matrix (Fin (n + r)) (Fin n) R)) (unifPMF (Fin n → R)) χ).bind
+        (primalToDualLocalRingRed hp he D) true).toReal -
+      ((unifInstanceDist (unifPMF (Matrix (Fin (n + r)) (Fin n) R))).bind
+        (primalToDualLocalRingRed hp he D) true).toReal =
+      (pCol / pRow) * ((1 / N_H) * ∑ H ∈ FullRow, synGap H) := by
+    have hreal :
+        ((noisyDist (unifPMF (Matrix (Fin (n + r)) (Fin n) R)) (unifPMF (Fin n → R)) χ).bind
+          (primalToDualLocalRingRed hp he D) true).toReal =
+        (1 / N_A) * ∑ A ∈ FullCol, ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+          ((χ.map fun e => D (H, H *ᵥ e)) true).toReal) := by
+      unfold noisyDist
+      rw [PMF.bind_bind, pmf_bind_toReal]
+      have hperA : ∀ A : Matrix (Fin (n + r)) (Fin n) R,
+          (((unifPMF (Fin n → R)).bind fun s => χ.bind fun e =>
+            primalToDualLocalRingRed hp he D (A, A *ᵥ s + e)) true).toReal =
+          if A ∈ FullCol then
+            (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal
+          else 0 := by
+        intro A
+        by_cases hA : Function.Injective (Matrix.mulVec A)
+        · have hmem : A ∈ FullCol := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hA⟩
+          rw [ite_eq_left hmem]
+          have : Nonempty { H : Matrix (Fin r) (Fin (n + r)) R //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } := by
+            rcases exists_equiv_fullRow_orth_zmod_pow hp he A hA with ⟨eH⟩
+            exact ⟨eH.symm ⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+          have hstep :
+              ((unifPMF (Fin n → R)).bind fun s => χ.bind fun e =>
+                primalToDualLocalRingRed hp he D (A, A *ᵥ s + e)) =
+              (unifPMF { H : Matrix (Fin r) (Fin (n + r)) R //
+                  H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).bind fun H =>
+                χ.map fun e => D (H.1, H.1 *ᵥ e) := by
+            unfold primalToDualLocalRingRed
+            dsimp only [R] at hA ⊢
+            simp only [dite_eq_left hA]
+            have h1 : ∀ s : Fin n → ZMod (p ^ e),
+                (χ.bind fun err => (unifPMF { H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) //
+                    H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).map fun H =>
+                    D (H.1, H.1 *ᵥ (A *ᵥ s + err))) =
+                (unifPMF { H : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) //
+                    H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).bind fun H =>
+                  χ.map fun err => D (H.1, H.1 *ᵥ err) := by
+              intro s
+              rw [pmf_bind_map_comm]
+              refine congrArg _ (funext fun H => ?_)
+              congr 1; funext err
+              rw [parity_check_cancels_secret H.1 A H.2.1 s err]
+            simp_rw [h1, PMF.bind_const]
+          rw [hstep, pmf_bind_toReal]
+          have hcardSub : Fintype.card { H : Matrix (Fin r) (Fin (n + r)) R //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } = cH := by
+            rcases exists_equiv_fullRow_orth_zmod_pow hp he A hA with ⟨eH⟩
+            exact Fintype.card_congr eH
+          simp_rw [unifPMF_toReal, hcardSub, ← Finset.mul_sum]
+          congr 1
+          refine Finset.sum_bij (fun H _ => H.1) ?_ ?_ ?_ ?_
+          · intro H _
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and]
+            exact ⟨H.2.2, H.2.1⟩
+          · intro H₁ _ H₂ _ hEq; exact Subtype.ext hEq
+          · intro H hH
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and] at hH
+            exact ⟨⟨H, hH.2, hH.1⟩, Finset.mem_univ _, rfl⟩
+          · intro _ _; rfl
+        · have hmem : A ∉ FullCol := by simp [FullCol, hA]
+          rw [ite_eq_right hmem]
+          unfold primalToDualLocalRingRed
+          simp only [dite_eq_right hA, PMF.bind_const, PMF.pure_apply]
+          simp
+      simp_rw [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+      dsimp only [N_A]
+      change (∑ A : Matrix (Fin (n + r)) (Fin n) R,
+        (unifPMF (Matrix (Fin (n + r)) (Fin n) R) A).toReal *
+          (((unifPMF (Fin n → R)).bind fun s => χ.bind fun e =>
+            primalToDualLocalRingRed hp he D (A, A *ᵥ s + e)) true).toReal) = _
+      simp_rw [hperA, unifPMF_toReal, mul_ite, mul_zero, ← Finset.sum_filter,
+        Finset.filter_mem_eq_inter, Finset.univ_inter, ← Finset.mul_sum, one_div]
+    have hunif :
+        ((unifInstanceDist (unifPMF (Matrix (Fin (n + r)) (Fin n) R))).bind
+          (primalToDualLocalRingRed hp he D) true).toReal =
+        (1 / N_A) * ∑ A ∈ FullCol, ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+          (((unifPMF (Fin r → R)).map fun y => D (H, y)) true).toReal) := by
+      unfold unifInstanceDist
+      rw [PMF.bind_bind, pmf_bind_toReal]
+      have hperA : ∀ A : Matrix (Fin (n + r)) (Fin n) R,
+          (((unifPMF (Fin (n + r) → R)).bind fun b =>
+            primalToDualLocalRingRed hp he D (A, b)) true).toReal =
+          if A ∈ FullCol then
+            (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+              (((unifPMF (Fin r → R)).map fun y => D (H, y)) true).toReal
+          else 0 := by
+        intro A
+        by_cases hA : Function.Injective (Matrix.mulVec A)
+        · have hmem : A ∈ FullCol := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hA⟩
+          rw [ite_eq_left hmem]
+          have : Nonempty { H : Matrix (Fin r) (Fin (n + r)) R //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } := by
+            rcases exists_equiv_fullRow_orth_zmod_pow hp he A hA with ⟨eH⟩
+            exact ⟨eH.symm ⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+          have hstep :
+              ((unifPMF (Fin (n + r) → R)).bind fun b =>
+                primalToDualLocalRingRed hp he D (A, b)) =
+              (unifPMF { H : Matrix (Fin r) (Fin (n + r)) R //
+                  H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).bind fun H =>
+                (unifPMF (Fin r → R)).map fun y => D (H.1, y) := by
+            unfold primalToDualLocalRingRed
+            simp only [dite_eq_left hA]
+            rw [pmf_bind_map_comm]
+            refine congrArg _ (funext fun H => ?_)
+            let φ : (Fin (n + r) → R) →+ (Fin r → R) :=
+              { toFun := Matrix.mulVec H.1
+                map_zero' := Matrix.mulVec_zero H.1
+                map_add' := Matrix.mulVec_add H.1 }
+            have hHhom := unifPMF_map_surjective_addMonoidHom φ H.2.2
+            have hcomp : ((unifPMF (Fin (n + r) → R)).map fun b => D (H.1, H.1 *ᵥ b)) =
+                ((unifPMF (Fin (n + r) → R)).map φ).map fun y => D (H.1, y) := by
+              rw [PMF.map_comp]; rfl
+            rw [hcomp, hHhom]
+          rw [hstep, pmf_bind_toReal]
+          have hcardSub : Fintype.card { H : Matrix (Fin r) (Fin (n + r)) R //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } = cH := by
+            rcases exists_equiv_fullRow_orth_zmod_pow hp he A hA with ⟨eH⟩
+            exact Fintype.card_congr eH
+          simp_rw [unifPMF_toReal, hcardSub, ← Finset.mul_sum]
+          congr 1
+          refine Finset.sum_bij (fun H _ => H.1) ?_ ?_ ?_ ?_
+          · intro H _
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and]
+            exact ⟨H.2.2, H.2.1⟩
+          · intro H₁ _ H₂ _ hEq; exact Subtype.ext hEq
+          · intro H hH
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and] at hH
+            exact ⟨⟨H, hH.2, hH.1⟩, Finset.mem_univ _, rfl⟩
+          · intro _ _; rfl
+        · have hmem : A ∉ FullCol := by simp [FullCol, hA]
+          rw [ite_eq_right hmem]
+          unfold primalToDualLocalRingRed
+          simp only [dite_eq_right hA, PMF.bind_const, PMF.pure_apply]
+          simp
+      simp_rw [PMF.bind_map, Function.comp_def]
+      dsimp only [N_A]
+      simp_rw [hperA, unifPMF_toReal, mul_ite, mul_zero, ← Finset.sum_filter,
+        Finset.filter_mem_eq_inter, Finset.univ_inter, ← Finset.mul_sum, one_div]
+    rw [hreal, hunif, ← mul_sub, ← Finset.sum_sub_distrib]
+    have hsubA :
+        (∑ A ∈ FullCol,
+          ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+           (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+              (((unifPMF (Fin r → R)).map fun y => D (H, y)) true).toReal)) =
+        (cH : ℝ)⁻¹ * ((cA : ℝ) * ∑ H ∈ FullRow, synGap H) := by
+      have h1 : ∀ A ∈ FullCol,
+          ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+           (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)),
+              (((unifPMF (Fin r → R)).map fun y => D (H, y)) true).toReal) =
+          (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) R)), synGap H := by
+        intro A _
+        rw [← mul_sub, ← Finset.sum_sub_distrib]
+      rw [Finset.sum_congr rfl h1, ← Finset.mul_sum, hdouble synGap]
+    rw [hsubA]
+    have hcoeff : (1 / N_A) * ((cH : ℝ)⁻¹ * (cA : ℝ)) = (pCol / pRow) * (1 / N_H) := by
+      have hcHne : (cH : ℝ) ≠ 0 := by exact_mod_cast hcHpos.ne'
+      have hpRowPos : 0 < pRow := div_pos hFullRowPos hNHpos
+      dsimp only [pCol, pRow]
+      field_simp [hNApos.ne', hNHpos.ne', hcHne, hFullRowPos.ne']
+      linarith [hcardRel]
+    calc (1 / N_A) * ((cH : ℝ)⁻¹ * ((cA : ℝ) * ∑ H ∈ FullRow, synGap H))
+        = ((1 / N_A) * ((cH : ℝ)⁻¹ * (cA : ℝ))) * ∑ H ∈ FullRow, synGap H := by ring
+      _ = ((pCol / pRow) * (1 / N_H)) * ∑ H ∈ FullRow, synGap H := by rw [hcoeff]
+      _ = (pCol / pRow) * ((1 / N_H) * ∑ H ∈ FullRow, synGap H) := by ring
+  have hsynEq :
+      syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) R)) χ D =
+      |(1 / N_H) * ∑ H ∈ FullRow, synGap H +
+       (1 / N_H) * ∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)),
+         synGap H| := by
+    unfold syndromeAdv syndromeDist unifSyndromeDist
+    simp only [PMF.map_bind, PMF.map_comp, Function.comp_def]
+    rw [pmf_bind_toReal, pmf_bind_toReal, ← Finset.sum_sub_distrib]
+    have h1 :
+        (∑ H : Matrix (Fin r) (Fin (n + r)) R,
+          ((unifPMF (Matrix (Fin r) (Fin (n + r)) R) H).toReal *
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+           (unifPMF (Matrix (Fin r) (Fin (n + r)) R) H).toReal *
+              (((unifPMF (Fin r → R)).map fun y => D (H, y)) true).toReal)) =
+        (1 / N_H) * ∑ H : Matrix (Fin r) (Fin (n + r)) R, synGap H := by
+      dsimp only [N_H, synGap]
+      simp_rw [unifPMF_toReal, ← mul_sub, ← Finset.mul_sum, one_div]
+    rw [h1, ← mul_add]
+    congr 2
+    exact (Finset.sum_filter_add_sum_filter_not Finset.univ
+      (fun H : Matrix (Fin r) (Fin (n + r)) R => Function.Surjective (Matrix.mulVec H)) synGap).symm
+  have hgapLe1 : ∀ H : Matrix (Fin r) (Fin (n + r)) R, |synGap H| ≤ 1 := by
+    intro H
+    dsimp only [synGap]
+    have ha0 := pmf_toReal_nonneg (χ.map fun e => D (H, H *ᵥ e)) true
+    have ha1 := pmf_toReal_le_one (χ.map fun e => D (H, H *ᵥ e)) true
+    have hb0 := pmf_toReal_nonneg ((unifPMF (Fin r → R)).map fun y => D (H, y)) true
+    have hb1 := pmf_toReal_le_one ((unifPMF (Fin r → R)).map fun y => D (H, y)) true
+    rw [abs_le]; constructor <;> linarith
+  have hbadTerm :
+      |(1 / N_H) * ∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)),
+        synGap H| ≤ 1 - pRow := by
+    rw [abs_mul, abs_of_nonneg (by positivity)]
+    have hcardC : (Finset.univ.filter (fun H : Matrix (Fin r) (Fin (n + r)) R =>
+        ¬ Function.Surjective (Matrix.mulVec H))).card =
+        Fintype.card (Matrix (Fin r) (Fin (n + r)) R) - FullRow.card := by
+      have hsum := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+        (p := fun H : Matrix (Fin r) (Fin (n + r)) R => Function.Surjective (Matrix.mulVec H))
+      rw [Finset.card_univ] at hsum; dsimp only [FullRow]; omega
+    have hle : FullRow.card ≤ Fintype.card (Matrix (Fin r) (Fin (n + r)) R) := Finset.card_le_univ _
+    calc (1 / N_H) * |∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)), synGap H|
+        ≤ (1 / N_H) * ∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)), |synGap H| :=
+          mul_le_mul_of_nonneg_left (Finset.abs_sum_le_sum_abs _ _) (by positivity)
+      _ ≤ (1 / N_H) * ∑ _H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)), (1 : ℝ) :=
+          mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun H _ => hgapLe1 H) (by positivity)
+      _ = 1 - pRow := by
+          rw [Finset.sum_const, hcardC, nsmul_eq_mul, mul_one, Nat.cast_sub hle]
+          dsimp only [pRow, N_H]; field_simp [hNHpos.ne']
+  have hgoodTerm :
+      |(1 / N_H) * ∑ H ∈ FullRow, synGap H| ≤
+      (1 / (1 - pR ^ (-(r : ℤ)) / (pR - 1))) *
+        plainAdvRand R n (n + r) χ (primalToDualLocalRingRed hp he D) := by
+    have hpRowPos : 0 < pRow := div_pos hFullRowPos hNHpos
+    have hEq : (1 / N_H) * ∑ H ∈ FullRow, synGap H =
+        (pRow / pCol) *
+          (((noisyDist (unifPMF (Matrix (Fin (n + r)) (Fin n) R)) (unifPMF (Fin n → R)) χ).bind
+              (primalToDualLocalRingRed hp he D) true).toReal -
+           ((unifInstanceDist (unifPMF (Matrix (Fin (n + r)) (Fin n) R))).bind
+              (primalToDualLocalRingRed hp he D) true).toReal) := by
+      rw [hredDiff]
+      field_simp [hpColPos.ne', hpRowPos.ne']
+    rw [hEq, abs_mul, abs_of_nonneg (div_nonneg hpRowNn hpColPos.le)]
+    change (pRow / pCol) * plainAdvRand R n (n + r) χ (primalToDualLocalRingRed hp he D) ≤ _
+    have hratio : pRow / pCol ≤ 1 / (1 - pR ^ (-(r : ℤ)) / (pR - 1)) := by
+      calc pRow / pCol ≤ 1 / pCol := div_le_div_of_nonneg_right hpRowLe1 hpColPos.le
+        _ ≤ 1 / (1 - pR ^ (-(r : ℤ)) / (pR - 1)) :=
+            one_div_le_one_div_of_le hdenomPos (by linarith)
+    exact mul_le_mul_of_nonneg_right hratio (abs_nonneg _)
+  rw [hsynEq]
+  exact le_trans (abs_add_le _ _) (add_le_add hgoodTerm (le_trans hbadTerm h1subRow))
+
+/-- **Closed End-to-End Random-Matrix Primal↔Dual Certificate Theorem over `ZMod (p ^ e)` (`000063` Thm 4.4)**:
+Directly composes `primal_dual_random_local_ring_pmf` + `certifyPrimalToDualSecurity_sound`:
+whenever `certifyPrimalToDualSecurity srcBits targetBits n r p prec = true` (with residue field
+size `rho = p`) and `plainAdvRand (ZMod (p ^ e)) n (n + r) χ (primalToDualLocalRingRed hp he D) ≤ 2^{-srcBits}`,
+then `syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)))) χ D ≤ 2^{-targetBits}`! -/
+theorem primal_dual_random_local_ring_cert_pmf {p e : ℕ} (hp : Nat.Prime p) (he : 1 ≤ e)
+    [NeZero (p ^ e)]
+    {srcBits targetBits : ℚ} {n r prec : ℕ}
+    (χ : PMF (Fin (n + r) → ZMod (p ^ e)))
+    (D : Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)) × (Fin r → ZMod (p ^ e)) → Bool)
+    (hcert : certifyPrimalToDualSecurity srcBits targetBits n r p prec = true)
+    (hSrc : plainAdvRand (ZMod (p ^ e)) n (n + r) χ (primalToDualLocalRingRed hp he D) ≤
+      (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)))) χ D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hr11 : 11 ≤ r := by
+    unfold certifyPrimalToDualSecurity at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    exact hcert.1.1
+  have hred := primal_dual_random_local_ring_pmf p e n r hp he (by omega) χ D
+  have hpR2 : (2 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp.two_le
+  have hfactorLe :
+      1 / (1 - (p : ℝ) ^ (-(r : ℤ)) / ((p : ℝ) - 1)) ≤ (1001 / 1000 : ℝ) := by
+    have hpow : (2048 : ℝ) ≤ (p : ℝ) ^ r := by
+      calc (2048 : ℝ) = (2 : ℝ) ^ (11 : ℕ) := by norm_num
+        _ ≤ (p : ℝ) ^ (11 : ℕ) := pow_le_pow_left₀ (by norm_num) hpR2 11
+        _ ≤ (p : ℝ) ^ r := pow_le_pow_right₀ (by linarith) hr11
+    have hfrac : (p : ℝ) ^ (-(r : ℤ)) / ((p : ℝ) - 1) ≤ 1 / 2048 := by
+      have hdenP : (0 : ℝ) < (p : ℝ) ^ r * ((p : ℝ) - 1) :=
+        mul_pos (by positivity) (by linarith)
+      rw [_root_.zpow_neg, zpow_natCast, inv_eq_one_div, div_div,
+        div_le_div_iff₀ hdenP (by norm_num)]
+      have h1 : (1 : ℝ) ≤ (p : ℝ) - 1 := by linarith
+      nlinarith
+    have hdenPos : 0 < 1 - (p : ℝ) ^ (-(r : ℤ)) / ((p : ℝ) - 1) := by linarith
+    rw [div_le_iff₀ hdenPos]
+    linarith
+  have hRed1001 :
+      syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) (ZMod (p ^ e)))) χ D ≤
+      (1001 / 1000 : ℝ) * plainAdvRand (ZMod (p ^ e)) n (n + r) χ (primalToDualLocalRingRed hp he D) +
+      (p : ℝ) ^ (-(n : ℤ)) / ((p : ℝ) - 1) :=
+    le_trans hred (add_le_add (mul_le_mul_of_nonneg_right hfactorLe (abs_nonneg _)) le_rfl)
+  exact certifyPrimalToDualSecurity_sound hcert hSrc hRed1001
+
+/-! ### 11. Exact-Noise LPN → Regular-Noise LPN (`LWYY24` Thm 2 & `FJR22` Thm 1) -/
+
+/-- Uniform `PMF` supported on a nonempty `Finset S`. -/
+def unifFinsetPMF {α : Type*} [Fintype α] [DecidableEq α] (S : Finset α) (hS : S.Nonempty) :
+    PMF α :=
+  PMF.ofFintype (fun a => if a ∈ S then (S.card : ENNReal)⁻¹ else 0) <| by
+    have hpos : (S.card : ENNReal) ≠ 0 := by exact_mod_cast hS.card_pos.ne'
+    have htop : (S.card : ENNReal) ≠ ⊤ := ENNReal.natCast_ne_top _
+    rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
+      Finset.sum_const, nsmul_eq_mul, ENNReal.mul_inv_cancel hpos htop]
+
+theorem unifFinsetPMF_apply {α : Type*} [Fintype α] [DecidableEq α]
+    (S : Finset α) (hS : S.Nonempty) (a : α) :
+    unifFinsetPMF S hS a = if a ∈ S then (S.card : ENNReal)⁻¹ else 0 := rfl
+
+theorem unifFinsetPMF_toReal {α : Type*} [Fintype α] [DecidableEq α]
+    (S : Finset α) (hS : S.Nonempty) (a : α) :
+    (unifFinsetPMF S hS a).toReal = if a ∈ S then (S.card : ℝ)⁻¹ else 0 := by
+  by_cases ha : a ∈ S
+  · simp [unifFinsetPMF_apply, ha]
+  · simp [unifFinsetPMF_apply, ha]
+
+/-- Exact Rényi-2 divergence between uniform distributions on nested finite sets `T ⊆ S`:
+`R₂(U(T) ‖ U(S)) = |S| / |T|`. -/
+theorem renyi2_unifFinsetPMF {α : Type*} [Fintype α] [DecidableEq α]
+    {T S : Finset α} (hTS : T ⊆ S) (hT : T.Nonempty) (hS : S.Nonempty) :
+    renyi2 (unifFinsetPMF T hT) (unifFinsetPMF S hS) = (S.card : ℝ) / (T.card : ℝ) := by
+  unfold renyi2
+  have hterm : ∀ a : α,
+      ((unifFinsetPMF T hT a).toReal) ^ 2 / (unifFinsetPMF S hS a).toReal =
+      if a ∈ T then (S.card : ℝ) / ((T.card : ℝ) ^ 2) else 0 := by
+    intro a
+    by_cases ha : a ∈ T
+    · have haS : a ∈ S := hTS ha
+      rw [unifFinsetPMF_toReal, unifFinsetPMF_toReal, ite_eq_left ha, ite_eq_left haS,
+        ite_eq_left ha]
+      have hTpos : (0 : ℝ) < (T.card : ℝ) := by exact_mod_cast hT.card_pos
+      have hSpos : (0 : ℝ) < (S.card : ℝ) := by exact_mod_cast hS.card_pos
+      field_simp [hTpos.ne', hSpos.ne']
+    · rw [unifFinsetPMF_toReal, ite_eq_right ha, ite_eq_right ha]
+      simp
+  simp_rw [hterm, ← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
+    Finset.sum_const, nsmul_eq_mul]
+  have hTpos : (0 : ℝ) < (T.card : ℝ) := by exact_mod_cast hT.card_pos
+  field_simp [hTpos.ne']
+
+/-- Hamming weight of a vector `v : Fin m → F`. -/
+def hammingWeight {F : Type*} [Zero F] [DecidableEq F] {m : ℕ} (v : Fin m → F) : ℕ :=
+  (Finset.univ.filter (fun i : Fin m => v i ≠ 0)).card
+
+/-- All vectors in `Fin m → F` of exact Hamming weight `t`. -/
+def exactWeightSet (F : Type*) [Zero F] [Fintype F] [DecidableEq F] (m t : ℕ) :
+    Finset (Fin m → F) :=
+  Finset.univ.filter (fun v : Fin m → F => hammingWeight v = t)
+
+/-- Exact cardinality of `exactWeightSet F m t`: `Nat.choose m t * (|F| - 1)^t`. -/
+theorem exactWeightSet_card (F : Type*) [Zero F] [Fintype F] [DecidableEq F] (m t : ℕ) :
+    (exactWeightSet F m t).card = Nat.choose m t * (Fintype.card F - 1) ^ t := by
+  let supp : (Fin m → F) → Finset (Fin m) := fun v => Finset.univ.filter (fun i : Fin m => v i ≠ 0)
+  have hmaps : ∀ v ∈ exactWeightSet F m t, supp v ∈ Finset.powersetCard t (Finset.univ : Finset (Fin m)) := by
+    intro v hv
+    simp only [exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hv
+    exact Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, hv⟩
+  rw [Finset.card_eq_sum_card_fiberwise hmaps]
+  have hfib : ∀ S ∈ Finset.powersetCard t (Finset.univ : Finset (Fin m)),
+      ((exactWeightSet F m t).filter (fun v => supp v = S)).card = (Fintype.card F - 1) ^ t := by
+    intro S hS
+    have hScard : S.card = t := (Finset.mem_powersetCard.mp hS).2
+    have hbij : ((exactWeightSet F m t).filter (fun v => supp v = S)).card =
+        Fintype.card (S → { x : F // x ≠ 0 }) := by
+      rw [← Finset.card_univ]
+      refine Finset.card_bij
+        (fun v hv => fun i : S =>
+          ⟨v i.1, by
+            have hmem := (Finset.mem_filter.mp hv).2
+            have hi : i.1 ∈ supp v := hmem.symm ▸ i.2
+            exact (Finset.mem_filter.mp hi).2⟩)
+        (fun _ _ => Finset.mem_univ _) ?_ ?_
+      · intro v₁ hv₁ v₂ hv₂ hEq
+        have hs₁ := (Finset.mem_filter.mp hv₁).2
+        have hs₂ := (Finset.mem_filter.mp hv₂).2
+        funext i
+        by_cases hi : i ∈ S
+        · exact congrArg Subtype.val (congrFun hEq ⟨i, hi⟩)
+        · have h1 : v₁ i = 0 := by
+            by_contra hne
+            have : i ∈ supp v₁ := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩
+            exact hi (hs₁ ▸ this)
+          have h2 : v₂ i = 0 := by
+            by_contra hne
+            have : i ∈ supp v₂ := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩
+            exact hi (hs₂ ▸ this)
+          exact h1.trans h2.symm
+      · intro f _
+        let v : Fin m → F := fun i => if h : i ∈ S then (f ⟨i, h⟩).1 else 0
+        have hsuppV : supp v = S := by
+          ext i
+          simp only [supp, Finset.mem_filter, Finset.mem_univ, true_and, v]
+          by_cases hi : i ∈ S
+          · simp [hi, (f ⟨i, hi⟩).2]
+          · simp [hi]
+        refine ⟨v, ?_, ?_⟩
+        · simp only [Finset.mem_filter, exactWeightSet, Finset.mem_univ, true_and]
+          exact ⟨by show (supp v).card = t; rw [hsuppV, hScard], hsuppV⟩
+        · funext ⟨i, hi⟩
+          apply Subtype.ext
+          simp [v, hi]
+    rw [hbij, Fintype.card_fun, Fintype.card_coe, hScard]
+    congr 1
+    rw [Fintype.card_subtype]
+    have hset : Finset.univ.filter (fun x : F => x ≠ 0) = Finset.univ.erase (0 : F) := by
+      ext x; simp
+    rw [hset, Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]
+  rw [Finset.sum_congr rfl hfib, Finset.sum_const, Finset.card_powersetCard,
+    Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+
+theorem exactWeightSet_nonempty (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {m t : ℕ} (ht : t ≤ m) :
+    (exactWeightSet F m t).Nonempty := by
+  rw [← Finset.card_pos, exactWeightSet_card]
+  have h1 : 0 < Nat.choose m t := Nat.choose_pos ht
+  have h2 : 0 < Fintype.card F - 1 := by
+    have := Fintype.one_lt_card (α := F); omega
+  exact Nat.mul_pos h1 (pow_pos h2 t)
+
+/-- Uniform `PMF` over all exact-Hamming-weight-`t` vectors in `Fin m → F`. -/
+def exactWeightPMF (F : Type*) [Field F] [Fintype F] [DecidableEq F] (m t : ℕ) (ht : t ≤ m) :
+    PMF (Fin m → F) :=
+  unifFinsetPMF (exactWeightSet F m t) (exactWeightSet_nonempty F ht)
+
+/-- Extract the `b`-th contiguous block of length `B` from `v : Fin (t * B) → F`. -/
+def blockSlice {F : Type*} {t B : ℕ} (v : Fin (t * B) → F) (b : Fin t) : Fin B → F :=
+  fun j => v (finProdFinEquiv (b, j))
+
+/-- All block-regular vectors in `Fin (t * B) → F` where each of the `t` disjoint blocks of
+length `B` has Hamming weight exactly `1`. -/
+def regularWeightSet (F : Type*) [Zero F] [Fintype F] [DecidableEq F] (t B : ℕ) :
+    Finset (Fin (t * B) → F) :=
+  Finset.univ.filter (fun v : Fin (t * B) → F => ∀ b : Fin t, hammingWeight (blockSlice v b) = 1)
+
+private theorem hammingWeight_eq_sum_blockSlice {F : Type*} [Zero F] [DecidableEq F] {t B : ℕ}
+    (v : Fin (t * B) → F) :
+    hammingWeight v = ∑ b : Fin t, hammingWeight (blockSlice v b) := by
+  unfold hammingWeight
+  rw [← Finset.card_sigma]
+  refine Finset.card_bij
+    (fun i _ => ⟨(finProdFinEquiv.symm i).1, (finProdFinEquiv.symm i).2⟩) ?_ ?_ ?_
+  · intro i hi
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
+    rw [Finset.mem_sigma]
+    refine ⟨Finset.mem_univ _, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩⟩
+    unfold blockSlice
+    rw [Prod.mk.eta, Equiv.apply_symm_apply]
+    exact hi
+  · intro i₁ _ i₂ _ hEq
+    have h1 : (finProdFinEquiv.symm i₁).1 = (finProdFinEquiv.symm i₂).1 := congrArg Sigma.fst hEq
+    have h2 : (finProdFinEquiv.symm i₁).2 = (finProdFinEquiv.symm i₂).2 := by
+      simpa using (Sigma.mk.inj_iff.mp hEq).2
+    exact finProdFinEquiv.symm.injective (Prod.ext h1 h2)
+  · rintro ⟨b, j⟩ hbj
+    rw [Finset.mem_sigma] at hbj
+    have hj := (Finset.mem_filter.mp hbj.2).2
+    refine ⟨finProdFinEquiv (b, j), ?_, ?_⟩
+    · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      exact hj
+    · simp
+
+/-- **Exact Combinatorial Relationship Between Regular and Exact-Weight Noise Sets**:
+1. Every block-regular vector has exact Hamming weight `t`:
+   `regularWeightSet F t B ⊆ exactWeightSet F (t * B) t`.
+2. `|(regularWeightSet F t B)| = (B * (|F| - 1)) ^ t`.
+3. `|(exactWeightSet F (t * B) t)| = Nat.choose (t * B) t * (|F| - 1) ^ t`. -/
+theorem regular_subset_exact_weight_card (F : Type*) [Zero F] [Fintype F] [DecidableEq F]
+    (t B : ℕ) :
+    regularWeightSet F t B ⊆ exactWeightSet F (t * B) t ∧
+    (regularWeightSet F t B).card = (B * (Fintype.card F - 1)) ^ t ∧
+    (exactWeightSet F (t * B) t).card = Nat.choose (t * B) t * (Fintype.card F - 1) ^ t := by
+  refine ⟨?_, ?_, exactWeightSet_card F (t * B) t⟩
+  · intro v hv
+    simp only [regularWeightSet, exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hv ⊢
+    rw [hammingWeight_eq_sum_blockSlice]
+    simp [hv]
+  · have hbij : (regularWeightSet F t B).card =
+        (Fintype.piFinset (fun _ : Fin t => exactWeightSet F B 1)).card := by
+      refine Finset.card_bij (fun v _ => fun b : Fin t => blockSlice v b) ?_ ?_ ?_
+      · intro v hv
+        simp only [regularWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hv
+        rw [Fintype.mem_piFinset]
+        intro b
+        simp only [exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and]
+        exact hv b
+      · intro v₁ _ v₂ _ hEq
+        funext idx
+        have h := congrFun (congrFun hEq (finProdFinEquiv.symm idx).1) (finProdFinEquiv.symm idx).2
+        unfold blockSlice at h
+        rw [Prod.mk.eta, Equiv.apply_symm_apply] at h
+        exact h
+      · intro f hf
+        rw [Fintype.mem_piFinset] at hf
+        refine ⟨fun idx => f (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2, ?_, ?_⟩
+        · simp only [regularWeightSet, Finset.mem_filter, Finset.mem_univ, true_and]
+          intro b
+          have hfb := hf b
+          simp only [exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hfb
+          have hslice : blockSlice (fun idx => f (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2) b = f b := by
+            funext j; dsimp only [blockSlice]; rw [Equiv.symm_apply_apply]
+          rw [hslice]; exact hfb
+        · funext b j; dsimp only [blockSlice]; rw [Equiv.symm_apply_apply]
+    rw [hbij, Fintype.card_piFinset, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
+      exactWeightSet_card, Nat.choose_one_right, pow_one]
+
+theorem regularWeightSet_nonempty (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {t B : ℕ} (hB : 1 ≤ B) :
+    (regularWeightSet F t B).Nonempty := by
+  rw [← Finset.card_pos, (regular_subset_exact_weight_card F t B).2.1]
+  have hcard : 0 < Fintype.card F - 1 := by
+    have := Fintype.one_lt_card (α := F); omega
+  exact pow_pos (Nat.mul_pos (by omega) hcard) t
+
+/-- Uniform `PMF` over all block-regular vectors in `Fin (t * B) → F` (`t` blocks of length `B`). -/
+def regularWeightPMF (F : Type*) [Field F] [Fintype F] [DecidableEq F] (t B : ℕ) (hB : 1 ≤ B) :
+    PMF (Fin (t * B) → F) :=
+  unifFinsetPMF (regularWeightSet F t B) (regularWeightSet_nonempty F hB)
+
+/-- Binary (`{0, 1}`-valued) exact-Hamming-weight-`t` vectors in `Fin m → F`.
+Over `F = ZMod 2`, this equals `exactWeightSet (ZMod 2) m t` identically. -/
+def binaryExactWeightSet (F : Type*) [Zero F] [One F] [Fintype F] [DecidableEq F] (m t : ℕ) :
+    Finset (Fin m → F) :=
+  Finset.univ.filter (fun v : Fin m → F => (∀ i : Fin m, v i = 0 ∨ v i = 1) ∧ hammingWeight v = t)
+
+theorem binaryExactWeightSet_card (F : Type*) [Field F] [Fintype F] [DecidableEq F] (m t : ℕ) :
+    (binaryExactWeightSet F m t).card = Nat.choose m t := by
+  have hbij : (binaryExactWeightSet F m t).card =
+      (Finset.powersetCard t (Finset.univ : Finset (Fin m))).card := by
+    refine Finset.card_bij (fun v _ => Finset.univ.filter (fun i : Fin m => v i ≠ 0)) ?_ ?_ ?_
+    · intro v hv
+      simp only [binaryExactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hv
+      exact Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, hv.2⟩
+    · intro v₁ hv₁ v₂ hv₂ hEq
+      simp only [binaryExactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hv₁ hv₂
+      funext i
+      have hiff : v₁ i ≠ 0 ↔ v₂ i ≠ 0 := by
+        have h := Finset.ext_iff.mp hEq i
+        simpa only [Finset.mem_filter, Finset.mem_univ, true_and] using h
+      rcases hv₁.1 i with h1 | h1 <;> rcases hv₂.1 i with h2 | h2
+      · rw [h1, h2]
+      · exfalso; exact (hiff.mpr (by rw [h2]; exact one_ne_zero)) h1
+      · exfalso; exact (hiff.mp (by rw [h1]; exact one_ne_zero)) h2
+      · rw [h1, h2]
+    · intro S hS
+      rcases Finset.mem_powersetCard.mp hS with ⟨_, hScard⟩
+      let v : Fin m → F := fun i => if i ∈ S then 1 else 0
+      have hsupp : Finset.univ.filter (fun i : Fin m => v i ≠ 0) = S := by
+        ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, v]
+        by_cases hi : i ∈ S <;> simp [hi]
+      refine ⟨v, ?_, hsupp⟩
+      simp only [binaryExactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and]
+      refine ⟨fun i => by by_cases hi : i ∈ S <;> simp [v, hi], ?_⟩
+      show (Finset.univ.filter (fun i : Fin m => v i ≠ 0)).card = t
+      rw [hsupp, hScard]
+  rw [hbij, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin]
+
+theorem binaryExactWeightSet_nonempty (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {m t : ℕ} (ht : t ≤ m) :
+    (binaryExactWeightSet F m t).Nonempty := by
+  rw [← Finset.card_pos, binaryExactWeightSet_card]
+  exact Nat.choose_pos ht
+
+/-- Uniform `PMF` over `{0, 1}`-valued exact-Hamming-weight-`t` vectors in `Fin m → F`. -/
+def binaryExactWeightPMF (F : Type*) [Field F] [Fintype F] [DecidableEq F] (m t : ℕ) (ht : t ≤ m) :
+    PMF (Fin m → F) :=
+  unifFinsetPMF (binaryExactWeightSet F m t) (binaryExactWeightSet_nonempty F ht)
+
+theorem binaryExactWeightSet_zmod2 (m t : ℕ) :
+    binaryExactWeightSet (ZMod 2) m t = exactWeightSet (ZMod 2) m t := by
+  ext v
+  simp only [binaryExactWeightSet, exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and,
+    and_iff_right_iff_imp]
+  intro _ i
+  generalize v i = x
+  fin_cases x
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+
+theorem binaryExactWeightPMF_zmod2 (m t : ℕ) (ht : t ≤ m) :
+    binaryExactWeightPMF (ZMod 2) m t ht = exactWeightPMF (ZMod 2) m t ht := by
+  ext v
+  simp only [binaryExactWeightPMF, exactWeightPMF, unifFinsetPMF_apply, binaryExactWeightSet_zmod2]
+
+/-- Collision-free event `E` of `LWYY24` Thm 2: binary exact-weight-`t` vectors in
+`Fin ((alpha * t) * B) → F` where every block of length `B` has Hamming weight at most `1`. -/
+def binaryBlockAtMostOneSet (F : Type*) [Zero F] [One F] [Fintype F] [DecidableEq F]
+    (t B alpha : ℕ) : Finset (Fin ((alpha * t) * B) → F) :=
+  (binaryExactWeightSet F ((alpha * t) * B) t).filter
+    (fun v => ∀ b : Fin (alpha * t), hammingWeight (blockSlice v b) ≤ 1)
+
+theorem binaryBlockAtMostOneSet_card (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (t B alpha : ℕ) :
+    (binaryBlockAtMostOneSet F t B alpha).card = Nat.choose (alpha * t) t * B ^ t := by
+  let activeBlocks : (Fin ((alpha * t) * B) → F) → Finset (Fin (alpha * t)) :=
+    fun v => Finset.univ.filter (fun b : Fin (alpha * t) => hammingWeight (blockSlice v b) = 1)
+  have hmaps : ∀ v ∈ binaryBlockAtMostOneSet F t B alpha,
+      activeBlocks v ∈ Finset.powersetCard t (Finset.univ : Finset (Fin (alpha * t))) := by
+    intro v hv
+    simp only [binaryBlockAtMostOneSet, binaryExactWeightSet, Finset.mem_filter, Finset.mem_univ,
+      true_and] at hv
+    refine Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, ?_⟩
+    have hsum : ∑ b : Fin (alpha * t), hammingWeight (blockSlice v b) = t := by
+      rw [← hammingWeight_eq_sum_blockSlice]; exact hv.1.2
+    have hpt : ∀ b : Fin (alpha * t),
+        hammingWeight (blockSlice v b) = if hammingWeight (blockSlice v b) = 1 then 1 else 0 := by
+      intro b
+      have hle := hv.2 b
+      by_cases h1 : hammingWeight (blockSlice v b) = 1
+      · simp [h1]
+      · simp [h1]; omega
+    have hcardEq : (activeBlocks v).card = ∑ b : Fin (alpha * t), hammingWeight (blockSlice v b) := by
+      rw [Finset.card_eq_sum_ones, Finset.sum_filter]
+      exact Finset.sum_congr rfl fun b _ => (hpt b).symm
+    rw [hcardEq, hsum]
+  rw [Finset.card_eq_sum_card_fiberwise hmaps]
+  have hfib : ∀ T ∈ Finset.powersetCard t (Finset.univ : Finset (Fin (alpha * t))),
+      ((binaryBlockAtMostOneSet F t B alpha).filter (fun v => activeBlocks v = T)).card = B ^ t := by
+    intro T hT
+    have hTcard : T.card = t := (Finset.mem_powersetCard.mp hT).2
+    have hbij :
+        ((binaryBlockAtMostOneSet F t B alpha).filter (fun v => activeBlocks v = T)).card =
+        Fintype.card (T → Fin B) := by
+      rw [← Finset.card_univ]
+      have huniq : ∀ (v : Fin ((alpha * t) * B) → F) (b : Fin (alpha * t)),
+          hammingWeight (blockSlice v b) = 1 → ∃ j : Fin B, blockSlice v b j ≠ 0 := by
+        intro v b hw
+        unfold hammingWeight at hw
+        have hne : (Finset.univ.filter (fun j : Fin B => blockSlice v b j ≠ 0)).Nonempty := by
+          rw [← Finset.card_pos, hw]; exact zero_lt_one
+        rcases hne with ⟨j, hj⟩
+        exact ⟨j, (Finset.mem_filter.mp hj).2⟩
+      refine Finset.card_bij
+        (fun v hv => fun b : T =>
+          Classical.choose (huniq v b.1 (by
+            have hact := (Finset.mem_filter.mp hv).2
+            have hb : b.1 ∈ activeBlocks v := hact.symm ▸ b.2
+            exact (Finset.mem_filter.mp hb).2)))
+        (fun _ _ => Finset.mem_univ _) ?_ ?_
+      · intro v₁ hv₁ v₂ hv₂ hEq
+        have hmem₁ := (Finset.mem_filter.mp hv₁).1
+        have hact₁ := (Finset.mem_filter.mp hv₁).2
+        have hmem₂ := (Finset.mem_filter.mp hv₂).1
+        have hact₂ := (Finset.mem_filter.mp hv₂).2
+        simp only [binaryBlockAtMostOneSet, binaryExactWeightSet, Finset.mem_filter,
+          Finset.mem_univ, true_and] at hmem₁ hmem₂
+        funext idx
+        set b := (finProdFinEquiv.symm idx).1
+        set j := (finProdFinEquiv.symm idx).2
+        have hidx : idx = finProdFinEquiv (b, j) := (Equiv.apply_symm_apply _ idx).symm
+        rw [hidx]
+        show blockSlice v₁ b j = blockSlice v₂ b j
+        by_cases hb : b ∈ T
+        · have hb₁ : b ∈ activeBlocks v₁ := hact₁.symm ▸ hb
+          have hb₂ : b ∈ activeBlocks v₂ := hact₂.symm ▸ hb
+          have hw₁ : hammingWeight (blockSlice v₁ b) = 1 := (Finset.mem_filter.mp hb₁).2
+          have hw₂ : hammingWeight (blockSlice v₂ b) = 1 := (Finset.mem_filter.mp hb₂).2
+          set j₁ := Classical.choose (huniq v₁ b hw₁)
+          set j₂ := Classical.choose (huniq v₂ b hw₂)
+          have hj₁ne : blockSlice v₁ b j₁ ≠ 0 := Classical.choose_spec (huniq v₁ b hw₁)
+          have hj₂ne : blockSlice v₂ b j₂ ≠ 0 := Classical.choose_spec (huniq v₂ b hw₂)
+          have hjEq : j₁ = j₂ := congrFun hEq ⟨b, hb⟩
+          have hcard1 : ∀ (v : Fin ((alpha * t) * B) → F) (j₀ : Fin B),
+              hammingWeight (blockSlice v b) = 1 → blockSlice v b j₀ ≠ 0 →
+              ∀ j' : Fin B, j' ≠ j₀ → blockSlice v b j' = 0 := by
+            intro v j₀ hw hj₀ j' hne
+            by_contra hne0
+            have hsub : ({j₀, j'} : Finset (Fin B)) ⊆
+                Finset.univ.filter (fun k : Fin B => blockSlice v b k ≠ 0) := by
+              intro k hk
+              simp only [Finset.mem_insert, Finset.mem_singleton] at hk
+              rcases hk with rfl | rfl <;> simp [hj₀, hne0]
+            have hle := Finset.card_le_card hsub
+            rw [Finset.card_pair hne.symm] at hle
+            exact absurd (le_trans hle hw.le) (by omega)
+          by_cases hjj : j = j₁
+          · rw [hjj]
+            have h1 : blockSlice v₁ b j₁ = 1 :=
+              (hmem₁.1.1 (finProdFinEquiv (b, j₁))).resolve_left hj₁ne
+            have h2 : blockSlice v₂ b j₁ = 1 :=
+              (hmem₂.1.1 (finProdFinEquiv (b, j₁))).resolve_left (hjEq ▸ hj₂ne)
+            rw [h1, h2]
+          · rw [hcard1 v₁ j₁ hw₁ hj₁ne j hjj, hcard1 v₂ j₂ hw₂ hj₂ne j (hjEq ▸ hjj)]
+        · have hw₁ : hammingWeight (blockSlice v₁ b) = 0 := by
+            have hle := hmem₁.2 b
+            have hne1 : hammingWeight (blockSlice v₁ b) ≠ 1 := by
+              intro h1; exact hb (hact₁ ▸ Finset.mem_filter.mpr ⟨Finset.mem_univ _, h1⟩)
+            omega
+          have hw₂ : hammingWeight (blockSlice v₂ b) = 0 := by
+            have hle := hmem₂.2 b
+            have hne1 : hammingWeight (blockSlice v₂ b) ≠ 1 := by
+              intro h1; exact hb (hact₂ ▸ Finset.mem_filter.mpr ⟨Finset.mem_univ _, h1⟩)
+            omega
+          have hz₁ : blockSlice v₁ b j = 0 := by
+            by_contra hne
+            have hpos : 0 < hammingWeight (blockSlice v₁ b) :=
+              Finset.card_pos.mpr ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩⟩
+            omega
+          have hz₂ : blockSlice v₂ b j = 0 := by
+            by_contra hne
+            have hpos : 0 < hammingWeight (blockSlice v₂ b) :=
+              Finset.card_pos.mpr ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩⟩
+            omega
+          rw [hz₁, hz₂]
+      · intro pos _
+        let v : Fin ((alpha * t) * B) → F := fun idx =>
+          let bj := finProdFinEquiv.symm idx
+          if h : bj.1 ∈ T then (if bj.2 = pos ⟨bj.1, h⟩ then 1 else 0) else 0
+        have hslice : ∀ b : Fin (alpha * t),
+            blockSlice v b = fun j : Fin B =>
+              if h : b ∈ T then (if j = pos ⟨b, h⟩ then 1 else 0) else 0 := by
+          intro b; funext j
+          unfold blockSlice
+          dsimp only [v]
+          rw [Equiv.symm_apply_apply]
+        have hwB : ∀ b : Fin (alpha * t),
+            hammingWeight (blockSlice v b) = if b ∈ T then 1 else 0 := by
+          intro b
+          rw [hslice b]
+          by_cases hb : b ∈ T
+          · rw [ite_eq_left hb]
+            have hfilt : Finset.univ.filter (fun j : Fin B =>
+                (if h : b ∈ T then (if j = pos ⟨b, h⟩ then (1 : F) else 0) else 0) ≠ 0) =
+                {pos ⟨b, hb⟩} := by
+              ext j
+              simp only [Finset.mem_filter, Finset.mem_univ, true_and, dite_eq_left hb,
+                Finset.mem_singleton]
+              by_cases hjp : j = pos ⟨b, hb⟩ <;> simp [hjp]
+            unfold hammingWeight; rw [hfilt, Finset.card_singleton]
+          · rw [ite_eq_right hb]
+            unfold hammingWeight
+            simp [hb]
+        have hactV : activeBlocks v = T := by
+          ext b
+          simp only [activeBlocks, Finset.mem_filter, Finset.mem_univ, true_and, hwB b]
+          by_cases hb : b ∈ T <;> simp [hb]
+        have hvMem : v ∈ (binaryBlockAtMostOneSet F t B alpha).filter (fun w => activeBlocks w = T) := by
+          simp only [Finset.mem_filter, binaryBlockAtMostOneSet, binaryExactWeightSet,
+            Finset.mem_univ, true_and]
+          refine ⟨⟨⟨fun idx => ?_, ?_⟩, fun b => ?_⟩, hactV⟩
+          · dsimp only [v]
+            split_ifs <;> simp
+          · rw [hammingWeight_eq_sum_blockSlice]
+            simp_rw [hwB]
+            rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
+              Finset.sum_const, smul_eq_mul, mul_one, hTcard]
+          · rw [hwB b]; split_ifs <;> omega
+        refine ⟨v, hvMem, ?_⟩
+        funext ⟨b, hb⟩
+        have hw1 : hammingWeight (blockSlice v b) = 1 := by rw [hwB b, ite_eq_left hb]
+        have hspec := Classical.choose_spec (huniq v b hw1)
+        have hval := congrFun (hslice b) (Classical.choose (huniq v b hw1))
+        rw [hval, dite_eq_left hb] at hspec
+        by_contra hne
+        simp [hne] at hspec
+    rw [hbij, Fintype.card_fun, Fintype.card_coe, Fintype.card_fin, hTcard]
+  rw [Finset.sum_congr rfl hfib, Finset.sum_const, Finset.card_powersetCard,
+    Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+
+theorem binaryBlockAtMostOneSet_nonempty (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {t B alpha : ℕ} (hB : 1 ≤ B) (hα : 1 ≤ alpha) :
+    (binaryBlockAtMostOneSet F t B alpha).Nonempty := by
+  rw [← Finset.card_pos, binaryBlockAtMostOneSet_card]
+  exact Nat.mul_pos (Nat.choose_pos (by nlinarith)) (pow_pos (by omega) t)
+
+/-- Elementary convexity bound `4^{-x} ≤ 1 - x` for `0 ≤ x ≤ 1 / 2` (`LWYY24` Thm 2 proof). -/
+private theorem four_rpow_neg_le_one_sub {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1 / 2) :
+    (4 : ℝ) ^ (-x) ≤ 1 - x := by
+  have hconv := convexOn_exp.2 (Set.mem_univ (0 : ℝ)) (Set.mem_univ (-Real.log 2))
+    (by linarith : 0 ≤ 1 - 2 * x) (by linarith : 0 ≤ 2 * x) (by ring : (1 - 2 * x) + 2 * x = 1)
+  have hlhs : Real.exp ((1 - 2 * x) • (0 : ℝ) + (2 * x) • (-Real.log 2)) = (4 : ℝ) ^ (-x) := by
+    rw [Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 4)]
+    have hlog4 : Real.log 4 = 2 * Real.log 2 := by
+      rw [show (4 : ℝ) = (2 : ℝ) ^ (2 : ℕ) by norm_num, Real.log_pow]
+      norm_num
+    rw [hlog4]
+    congr 1; simp only [smul_eq_mul]; ring
+  have hrhs : (1 - 2 * x) • Real.exp 0 + (2 * x) • Real.exp (-Real.log 2) = 1 - x := by
+    simp only [smul_eq_mul, Real.exp_zero, Real.exp_neg, Real.exp_log (by norm_num : (0 : ℝ) < 2)]
+    ring
+  rw [hlhs, hrhs] at hconv
+  exact hconv
+
+theorem le_mul_mul_of_pos {t B alpha : ℕ} (hB : 1 ≤ B) (hα : 1 ≤ alpha) :
+    t ≤ (alpha * t) * B :=
+  le_trans (Nat.le_mul_of_pos_left t hα) (Nat.le_mul_of_pos_right (alpha * t) hB)
+
+/-- **Exact Collision-Free Probability Lower Bound (`LWYY24` Theorem 2)**:
+For `B ≥ 1`, `alpha ≥ 2`, and ANY `t : ℕ`:
+  `2^{-t / α} ≤ (C(α t, t) · B^t) / C(α t B, t)`!
+Equivalently, `|binaryExactWeightSet| / |binaryBlockAtMostOneSet| ≤ 2^{t / α}`! -/
+theorem lwyy24_block_atMostOne_prob_ge (t B alpha : ℕ) (hB : 1 ≤ B) (hα : 2 ≤ alpha) :
+    (2 : ℝ) ^ (-(t : ℝ) / (alpha : ℝ)) ≤
+      ((Nat.choose (alpha * t) t * B ^ t : ℕ) : ℝ) / (Nat.choose ((alpha * t) * B) t : ℝ) := by
+  by_cases ht0 : t = 0
+  · subst ht0; simp
+  · have ht1 : 1 ≤ t := Nat.pos_of_ne_zero ht0
+    have hαPos : (0 : ℝ) < (alpha : ℝ) := by exact_mod_cast (by omega : 0 < alpha)
+    have htPos : (0 : ℝ) < (t : ℝ) := by exact_mod_cast ht1
+    have hBpos : (0 : ℝ) < (B : ℝ) := by exact_mod_cast hB
+    have hαtPos : (0 : ℝ) < ((alpha * t : ℕ) : ℝ) := by
+      push_cast; exact mul_pos hαPos htPos
+    have hchoosePos : (0 : ℝ) < (Nat.choose ((alpha * t) * B) t : ℝ) := by
+      exact_mod_cast Nat.choose_pos (le_mul_mul_of_pos hB (by omega : 1 ≤ alpha))
+    have hfactPos : (0 : ℝ) < (t.factorial : ℝ) := by exact_mod_cast Nat.factorial_pos t
+    -- Exact ratio as product over `i ∈ range t`.
+    have hprodEq :
+        ((Nat.choose (alpha * t) t * B ^ t : ℕ) : ℝ) / (Nat.choose ((alpha * t) * B) t : ℝ) =
+        ∏ i ∈ Finset.range t,
+          (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t * B - i : ℕ) : ℝ)) := by
+      have hnum : (Nat.choose (alpha * t) t : ℝ) * (t.factorial : ℝ) =
+          ∏ i ∈ Finset.range t, ((alpha * t - i : ℕ) : ℝ) := by
+        have hnat : (alpha * t).descFactorial t = t.factorial * Nat.choose (alpha * t) t :=
+          Nat.descFactorial_eq_factorial_mul_choose (alpha * t) t
+        rw [Nat.descFactorial_eq_prod_range] at hnat
+        have hcast : ((∏ i ∈ Finset.range t, (alpha * t - i) : ℕ) : ℝ) =
+            ((t.factorial * Nat.choose (alpha * t) t : ℕ) : ℝ) := by exact_mod_cast hnat
+        push_cast at hcast
+        linarith
+      have hden : (Nat.choose ((alpha * t) * B) t : ℝ) * (t.factorial : ℝ) =
+          ∏ i ∈ Finset.range t, ((alpha * t * B - i : ℕ) : ℝ) := by
+        have hnat : ((alpha * t) * B).descFactorial t = t.factorial * Nat.choose ((alpha * t) * B) t :=
+          Nat.descFactorial_eq_factorial_mul_choose ((alpha * t) * B) t
+        rw [Nat.descFactorial_eq_prod_range] at hnat
+        have hcast : ((∏ i ∈ Finset.range t, ((alpha * t) * B - i) : ℕ) : ℝ) =
+            ((t.factorial * Nat.choose ((alpha * t) * B) t : ℕ) : ℝ) := by exact_mod_cast hnat
+        push_cast at hcast
+        linarith
+      rw [Finset.prod_div_distrib, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range,
+        ← hnum, ← hden]
+      push_cast
+      field_simp [hchoosePos.ne', hfactPos.ne']
+    rw [hprodEq]
+    -- Each factor ≥ `1 - i / (alpha * t) ≥ 4^{-i / (alpha * t)}`.
+    have hfactor : ∀ i ∈ Finset.range t,
+        (4 : ℝ) ^ (-((i : ℝ) / ((alpha * t : ℕ) : ℝ))) ≤
+          (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t * B - i : ℕ) : ℝ)) := by
+      intro i hi
+      have hilt : i < t := Finset.mem_range.mp hi
+      have hiLeαt : i ≤ alpha * t := by nlinarith
+      have hiLtαtB : i < alpha * t * B := by nlinarith
+      have hx0 : 0 ≤ (i : ℝ) / ((alpha * t : ℕ) : ℝ) := div_nonneg (Nat.cast_nonneg _) hαtPos.le
+      have hx1 : (i : ℝ) / ((alpha * t : ℕ) : ℝ) ≤ 1 / 2 := by
+        rw [div_le_div_iff₀ hαtPos (by norm_num)]
+        have : (2 * i : ℕ) ≤ alpha * t := by nlinarith
+        have hR : ((2 * i : ℕ) : ℝ) ≤ ((alpha * t : ℕ) : ℝ) := by exact_mod_cast this
+        push_cast at hR ⊢; linarith
+      have hdenPos : (0 : ℝ) < ((alpha * t * B - i : ℕ) : ℝ) := by
+        exact_mod_cast (by omega : 0 < alpha * t * B - i)
+      have hdenLe : ((alpha * t * B - i : ℕ) : ℝ) ≤ ((alpha * t : ℕ) : ℝ) * (B : ℝ) := by
+        have hnat : alpha * t * B - i ≤ alpha * t * B := Nat.sub_le _ _
+        have hR : ((alpha * t * B - i : ℕ) : ℝ) ≤ ((alpha * t * B : ℕ) : ℝ) := by exact_mod_cast hnat
+        simpa [Nat.cast_mul] using hR
+      have h1sub :
+          1 - (i : ℝ) / ((alpha * t : ℕ) : ℝ) =
+          (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t : ℕ) : ℝ) * (B : ℝ)) := by
+        rw [Nat.cast_sub hiLeαt]
+        field_simp [hαtPos.ne', hBpos.ne']
+      calc (4 : ℝ) ^ (-((i : ℝ) / ((alpha * t : ℕ) : ℝ)))
+          ≤ 1 - (i : ℝ) / ((alpha * t : ℕ) : ℝ) := four_rpow_neg_le_one_sub hx0 hx1
+        _ = (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t : ℕ) : ℝ) * (B : ℝ)) := h1sub
+        _ ≤ (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t * B - i : ℕ) : ℝ)) :=
+            div_le_div_of_nonneg_left (mul_nonneg (Nat.cast_nonneg _) hBpos.le) hdenPos hdenLe
+    have hprodLe :
+        (∏ i ∈ Finset.range t, (4 : ℝ) ^ (-((i : ℝ) / ((alpha * t : ℕ) : ℝ)))) ≤
+        ∏ i ∈ Finset.range t,
+          (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t * B - i : ℕ) : ℝ)) := by
+      have hgen : ∀ s : Finset ℕ, (∀ i ∈ s, i ∈ Finset.range t) →
+          (∏ i ∈ s, (4 : ℝ) ^ (-((i : ℝ) / ((alpha * t : ℕ) : ℝ)))) ≤
+          ∏ i ∈ s, (((alpha * t - i : ℕ) : ℝ) * (B : ℝ)) / (((alpha * t * B - i : ℕ) : ℝ)) := by
+        intro s
+        induction s using Finset.induction_on with
+        | empty => intro _; simp
+        | @insert a s ha ih =>
+          intro hmem
+          rw [Finset.prod_insert ha, Finset.prod_insert ha]
+          exact mul_le_mul (hfactor a (hmem a (Finset.mem_insert_self a s)))
+            (ih fun i hi => hmem i (Finset.mem_insert_of_mem hi))
+            (Finset.prod_nonneg fun _ _ => by positivity)
+            (le_trans (by positivity) (hfactor a (hmem a (Finset.mem_insert_self a s))))
+      exact hgen (Finset.range t) fun _ hi => hi
+    have hprod4 :
+        (∏ i ∈ Finset.range t, (4 : ℝ) ^ (-((i : ℝ) / ((alpha * t : ℕ) : ℝ)))) =
+        (2 : ℝ) ^ (-(((t : ℝ) - 1) / (alpha : ℝ))) := by
+      rw [← Real.rpow_sum_of_pos (by norm_num : (0 : ℝ) < 4)]
+      have hsumId : (∑ i ∈ Finset.range t, (i : ℝ)) = (t : ℝ) * ((t : ℝ) - 1) / 2 := by
+        have hnat := Finset.sum_range_id t
+        have h2 : 2 * ∑ i ∈ Finset.range t, i = t * (t - 1) := by
+          rw [hnat]
+          exact Nat.mul_div_cancel' (Nat.even_mul_pred_self t).two_dvd
+        have hR : (2 : ℝ) * ∑ i ∈ Finset.range t, (i : ℝ) = (t : ℝ) * ((t : ℝ) - 1) := by
+          have hc : ((2 * ∑ i ∈ Finset.range t, i : ℕ) : ℝ) = ((t * (t - 1) : ℕ) : ℝ) := by
+            exact_mod_cast h2
+          rw [Nat.cast_mul, Nat.cast_sum, Nat.cast_mul, Nat.cast_sub ht1] at hc
+          simpa using hc
+        linarith
+      have hexp :
+          (∑ i ∈ Finset.range t, -((i : ℝ) / ((alpha * t : ℕ) : ℝ))) =
+          -(((t : ℝ) - 1) / (2 * (alpha : ℝ))) := by
+        rw [Finset.sum_neg_distrib, ← Finset.sum_div, hsumId]
+        push_cast
+        field_simp [hαPos.ne', htPos.ne']
+      rw [hexp, show (4 : ℝ) = (2 : ℝ) ^ (2 : ℝ) by norm_num, ← Real.rpow_mul (by norm_num)]
+      congr 1; field_simp [hαPos.ne']
+    have hmono : (2 : ℝ) ^ (-(t : ℝ) / (alpha : ℝ)) ≤ (2 : ℝ) ^ (-(((t : ℝ) - 1) / (alpha : ℝ))) := by
+      refine Real.rpow_le_rpow_of_exponent_le (by norm_num) ?_
+      rw [neg_div, neg_le_neg_iff]
+      exact div_le_div_of_nonneg_right (by linarith) hαPos.le
+    exact le_trans hmono (hprod4 ▸ hprodLe)
+
+/-! #### Search-LPN Game & Zero-Loss Field Error-Free Sample Lifting -/
+
+/-- Exact real secret-recovery probability `Pr_{A, s, e}[S(A, A s + e) = s]` of a randomized
+search solver `S` on `Search_R(n, m, χ)`. -/
+def searchAdv (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] (n m : ℕ)
+    (χ : PMF (Fin m → R))
+    (S : Matrix (Fin m) (Fin n) R × (Fin m → R) → PMF (Fin n → R)) : ℝ :=
+  (((unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+    (unifPMF (Fin n → R)).bind fun s =>
+      χ.bind fun e =>
+        (S (A, A *ᵥ s + e)).map fun s' => decide (s' = s)) true).toReal
+
+theorem searchAdv_nonneg (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] (n m : ℕ)
+    (χ : PMF (Fin m → R))
+    (S : Matrix (Fin m) (Fin n) R × (Fin m → R) → PMF (Fin n → R)) :
+    0 ≤ searchAdv R n m χ S :=
+  pmf_toReal_nonneg _ true
+
+/-- One-step ZERO-LOSS search-LPN error-free sample reduction over any finite field `F`:
+draws uniform `z : Fin (n + 1) → F`.
+- If `∃ j, z j ≠ 0`, pivots on `j₀` with `u = z j₀ ≠ 0`, embeds `(A, b)` into `(n + 1, m + 1)`,
+  runs `S`, and projects `s' ∘ j₀.succAbove`.
+- If `z = 0`, appends a uniform column `c` and uniform last coordinate `s_last` with zero final
+  sample `(0, 0)`, runs `S`, and projects `s' ∘ Fin.castSucc`. -/
+def errorFreeOneSampleSearchRed {F : Type*} [Field F] [Fintype F] [DecidableEq F] {n m : ℕ}
+    (S : Matrix (Fin (m + 1)) (Fin (n + 1)) F × (Fin (m + 1) → F) → PMF (Fin (n + 1) → F)) :
+    Matrix (Fin m) (Fin n) F × (Fin m → F) → PMF (Fin n → F) :=
+  fun (A, b) =>
+    (unifPMF (Fin (n + 1) → F)).bind fun z =>
+      if h : ∃ j : Fin (n + 1), z j ≠ 0 then
+        let j₀ : Fin (n + 1) := Classical.choose h
+        let uInv : F := (z j₀)⁻¹
+        (unifPMF (Fin m → F)).bind fun c =>
+          (unifPMF F).bind fun t =>
+            let Atop : Matrix (Fin m) (Fin (n + 1)) F :=
+              Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                (fun j => A i j + c i * uInv * z (j₀.succAbove j))
+            let A' : Matrix (Fin (m + 1)) (Fin (n + 1)) F := matSnocRow Atop z
+            let b' : Fin (m + 1) → F :=
+              Fin.snoc (α := fun _ => F) (fun i => b i + c i * uInv * t) t
+            (S (A', b')).map fun s' j => s' (j₀.succAbove j)
+      else
+        (unifPMF (Fin m → F)).bind fun c =>
+          (unifPMF F).bind fun s_last =>
+            let Atop : Matrix (Fin m) (Fin (n + 1)) F :=
+              Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)
+            let A' : Matrix (Fin (m + 1)) (Fin (n + 1)) F := matSnocRow Atop 0
+            let b' : Fin (m + 1) → F :=
+              Fin.snoc (α := fun _ => F) (fun i => b i + s_last * c i) 0
+            (S (A', b')).map fun s' j => s' (Fin.castSucc j)
+
+private theorem pmf_map_decide_le {α : Type*} [Fintype α] (p : PMF α) (P Q : α → Prop)
+    [DecidablePred P] [DecidablePred Q] (hPQ : ∀ a : α, P a → Q a) :
+    ((p.map fun a => decide (P a)) true).toReal ≤ ((p.map fun a => decide (Q a)) true).toReal := by
+  rw [pmf_map_pure_bool_toReal, pmf_map_pure_bool_toReal]
+  refine Finset.sum_le_sum fun a _ => ?_
+  refine mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg p a)
+  by_cases hP : P a
+  · simp [hP, hPQ a hP]
+  · simp only [hP, decide_false, Bool.false_eq_true, ↓reduceIte]
+    split_ifs <;> norm_num
+
+private theorem snocColMat_bijective {R : Type*} {m n : ℕ} :
+    Function.Bijective (fun Ac : Matrix (Fin m) (Fin n) R × (Fin m → R) =>
+      Matrix.of (fun i => Fin.snoc (α := fun _ => R) (fun j => Ac.1 i j) (Ac.2 i))) := by
+  refine ⟨?_, ?_⟩
+  · rintro ⟨A₁, c₁⟩ ⟨A₂, c₂⟩ hEq
+    refine Prod.ext (by ext i j; simpa using congrFun (congrFun hEq i) (Fin.castSucc j))
+      (by ext i; simpa using congrFun (congrFun hEq i) (Fin.last n))
+  · intro Atop
+    refine ⟨(fun i j => Atop i (Fin.castSucc j), fun i => Atop i (Fin.last n)), ?_⟩
+    ext i k
+    refine Fin.lastCases (by simp) (fun j => by simp) k
+
+private theorem snocVec_bijective {R : Type*} {n : ℕ} :
+    Function.Bijective (fun st : (Fin n → R) × R =>
+      Fin.snoc (α := fun _ => R) st.1 st.2) := by
+  refine ⟨?_, ?_⟩
+  · rintro ⟨s₁, t₁⟩ ⟨s₂, t₂⟩ hEq
+    refine Prod.ext (by ext j; simpa using congrFun hEq (Fin.castSucc j))
+      (by simpa using congrFun hEq (Fin.last n))
+  · intro s'
+    refine ⟨(fun j => s' (Fin.castSucc j), s' (Fin.last n)), ?_⟩
+    ext k
+    refine Fin.lastCases (by simp) (fun j => by simp) k
+
+/-- **Zero-Loss One-Step Search-LPN Error-Free Sample Reduction over Any Finite Field `F`**:
+  `searchAdv F (n + 1) (m + 1) (extendZeroPMF m 1 χ) S ≤ searchAdv F n m χ (errorFreeOneSampleSearchRed S)`! -/
+theorem error_free_one_sample_search_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (n m : ℕ) (χ : PMF (Fin m → F))
+    (S : Matrix (Fin (m + 1)) (Fin (n + 1)) F × (Fin (m + 1) → F) → PMF (Fin (n + 1) → F)) :
+    searchAdv F (n + 1) (m + 1) (extendZeroPMF m 1 χ) S ≤
+      searchAdv F n m χ (errorFreeOneSampleSearchRed S) := by
+  let unifZ := unifPMF (Fin (n + 1) → F)
+  let unifAtop := unifPMF (Matrix (Fin m) (Fin (n + 1)) F)
+  let unifS' := unifPMF (Fin (n + 1) → F)
+  have hsplitA :
+      (prodPMF unifZ unifAtop).map (fun zA => matSnocRow zA.2 zA.1) =
+      unifPMF (Matrix (Fin (m + 1)) (Fin (n + 1)) F) := by
+    rw [prodPMF_unif]
+    refine unifPMF_map_bijective _ ?_
+    exact Function.bijective_iff_has_inverse.mpr
+      ⟨fun A' => (A' (Fin.last m), Matrix.of fun i => A' (Fin.castSucc i)),
+        fun ⟨z, Atop⟩ => Prod.ext (by ext j; simp) (by ext i j; simp),
+        fun A' => by ext i j; refine Fin.lastCases (by simp) (fun i₀ => by simp) i⟩
+  let condTgt (z : Fin (n + 1) → F) : PMF Bool :=
+    unifAtop.bind fun Atop => unifS'.bind fun s' => χ.bind fun e =>
+      (S (matSnocRow Atop z, Fin.snoc (α := fun _ => F) (Atop *ᵥ s' + e) (z ⬝ᵥ s'))).map
+        fun sHat => decide (sHat = s')
+  have hTgtEq :
+      ((unifPMF (Matrix (Fin (m + 1)) (Fin (n + 1)) F)).bind fun A' =>
+        unifS'.bind fun s' => (extendZeroPMF m 1 χ).bind fun e' =>
+          (S (A', A' *ᵥ s' + e')).map fun sHat => decide (sHat = s')) =
+      unifZ.bind condTgt := by
+    unfold extendZeroPMF condTgt
+    rw [← hsplitA]
+    simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+    simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    refine congrArg _ (funext fun z => ?_)
+    refine congrArg _ (funext fun Atop => ?_)
+    refine congrArg _ (funext fun s' => ?_)
+    refine congrArg _ (funext fun e => ?_)
+    congr 1; congr 1
+    refine Prod.ext rfl ?_
+    rw [extendZeroPMF_one_eq_snoc]
+    funext i
+    refine Fin.lastCases ?_ ?_ i
+    · simp [Matrix.mulVec, dotProduct]
+    · intro i₀; simp [Matrix.mulVec, dotProduct]
+  -- Pull `z` to the outside on the reduction side and compare per `z`!
+  let condRed (z : Fin (n + 1) → F) : PMF Bool :=
+    (unifPMF (Matrix (Fin m) (Fin n) F)).bind fun A =>
+      (unifPMF (Fin n → F)).bind fun s =>
+        χ.bind fun e =>
+          if h : ∃ j : Fin (n + 1), z j ≠ 0 then
+            let j₀ := Classical.choose h
+            let uInv := (z j₀)⁻¹
+            (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun t =>
+              (S (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                    (fun j => A i j + c i * uInv * z (j₀.succAbove j))) z,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * uInv * t) t)).map
+                fun sHat => decide ((fun j => sHat (j₀.succAbove j)) = s)
+          else
+            (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun s_last =>
+              (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+                fun sHat => decide ((fun j => sHat (Fin.castSucc j)) = s)
+  have hRedEq :
+      ((unifPMF (Matrix (Fin m) (Fin n) F)).bind fun A =>
+        (unifPMF (Fin n → F)).bind fun s => χ.bind fun e =>
+          (errorFreeOneSampleSearchRed S (A, A *ᵥ s + e)).map fun sHat => decide (sHat = s)) =
+      unifZ.bind condRed := by
+    unfold errorFreeOneSampleSearchRed condRed
+    let body (A : Matrix (Fin m) (Fin n) F) (s : Fin n → F) (e : Fin m → F)
+        (z : Fin (n + 1) → F) : PMF Bool :=
+      if h : ∃ j : Fin (n + 1), z j ≠ 0 then
+        let j₀ := Classical.choose h
+        let uInv := (z j₀)⁻¹
+        (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun t =>
+          (S (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                (fun j => A i j + c i * uInv * z (j₀.succAbove j))) z,
+              Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * uInv * t) t)).map
+            fun sHat => decide ((fun j => sHat (j₀.succAbove j)) = s)
+      else
+        (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun s_last =>
+          (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+              Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+            fun sHat => decide ((fun j => sHat (Fin.castSucc j)) = s)
+    have hmapStep : ∀ (A : Matrix (Fin m) (Fin n) F) (s : Fin n → F) (e : Fin m → F),
+        ((unifZ.bind fun z =>
+          if h : ∃ j : Fin (n + 1), z j ≠ 0 then
+            let j₀ := Classical.choose h
+            let uInv := (z j₀)⁻¹
+            (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun t =>
+              (S (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                    (fun j => A i j + c i * uInv * z (j₀.succAbove j))) z,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * uInv * t) t)).map
+                fun s' j => s' (j₀.succAbove j)
+          else
+            (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun s_last =>
+              (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+                fun s' j => s' (Fin.castSucc j)).map fun sHat => decide (sHat = s)) =
+        unifZ.bind (body A s e) := by
+      intro A s e
+      rw [PMF.map_bind]
+      refine congrArg _ (funext fun z => ?_)
+      dsimp only [body]
+      by_cases h : ∃ j : Fin (n + 1), z j ≠ 0
+      · simp only [dite_eq_left h, PMF.map_bind, PMF.map_comp, Function.comp_def]
+      · simp only [dite_eq_right h, PMF.map_bind, PMF.map_comp, Function.comp_def]
+    refine (congrArg _ (funext fun A => congrArg _ (funext fun s => congrArg _ (funext fun e =>
+      hmapStep A s e)))).trans ?_
+    have hcomm1 : ∀ A : Matrix (Fin m) (Fin n) F,
+        ((unifPMF (Fin n → F)).bind fun s => χ.bind fun e => unifZ.bind (body A s e)) =
+        (unifZ.bind fun z => (unifPMF (Fin n → F)).bind fun s => χ.bind fun e => body A s e z) := by
+      intro A
+      have h2 : ∀ s : Fin n → F,
+          (χ.bind fun e => unifZ.bind (body A s e)) =
+          (unifZ.bind fun z => χ.bind fun e => body A s e z) :=
+        fun s => PMF.bind_comm χ unifZ _
+      refine (congrArg _ (funext fun s => h2 s)).trans ?_
+      exact PMF.bind_comm (unifPMF (Fin n → F)) unifZ _
+    refine (congrArg _ (funext fun A => hcomm1 A)).trans ?_
+    exact PMF.bind_comm (unifPMF (Matrix (Fin m) (Fin n) F)) unifZ _
+  -- Per `z`, prove `(condTgt z true).toReal ≤ (condRed z true).toReal`!
+  have hperZ : ∀ z : Fin (n + 1) → F, (condTgt z true).toReal ≤ (condRed z true).toReal := by
+    intro z
+    by_cases h : ∃ j : Fin (n + 1), z j ≠ 0
+    · set j₀ : Fin (n + 1) := Classical.choose h
+      have hj₀ne : z j₀ ≠ 0 := Classical.choose_spec h
+      set u : Fˣ := Units.mk0 (z j₀) hj₀ne
+      have hu : (u : F) = z j₀ := rfl
+      have huInv : ((u⁻¹ : Fˣ) : F) = (z j₀)⁻¹ := rfl
+      have hAtopBij :
+          (prodPMF (unifPMF (Matrix (Fin m) (Fin n) F)) (unifPMF (Fin m → F))).map
+            (fun Ac => Matrix.of (fun i => Fin.insertNth (α := fun _ => F) j₀ (Ac.2 i)
+              (fun j => Ac.1 i j + Ac.2 i * (z j₀)⁻¹ * z (j₀.succAbove j)))) = unifAtop := by
+        rw [prodPMF_unif]
+        exact unifPMF_map_bijective _ (errorFreeTopMat_bijective j₀ u z)
+      have hSbij :
+          (prodPMF (unifPMF (Fin n → F)) (unifPMF F)).map
+            (fun st => Fin.insertNth (α := fun _ => F) j₀
+              ((z j₀)⁻¹ * (st.2 - ∑ j : Fin n, z (j₀.succAbove j) * st.1 j)) st.1) = unifS' := by
+        rw [prodPMF_unif]
+        exact unifPMF_map_bijective _ (errorFreeSecret_bijective j₀ u z hu)
+      -- Rewrite `condTgt z` via both bijections!
+      have hTgtZ :
+          condTgt z =
+          (unifPMF (Matrix (Fin m) (Fin n) F)).bind fun A =>
+            (unifPMF (Fin m → F)).bind fun c =>
+              (unifPMF (Fin n → F)).bind fun s =>
+                (unifPMF F).bind fun t =>
+                  χ.bind fun e =>
+                    let Atop : Matrix (Fin m) (Fin (n + 1)) F :=
+                      Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                        (fun j => A i j + c i * (z j₀)⁻¹ * z (j₀.succAbove j))
+                    let s' : Fin (n + 1) → F :=
+                      Fin.insertNth (α := fun _ => F) j₀
+                        ((z j₀)⁻¹ * (t - ∑ j : Fin n, z (j₀.succAbove j) * s j)) s
+                    (S (matSnocRow Atop z,
+                        Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * (z j₀)⁻¹ * t) t)).map
+                      fun sHat => decide (sHat = s') := by
+        unfold condTgt
+        rw [← hAtopBij, ← hSbij]
+        simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+        simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+        refine congrArg _ (funext fun A => ?_)
+        refine congrArg _ (funext fun c => ?_)
+        refine congrArg _ (funext fun s => ?_)
+        refine congrArg _ (funext fun t => ?_)
+        refine congrArg _ (funext fun e => ?_)
+        congr 1; congr 1; refine Prod.ext rfl ?_
+        have htop :
+            (Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+              (fun j => A i j + c i * (z j₀)⁻¹ * z (j₀.succAbove j))) *ᵥ
+              Fin.insertNth (α := fun _ => F) j₀
+                ((z j₀)⁻¹ * (t - ∑ j : Fin n, z (j₀.succAbove j) * s j)) s + e =
+            fun i => (A *ᵥ s + e) i + c i * (z j₀)⁻¹ * t := by
+          funext i
+          simp only [Pi.add_apply, Matrix.mulVec, dotProduct, Matrix.of_apply]
+          rw [Fin.sum_univ_succAbove _ j₀, Fin.insertNth_apply_same, Fin.insertNth_apply_same]
+          simp_rw [Fin.insertNth_apply_succAbove]
+          have hsum : ∑ j : Fin n, (A i j + c i * (z j₀)⁻¹ * z (j₀.succAbove j)) * s j =
+              (∑ j : Fin n, A i j * s j) +
+              c i * (z j₀)⁻¹ * (∑ j : Fin n, z (j₀.succAbove j) * s j) := by
+            rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+            exact Finset.sum_congr rfl fun j _ => by ring
+          rw [hsum]; ring
+        have hbot :
+            z ⬝ᵥ Fin.insertNth (α := fun _ => F) j₀
+              ((z j₀)⁻¹ * (t - ∑ j : Fin n, z (j₀.succAbove j) * s j)) s = t := by
+          simp only [dotProduct]
+          rw [Fin.sum_univ_succAbove _ j₀, Fin.insertNth_apply_same]
+          simp_rw [Fin.insertNth_apply_succAbove]
+          rw [← mul_assoc, mul_inv_cancel₀ hj₀ne, one_mul, sub_add_cancel]
+        rw [htop, hbot]
+      have hRedZ :
+          condRed z =
+          (unifPMF (Matrix (Fin m) (Fin n) F)).bind fun A =>
+            (unifPMF (Fin m → F)).bind fun c =>
+              (unifPMF (Fin n → F)).bind fun s =>
+                (unifPMF F).bind fun t =>
+                  χ.bind fun e =>
+                    let Atop : Matrix (Fin m) (Fin (n + 1)) F :=
+                      Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                        (fun j => A i j + c i * (z j₀)⁻¹ * z (j₀.succAbove j))
+                    (S (matSnocRow Atop z,
+                        Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * (z j₀)⁻¹ * t) t)).map
+                      fun sHat => decide ((fun j => sHat (j₀.succAbove j)) = s) := by
+        unfold condRed
+        simp only [dite_eq_left h]
+        refine congrArg _ (funext fun A => ?_)
+        have h1 : ∀ s : Fin n → F,
+            (χ.bind fun e => (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun t =>
+              (S (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                    (fun j => A i j + c i * (z j₀)⁻¹ * z (j₀.succAbove j))) z,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * (z j₀)⁻¹ * t) t)).map
+                fun sHat => decide ((fun j => sHat (j₀.succAbove j)) = s)) =
+            ((unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun t => χ.bind fun e =>
+              (S (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => F) j₀ (c i)
+                    (fun j => A i j + c i * (z j₀)⁻¹ * z (j₀.succAbove j))) z,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + c i * (z j₀)⁻¹ * t) t)).map
+                fun sHat => decide ((fun j => sHat (j₀.succAbove j)) = s)) := by
+          intro s
+          rw [PMF.bind_comm χ (unifPMF (Fin m → F))]
+          refine congrArg _ (funext fun c => ?_)
+          exact PMF.bind_comm χ (unifPMF F) _
+        refine (congrArg _ (funext fun s => h1 s)).trans ?_
+        exact PMF.bind_comm (unifPMF (Fin n → F)) (unifPMF (Fin m → F)) _
+      rw [hTgtZ, hRedZ]
+      simp_rw [pmf_bind_toReal]
+      refine Finset.sum_le_sum fun A _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun c _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun s _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun t _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun e _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine pmf_map_decide_le _ _ _ fun sHat hsHat => ?_
+      subst hsHat
+      funext j
+      exact Fin.insertNth_apply_succAbove _ _ _ _
+    · -- Case 2: `z = 0`!
+      have hz0 : z = 0 := by
+        funext j; by_contra hne; exact h ⟨j, hne⟩
+      subst hz0
+      have hAtopBij :
+          (prodPMF (unifPMF (Matrix (Fin m) (Fin n) F)) (unifPMF (Fin m → F))).map
+            (fun Ac => Matrix.of (fun i => Fin.snoc (α := fun _ => F) (fun j => Ac.1 i j) (Ac.2 i))) =
+          unifAtop := by
+        rw [prodPMF_unif]; exact unifPMF_map_bijective _ snocColMat_bijective
+      have hSbij :
+          (prodPMF (unifPMF (Fin n → F)) (unifPMF F)).map
+            (fun st => Fin.snoc (α := fun _ => F) st.1 st.2) = unifS' := by
+        rw [prodPMF_unif]; exact unifPMF_map_bijective _ snocVec_bijective
+      have hTgtZ :
+          condTgt 0 =
+          (unifPMF (Matrix (Fin m) (Fin n) F)).bind fun A =>
+            (unifPMF (Fin m → F)).bind fun c =>
+              (unifPMF (Fin n → F)).bind fun s =>
+                (unifPMF F).bind fun s_last =>
+                  χ.bind fun e =>
+                    (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+                        Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+                      fun sHat => decide (sHat = Fin.snoc (α := fun _ => F) s s_last) := by
+        unfold condTgt
+        rw [← hAtopBij, ← hSbij]
+        simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+        simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+        refine congrArg _ (funext fun A => ?_)
+        refine congrArg _ (funext fun c => ?_)
+        refine congrArg _ (funext fun s => ?_)
+        refine congrArg _ (funext fun s_last => ?_)
+        refine congrArg _ (funext fun e => ?_)
+        congr 1; congr 1; refine Prod.ext rfl ?_
+        have htop :
+            (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) *ᵥ
+              Fin.snoc (α := fun _ => F) s s_last + e =
+            fun i => (A *ᵥ s + e) i + s_last * c i := by
+          funext i
+          simp only [Pi.add_apply, Matrix.mulVec, dotProduct, Matrix.of_apply,
+            Fin.sum_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last]
+          ring
+        rw [htop, zero_dotProduct]
+      have hRedZ :
+          condRed 0 =
+          (unifPMF (Matrix (Fin m) (Fin n) F)).bind fun A =>
+            (unifPMF (Fin m → F)).bind fun c =>
+              (unifPMF (Fin n → F)).bind fun s =>
+                (unifPMF F).bind fun s_last =>
+                  χ.bind fun e =>
+                    (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+                        Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+                      fun sHat => decide ((fun j => sHat (Fin.castSucc j)) = s) := by
+        unfold condRed
+        simp only [dite_eq_right h]
+        refine congrArg _ (funext fun A => ?_)
+        have h1 : ∀ s : Fin n → F,
+            (χ.bind fun e => (unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun s_last =>
+              (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+                fun sHat => decide ((fun j => sHat (Fin.castSucc j)) = s)) =
+            ((unifPMF (Fin m → F)).bind fun c => (unifPMF F).bind fun s_last => χ.bind fun e =>
+              (S (matSnocRow (Matrix.of fun i => Fin.snoc (α := fun _ => F) (fun j => A i j) (c i)) 0,
+                  Fin.snoc (α := fun _ => F) (fun i => (A *ᵥ s + e) i + s_last * c i) 0)).map
+                fun sHat => decide ((fun j => sHat (Fin.castSucc j)) = s)) := by
+          intro s
+          rw [PMF.bind_comm χ (unifPMF (Fin m → F))]
+          refine congrArg _ (funext fun c => ?_)
+          exact PMF.bind_comm χ (unifPMF F) _
+        refine (congrArg _ (funext fun s => h1 s)).trans ?_
+        exact PMF.bind_comm (unifPMF (Fin n → F)) (unifPMF (Fin m → F)) _
+      rw [hTgtZ, hRedZ]
+      simp_rw [pmf_bind_toReal]
+      refine Finset.sum_le_sum fun A _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun c _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun s _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun s_last _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine Finset.sum_le_sum fun e _ => mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+      refine pmf_map_decide_le _ _ _ fun sHat hsHat => ?_
+      subst hsHat
+      funext j
+      exact Fin.snoc_castSucc _ _ _
+  unfold searchAdv
+  rw [hTgtEq, hRedEq, pmf_bind_toReal, pmf_bind_toReal]
+  exact Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left (hperZ z) (pmf_toReal_nonneg _ _)
+
+/-- Iterated `J`-step ZERO-LOSS search-LPN error-free sample reduction over any finite field `F`. -/
+def errorFreeIterSearchRed {F : Type*} [Field F] [Fintype F] [DecidableEq F] {nSrc m : ℕ} :
+    (J : ℕ) →
+    (Matrix (Fin (m + J)) (Fin (nSrc + J)) F × (Fin (m + J) → F) → PMF (Fin (nSrc + J) → F)) →
+    (Matrix (Fin m) (Fin nSrc) F × (Fin m → F) → PMF (Fin nSrc → F))
+  | 0, S => S
+  | J + 1, S => errorFreeIterSearchRed J (errorFreeOneSampleSearchRed S)
+
+/-- **Iterated `J`-Step Zero-Loss Search-LPN Error-Free Sample Reduction over Any Finite Field `F`**:
+  `searchAdv F (nSrc + J) (m + J) (extendZeroPMF m J χ) S ≤ searchAdv F nSrc m χ (errorFreeIterSearchRed J S)`! -/
+theorem error_free_samples_search_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (nSrc m J : ℕ) (χ : PMF (Fin m → F))
+    (S : Matrix (Fin (m + J)) (Fin (nSrc + J)) F × (Fin (m + J) → F) → PMF (Fin (nSrc + J) → F)) :
+    searchAdv F (nSrc + J) (m + J) (extendZeroPMF m J χ) S ≤
+      searchAdv F nSrc m χ (errorFreeIterSearchRed J S) := by
+  induction J with
+  | zero => simp [errorFreeIterSearchRed, extendZeroPMF_zero]
+  | succ J ih =>
+    have hstep := error_free_one_sample_search_pmf F (nSrc + J) (m + J) (extendZeroPMF m J χ) S
+    rw [extendZeroPMF_succ] at hstep
+    exact le_trans hstep (ih (errorFreeOneSampleSearchRed S))
+
+/-! #### Exact Block-Completion + Random Permutation + Nonzero-Scalar Transformation -/
+
+/-- Nonzero elements `{ u : F // u ≠ 0 }` of a finite field `F`. -/
+abbrev NonZeroElem (F : Type*) [Zero F] := { u : F // u ≠ 0 }
+
+instance {F : Type*} [Field F] : Nonempty (NonZeroElem F) := ⟨⟨1, one_ne_zero⟩⟩
+
+/-- Unpermuted block-completion matrix row for `LWYY24` Thm 2. -/
+def regBlockRawA {F : Type*} [CommRing F] {K B n' : ℕ}
+    (A_full : Matrix (Fin (K * B + K)) (Fin n') F) (b : Fin K) (j : Fin (B + 1)) (c : Fin n') : F :=
+  Fin.lastCases
+    (A_full (Fin.natAdd (K * B) b) c - ∑ j₀ : Fin B, A_full (Fin.castAdd K (finProdFinEquiv (b, j₀))) c)
+    (fun j₀ => A_full (Fin.castAdd K (finProdFinEquiv (b, j₀))) c)
+    j
+
+/-- Unpermuted block-completion label entry for `LWYY24` Thm 2. -/
+def regBlockRawB {F : Type*} [CommRing F] {K B : ℕ}
+    (b_full : Fin (K * B + K) → F) (b : Fin K) (j : Fin (B + 1)) : F :=
+  Fin.lastCases
+    (b_full (Fin.natAdd (K * B) b) - (∑ j₀ : Fin B, b_full (Fin.castAdd K (finProdFinEquiv (b, j₀)))) + 1)
+    (fun j₀ => b_full (Fin.castAdd K (finProdFinEquiv (b, j₀))))
+    j
+
+/-- Block-completed, permuted, and unit-scaled matrix transform for `LWYY24` Thm 2. -/
+def regTransformA {F : Type*} [CommRing F] {K B n' : ℕ}
+    (πd : Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)
+    (A_full : Matrix (Fin (K * B + K)) (Fin n') F) :
+    Matrix (Fin (K * (B + 1))) (Fin n') F :=
+  fun idx c =>
+    let bj := finProdFinEquiv.symm idx
+    (πd bj.1).2.1 * regBlockRawA A_full bj.1 ((πd bj.1).1 bj.2) c
+
+/-- Block-completed, permuted, and unit-scaled label transform for `LWYY24` Thm 2. -/
+def regTransformB {F : Type*} [CommRing F] {K B : ℕ}
+    (πd : Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)
+    (b_full : Fin (K * B + K) → F) :
+    Fin (K * (B + 1)) → F :=
+  fun idx =>
+    let bj := finProdFinEquiv.symm idx
+    (πd bj.1).2.1 * regBlockRawB b_full bj.1 ((πd bj.1).1 bj.2)
+
+private theorem regTransformA_bijective {F : Type*} [Field F] {K B n' : ℕ}
+    (πd : Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F) :
+    Function.Bijective (regTransformA (n' := n') πd) := by
+  let unscaled (A_reg : Matrix (Fin (K * (B + 1))) (Fin n') F) (b : Fin K) (j : Fin (B + 1))
+      (c : Fin n') : F :=
+    ((πd b).2.1)⁻¹ * A_reg (finProdFinEquiv (b, (πd b).1.symm j)) c
+  let invA (A_reg : Matrix (Fin (K * (B + 1))) (Fin n') F) : Matrix (Fin (K * B + K)) (Fin n') F :=
+    fun r c =>
+      Fin.addCases
+        (fun idx₀ =>
+          let bj := finProdFinEquiv.symm idx₀
+          unscaled A_reg bj.1 (Fin.castSucc bj.2) c)
+        (fun b => unscaled A_reg b (Fin.last B) c + ∑ j₀ : Fin B, unscaled A_reg b (Fin.castSucc j₀) c)
+        r
+  refine Function.bijective_iff_has_inverse.mpr ⟨invA, ?_, ?_⟩
+  · intro A_full
+    have hunsc : ∀ b j c, unscaled (regTransformA πd A_full) b j c = regBlockRawA A_full b j c := by
+      intro b j c
+      simp only [unscaled, regTransformA, Equiv.symm_apply_apply, Equiv.apply_symm_apply,
+        inv_mul_cancel_left₀ (πd b).2.2]
+    ext r c
+    refine Fin.addCases ?_ ?_ r
+    · intro idx₀
+      simp only [invA, Fin.addCases_left, hunsc, regBlockRawA, Fin.lastCases_castSucc,
+        Prod.mk.eta, Equiv.apply_symm_apply]
+    · intro b
+      simp only [invA, Fin.addCases_right, hunsc, regBlockRawA, Fin.lastCases_last,
+        Fin.lastCases_castSucc, sub_add_cancel]
+  · intro A_reg
+    have hraw : ∀ b j c, regBlockRawA (invA A_reg) b j c = unscaled A_reg b j c := by
+      intro b j c
+      refine Fin.lastCases ?_ ?_ j
+      · simp only [regBlockRawA, Fin.lastCases_last, invA, Fin.addCases_right, Fin.addCases_left,
+          Equiv.symm_apply_apply, add_sub_cancel_right]
+      · intro j₀
+        simp only [regBlockRawA, Fin.lastCases_castSucc, invA, Fin.addCases_left,
+          Equiv.symm_apply_apply]
+    ext idx c
+    simp only [regTransformA, hraw, unscaled, Equiv.symm_apply_apply,
+      mul_inv_cancel_left₀ (πd (finProdFinEquiv.symm idx).1).2.2, Prod.mk.eta,
+      Equiv.apply_symm_apply]
+
+private theorem regTransformB_bijective {F : Type*} [Field F] {K B : ℕ}
+    (πd : Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F) :
+    Function.Bijective (regTransformB πd) := by
+  let unscaled (b_reg : Fin (K * (B + 1)) → F) (b : Fin K) (j : Fin (B + 1)) : F :=
+    ((πd b).2.1)⁻¹ * b_reg (finProdFinEquiv (b, (πd b).1.symm j))
+  let invB (b_reg : Fin (K * (B + 1)) → F) : Fin (K * B + K) → F :=
+    fun r =>
+      Fin.addCases
+        (fun idx₀ =>
+          let bj := finProdFinEquiv.symm idx₀
+          unscaled b_reg bj.1 (Fin.castSucc bj.2))
+        (fun b => unscaled b_reg b (Fin.last B) - 1 + ∑ j₀ : Fin B, unscaled b_reg b (Fin.castSucc j₀))
+        r
+  refine Function.bijective_iff_has_inverse.mpr ⟨invB, ?_, ?_⟩
+  · intro b_full
+    have hunsc : ∀ b j, unscaled (regTransformB πd b_full) b j = regBlockRawB b_full b j := by
+      intro b j
+      simp only [unscaled, regTransformB, Equiv.symm_apply_apply, Equiv.apply_symm_apply,
+        inv_mul_cancel_left₀ (πd b).2.2]
+    funext r
+    refine Fin.addCases ?_ ?_ r
+    · intro idx₀
+      simp only [invB, Fin.addCases_left, hunsc, regBlockRawB, Fin.lastCases_castSucc,
+        Prod.mk.eta, Equiv.apply_symm_apply]
+    · intro b
+      simp only [invB, Fin.addCases_right, hunsc, regBlockRawB, Fin.lastCases_last,
+        Fin.lastCases_castSucc]
+      ring
+  · intro b_reg
+    have hraw : ∀ b j, regBlockRawB (invB b_reg) b j = unscaled b_reg b j := by
+      intro b j
+      refine Fin.lastCases ?_ ?_ j
+      · simp only [regBlockRawB, Fin.lastCases_last, invB, Fin.addCases_right, Fin.addCases_left,
+          Equiv.symm_apply_apply]
+        ring
+      · intro j₀
+        simp only [regBlockRawB, Fin.lastCases_castSucc, invB, Fin.addCases_left,
+          Equiv.symm_apply_apply]
+    funext idx
+    simp only [regTransformB, hraw, unscaled, Equiv.symm_apply_apply,
+      mul_inv_cancel_left₀ (πd (finProdFinEquiv.symm idx).1).2.2, Prod.mk.eta,
+      Equiv.apply_symm_apply]
+
+/-- Block-completed noise vector produced by `regTransformB` on `Fin.append e 0`. -/
+private def regTransformNoise {F : Type*} [CommRing F] {K B : ℕ}
+    (πd : Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)
+    (e : Fin (K * B) → F) : Fin (K * (B + 1)) → F :=
+  fun idx =>
+    let bj := finProdFinEquiv.symm idx
+    (πd bj.1).2.1 *
+      Fin.lastCases (1 - ∑ j₀ : Fin B, blockSlice e bj.1 j₀) (fun j₀ => blockSlice e bj.1 j₀)
+        ((πd bj.1).1 bj.2)
+
+private theorem regTransformB_mulVec_add {F : Type*} [CommRing F] {K B n' : ℕ}
+    (πd : Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)
+    (A_full : Matrix (Fin (K * B + K)) (Fin n') F) (s : Fin n' → F) (e : Fin (K * B) → F) :
+    regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin K => (0 : F))) =
+      regTransformA πd A_full *ᵥ s + regTransformNoise πd e := by
+  funext idx
+  set b := (finProdFinEquiv.symm idx).1
+  set j := (finProdFinEquiv.symm idx).2
+  simp only [regTransformB, regTransformA, regTransformNoise, Pi.add_apply, Matrix.mulVec,
+    dotProduct]
+  simp_rw [mul_assoc, ← Finset.mul_sum, ← mul_add]
+  congr 1
+  refine Fin.lastCases ?_ ?_ ((πd b).1 j)
+  · simp only [regBlockRawB, regBlockRawA, Fin.lastCases_last, Pi.add_apply, Fin.append_right,
+      Fin.append_left, add_zero, Matrix.mulVec, dotProduct, blockSlice]
+    have h1 : (∑ x : Fin n', (A_full (Fin.natAdd (K * B) b) x -
+        ∑ j₀ : Fin B, A_full (Fin.castAdd K (finProdFinEquiv (b, j₀))) x) * s x) =
+        (∑ x : Fin n', A_full (Fin.natAdd (K * B) b) x * s x) -
+        ∑ j₀ : Fin B, ∑ x : Fin n', A_full (Fin.castAdd K (finProdFinEquiv (b, j₀))) x * s x := by
+      simp_rw [sub_mul, Finset.sum_sub_distrib, Finset.sum_mul]
+      rw [Finset.sum_comm]
+    rw [h1, Finset.sum_add_distrib]
+    ring
+  · intro j₀
+    simp only [regBlockRawB, regBlockRawA, Fin.lastCases_castSucc, Pi.add_apply, Fin.append_left,
+      Matrix.mulVec, dotProduct, blockSlice]
+
+/-- Pushing uniform permutation `π : Equiv.Perm (Fin m)` through `π ↦ π.symm k` is uniform on `Fin m`. -/
+private theorem unifPMF_perm_symm_apply {m : ℕ} [NeZero m] (k : Fin m) :
+    (unifPMF (Equiv.Perm (Fin m))).map (fun π : Equiv.Perm (Fin m) => π.symm k) =
+      unifPMF (Fin m) := by
+  classical
+  refine unifPMF_map_const_fibers _ (Finset.univ.filter (fun π : Equiv.Perm (Fin m) => π.symm k = k)).card fun j => ?_
+  refine Finset.card_bij (fun π _ => π * Equiv.swap j k) ?_ ?_ ?_
+  · intro π hπ
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hπ ⊢
+    change (Equiv.swap j k).symm (π.symm k) = k
+    rw [hπ, Equiv.symm_swap, Equiv.swap_apply_left]
+  · intro π₁ _ π₂ _ hEq
+    exact mul_right_cancel hEq
+  · intro σ hσ
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hσ
+    refine ⟨σ * Equiv.swap j k, ?_, by simp [mul_assoc]⟩
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+    change (Equiv.swap j k).symm (σ.symm k) = j
+    rw [hσ, Equiv.symm_swap, Equiv.swap_apply_right]
+
+/-- Single-block noise randomization lemma: for ANY `k : Fin (B + 1)`, applying uniform
+`(π, d) ← U(Perm(Fin (B + 1)) × NonZeroElem F)` to `Pi.single k 1` produces exact
+`unifFinsetPMF (exactWeightSet F (B + 1) 1) _`! -/
+private theorem single_block_perm_scale_eq_weight1 {F : Type*} [Field F] [Fintype F] [DecidableEq F]
+    {B : ℕ} (k : Fin (B + 1)) :
+    (unifPMF (Equiv.Perm (Fin (B + 1)) × NonZeroElem F)).map
+      (fun πd j => πd.2.1 * (Pi.single (M := fun _ : Fin (B + 1) => F) k (1 : F) (πd.1 j))) =
+    unifFinsetPMF (exactWeightSet F (B + 1) 1) (exactWeightSet_nonempty F (by omega)) := by
+  have h1 : (fun πd : Equiv.Perm (Fin (B + 1)) × NonZeroElem F =>
+      fun j : Fin (B + 1) => πd.2.1 * (Pi.single (M := fun _ : Fin (B + 1) => F) k (1 : F) (πd.1 j))) =
+      (fun ju : Fin (B + 1) × NonZeroElem F => Pi.single (M := fun _ : Fin (B + 1) => F) ju.1 ju.2.1) ∘
+        (fun πd : Equiv.Perm (Fin (B + 1)) × NonZeroElem F => (πd.1.symm k, πd.2)) := by
+    funext ⟨π, d⟩ j
+    simp only [Function.comp_apply, Pi.single_apply]
+    have hiff : π j = k ↔ j = π.symm k := by
+      constructor
+      · intro h; rw [← h, Equiv.symm_apply_apply]
+      · intro h; rw [h, Equiv.apply_symm_apply]
+    by_cases h : j = π.symm k
+    · simp [h]
+    · have h' : π j ≠ k := fun hc => h (hiff.mp hc)
+      simp [h, h']
+  rw [h1, ← PMF.map_comp]
+  have hstep1 :
+      (unifPMF (Equiv.Perm (Fin (B + 1)) × NonZeroElem F)).map
+        (fun πd => (πd.1.symm k, πd.2)) =
+      unifPMF (Fin (B + 1) × NonZeroElem F) := by
+    rw [← prodPMF_unif, ← prodPMF_unif, ← unifPMF_perm_symm_apply k]
+    unfold prodPMF
+    simp only [PMF.map_bind, PMF.bind_map, PMF.map_comp, Function.comp_def]
+  rw [hstep1]
+  -- Bijection `(j, u) ↦ Pi.single j u.1` onto `exactWeightSet F (B + 1) 1`.
+  have hcardEq : Fintype.card (Fin (B + 1) × NonZeroElem F) =
+      (exactWeightSet F (B + 1) 1).card := by
+    rw [Fintype.card_prod, Fintype.card_fin, exactWeightSet_card, Nat.choose_one_right, pow_one]
+    congr 1
+    rw [Fintype.card_subtype]
+    have hset : Finset.univ.filter (fun x : F => x ≠ 0) = Finset.univ.erase (0 : F) := by
+      ext x; simp
+    rw [hset, Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]
+  have hinj : Function.Injective (fun ju : Fin (B + 1) × NonZeroElem F =>
+      Pi.single (M := fun _ : Fin (B + 1) => F) ju.1 ju.2.1) := by
+    rintro ⟨j₁, u₁⟩ ⟨j₂, u₂⟩ hEq
+    have hj : j₁ = j₂ := by
+      by_contra hne
+      have h1 := congrFun hEq j₁
+      simp [hne] at h1
+      exact u₁.2 h1
+    subst hj
+    have hu : u₁.1 = u₂.1 := by simpa using congrFun hEq j₁
+    exact Prod.ext rfl (Subtype.ext hu)
+  have hmem : ∀ ju : Fin (B + 1) × NonZeroElem F,
+      Pi.single (M := fun _ : Fin (B + 1) => F) ju.1 ju.2.1 ∈ exactWeightSet F (B + 1) 1 := by
+    rintro ⟨j, u⟩
+    unfold exactWeightSet
+    rw [Finset.mem_filter]
+    refine ⟨Finset.mem_univ _, ?_⟩
+    unfold hammingWeight
+    have hfilt : Finset.univ.filter (fun i : Fin (B + 1) =>
+        Pi.single (M := fun _ : Fin (B + 1) => F) j u.1 i ≠ 0) = {j} := by
+      ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton,
+        Pi.single_apply]
+      by_cases hi : i = j <;> simp [hi, u.2]
+    rw [hfilt, Finset.card_singleton]
+  have hsurj : ∀ v ∈ exactWeightSet F (B + 1) 1,
+      ∃ ju : Fin (B + 1) × NonZeroElem F,
+        Pi.single (M := fun _ : Fin (B + 1) => F) ju.1 ju.2.1 = v := by
+    intro v hv
+    unfold exactWeightSet at hv
+    have hw : hammingWeight v = 1 := (Finset.mem_filter.mp hv).2
+    unfold hammingWeight at hw
+    have hne : (Finset.univ.filter (fun i : Fin (B + 1) => v i ≠ 0)).Nonempty := by
+      rw [← Finset.card_pos, hw]; exact zero_lt_one
+    rcases hne with ⟨j, hj⟩
+    have hjne : v j ≠ 0 := (Finset.mem_filter.mp hj).2
+    refine ⟨(j, ⟨v j, hjne⟩), ?_⟩
+    funext i
+    by_cases hi : i = j
+    · subst hi; simp
+    · simp only [Pi.single_eq_of_ne hi]
+      symm; by_contra hne0
+      have hsub : ({j, i} : Finset (Fin (B + 1))) ⊆ Finset.univ.filter (fun k => v k ≠ 0) := by
+        intro k hk; simp only [Finset.mem_insert, Finset.mem_singleton] at hk
+        rcases hk with rfl | rfl <;> simp [hjne, hne0]
+      have hle := Finset.card_le_card hsub
+      rw [Finset.card_pair (Ne.symm hi)] at hle
+      omega
+  ext v
+  rw [PMF.map_apply, tsum_fintype, unifFinsetPMF_apply, ← hcardEq]
+  by_cases hv : v ∈ exactWeightSet F (B + 1) 1
+  · rw [ite_eq_left hv]
+    rcases hsurj v hv with ⟨ju₀, rfl⟩
+    rw [Finset.sum_eq_single ju₀]
+    · simp [unifPMF_apply]
+    · intro ju _ hne
+      have hne' : Pi.single (M := fun _ : Fin (B + 1) => F) ju₀.1 ju₀.2.1 ≠
+          Pi.single (M := fun _ : Fin (B + 1) => F) ju.1 ju.2.1 := fun h => hne (hinj h).symm
+      simp [hne']
+    · intro hn; exact absurd (Finset.mem_univ ju₀) hn
+  · rw [ite_eq_right hv]
+    refine Finset.sum_eq_zero fun ju _ => ?_
+    have hne : v ≠ Pi.single (M := fun _ : Fin (B + 1) => F) ju.1 ju.2.1 := fun hEq => hv (hEq ▸ hmem ju)
+    simp [hne]
+
+/-- For EVERY fixed `e ∈ binaryBlockAtMostOneSet F t B alpha`, applying uniform block permutations
+and nonzero scalars to `Fin.append e 0` yields **EXACTLY** `regularWeightPMF F (alpha * t) (B + 1)`! -/
+private theorem regTransformNoise_eq_regularWeightPMF {F : Type*} [Field F] [Fintype F] [DecidableEq F]
+    {t B alpha : ℕ} (e : Fin ((alpha * t) * B) → F)
+    (he : e ∈ binaryBlockAtMostOneSet F t B alpha) :
+    (unifPMF (Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)).map
+      (fun πd => regTransformNoise πd e) =
+    regularWeightPMF F (alpha * t) (B + 1) (by omega) := by
+  simp only [binaryBlockAtMostOneSet, binaryExactWeightSet, Finset.mem_filter, Finset.mem_univ,
+    true_and] at he
+  -- Every block `b` produces a raw vector `Pi.single (k b) 1`.
+  have hrawSingle : ∀ b : Fin (alpha * t), ∃ k : Fin (B + 1),
+      (Fin.lastCases (1 - ∑ j₀ : Fin B, blockSlice e b j₀) (fun j₀ => blockSlice e b j₀) :
+        Fin (B + 1) → F) = Pi.single (M := fun _ : Fin (B + 1) => F) k 1 := by
+    intro b
+    have hle := he.2 b
+    by_cases hw0 : hammingWeight (blockSlice e b) = 0
+    · refine ⟨Fin.last B, ?_⟩
+      have hall0 : ∀ j₀ : Fin B, blockSlice e b j₀ = 0 := by
+        intro j₀; by_contra hne
+        have hpos : 0 < hammingWeight (blockSlice e b) :=
+          Finset.card_pos.mpr ⟨j₀, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩⟩
+        omega
+      funext j
+      refine Fin.lastCases ?_ ?_ j
+      · simp [hall0]
+      · intro j₀; simp [hall0 j₀, Fin.castSucc_ne_last]
+    · have hw1 : hammingWeight (blockSlice e b) = 1 := by omega
+      have hne : (Finset.univ.filter (fun j₀ : Fin B => blockSlice e b j₀ ≠ 0)).Nonempty := by
+        unfold hammingWeight at hw1
+        rw [← Finset.card_pos, hw1]; exact zero_lt_one
+      rcases hne with ⟨jStar, hjStar⟩
+      have hjStarNe : blockSlice e b jStar ≠ 0 := (Finset.mem_filter.mp hjStar).2
+      have hjStar1 : blockSlice e b jStar = 1 :=
+        (he.1.1 (finProdFinEquiv (b, jStar))).resolve_left hjStarNe
+      have hother0 : ∀ j₀ : Fin B, j₀ ≠ jStar → blockSlice e b j₀ = 0 := by
+        intro j₀ hne0
+        by_contra hnz
+        have hsub : ({jStar, j₀} : Finset (Fin B)) ⊆
+            Finset.univ.filter (fun k : Fin B => blockSlice e b k ≠ 0) := by
+          intro k hk; simp only [Finset.mem_insert, Finset.mem_singleton] at hk
+          rcases hk with rfl | rfl <;> simp [hjStarNe, hnz]
+        have hle2 := Finset.card_le_card hsub
+        rw [Finset.card_pair (Ne.symm hne0)] at hle2
+        unfold hammingWeight at hw1
+        omega
+      have hsum1 : ∑ j₀ : Fin B, blockSlice e b j₀ = 1 := by
+        rw [Finset.sum_eq_single jStar]
+        · exact hjStar1
+        · intro j₀ _ hne0; exact hother0 j₀ hne0
+        · intro hn; exact absurd (Finset.mem_univ jStar) hn
+      refine ⟨Fin.castSucc jStar, ?_⟩
+      funext j
+      refine Fin.lastCases ?_ ?_ j
+      · simp [hsum1, (Fin.castSucc_ne_last jStar).symm]
+      · intro j₀
+        by_cases hjj : j₀ = jStar
+        · subst hjj; simp [hjStar1]
+        · have hneC : Fin.castSucc j₀ ≠ Fin.castSucc jStar := fun hc => hjj (Fin.castSucc_injective B hc)
+          simp [hother0 j₀ hjj, Pi.single_eq_of_ne hneC]
+  choose k hk using hrawSingle
+  -- Factor `regTransformNoise πd e` across blocks `b : Fin (alpha * t)`.
+  let blockMap (b : Fin (alpha * t)) (πd : Equiv.Perm (Fin (B + 1)) × NonZeroElem F) : Fin (B + 1) → F :=
+    fun j => πd.2.1 * Pi.single (M := fun _ : Fin (B + 1) => F) (k b) (1 : F) (πd.1 j)
+  let unslice : (Fin (alpha * t) → Fin (B + 1) → F) → (Fin ((alpha * t) * (B + 1)) → F) :=
+    fun f idx => f (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2
+  have hcomp :
+      (fun πd : Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F => regTransformNoise πd e) =
+      unslice ∘ (fun πd b => blockMap b (πd b)) := by
+    funext πd idx
+    simp only [Function.comp_apply, unslice, blockMap, regTransformNoise, ← hk]
+  rw [hcomp, ← PMF.map_comp]
+  -- Independent coordinate map on `unifPMF (Fin (alpha * t) → ...)` = `piPMF` of `exactWeightSet F (B + 1) 1`.
+  have hpi :
+      (unifPMF (Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)).map
+        (fun πd b => blockMap b (πd b)) =
+      piPMF (fun _ : Fin (alpha * t) =>
+        unifFinsetPMF (exactWeightSet F (B + 1) 1) (exactWeightSet_nonempty F (by omega))) := by
+    rw [← prodVecPMF_unif (alpha * t)]
+    ext f
+    rw [PMF.map_apply, tsum_fintype, piPMF_apply]
+    have hrhs :
+        (∏ b : Fin (alpha * t), unifFinsetPMF (exactWeightSet F (B + 1) 1)
+          (exactWeightSet_nonempty F (by omega)) (f b)) =
+        ∏ b : Fin (alpha * t), ∑ x : Equiv.Perm (Fin (B + 1)) × NonZeroElem F,
+          if f b = blockMap b x then unifPMF (Equiv.Perm (Fin (B + 1)) × NonZeroElem F) x else 0 := by
+      refine Finset.prod_congr rfl fun b _ => ?_
+      rw [← single_block_perm_scale_eq_weight1 (k b), PMF.map_apply, tsum_fintype]
+      refine Finset.sum_congr rfl fun x _ => ?_
+      by_cases hx : f b = blockMap b x
+      · simp [blockMap, hx]
+      · simp [blockMap, hx]
+    rw [hrhs, Fintype.prod_sum]
+    refine Finset.sum_congr rfl fun πd _ => ?_
+    by_cases hf : f = fun b => blockMap b (πd b)
+    · rw [ite_eq_left hf, prodVecPMF_apply]
+      refine Finset.prod_congr rfl fun b _ => by rw [ite_eq_left (congrFun hf b)]
+    · rw [ite_eq_right hf]
+      have hex : ∃ b : Fin (alpha * t), f b ≠ blockMap b (πd b) := by
+        by_contra hall; push Not at hall; exact hf (funext hall)
+      rcases hex with ⟨b₀, hb₀⟩
+      symm
+      exact Finset.prod_eq_zero (Finset.mem_univ b₀) (ite_eq_right hb₀)
+  rw [hpi]
+  -- Push `piPMF` through the bijection `unslice` to get `regularWeightPMF`!
+  ext v
+  rw [PMF.map_apply, tsum_fintype, regularWeightPMF, unifFinsetPMF_apply]
+  let sliceV : Fin (alpha * t) → Fin (B + 1) → F := fun b => blockSlice v b
+  have hunslice_bij : Function.Bijective unslice :=
+    Function.bijective_iff_has_inverse.mpr
+      ⟨fun w b => blockSlice w b,
+        fun f => by funext b j; dsimp only [unslice, blockSlice]; rw [Equiv.symm_apply_apply],
+        fun w => by funext idx; dsimp only [unslice, blockSlice]; rw [Prod.mk.eta, Equiv.apply_symm_apply]⟩
+  rw [Finset.sum_eq_single sliceV]
+  · have hEq : v = unslice sliceV := by
+      funext idx; unfold unslice sliceV blockSlice; rw [Prod.mk.eta, Equiv.apply_symm_apply]
+    rw [ite_eq_left hEq, piPMF_apply]
+    by_cases hv : v ∈ regularWeightSet F (alpha * t) (B + 1)
+    · rw [ite_eq_left hv]
+      have hblk : ∀ b : Fin (alpha * t), sliceV b ∈ exactWeightSet F (B + 1) 1 := by
+        intro b
+        simp only [regularWeightSet, Finset.mem_filter, Finset.mem_univ, true_and] at hv
+        simp only [exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and, sliceV]
+        exact hv b
+      have hprod : (∏ b : Fin (alpha * t), unifFinsetPMF (exactWeightSet F (B + 1) 1)
+          (exactWeightSet_nonempty F (by omega)) (sliceV b)) =
+          ((exactWeightSet F (B + 1) 1).card : ENNReal)⁻¹ ^ (alpha * t) := by
+        have h1 : ∀ b : Fin (alpha * t), unifFinsetPMF (exactWeightSet F (B + 1) 1)
+            (exactWeightSet_nonempty F (by omega)) (sliceV b) =
+            ((exactWeightSet F (B + 1) 1).card : ENNReal)⁻¹ :=
+          fun b => by rw [unifFinsetPMF_apply, ite_eq_left (hblk b)]
+        rw [Finset.prod_congr rfl (fun b _ => h1 b), Finset.prod_const, Finset.card_univ,
+          Fintype.card_fin]
+      rw [hprod, (regular_subset_exact_weight_card F (alpha * t) (B + 1)).2.1, exactWeightSet_card,
+        Nat.choose_one_right, pow_one, Nat.cast_pow, ENNReal.inv_pow]
+    · rw [ite_eq_right hv]
+      have hex : ∃ b : Fin (alpha * t), sliceV b ∉ exactWeightSet F (B + 1) 1 := by
+        by_contra hall; push Not at hall
+        apply hv
+        simp only [regularWeightSet, Finset.mem_filter, Finset.mem_univ, true_and]
+        intro b
+        have hb := hall b
+        simp only [exactWeightSet, Finset.mem_filter, Finset.mem_univ, true_and, sliceV] at hb
+        exact hb
+      rcases hex with ⟨b₀, hb₀⟩
+      exact Finset.prod_eq_zero (Finset.mem_univ b₀) (by rw [unifFinsetPMF_apply, ite_eq_right hb₀])
+  · intro f _ hf
+    have hne : v ≠ unslice f := by
+      intro hEq
+      apply hf
+      apply hunslice_bij.1
+      rw [← hEq]; funext idx; unfold unslice sliceV blockSlice; rw [Prod.mk.eta, Equiv.apply_symm_apply]
+    rw [ite_eq_right hne]
+  · intro hn; exact absurd (Finset.mem_univ sliceV) hn
+
+/-- Concrete randomized transformation mapping `Plain/Search(n', K * B + K, extendZero χ_E)`
+identically to `Plain/Search(n', K * (B + 1), regularWeightPMF F K (B + 1))`. -/
+def regFromCondTransform {F : Type*} [Field F] [Fintype F] [DecidableEq F] {K B n' : ℕ}
+    (x : Matrix (Fin (K * B + K)) (Fin n') F × (Fin (K * B + K) → F)) :
+    PMF (Matrix (Fin (K * (B + 1))) (Fin n') F × (Fin (K * (B + 1)) → F)) :=
+  (unifPMF (Fin K → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)).map fun πd =>
+    (regTransformA πd x.1, regTransformB πd x.2)
+
+/-- Exact distribution equivalence on the real search game for any `χ_E` supported on
+`binaryBlockAtMostOneSet F t B alpha`. -/
+theorem regFromCond_search_eq (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {n' t B alpha : ℕ} (hB : 1 ≤ B) (hα : 1 ≤ alpha)
+    (S : Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F ×
+         (Fin ((alpha * t) * (B + 1)) → F) → PMF (Fin n' → F)) :
+    let χE := unifFinsetPMF (binaryBlockAtMostOneSet F t B alpha)
+      (binaryBlockAtMostOneSet_nonempty F hB hα)
+    searchAdv F n' ((alpha * t) * (B + 1))
+      (regularWeightPMF F (alpha * t) (B + 1) (by omega)) S =
+    searchAdv F n' ((alpha * t) * B + alpha * t)
+      (extendZeroPMF ((alpha * t) * B) (alpha * t) χE)
+      (fun x => (regFromCondTransform x).bind S) := by
+  intro χE
+  let unifPermD := unifPMF (Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)
+  have hdistEq :
+      ((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+        (unifPMF (Fin n' → F)).bind fun s =>
+          (extendZeroPMF ((alpha * t) * B) (alpha * t) χE).bind fun e_full =>
+            ((regFromCondTransform (A_full, A_full *ᵥ s + e_full)).bind S).map
+              fun sHat => decide (sHat = s)) =
+      ((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+        (unifPMF (Fin n' → F)).bind fun s =>
+          (regularWeightPMF F (alpha * t) (B + 1) (by omega)).bind fun e_reg =>
+            (S (A_reg, A_reg *ᵥ s + e_reg)).map fun sHat => decide (sHat = s)) := by
+    unfold extendZeroPMF regFromCondTransform
+    simp only [PMF.bind_map, PMF.map_bind, Function.comp_def]
+    -- Reorder to `s → e → πd → A_full`, apply bijection `regTransformA πd`, then apply `regTransformNoise_eq_regularWeightPMF`!
+    rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) (unifPMF (Fin n' → F))]
+    conv_rhs => rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)) (unifPMF (Fin n' → F))]
+    refine congrArg _ (funext fun s => ?_)
+    rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) χE]
+    have hperE : ∀ e : Fin ((alpha * t) * B) → F, e ∈ binaryBlockAtMostOneSet F t B alpha →
+        ((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+          unifPermD.bind fun πd =>
+            (S (regTransformA πd A_full,
+                regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin (alpha * t) => (0 : F))))).map
+              fun sHat => decide (sHat = s)) =
+        ((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+          (regularWeightPMF F (alpha * t) (B + 1) (by omega)).bind fun e_reg =>
+            (S (A_reg, A_reg *ᵥ s + e_reg)).map fun sHat => decide (sHat = s)) := by
+      intro e he
+      rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) unifPermD]
+      have hbijA : ∀ πd : Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F,
+          ((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+            (S (regTransformA πd A_full,
+                regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin (alpha * t) => (0 : F))))).map
+              fun sHat => decide (sHat = s)) =
+          ((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+            (S (A_reg, A_reg *ᵥ s + regTransformNoise πd e)).map
+              fun sHat => decide (sHat = s)) := by
+        intro πd
+        simp_rw [regTransformB_mulVec_add]
+        have hpush := unifPMF_map_bijective (regTransformA (n' := n') πd) (regTransformA_bijective πd)
+        conv_rhs => rw [← hpush, PMF.bind_map]
+        rfl
+      simp_rw [hbijA]
+      rw [PMF.bind_comm unifPermD (unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F))]
+      refine congrArg _ (funext fun A_reg => ?_)
+      rw [← regTransformNoise_eq_regularWeightPMF e he, PMF.bind_map]
+      rfl
+    ext b
+    rw [PMF.bind_apply]
+    have hsum :
+        (∑' e : Fin ((alpha * t) * B) → F,
+          χE e * (((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+            unifPermD.bind fun πd =>
+              (S (regTransformA πd A_full,
+                  regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin (alpha * t) => (0 : F))))).map
+                fun sHat => decide (sHat = s)) b)) =
+        ∑' e : Fin ((alpha * t) * B) → F,
+          χE e * (((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+            (regularWeightPMF F (alpha * t) (B + 1) (by omega)).bind fun e_reg =>
+              (S (A_reg, A_reg *ᵥ s + e_reg)).map fun sHat => decide (sHat = s)) b) := by
+      refine tsum_congr fun e => ?_
+      by_cases he : e ∈ binaryBlockAtMostOneSet F t B alpha
+      · rw [hperE e he]
+      · simp [χE, unifFinsetPMF_apply, he]
+    rw [hsum, ENNReal.tsum_mul_right, χE.tsum_coe, one_mul]
+  unfold searchAdv
+  rw [hdistEq]
+
+/-- Exact distribution equivalence on the decisional game (`Plain`) for `χ_E` supported on
+`binaryBlockAtMostOneSet F t B alpha`. -/
+theorem regFromCond_plain_eq (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {n' t B alpha : ℕ} (hB : 1 ≤ B) (hα : 1 ≤ alpha)
+    (D : Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F ×
+         (Fin ((alpha * t) * (B + 1)) → F) → Bool) :
+    let χE := unifFinsetPMF (binaryBlockAtMostOneSet F t B alpha)
+      (binaryBlockAtMostOneSet_nonempty F hB hα)
+    plainAdv F n' ((alpha * t) * (B + 1))
+      (regularWeightPMF F (alpha * t) (B + 1) (by omega)) D =
+    plainAdvRand F n' ((alpha * t) * B + alpha * t)
+      (extendZeroPMF ((alpha * t) * B) (alpha * t) χE)
+      (fun x => (regFromCondTransform x).map D) := by
+  intro χE
+  let unifPermD := unifPMF (Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F)
+  have hreal :
+      (noisyDist (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) (unifPMF (Fin n' → F))
+        (extendZeroPMF ((alpha * t) * B) (alpha * t) χE)).bind (fun x => (regFromCondTransform x).map D) =
+      (noisyDist (unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)) (unifPMF (Fin n' → F))
+        (regularWeightPMF F (alpha * t) (B + 1) (by omega))).map D := by
+    unfold noisyDist extendZeroPMF regFromCondTransform
+    simp only [PMF.bind_bind, PMF.bind_map, PMF.map_bind, PMF.map_comp, Function.comp_def]
+    rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) (unifPMF (Fin n' → F))]
+    conv_rhs => rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)) (unifPMF (Fin n' → F))]
+    refine congrArg _ (funext fun s => ?_)
+    rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) χE]
+    have hperE : ∀ e : Fin ((alpha * t) * B) → F, e ∈ binaryBlockAtMostOneSet F t B alpha →
+        ((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+          unifPermD.map fun πd =>
+            D (regTransformA πd A_full,
+               regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin (alpha * t) => (0 : F))))) =
+        ((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+          (regularWeightPMF F (alpha * t) (B + 1) (by omega)).map fun e_reg =>
+            D (A_reg, A_reg *ᵥ s + e_reg)) := by
+      intro e he
+      rw [pmf_bind_map_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) unifPermD]
+      have hbijA : ∀ πd : Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F,
+          ((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).map fun A_full =>
+            D (regTransformA πd A_full,
+               regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin (alpha * t) => (0 : F))))) =
+          ((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).map fun A_reg =>
+            D (A_reg, A_reg *ᵥ s + regTransformNoise πd e)) := by
+        intro πd
+        simp_rw [regTransformB_mulVec_add]
+        have hpush := unifPMF_map_bijective (regTransformA (n' := n') πd) (regTransformA_bijective πd)
+        conv_rhs => rw [← hpush, PMF.map_comp]
+        rfl
+      simp_rw [hbijA]
+      rw [pmf_bind_map_comm unifPermD (unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F))]
+      refine congrArg _ (funext fun A_reg => ?_)
+      rw [← regTransformNoise_eq_regularWeightPMF e he, PMF.map_comp]
+      rfl
+    ext b
+    rw [PMF.bind_apply]
+    have hsum :
+        (∑' e : Fin ((alpha * t) * B) → F,
+          χE e * (((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+            unifPermD.map fun πd =>
+              D (regTransformA πd A_full,
+                 regTransformB πd (A_full *ᵥ s + Fin.append e (fun _ : Fin (alpha * t) => (0 : F))))) b)) =
+        ∑' e : Fin ((alpha * t) * B) → F,
+          χE e * (((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+            (regularWeightPMF F (alpha * t) (B + 1) (by omega)).map fun e_reg =>
+              D (A_reg, A_reg *ᵥ s + e_reg)) b) := by
+      refine tsum_congr fun e => ?_
+      by_cases he : e ∈ binaryBlockAtMostOneSet F t B alpha
+      · rw [hperE e he]
+      · simp [χE, unifFinsetPMF_apply, he]
+    rw [hsum, ENNReal.tsum_mul_right, χE.tsum_coe, one_mul]
+  have hunif :
+      (unifInstanceDist (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F))).bind
+        (fun x => (regFromCondTransform x).map D) =
+      (unifInstanceDist (unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F))).map D := by
+    unfold unifInstanceDist regFromCondTransform
+    simp only [PMF.bind_bind, PMF.bind_map, PMF.map_bind, PMF.map_comp, Function.comp_def]
+    have hcomm1 : ∀ A_full : Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F,
+        ((unifPMF (Fin ((alpha * t) * B + alpha * t) → F)).bind fun b_full =>
+          unifPermD.map fun πd => D (regTransformA πd A_full, regTransformB πd b_full)) =
+        (unifPermD.bind fun πd =>
+          (unifPMF (Fin ((alpha * t) * (B + 1)) → F)).map fun b_reg => D (regTransformA πd A_full, b_reg)) := by
+      intro A_full
+      rw [pmf_bind_map_comm]
+      refine congrArg _ (funext fun πd => ?_)
+      have hpushB := unifPMF_map_bijective (regTransformB πd) (regTransformB_bijective πd)
+      conv_rhs => rw [← hpushB, PMF.map_comp]
+      rfl
+    refine (congrArg _ (funext fun A_full => hcomm1 A_full)).trans ?_
+    rw [PMF.bind_comm (unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)) unifPermD]
+    have hconst : ∀ πd : Fin (alpha * t) → Equiv.Perm (Fin (B + 1)) × NonZeroElem F,
+        ((unifPMF (Matrix (Fin ((alpha * t) * B + alpha * t)) (Fin n') F)).bind fun A_full =>
+          (unifPMF (Fin ((alpha * t) * (B + 1)) → F)).map fun b_reg => D (regTransformA πd A_full, b_reg)) =
+        ((unifPMF (Matrix (Fin ((alpha * t) * (B + 1))) (Fin n') F)).bind fun A_reg =>
+          (unifPMF (Fin ((alpha * t) * (B + 1)) → F)).map fun b_reg => D (A_reg, b_reg)) := by
+      intro πd
+      have hpushA := unifPMF_map_bijective (regTransformA (n' := n') πd) (regTransformA_bijective πd)
+      conv_rhs => rw [← hpushA, PMF.bind_map]
+      rfl
+    simp_rw [hconst, PMF.bind_const]
+  unfold plainAdv plainAdvRand noisyAdvRand
+  change |(((noisyDist _ _ (regularWeightPMF F (alpha * t) (B + 1) (by omega))).map D) true).toReal -
+          (((unifInstanceDist _).map D) true).toReal| = _
+  rw [← hreal, ← hunif]
+
+/-- Concrete subset conditioning inequality for `searchAdv`: for ANY `T ⊆ S`,
+  `searchAdv R n m (unifFinsetPMF T hT) S_alg ≤ (|S| / |T|) · searchAdv R n m (unifFinsetPMF S hS) S_alg`! -/
+theorem searchAdv_subset_le (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] (n m : ℕ)
+    {T S : Finset (Fin m → R)} (hTS : T ⊆ S) (hT : T.Nonempty) (hS : S.Nonempty)
+    (S_alg : Matrix (Fin m) (Fin n) R × (Fin m → R) → PMF (Fin n → R)) :
+    searchAdv R n m (unifFinsetPMF T hT) S_alg ≤
+      ((S.card : ℝ) / (T.card : ℝ)) * searchAdv R n m (unifFinsetPMF S hS) S_alg := by
+  have hTpos : (0 : ℝ) < (T.card : ℝ) := by exact_mod_cast hT.card_pos
+  have hSpos : (0 : ℝ) < (S.card : ℝ) := by exact_mod_cast hS.card_pos
+  unfold searchAdv
+  simp_rw [pmf_bind_toReal]
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun A _ => ?_
+  rw [← mul_assoc, mul_comm ((S.card : ℝ) / (T.card : ℝ)), mul_assoc]
+  refine mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun s _ => ?_
+  rw [← mul_assoc, mul_comm ((S.card : ℝ) / (T.card : ℝ)), mul_assoc]
+  refine mul_le_mul_of_nonneg_left ?_ (pmf_toReal_nonneg _ _)
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun e _ => ?_
+  rw [unifFinsetPMF_toReal, unifFinsetPMF_toReal]
+  by_cases he : e ∈ T
+  · have heS : e ∈ S := hTS he
+    rw [ite_eq_left he, ite_eq_left heS]
+    have hcoeff : ((S.card : ℝ) / (T.card : ℝ)) * (S.card : ℝ)⁻¹ = (T.card : ℝ)⁻¹ := by
+      field_simp [hTpos.ne', hSpos.ne']
+    rw [← mul_assoc, hcoeff]
+  · rw [ite_eq_right he, zero_mul]
+    exact mul_nonneg (div_nonneg hSpos.le hTpos.le)
+      (mul_nonneg (by split_ifs <;> positivity) (pmf_toReal_nonneg _ _))
+
+/-- Concrete single-call search reduction for `LWYY24` Theorem 2:
+lifts exact-weight-`t` LPN`(n, (alpha * t) * B, t)` to regular-weight LPN`(n + alpha * t, (alpha * t) * (B + 1), alpha * t)`
+by composing `errorFreeIterSearchRed (alpha * t)` with `regFromCondTransform`. -/
+def exactToRegularSearchRed (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (n t B alpha : ℕ)
+    (S : Matrix (Fin ((alpha * t) * (B + 1))) (Fin (n + alpha * t)) F ×
+         (Fin ((alpha * t) * (B + 1)) → F) → PMF (Fin (n + alpha * t) → F)) :
+    Matrix (Fin ((alpha * t) * B)) (Fin n) F × (Fin ((alpha * t) * B) → F) → PMF (Fin n → F) :=
+  errorFreeIterSearchRed (alpha * t) (fun x => (regFromCondTransform x).bind S)
+
+/-- **Finite-PMF Proof of `LWYY24` Theorem 2 (`Exact-LPN → Regular-LPN`, ANY Finite Field `F`)**:
+For ANY finite field `F`, block size `B ≥ 1`, oversampling factor `alpha ≥ 2`, dimension `n`,
+weight `t`, and ANY randomized solver `S` for Regular-LPN`(n + α t, (α t)(B + 1), α t)`:
+  `searchAdv F (n + α t) ((α t)(B + 1)) (regularWeightPMF F (α t) (B + 1)) S ≤ 2^{t / α} · searchAdv F n ((α t) B) (binaryExactWeightPMF F ((α t) B) t) (exactToRegularSearchRed F n t B alpha S)`!
+**EXACT bound with ZERO additive error term and ZERO unproved assumptions!** -/
+theorem exact_to_regular_lpn_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (n t B alpha : ℕ) (hB : 1 ≤ B) (hα : 2 ≤ alpha)
+    (S : Matrix (Fin ((alpha * t) * (B + 1))) (Fin (n + alpha * t)) F ×
+         (Fin ((alpha * t) * (B + 1)) → F) → PMF (Fin (n + alpha * t) → F)) :
+    searchAdv F (n + alpha * t) ((alpha * t) * (B + 1))
+      (regularWeightPMF F (alpha * t) (B + 1) (by omega)) S ≤
+      (2 : ℝ) ^ ((t : ℝ) / (alpha : ℝ)) *
+        searchAdv F n ((alpha * t) * B)
+          (binaryExactWeightPMF F ((alpha * t) * B) t (le_mul_mul_of_pos hB (by omega)))
+          (exactToRegularSearchRed F n t B alpha S) := by
+  have htLe : t ≤ (alpha * t) * B := le_mul_mul_of_pos hB (by omega)
+  have h1 := regFromCond_search_eq F (n' := n + alpha * t) hB (by omega : 1 ≤ alpha) S
+  have h2 := error_free_samples_search_pmf F n ((alpha * t) * B) (alpha * t)
+    (unifFinsetPMF (binaryBlockAtMostOneSet F t B alpha)
+      (binaryBlockAtMostOneSet_nonempty F hB (by omega)))
+    (fun x => (regFromCondTransform x).bind S)
+  have hsub : binaryBlockAtMostOneSet F t B alpha ⊆ binaryExactWeightSet F ((alpha * t) * B) t :=
+    Finset.filter_subset _ _
+  have h3 := searchAdv_subset_le F n ((alpha * t) * B) hsub
+    (binaryBlockAtMostOneSet_nonempty F hB (by omega))
+    (binaryExactWeightSet_nonempty F htLe)
+    (exactToRegularSearchRed F n t B alpha S)
+  have hratio :
+      ((binaryExactWeightSet F ((alpha * t) * B) t).card : ℝ) /
+        ((binaryBlockAtMostOneSet F t B alpha).card : ℝ) ≤
+      (2 : ℝ) ^ ((t : ℝ) / (alpha : ℝ)) := by
+    rw [binaryExactWeightSet_card, binaryBlockAtMostOneSet_card]
+    have hprob := lwyy24_block_atMostOne_prob_ge t B alpha hB hα
+    have hnumPos : (0 : ℝ) < ((Nat.choose (alpha * t) t * B ^ t : ℕ) : ℝ) := by
+      exact_mod_cast Nat.mul_pos (Nat.choose_pos (by nlinarith)) (pow_pos (by omega) t)
+    have hdenPos : (0 : ℝ) < (Nat.choose ((alpha * t) * B) t : ℝ) := by
+      exact_mod_cast Nat.choose_pos htLe
+    have h2pos : (0 : ℝ) < (2 : ℝ) ^ ((t : ℝ) / (alpha : ℝ)) := by positivity
+    have hneg : (2 : ℝ) ^ (-(t : ℝ) / (alpha : ℝ)) = ((2 : ℝ) ^ ((t : ℝ) / (alpha : ℝ)))⁻¹ := by
+      rw [neg_div, Real.rpow_neg (by norm_num)]
+    rw [hneg] at hprob
+    rw [div_le_iff₀ hnumPos]
+    have hmul := mul_le_mul_of_nonneg_left hprob h2pos.le
+    rw [mul_inv_cancel₀ h2pos.ne', mul_div_assoc', one_le_div hdenPos] at hmul
+    push_cast at hmul ⊢
+    linarith
+  calc searchAdv F (n + alpha * t) ((alpha * t) * (B + 1))
+        (regularWeightPMF F (alpha * t) (B + 1) (by omega)) S
+      = searchAdv F (n + alpha * t) ((alpha * t) * B + alpha * t)
+          (extendZeroPMF ((alpha * t) * B) (alpha * t)
+            (unifFinsetPMF (binaryBlockAtMostOneSet F t B alpha)
+              (binaryBlockAtMostOneSet_nonempty F hB (by omega))))
+          (fun x => (regFromCondTransform x).bind S) := h1
+    _ ≤ searchAdv F n ((alpha * t) * B)
+          (unifFinsetPMF (binaryBlockAtMostOneSet F t B alpha)
+            (binaryBlockAtMostOneSet_nonempty F hB (by omega)))
+          (exactToRegularSearchRed F n t B alpha S) := h2
+    _ ≤ (((binaryExactWeightSet F ((alpha * t) * B) t).card : ℝ) /
+          ((binaryBlockAtMostOneSet F t B alpha).card : ℝ)) *
+          searchAdv F n ((alpha * t) * B)
+            (binaryExactWeightPMF F ((alpha * t) * B) t htLe)
+            (exactToRegularSearchRed F n t B alpha S) := h3
+    _ ≤ (2 : ℝ) ^ ((t : ℝ) / (alpha : ℝ)) *
+          searchAdv F n ((alpha * t) * B)
+            (binaryExactWeightPMF F ((alpha * t) * B) t htLe)
+            (exactToRegularSearchRed F n t B alpha S) :=
+        mul_le_mul_of_nonneg_right hratio (searchAdv_nonneg _ _ _ _ _)
+
+/-- **`LWYY24` Theorem 2 Specialized to Binary Exact-Weight LPN over `ZMod 2`**:
+Directly reduces standard `exactWeightPMF (ZMod 2) ((alpha * t) * B) t` to
+`regularWeightPMF (ZMod 2) (alpha * t) (B + 1)` with exact loss `2^{t / alpha}`! -/
+theorem exact_to_regular_lpn_zmod2_pmf
+    (n t B alpha : ℕ) (hB : 1 ≤ B) (hα : 2 ≤ alpha)
+    (S : Matrix (Fin ((alpha * t) * (B + 1))) (Fin (n + alpha * t)) (ZMod 2) ×
+         (Fin ((alpha * t) * (B + 1)) → ZMod 2) → PMF (Fin (n + alpha * t) → ZMod 2)) :
+    searchAdv (ZMod 2) (n + alpha * t) ((alpha * t) * (B + 1))
+      (regularWeightPMF (ZMod 2) (alpha * t) (B + 1) (by omega)) S ≤
+      (2 : ℝ) ^ ((t : ℝ) / (alpha : ℝ)) *
+        searchAdv (ZMod 2) n ((alpha * t) * B)
+          (exactWeightPMF (ZMod 2) ((alpha * t) * B) t (le_mul_mul_of_pos hB (by omega)))
+          (exactToRegularSearchRed (ZMod 2) n t B alpha S) := by
+  rw [← binaryExactWeightPMF_zmod2]
+  exact exact_to_regular_lpn_pmf (ZMod 2) n t B alpha hB hα S
+
+/-- **Closed End-to-End `LWYY24` Theorem 2 Kernel-Certified Security Theorem**:
+Directly composes `exact_to_regular_lpn_pmf` + `certifyExactToRegularLPNSecurity_sound`
+with ZERO unproved assumptions! -/
+theorem exact_to_regular_lpn_cert_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {srcBits targetBits : ℚ} {n t B alpha : ℕ} (hB : 1 ≤ B)
+    (S : Matrix (Fin ((alpha * t) * (B + 1))) (Fin (n + alpha * t)) F ×
+         (Fin ((alpha * t) * (B + 1)) → F) → PMF (Fin (n + alpha * t) → F))
+    (hcert : certifyExactToRegularLPNSecurity srcBits targetBits t alpha = true)
+    (hSrc : searchAdv F n ((alpha * t) * B)
+        (binaryExactWeightPMF F ((alpha * t) * B) t (le_mul_mul_of_pos hB (by
+          unfold certifyExactToRegularLPNSecurity at hcert
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+          omega)))
+        (exactToRegularSearchRed F n t B alpha S) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    searchAdv F (n + alpha * t) ((alpha * t) * (B + 1))
+      (regularWeightPMF F (alpha * t) (B + 1) (by omega)) S ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hα2 : 2 ≤ alpha := by
+    unfold certifyExactToRegularLPNSecurity at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    exact hcert.1
+  exact certifyExactToRegularLPNSecurity_sound hcert hSrc
+    (exact_to_regular_lpn_pmf F n t B alpha hB hα2 S)
+
+/-- **Closed End-to-End `LWYY24` Theorem 2 Kernel-Certified Security Theorem over `ZMod 2`**:
+Directly from standard `exactWeightPMF (ZMod 2)`! -/
+theorem exact_to_regular_lpn_zmod2_cert_pmf
+    {srcBits targetBits : ℚ} {n t B alpha : ℕ} (hB : 1 ≤ B)
+    (S : Matrix (Fin ((alpha * t) * (B + 1))) (Fin (n + alpha * t)) (ZMod 2) ×
+         (Fin ((alpha * t) * (B + 1)) → ZMod 2) → PMF (Fin (n + alpha * t) → ZMod 2))
+    (hcert : certifyExactToRegularLPNSecurity srcBits targetBits t alpha = true)
+    (hSrc : searchAdv (ZMod 2) n ((alpha * t) * B)
+        (exactWeightPMF (ZMod 2) ((alpha * t) * B) t (le_mul_mul_of_pos hB (by
+          unfold certifyExactToRegularLPNSecurity at hcert
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+          omega)))
+        (exactToRegularSearchRed (ZMod 2) n t B alpha S) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    searchAdv (ZMod 2) (n + alpha * t) ((alpha * t) * (B + 1))
+      (regularWeightPMF (ZMod 2) (alpha * t) (B + 1) (by omega)) S ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hα2 : 2 ≤ alpha := by
+    unfold certifyExactToRegularLPNSecurity at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    exact hcert.1
+  exact certifyExactToRegularLPNSecurity_sound hcert hSrc
+    (exact_to_regular_lpn_zmod2_pmf n t B alpha hB hα2 S)
+
+/-- **`FJR22` Theorem 1 (`α = 1`, ANY Finite Field `F`, Search-LPN)**:
+Direct exact-weight → regular-weight reduction with exact penalty `Nat.choose (t * B) t / B ^ t`. -/
+theorem fjr22_exact_to_regular_lpn_search_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (n t B : ℕ) (hB : 1 ≤ B)
+    (S : Matrix (Fin (t * B)) (Fin n) F × (Fin (t * B) → F) → PMF (Fin n → F)) :
+    searchAdv F n (t * B) (regularWeightPMF F t B hB) S ≤
+      ((Nat.choose (t * B) t : ℝ) / (B : ℝ) ^ t) *
+        searchAdv F n (t * B) (exactWeightPMF F (t * B) t (by nlinarith)) S := by
+  have hsub := (regular_subset_exact_weight_card F t B).1
+  have h1 := searchAdv_subset_le F n (t * B) hsub
+    (regularWeightSet_nonempty F hB) (exactWeightSet_nonempty F (by nlinarith)) S
+  have hratio :
+      ((exactWeightSet F (t * B) t).card : ℝ) / ((regularWeightSet F t B).card : ℝ) =
+      (Nat.choose (t * B) t : ℝ) / (B : ℝ) ^ t := by
+    rw [(regular_subset_exact_weight_card F t B).2.1, (regular_subset_exact_weight_card F t B).2.2]
+    have hcard : (0 : ℝ) < ((Fintype.card F - 1 : ℕ) : ℝ) := by
+      have := Fintype.one_lt_card (α := F); exact_mod_cast (by omega : 0 < Fintype.card F - 1)
+    push_cast
+    rw [mul_pow]
+    field_simp [pow_ne_zero t hcard.ne']
+  rw [hratio] at h1
+  exact h1
+
+/-- **`FJR22` Theorem 1 Decisional Variant (ANY Finite Field `F`, via `OtherLaw` Rényi-2)**:
+Composes `regular_subset_exact_weight_card` + `renyi2_unifFinsetPMF` + `other_law_renyi2_closed_pmf`
+to bound decisional Regular-LPN`(nSrc + 2, t * B, t)` directly from decisional Exact-LPN`(nSrc, t * B, t)`! -/
+theorem fjr22_exact_to_regular_lpn_decisional_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (nSrc t B : ℕ) (hB : 1 ≤ B)
+    (D : Matrix (Fin (t * B)) (Fin (nSrc + 2)) F × (Fin (t * B) → F) → Bool) :
+    plainAdv F (nSrc + 2) (t * B) (regularWeightPMF F t B hB) D ≤
+      Real.sqrt (2 * ((Nat.choose (t * B) t : ℝ) / (B : ℝ) ^ t) *
+        (plainAdvRand F nSrc (t * B) (exactWeightPMF F (t * B) t (by nlinarith))
+            (errorFreeIterRed 2 (twoCallRankOneRed D)) +
+          (Fintype.card F : ℝ) ^ (-(nSrc : ℤ)) / ((Fintype.card F : ℝ) - 1))) := by
+  have hnu : nonUnitFrac F ≤ 1 / (Fintype.card F : ℝ) := by
+    classical
+    unfold nonUnitFrac
+    rw [nonUnitCount_eq, one_div, div_eq_mul_inv]
+    have hfilt : (Finset.univ.filter (fun x : F => ¬ IsUnit x)) = {0} := by
+      ext x; simp [isUnit_iff_ne_zero]
+    rw [hfilt, Finset.card_singleton, Nat.cast_one, one_mul]
+  have hsub := (regular_subset_exact_weight_card F t B).1
+  have habs : ∀ e : Fin (t * B) → F,
+      regularWeightPMF F t B hB e ≠ 0 → exactWeightPMF F (t * B) t (by nlinarith) e ≠ 0 := by
+    intro e he
+    simp only [regularWeightPMF, exactWeightPMF, unifFinsetPMF_apply] at he ⊢
+    by_cases hmem : e ∈ regularWeightSet F t B
+    · rw [ite_eq_left (hsub hmem)]
+      exact ENNReal.inv_ne_zero.mpr (ENNReal.natCast_ne_top _)
+    · simp [hmem] at he
+  have hclosed := other_law_renyi2_closed_pmf F nSrc (t * B) (Fintype.card F)
+    (Fintype.one_lt_card (α := F)) hnu (unifPMF (Fin (nSrc + 2) → F))
+    (exactWeightPMF F (t * B) t (by nlinarith)) (regularWeightPMF F t B hB) habs D
+  have hrenyiU : renyi2 (unifPMF (Fin (nSrc + 2) → F)) (unifPMF (Fin (nSrc + 2) → F)) = 1 := by
+    unfold renyi2
+    have hterm : ∀ s : Fin (nSrc + 2) → F,
+        ((unifPMF (Fin (nSrc + 2) → F) s).toReal) ^ 2 / (unifPMF (Fin (nSrc + 2) → F) s).toReal =
+        (unifPMF (Fin (nSrc + 2) → F) s).toReal := by
+      intro s
+      have hpos : 0 < (unifPMF (Fin (nSrc + 2) → F) s).toReal := by
+        rw [unifPMF_toReal]; exact inv_pos.mpr (by exact_mod_cast Fintype.card_pos)
+      field_simp [hpos.ne']
+    simp_rw [hterm, pmf_sum_toReal_eq_one]
+  have hrenyiE : renyi2 (regularWeightPMF F t B hB) (exactWeightPMF F (t * B) t (by nlinarith)) =
+      (Nat.choose (t * B) t : ℝ) / (B : ℝ) ^ t := by
+    rw [regularWeightPMF, exactWeightPMF, renyi2_unifFinsetPMF hsub]
+    rw [(regular_subset_exact_weight_card F t B).2.1, (regular_subset_exact_weight_card F t B).2.2]
+    have hcard : (0 : ℝ) < ((Fintype.card F - 1 : ℕ) : ℝ) := by
+      have := Fintype.one_lt_card (α := F); exact_mod_cast (by omega : 0 < Fintype.card F - 1)
+    push_cast
+    rw [mul_pow]
+    field_simp [pow_ne_zero t hcard.ne']
+  rw [hrenyiU, hrenyiE, mul_one] at hclosed
+  exact hclosed
 
 end
 

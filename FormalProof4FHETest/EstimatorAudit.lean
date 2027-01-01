@@ -1116,3 +1116,40 @@ import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
 #print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.prob_not_surj_matrix_le
 #print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_random_field_pmf
 #print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_random_field_cert_pmf
+
+-- Wave 32: P2 Complete Soundness & Standalone Closed-PMF Certificate Closure —
+-- Homogeneous NTRU Multi-Coordinate Babai Nearest-Plane (`η = 1`) Hybrid & MITM Hybrid,
+-- Exact Binomial KL-Chernoff Lower-Tail & Random-Weight LPN Certifier,
+-- Prime-Power Local-Ring `ZMod (p^e)` Hensel/Nakayama Primal↔Dual Reduction (`000063` Thm 4.4),
+-- and Concrete Finite-PMF Exact-to-Regular LPN Reductions (`LWYY24` Thm 2 & `FJR22` Thm 1)
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.gsaLogNormReal_rev_eq_ntruLast
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruBabaiSuccessProbReal_pos
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruBabaiSuccessProbReal_le_one
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruBabaiLog2FailProbReal_nonneg
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruBabaiSuccessProbReal_eq_rev_prod
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntru_babai_tail_prod_erf_le_exp_neg_sum
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruGsaBabaiTailLogSumReal_div_ln2_le_log2FailProb
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruGsaBabaiTailLogSumBlockLower_sound
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruGsaLastLogBStarBlockUpper_sound
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.certifyBabaiHybridUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_binomial_lower_tail_zero
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_binomial_lower_tail_chernoff
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_binomial_lower_tail_kl
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyBinomLowerTailBound_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.findCertifiedWeightFloorForParams_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyRandomWeightLPN_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.zmod_pow_mulVec_surjective_iff
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.zmod_pow_mulVec_injective_iff
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.zmod_pow_mulVec_injective_iff_transpose_surjective
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.prob_not_surj_matrix_zmod_pow_le
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_random_local_ring_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_random_local_ring_cert_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.binaryExactWeightPMF_zmod2
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.regular_subset_exact_weight_card
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.lwyy24_block_atMostOne_prob_ge
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.exact_to_regular_lpn_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.exact_to_regular_lpn_zmod2_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.exact_to_regular_lpn_cert_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.exact_to_regular_lpn_zmod2_cert_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.fjr22_exact_to_regular_lpn_search_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.fjr22_exact_to_regular_lpn_decisional_pmf

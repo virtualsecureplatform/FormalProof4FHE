@@ -7171,14 +7171,19 @@ for homogeneous **NTRU** covering:
 - Optional homogeneous NTRU BDD (`NTRU.certifyBDDUnbounded_sound`, when `includeBDD` holds),
 - Optional Dense Sublattice Discovery across BOTH `.matrix` AND `.circulant`/`.fixed`
   (`NTRU.certifyDSDUnbounded_sound`, when `includeDSD` holds),
-- Optional homogeneous NTRU Primal Hybrid (`NTRU.certifyHybridUnbounded_sound`, when `includeHybrid` holds), and
+- Optional homogeneous NTRU Primal Hybrid (`NTRU.certifyHybridUnbounded_sound`, when `includeHybrid`
+  holds, supporting plain classical `guessScale = 1`, classical Odlyzko/MITM hybrid
+  `mitmHybrid = true` → `guessScale = 1/2, ampScale = 1`, and quantum Grover `guessScale = ampScale = 1/2`),
+- Optional homogeneous NTRU Babai Nearest-Plane (`η = 1`) Hybrid (`NTRU.certifyBabaiHybridUnbounded_sound`,
+  when `includeBabai` holds, wired directly to `jointMinEntropyReal`), and
 - Optional Secret-Support & Classical/Quantum May21 Rep-0 MITM (`NTRU.certifyMITMAndSupportUnbounded_sound`,
   when `includeMITM` holds). -/
 def emitNTRUUnboundedCertificate (params : NTRU.NTRUParams) (model : RedCostModel)
     (targetBits : Rat) (provable : Bool := false) (includeBDD : Bool := true)
     (includeDSD : Bool := true) (blockStep : Nat := 16) (prec : Nat := 16)
     (includeHybrid : Bool := false) (includeMITM : Bool := false)
-    (quantumCert : Bool := false) : String :=
+    (quantumCert : Bool := false)
+    (mitmHybrid : Bool := false) (includeBabai : Bool := false) : String :=
   let name := if params.tag.isEmpty then "CustomNTRU" else params.tag
   let qEff : Bool := quantumCert || model.isQuantum
   let usvpBlock :=
@@ -7261,7 +7266,7 @@ theorem ntru_dsd_real_bound :
   let pNorm := params.normalize prec
   let rawH : Rat := pNorm.xs.jointMinEntropyBits pNorm.n prec
   let hSplitBits : Rat := rawH
-  let guessScale : Rat := if qEff then 1 / 2 else 1
+  let guessScale : Rat := if qEff || mitmHybrid then 1 / 2 else 1
   let ampScale : Rat := if qEff then 1 / 2 else 1
   let useRingRot : Bool := params.ntruType != .matrix
   let okHyb16 : Bool :=
@@ -7272,8 +7277,16 @@ theorem ntru_dsd_real_bound :
     NTRU.certifyHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 8 blockStep blockStep prec ampScale
   let hasHybrid : Bool := okHyb16 || okHyb8
   let zStepUsed : Nat := if okHyb16 then 16 else 8
+  let okBabai16 : Bool :=
+    includeBabai && rawH > 0 &&
+    NTRU.certifyBabaiHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 16 blockStep prec ampScale
+  let okBabai8 : Bool :=
+    includeBabai && rawH > 0 && !okBabai16 &&
+    NTRU.certifyBabaiHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 8 blockStep prec ampScale
+  let hasBabai : Bool := okBabai16 || okBabai8
+  let babaiZStepUsed : Nat := if okBabai16 then 16 else 8
   let hasMinEnt : Bool :=
-    hasHybrid &&
+    (hasHybrid || hasBabai) &&
     0 ≤ (pNorm.xs.varianceInterval pNorm.n prec).lo &&
     hSplitBits ≤ pNorm.xs.jointMinEntropyBits pNorm.n prec
   let hybEntBlock :=
@@ -7296,7 +7309,7 @@ theorem ntru_hSplitBits_le_minEntropyReal :
   let hybEntProof := if hasMinEnt then "ntru_hSplitBits_le_minEntropyReal" else "le_rfl"
   let hybridBlock :=
     if hasHybrid then
-      s!"{hybEntBlock}
+      s!"
 
 set_option maxHeartbeats 0 in
 theorem ntru_hybrid_unbounded_cert :
@@ -7316,9 +7329,31 @@ theorem ntru_hybrid_real_bound :
         ({hybEntExpr}) (({ratLiteral guessScale} : ℚ) : ℝ) {useRingRot} (({ratLiteral ampScale} : ℚ) : ℝ) :=
   NTRU.certifyHybridUnbounded_sound {hybEntProof} (by omega) ntru_pre_ok ntru_hybrid_unbounded_cert"
     else ""
+  let babaiBlock :=
+    if hasBabai then
+      s!"
+
+set_option maxHeartbeats 0 in
+theorem ntru_babai_hybrid_unbounded_cert :
+    NTRU.certifyBabaiHybridUnbounded targetNTRU targetModel targetBits ({ratLiteral hSplitBits}) ({ratLiteral guessScale}) {useRingRot} {babaiZStepUsed} {blockStep} {prec} ({ratLiteral ampScale}) = true := by
+  decide +kernel
+
+theorem ntru_babai_hybrid_real_bound :
+    let P := NTRU.NTRURealParams.ofNTRUParams targetNTRU {prec} ntru_pre_ok
+    let rotDim := if targetNTRU.ntruType == .matrix then 1 else P.n
+    (targetBits : ℝ) ≤ NTRU.ntruHybridPureGuessLog2CostReal P.n rotDim
+      ({hybEntExpr}) (({ratLiteral guessScale} : ℚ) : ℝ) {useRingRot} (rotScaleReal (({ratLiteral ampScale} : ℚ) : ℝ)) ∧
+    ∀ zeta beta d : ℕ,
+      zeta < P.n → 2 ≤ beta →
+      max (P.n - zeta) beta ≤ d → d ≤ 2 * P.n - zeta →
+      (targetBits : ℝ) ≤ NTRU.ntruBabaiHybridLog2CostReal targetModel beta d zeta P.n rotDim P.q
+        P.xi P.sigmaE ({hybEntExpr}) (({ratLiteral guessScale} : ℚ) : ℝ) (({ratLiteral ampScale} : ℚ) : ℝ) {useRingRot} :=
+  NTRU.certifyBabaiHybridUnbounded_sound {hybEntProof} (by omega) ntru_pre_ok ntru_babai_hybrid_unbounded_cert"
+    else ""
   let hybridAxiom :=
     (if hasMinEnt then "#print axioms ntru_hSplitBits_le_minEntropyReal\n" else "") ++
-    (if hasHybrid then "#print axioms ntru_hybrid_real_bound\n" else "")
+    (if hasHybrid then "#print axioms ntru_hybrid_real_bound\n" else "") ++
+    (if hasBabai then "#print axioms ntru_babai_hybrid_real_bound\n" else "")
   let hasMITM : Bool :=
     includeMITM && NTRU.certifyMITMAndSupportUnbounded params targetBits qEff prec
   let mitmBlock :=
@@ -7356,7 +7391,12 @@ theorem ntru_mitm_support_real_bound :
     (if provable then "Provable uSVP (GSA-free)" else "uSVP") ++
     (if hasBDD then " + BDD" else "") ++
     (if hasDSD then s!" + DSD ({params.ntruType.name})" else "") ++
-    (if hasHybrid then (if qEff then " + Quantum Hybrid" else " + Hybrid") else "") ++
+    (if hasHybrid then
+      (if qEff then " + Quantum Hybrid" else if mitmHybrid then " + MITM Hybrid" else " + Hybrid")
+     else "") ++
+    (if hasBabai then
+      (if qEff then " + Quantum Babai (η=1)" else if mitmHybrid then " + MITM Babai (η=1)" else " + Babai (η=1)")
+     else "") ++
     (if hasMITM then (if qEff then " + Quantum MITM/Support" else " + MITM/Support") else "")
   s!"/-
   Auto-generated FormalLWEestimator GLOBALLY UNBOUNDED NTRU Security Certificate (All 31/31 Models)
@@ -7385,7 +7425,7 @@ theorem ntru_pre_ok :
     NTRU.precomputeGuard targetNTRU {prec} = true := by
   decide +kernel
 
-{usvpBlock}{bddBlock}{dsdBlock}{hybridBlock}{mitmBlock}
+{usvpBlock}{bddBlock}{dsdBlock}{hybEntBlock}{hybridBlock}{babaiBlock}{mitmBlock}
 
 {usvpAxioms}{bddAxiom}{dsdAxiom}{hybridAxiom}{mitmAxiom}
 end FormalNTRUUnboundedCertificate
@@ -7650,7 +7690,9 @@ def emitLPNUnboundedCertificate (params : LPN.LPNParams) (targetBits : Rat)
     (includeISD : Bool := true) (includeBKW : Bool := true)
     (includeSD2 : Bool := true) (prec : Nat := 16)
     (includeCoveringBKW : Bool := false) (includeISDRepSafe : Bool := false)
-    (ellMax : Nat := 64) : String :=
+    (ellMax : Nat := 64)
+    (tailBitsOpt : Option Rat := none)
+    (weightFloorOpt : Option Nat := none) : String :=
   let name := if params.tag.isEmpty then "CustomLPN" else params.tag
   let sd2Prec : Nat := max prec (if params.m ≥ 100000 then 40 else prec)
   let okInfo := includeInfo && LPN.certifyInfoTheoreticLowerBound params targetBits quantum prec
@@ -7660,6 +7702,19 @@ def emitLPNUnboundedCertificate (params : LPN.LPNParams) (targetBits : Rat)
   let okBKW := includeBKW && LPN.certifyLPNBKWUnbounded params targetBits quantum prec
   let okCovBKW := includeCoveringBKW && LPN.certifyLPNCoveringBKWUnbounded params targetBits quantum prec
   let okSD2 := includeSD2 && LPN.certifySD2Unbounded params targetBits quantum sd2Prec
+  let rwConfig : Option (Nat × Rat) :=
+    match tailBitsOpt with
+    | none => none
+    | some tailBits =>
+      let t0Opt := match weightFloorOpt with
+        | some t0 => some t0
+        | none => LPN.findCertifiedWeightFloorForParams params tailBits prec
+      match t0Opt with
+      | some t0 =>
+        if LPN.certifyRandomWeightLPN params t0 targetBits tailBits quantum includeISD includeISDRepSafe ellMax prec then
+          some (t0, tailBits)
+        else none
+      | none => none
   let infoBlock :=
     if okInfo then
       s!"
@@ -7773,6 +7828,42 @@ theorem lpn_sd2_real_bound :
   LPN.certifySD2Unbounded_sound lpn_sd2_unbounded_cert
 "
     else ""
+  let rwBlock :=
+    match rwConfig with
+    | some (t0, tailBits) =>
+      s!"
+set_option maxHeartbeats 0 in
+theorem lpn_random_weight_cert :
+    LPN.certifyRandomWeightLPN targetLPN {t0} targetBits ({ratLiteral tailBits}) {quantum} {includeISD} {includeISDRepSafe} {ellMax} {prec} = true := by
+  decide +kernel
+
+theorem lpn_random_weight_real_bound :
+    ∃ (bigN : ℕ) (tau : ℚ),
+      LPN.randomWeightBinomParams targetLPN = some (bigN, tau) ∧
+      LPN.binomLowerTailProbReal bigN (tau : ℝ) {t0} ≤ (2 : ℝ) ^ (-(({ratLiteral tailBits} : ℚ) : ℝ)) ∧
+      let pCond : LPN.LPNParams := \{ targetLPN.effectiveCertParams with noise := .exactWeight {t0} }
+      let pEff := pCond.effectiveCertParams
+      let kEff := pEff.regularElimDim
+      (∀ N' : ℕ,
+        (if pEff.m = 0 then kEff < N'
+         else if pEff.isRegular then kEff < N' ∧ N' ≤ pEff.m
+         else kEff + pEff.expectedWeight ≤ N' ∧ N' ≤ pEff.m) →
+        (targetBits : ℝ) ≤ LPN.prangeLog2CostReal pCond N' {quantum}) ∧
+      ({includeISD} = true →
+        ∀ pw ell : ℕ,
+          (if pEff.m = 0 then pw ≤ kEff
+           else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+             ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
+          (targetBits : ℝ) ≤ LPN.isdLog2CostReal pCond pw ell {quantum}) ∧
+      ({includeISDRepSafe} = true →
+        ∀ pw ell : ℕ,
+          (if pEff.m = 0 then pw ≤ kEff
+           else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+             ell ≤ {ellMax} ∧ ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
+          (targetBits : ℝ) ≤ LPN.isdRepSafeLog2CostReal pCond pw ell {quantum}) :=
+  LPN.certifyRandomWeightLPN_sound lpn_random_weight_cert
+"
+    | none => ""
   let axiomsStr :=
     (if okInfo then "#print axioms lpn_info_real_bound\n" else "") ++
     (if okPrange then "#print axioms lpn_prange_real_bound\n" else "") ++
@@ -7780,7 +7871,8 @@ theorem lpn_sd2_real_bound :
     (if okRepSafe then "#print axioms lpn_isd_repsafe_real_bound\n" else "") ++
     (if okBKW then "#print axioms lpn_bkw_real_bound\n" else "") ++
     (if okCovBKW then "#print axioms lpn_covering_bkw_real_bound\n" else "") ++
-    (if okSD2 then "#print axioms lpn_sd2_real_bound\n" else "")
+    (if okSD2 then "#print axioms lpn_sd2_real_bound\n" else "") ++
+    (if rwConfig.isSome then "#print axioms lpn_random_weight_real_bound\n" else "")
   let attackTags : List String :=
     (if okInfo then ["Info-Theoretic"] else []) ++
     (if okPrange then ["Prange (∀ N')"] else []) ++
@@ -7788,7 +7880,10 @@ theorem lpn_sd2_real_bound :
     (if okRepSafe then [s!"Rep-Safe ISD (∀ p, ℓ ≤ {ellMax})"] else []) ++
     (if okBKW then ["LPN-BKW (∀ a ≥ 0, b ≥ 1)"] else []) ++
     (if okCovBKW then ["Covering-Code BKW (∀ a, b, ρ ≥ 0)"] else []) ++
-    (if okSD2 then ["SD 2.0 (∀ u, w)"] else [])
+    (if okSD2 then ["SD 2.0 (∀ u, w)"] else []) ++
+    (match rwConfig with
+     | some (t0, tb) => [s!"Random-Weight Tail (t₀={t0}, ≤2^-{Interval.formatRat tb 1})"]
+     | none => [])
   let attacksDesc := if attackTags.isEmpty then "none" else String.intercalate " + " attackTags
   let mDesc := if params.m == 0 then "∞" else toString params.m
   s!"/-
@@ -7811,7 +7906,7 @@ def targetLPN : LPN.LPNParams :=
   {lpnParamsLiteral params}
 
 def targetBits : Rat := {ratLiteral targetBits}
-{infoBlock}{prangeBlock}{isdBlock}{repSafeBlock}{bkwBlock}{covBkwBlock}{sd2Block}
+{infoBlock}{prangeBlock}{isdBlock}{repSafeBlock}{bkwBlock}{covBkwBlock}{sd2Block}{rwBlock}
 {axiomsStr}
 end FormalLPNUnboundedCertificate
 "
@@ -8248,6 +8343,249 @@ theorem truncated_gaussian_tailcut_pmf_security
 #print axioms truncated_gaussian_tailcut_pmf_security
 
 end FormalTruncatedGaussianTailCutCertificate
+"
+
+/-! ### Wave 32 Standalone Closed PMF Reduction Certificates (`000063` Thms 4.4 / 5.2 / 6.4 & `LWYY24` Thm 2) -/
+
+/-- Emit a standalone **CLOSED `OtherLaw` Rényi-2 Decision Transfer (`000063` Thm 6.4 + Lemma 6.2(a))**
+Lean 4 kernel certificate combining `decide +kernel` with `LPNReductionsTheory.other_law_renyi2_cert_pmf`
+over any finite `CommRing R` with `nonUnitFrac R ≤ 1 / rho` (ZERO `extendZeroPMF` hypothesis). -/
+def emitOtherLawCertificate (srcBits log2KL targetBits : Rat) (nSrc rho : Nat)
+    (prec : Nat := 16) : String :=
+  s!"/-
+  Auto-generated FormalLWEestimator CLOSED OtherLaw Rényi-2 Decision Transfer Certificate
+  Reduction : 000063 Theorem 6.4 + Lemma 6.2(a) (Two-call rank-one-update Rényi-2 transfer)
+  Parameters: nSrc={nSrc} (nTgt={nSrc + 2}), rho={rho}, log2(K·L) ≤ {Interval.formatRat log2KL 4}
+  Security  : srcBits={Interval.formatRat srcBits 2} → targetBits ≥ {Interval.formatRat targetBits 2}
+-/
+
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+open FormalProof4FHE.LWE.Estimator
+open FormalProof4FHE.LWE.Estimator.LPNReductions
+open FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+namespace FormalOtherLawCertificate
+
+set_option maxRecDepth 200000
+
+def srcBits : Rat := {ratLiteral srcBits}
+def log2KL : Rat := {ratLiteral log2KL}
+def targetBits : Rat := {ratLiteral targetBits}
+def nSrc : Nat := {nSrc}
+def rhoVal : Nat := {rho}
+
+set_option maxHeartbeats 0 in
+theorem other_law_cert :
+    certifyOtherLawSecurity srcBits log2KL targetBits nSrc rhoVal {prec} = true := by
+  decide +kernel
+
+/-- **CLOSED** end-to-end finite-PMF `OtherLaw` (`000063` Thm 6.4 + Lemma 6.2(a)) security theorem
+over any finite commutative ring `R` with `nonUnitFrac R ≤ 1 / rhoVal`! -/
+theorem other_law_pmf_security
+    (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    \{m : ℕ}
+    (hnu : nonUnitFrac R ≤ 1 / (rhoVal : ℝ))
+    (σ : PMF (Fin (nSrc + 2) → R)) (χ χ' : PMF (Fin m → R))
+    (habs : ∀ e : Fin m → R, χ' e ≠ 0 → χ e ≠ 0)
+    (D : Matrix (Fin m) (Fin (nSrc + 2)) R × (Fin m → R) → Bool)
+    (hKL : renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) ≤ (2 : ℝ) ^ (log2KL : ℝ))
+    (hSrc : plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) ≤
+      (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    noisyAdvRand (unifPMF (Matrix (Fin m) (Fin (nSrc + 2)) R)) σ χ' (fun x => PMF.pure (D x)) ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  other_law_renyi2_cert_pmf R hnu σ χ χ' habs D other_law_cert hKL hSrc
+
+#print axioms other_law_pmf_security
+
+end FormalOtherLawCertificate
+"
+
+/-- Emit a standalone **CLOSED Leaky Error Equations (`000063` Thm 5.2 `NoiseHints`)** Lean 4
+kernel certificate combining `decide +kernel` with `LPNReductionsTheory.error_leak_field_cert_pmf`
+over any finite `[Field F]` with `Fintype.card F = q` (including the `q^{k - n}` rank-deficiency term). -/
+def emitLeakyErrorCertificate (srcBits targetBits : Rat) (n q kErrorLeaks : Nat)
+    (prec : Nat := 16) : String :=
+  s!"/-
+  Auto-generated FormalLWEestimator CLOSED Leaky Error Equations Certificate
+  Reduction : 000063 Theorem 5.2 (NoiseHints: k linear leaks on error over finite field F_q)
+  Parameters: n={n}, q={q}, kErrorLeaks={kErrorLeaks}
+  Security  : srcBits={Interval.formatRat srcBits 2} → targetBits ≥ {Interval.formatRat targetBits 2}
+-/
+
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+open FormalProof4FHE.LWE.Estimator
+open FormalProof4FHE.LWE.Estimator.LPNReductions
+open FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+namespace FormalLeakyErrorCertificate
+
+set_option maxRecDepth 200000
+
+def srcBits : Rat := {ratLiteral srcBits}
+def targetBits : Rat := {ratLiteral targetBits}
+def nVal : Nat := {n}
+def qVal : Nat := {q}
+def kLeaks : Nat := {kErrorLeaks}
+
+set_option maxHeartbeats 0 in
+theorem leaky_error_cert :
+    certifyLeakySecurityFull srcBits targetBits nVal qVal kLeaks {prec} = true := by
+  decide +kernel
+
+/-- **CLOSED** end-to-end finite-PMF `000063` Theorem 5.2 (`NoiseHints`) security theorem
+over any finite field `F` with `Fintype.card F = qVal`! -/
+theorem leaky_error_pmf_security
+    (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (hq : Fintype.card F = qVal)
+    \{m : ℕ}
+    (Z : Matrix (Fin kLeaks) (Fin m) F) (hZ : Function.Surjective (Matrix.mulVec Z))
+    (χ : PMF (Fin m → F))
+    (D : Matrix (Fin m) (Fin nVal) F × (Fin m → F) × (Fin kLeaks → F) → Bool)
+    (hSrc : ∀ σ : (Fin kLeaks → F) → Bool,
+      plainAdvRand F nVal m χ (errorLeakRandRed Z σ D) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    leakyErrorAdv F nVal m kLeaks Z χ D ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  error_leak_field_cert_pmf F Z hZ χ D (by rw [hq]; exact leaky_error_cert) hSrc
+
+#print axioms leaky_error_pmf_security
+
+end FormalLeakyErrorCertificate
+"
+
+/-- Emit a standalone **CLOSED Primal ↔ Dual over Local Ring `ZMod (p ^ e)` (`000063` Thm 4.4)**
+Lean 4 kernel certificate combining `decide +kernel` with
+`LPNReductionsTheory.primal_dual_random_local_ring_cert_pmf` (exact Hensel/Nakayama surjectivity
+lifting over `ZMod (p ^ e)` with residue field size `p`). -/
+def emitPrimalDualCertificate (srcBits targetBits : Rat) (n r p e : Nat)
+    (prec : Nat := 16) : String :=
+  s!"/-
+  Auto-generated FormalLWEestimator CLOSED Primal ↔ Dual Local-Ring Certificate
+  Reduction : 000063 Theorem 4.4 (SyndromeForm over ZMod ({p} ^ {e}), residue field F_{p})
+  Parameters: n={n}, r={r} (m={n + r}), p={p}, e={e}
+  Security  : srcBits={Interval.formatRat srcBits 2} → targetBits ≥ {Interval.formatRat targetBits 2}
+-/
+
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+open FormalProof4FHE.LWE.Estimator
+open FormalProof4FHE.LWE.Estimator.LPNReductions
+open FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+namespace FormalPrimalDualCertificate
+
+set_option maxRecDepth 200000
+
+def srcBits : Rat := {ratLiteral srcBits}
+def targetBits : Rat := {ratLiteral targetBits}
+def nVal : Nat := {n}
+def rVal : Nat := {r}
+def pVal : Nat := {p}
+def eVal : Nat := {e}
+
+theorem p_prime : Nat.Prime pVal := by
+  decide
+
+theorem e_ge_one : 1 ≤ eVal := by
+  decide +kernel
+
+local instance : NeZero (pVal ^ eVal) :=
+  ⟨Nat.ne_of_gt (Nat.pow_pos p_prime.pos)⟩
+
+set_option maxHeartbeats 0 in
+theorem primal_dual_cert :
+    certifyPrimalToDualSecurity srcBits targetBits nVal rVal pVal {prec} = true := by
+  decide +kernel
+
+/-- **CLOSED** end-to-end finite-PMF `000063` Theorem 4.4 (`SyndromeForm`) security theorem
+over the prime-power local ring `ZMod (pVal ^ eVal)`! -/
+theorem primal_dual_local_ring_pmf_security
+    (χ : PMF (Fin (nVal + rVal) → ZMod (pVal ^ eVal)))
+    (D : Matrix (Fin rVal) (Fin (nVal + rVal)) (ZMod (pVal ^ eVal)) × (Fin rVal → ZMod (pVal ^ eVal)) → Bool)
+    (hSrc : plainAdvRand (ZMod (pVal ^ eVal)) nVal (nVal + rVal) χ
+        (primalToDualLocalRingRed p_prime e_ge_one D) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    syndromeAdv (unifPMF (Matrix (Fin rVal) (Fin (nVal + rVal)) (ZMod (pVal ^ eVal)))) χ D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  primal_dual_random_local_ring_cert_pmf p_prime e_ge_one χ D primal_dual_cert hSrc
+
+#print axioms primal_dual_local_ring_pmf_security
+
+end FormalPrimalDualCertificate
+"
+
+/-- Emit a standalone **CLOSED Exact-to-Regular LPN (`LWYY24` Thm 2)** Lean 4 kernel certificate
+combining `decide +kernel` with `LPNReductionsTheory.exact_to_regular_lpn_zmod2_cert_pmf`
+(when `zmod2 = true`) or `LPNReductionsTheory.exact_to_regular_lpn_cert_pmf` (over any finite `[Field F]`). -/
+def emitExactToRegularLPNCertificate (srcBits targetBits : Rat) (n t B alpha : Nat)
+    (zmod2 : Bool := true) : String :=
+  let fieldDesc := if zmod2 then "ZMod 2 (F_2)" else "any finite field F"
+  let pmfTheorem :=
+    if zmod2 then
+      s!"/-- **CLOSED** end-to-end finite-PMF `LWYY24` Theorem 2 security theorem over `ZMod 2`:
+reduces Regular-LPN`(n + α·t, (α·t)·(B+1), α·t)` directly from Exact-LPN`(n, (α·t)·B, t)`! -/
+theorem exact_to_regular_pmf_security
+    (S : Matrix (Fin ((alphaVal * tVal) * (blockLen + 1))) (Fin (nVal + alphaVal * tVal)) (ZMod 2) ×
+         (Fin ((alphaVal * tVal) * (blockLen + 1)) → ZMod 2) → PMF (Fin (nVal + alphaVal * tVal) → ZMod 2))
+    (hSrc : searchAdv (ZMod 2) nVal ((alphaVal * tVal) * blockLen)
+        (exactWeightPMF (ZMod 2) ((alphaVal * tVal) * blockLen) tVal (by decide +kernel))
+        (exactToRegularSearchRed (ZMod 2) nVal tVal blockLen alphaVal S) ≤
+        (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    searchAdv (ZMod 2) (nVal + alphaVal * tVal) ((alphaVal * tVal) * (blockLen + 1))
+      (regularWeightPMF (ZMod 2) (alphaVal * tVal) (blockLen + 1) (by omega)) S ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  exact_to_regular_lpn_zmod2_cert_pmf block_len_ge_one S exact_to_regular_cert hSrc"
+    else
+      s!"/-- **CLOSED** end-to-end finite-PMF `LWYY24` Theorem 2 security theorem over any finite field `F`:
+reduces Regular-LPN`(n + α·t, (α·t)·(B+1), α·t)` directly from binary-exact-weight LPN`(n, (α·t)·B, t)`! -/
+theorem exact_to_regular_pmf_security
+    (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (S : Matrix (Fin ((alphaVal * tVal) * (blockLen + 1))) (Fin (nVal + alphaVal * tVal)) F ×
+         (Fin ((alphaVal * tVal) * (blockLen + 1)) → F) → PMF (Fin (nVal + alphaVal * tVal) → F))
+    (hSrc : searchAdv F nVal ((alphaVal * tVal) * blockLen)
+        (binaryExactWeightPMF F ((alphaVal * tVal) * blockLen) tVal (by decide +kernel))
+        (exactToRegularSearchRed F nVal tVal blockLen alphaVal S) ≤
+        (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    searchAdv F (nVal + alphaVal * tVal) ((alphaVal * tVal) * (blockLen + 1))
+      (regularWeightPMF F (alphaVal * tVal) (blockLen + 1) (by omega)) S ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  exact_to_regular_lpn_cert_pmf F block_len_ge_one S exact_to_regular_cert hSrc"
+  s!"/-
+  Auto-generated FormalLWEestimator CLOSED Exact-to-Regular LPN Security Certificate
+  Reduction : LWYY24 Theorem 2 (Exact-LPN → Regular-LPN over {fieldDesc})
+  Parameters: n={n} → n'={n + alpha * t}, t={t} → t'={alpha * t}, blockLen={B} → B+1={B + 1}, alpha={alpha}
+  Security  : srcBits={Interval.formatRat srcBits 2} → targetBits ≥ {Interval.formatRat targetBits 2} (loss t/α = {Interval.formatRat ((t : Rat) / (alpha : Rat)) 2}b)
+-/
+
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+open FormalProof4FHE.LWE.Estimator
+open FormalProof4FHE.LWE.Estimator.LPNReductions
+open FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+namespace FormalExactToRegularLPNCertificate
+
+set_option maxRecDepth 200000
+
+def srcBits : Rat := {ratLiteral srcBits}
+def targetBits : Rat := {ratLiteral targetBits}
+def nVal : Nat := {n}
+def tVal : Nat := {t}
+def blockLen : Nat := {B}
+def alphaVal : Nat := {alpha}
+
+theorem block_len_ge_one : 1 ≤ blockLen := by
+  decide +kernel
+
+set_option maxHeartbeats 0 in
+theorem exact_to_regular_cert :
+    certifyExactToRegularLPNSecurity srcBits targetBits tVal alphaVal = true := by
+  decide +kernel
+
+{pmfTheorem}
+
+#print axioms exact_to_regular_pmf_security
+
+end FormalExactToRegularLPNCertificate
 "
 
 end FormalProof4FHE.LWE.Estimator.Certificate

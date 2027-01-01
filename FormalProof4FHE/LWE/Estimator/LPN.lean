@@ -2827,4 +2827,126 @@ def certifySD2Unbounded (p : LPNParams) (targetBits : Rat)
           if wMax == 0 then true
           else sd2Check2DBox pEff.m kEff log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec 0 uMax 1 wMax
 
+/-! #### 4F. Binomial Chernoff Lower-Tail Weight Wrapper (`certifyBinomLowerTailBound`, `certifyRandomWeightLPN`) -/
+
+/-- Certified pure-`Rat` `Interval` lower bound on `-log₂ Pr[Bin(N, τ) ≤ t0]` via the exact
+multiplicative KL-divergence Chernoff bound:
+- `0` when `N = 0`, `τ ∉ (0, 1)`, or `t0 ≥ N · τ`.
+- `-N · log₂(1 - τ)` when `t0 = 0` (exact `Pr[Bin(N, τ) ≤ 0] = (1 - τ)^N`).
+- `N · D_KL(t0/N ‖ τ) / ln 2 = t0 · log₂((t0/N) / τ) + (N - t0) · log₂((1 - t0/N) / (1 - τ))`
+  when `0 < t0 < N · τ`.
+Uses adaptive internal precision `prec + Nat.log2 N + 4` so multiplying by `N` preserves full
+accuracy even for `N = 10^7` inside `decide +kernel`. -/
+def binomKLChernoffNegLog2Lower (N t0 : Nat) (tau : Rat) (prec : Nat := 16) : Rat :=
+  if N == 0 || tau ≤ 0 || tau ≥ 1 then 0
+  else if (t0 : Rat) ≥ (N : Rat) * tau then 0
+  else
+    let effPrec := prec + Nat.log2 N + 4
+    if t0 == 0 then
+      max 0 ((N : Rat) * (Interval.neg (Interval.log2 (Interval.point (1 - tau)) effPrec)).lo)
+    else
+      let p0 : Rat := (t0 : Rat) / (N : Rat)
+      let r1 : Rat := p0 / tau
+      let r2 : Rat := (1 - p0) / (1 - tau)
+      let term1 : Rat := (t0 : Rat) * (Interval.log2 (Interval.point r1) effPrec).lo
+      let term2 : Rat := ((N - t0 : Nat) : Rat) * (Interval.log2 (Interval.point r2) effPrec).lo
+      max 0 (term1 + term2)
+
+/-- **Kernel-Certified Binomial Lower-Tail KL-Chernoff Checker (`decide +kernel`-ready)**:
+Certifies `Pr[Bin(N, τ) ≤ t0] ≤ 2^{-targetTailBits}` via `binomKLChernoffNegLog2Lower`.
+Formally proved sound over `ℝ` by `certifyBinomLowerTailBound_sound` in `LPNTheory.lean`. -/
+def certifyBinomLowerTailBound (N t0 : Nat) (tau targetTailBits : Rat) (prec : Nat := 16) : Bool :=
+  decide (0 < tau) && decide (tau < 1) && decide ((t0 : Rat) < (N : Rat) * tau) &&
+    decide (targetTailBits ≤ binomKLChernoffNegLog2Lower N t0 tau prec)
+
+/-- Binary-search the largest integer weight floor `t0 < N · τ` satisfying
+`certifyBinomLowerTailBound N t0 tau targetTailBits prec` (returns `0` if even `t0 = 0` fails). -/
+def findCertifiedWeightFloor (N : Nat) (tau targetTailBits : Rat) (prec : Nat := 16) : Nat :=
+  if N == 0 || tau ≤ 0 || tau ≥ 1 then 0
+  else
+    let mu : Rat := (N : Rat) * tau
+    let fl : Nat := (Interval.ratFloor mu).toNat
+    let hi0 : Nat := if (fl : Rat) < mu then fl else fl - 1
+    if !certifyBinomLowerTailBound N 0 tau targetTailBits prec then 0
+    else if certifyBinomLowerTailBound N hi0 tau targetTailBits prec then hi0
+    else
+      let rec go (lo hi : Nat) : Nat :=
+        if lo ≥ hi then lo
+        else
+          let mid := (lo + hi + 1) / 2
+          if certifyBinomLowerTailBound N mid tau targetTailBits prec then
+            go mid hi
+          else
+            go lo (mid - 1)
+      termination_by hi - lo
+      decreasing_by all_goals omega
+      go 0 hi0
+
+/-- Extract the exact binomial weight distribution `(N_bin, τ_bin)` of the effective noise vector
+after canonical ring/composite projection (`p.effectiveCertParams`), for finite-sample (`p.m > 0`)
+random-weight LPN instances:
+- Finite-sample Bernoulli (`p.noise = .bernoulli τ`): returns `some (p.m, τ_eff)` (covering both
+  prime-field Bernoulli `Bin(m, τ)` and ring/composite-projected Bernoulli `Bin(m, f · τ)`).
+- Ring/composite-projected exact or regular weight (`p.noise = .exactWeight t` or `.regularWeight t`
+  on a power-of-two ring `ℤ_{2^λ}` with `λ ≥ 2` or composite modulus `ℤ_q`): returns `some (t, f)`
+  for the exact `LWYY24` ring-projected weight distribution `Bin(t, f)`.
+- Deterministic prime-field exact/regular weight or unlimited `p.m = 0`: returns `none`. -/
+def randomWeightBinomParams (p : LPNParams) : Option (Nat × Rat) :=
+  if p.m == 0 then none
+  else
+    let pEff := p.effectiveCertParams
+    match p.noise with
+    | .bernoulli _ =>
+      match pEff.noise with
+      | .bernoulli tauEff => some (p.m, tauEff)
+      | _ => none
+    | .exactWeight t | .regularWeight t =>
+      match p.modulus with
+      | .f2 => none
+      | .pow2Ring bits =>
+        if bits ≥ 2 then some (t, p.modulus.ringHalvingFactor)
+        else none
+      | .generalMod q | .primeField q =>
+        if q < 2 || q == 2 then none
+        else
+          let pMin := smallestPrimeFactor q
+          if pMin == q then none
+          else
+            let factor : Rat :=
+              if pMin ≥ 2 && q % pMin == 0 then
+                ((q - q / pMin : Nat) : Rat) / ((q - 1 : Nat) : Rat)
+              else 1 / 2
+            some (t, factor)
+
+/-- Convenience wrapper for CLI `--tail-bits`: extracts `(N_bin, τ_bin)` via `randomWeightBinomParams`
+and returns `some t0` for the tightest certified weight floor passing `certifyBinomLowerTailBound`
+at `targetTailBits` (or `none` if deterministic, unlimited, or infeasible). -/
+def findCertifiedWeightFloorForParams (p : LPNParams) (targetTailBits : Rat)
+    (prec : Nat := 16) : Option Nat :=
+  match randomWeightBinomParams p with
+  | none => none
+  | some (bigN, tau) =>
+    let t0 := findCertifiedWeightFloor bigN tau targetTailBits prec
+    if certifyBinomLowerTailBound bigN t0 tau targetTailBits prec then some t0 else none
+
+/-- **Kernel-Certified Random-Weight LPN Wrapper (`decide +kernel`-ready)**:
+Certifies BOTH:
+1. The random noise weight `W ~ Bin(N_bin, τ_bin)` (finite Bernoulli `Bin(m, τ_eff)` or `LWYY24`
+   ring-projected `Bin(t, f)`) satisfies `Pr[W ≤ t0] ≤ 2^{-targetTailBits}` via KL-Chernoff; AND
+2. The conditioned exact-weight instance `pCond := { p.effectiveCertParams with noise := .exactWeight t0 }`
+   passes `certifyPrangeUnbounded` (and optionally `certifyISDUnbounded` / `certifyISDRepSafeUnbounded`)
+   at `targetBits`!
+Formally proved sound over `ℝ` by `certifyRandomWeightLPN_sound` in `LPNTheory.lean`. -/
+def certifyRandomWeightLPN (p : LPNParams) (t0 : Nat) (targetBits targetTailBits : Rat)
+    (quantum : Bool := false) (includeISD : Bool := true) (includeRepSafe : Bool := false)
+    (ellMax : Nat := 64) (prec : Nat := 16) : Bool :=
+  match randomWeightBinomParams p with
+  | none => false
+  | some (bigN, tau) =>
+    let pCond : LPNParams := { p.effectiveCertParams with noise := .exactWeight t0 }
+    certifyBinomLowerTailBound bigN t0 tau targetTailBits prec &&
+    certifyPrangeUnbounded pCond targetBits quantum prec &&
+    (if includeISD then certifyISDUnbounded pCond targetBits quantum prec else true) &&
+    (if includeRepSafe then certifyISDRepSafeUnbounded pCond targetBits ellMax quantum prec else true)
+
 end FormalProof4FHE.LWE.Estimator.LPN

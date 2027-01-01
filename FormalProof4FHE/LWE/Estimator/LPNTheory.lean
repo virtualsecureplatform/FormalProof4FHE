@@ -3536,6 +3536,344 @@ theorem certifySD2Unbounded_sound {p : LPNParams} {targetBits : ℚ}
                   (by simpa using hnegDelC.1) (by exact_mod_cast hnegDelPos.le) hcert
                   u w (Nat.zero_le _) (le_min hu (by omega)) hw hwLeWMax hwValid
 
+/-! #### 3F. Binomial Chernoff Lower-Tail Weight Wrapper (`lpn_binomial_lower_tail_kl`, `certifyRandomWeightLPN_sound`) -/
+
+/-- Exact lower-tail probability `Pr[Bin(N, τ) ≤ t0] = ∑_{k=0}^{t0} C(N, k) τ^k (1 - τ)^{N - k}`. -/
+def binomLowerTailProbReal (N : ℕ) (tau : ℝ) (t0 : ℕ) : ℝ :=
+  ∑ k ∈ Finset.range (t0 + 1), (Nat.choose N k : ℝ) * tau ^ k * (1 - tau) ^ (N - k)
+
+/-- At `t0 = 0`, `Pr[Bin(N, τ) ≤ 0] = (1 - τ)^N`. -/
+theorem lpn_binomial_lower_tail_zero (N : ℕ) (tau : ℝ) :
+    binomLowerTailProbReal N tau 0 = (1 - tau) ^ N := by
+  simp [binomLowerTailProbReal]
+
+/-- **Multiplicative Chernoff Lower-Tail Bound (`lpn_binomial_lower_tail_chernoff`)**:
+For `0 < τ < 1`, `t0 ≤ N`, and any `u ∈ (0, 1]` (`u = e^{-s}`):
+`Pr[Bin(N, τ) ≤ t0] ≤ u^{-t0} · (1 - τ + u τ)^N` (direct finite-sum proof via `add_pow`). -/
+theorem lpn_binomial_lower_tail_chernoff {N t0 : ℕ} {tau u : ℝ}
+    (ht0 : 0 < tau) (ht1 : tau < 1) (htN : t0 ≤ N) (hu0 : 0 < u) (hu1 : u ≤ 1) :
+    binomLowerTailProbReal N tau t0 ≤ u ^ (-(t0 : ℤ)) * (1 - tau + u * tau) ^ N := by
+  have h1mt : 0 < 1 - tau := by linarith
+  have hstep : u ^ t0 * binomLowerTailProbReal N tau t0 ≤ (1 - tau + u * tau) ^ N := by
+    unfold binomLowerTailProbReal
+    rw [Finset.mul_sum]
+    have hterm : ∑ k ∈ Finset.range (t0 + 1),
+        u ^ t0 * ((Nat.choose N k : ℝ) * tau ^ k * (1 - tau) ^ (N - k)) ≤
+        ∑ k ∈ Finset.range (t0 + 1),
+          (u * tau) ^ k * (1 - tau) ^ (N - k) * (Nat.choose N k : ℝ) := by
+      apply Finset.sum_le_sum
+      intro k hk
+      have hkLe : k ≤ t0 := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
+      have hupow : u ^ t0 ≤ u ^ k := pow_le_pow_of_le_one hu0.le hu1 hkLe
+      have hnn : 0 ≤ (Nat.choose N k : ℝ) * tau ^ k * (1 - tau) ^ (N - k) := by positivity
+      calc u ^ t0 * ((Nat.choose N k : ℝ) * tau ^ k * (1 - tau) ^ (N - k))
+          ≤ u ^ k * ((Nat.choose N k : ℝ) * tau ^ k * (1 - tau) ^ (N - k)) :=
+            mul_le_mul_of_nonneg_right hupow hnn
+        _ = (u * tau) ^ k * (1 - tau) ^ (N - k) * (Nat.choose N k : ℝ) := by
+            rw [mul_pow]; ring
+    have hext : ∑ k ∈ Finset.range (t0 + 1),
+        (u * tau) ^ k * (1 - tau) ^ (N - k) * (Nat.choose N k : ℝ) ≤
+        ∑ k ∈ Finset.range (N + 1),
+          (u * tau) ^ k * (1 - tau) ^ (N - k) * (Nat.choose N k : ℝ) := by
+      apply Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono (by omega))
+      intro k _ _
+      positivity
+    have hbinom : ∑ k ∈ Finset.range (N + 1),
+        (u * tau) ^ k * (1 - tau) ^ (N - k) * (Nat.choose N k : ℝ) =
+        (1 - tau + u * tau) ^ N := by
+      rw [← add_pow (u * tau) (1 - tau) N]
+      ring_nf
+    exact le_trans hterm (hext.trans_eq hbinom)
+  have huzPos : 0 < u ^ (-(t0 : ℤ)) := zpow_pos hu0 _
+  have hmul := mul_le_mul_of_nonneg_left hstep huzPos.le
+  have hcancel : u ^ (-(t0 : ℤ)) * (u ^ t0 * binomLowerTailProbReal N tau t0) =
+      binomLowerTailProbReal N tau t0 := by
+    rw [← mul_assoc, zpow_neg, zpow_natCast, inv_mul_cancel₀ (pow_pos hu0 t0).ne', one_mul]
+  rwa [hcancel] at hmul
+
+/-- **Exact KL-Divergence Binomial Lower-Tail Chernoff Bound (`lpn_binomial_lower_tail_kl`)**:
+For `0 < τ < 1` and `t0 < N · τ` (covering both `t0 = 0` and `0 < t0 < N · τ`):
+`Pr[Bin(N, τ) ≤ t0] ≤ (τ / (t0 / N))^{t0} · ((1 - τ) / (1 - t0 / N))^{N - t0}`
+(which simplifies identically to `(1 - τ)^N` when `t0 = 0`). -/
+theorem lpn_binomial_lower_tail_kl {N t0 : ℕ} {tau : ℝ}
+    (ht0 : 0 < tau) (ht1 : tau < 1) (hmu : (t0 : ℝ) < (N : ℝ) * tau) :
+    binomLowerTailProbReal N tau t0 ≤
+      (tau / ((t0 : ℝ) / (N : ℝ))) ^ t0 * ((1 - tau) / (1 - (t0 : ℝ) / (N : ℝ))) ^ (N - t0) := by
+  by_cases h0 : t0 = 0
+  · subst h0
+    rw [lpn_binomial_lower_tail_zero]
+    simp
+  · have ht0Pos : (0 : ℝ) < (t0 : ℝ) := by exact_mod_cast (Nat.pos_of_ne_zero h0)
+    have hNPos : (0 : ℝ) < (N : ℝ) := by nlinarith
+    have ht0LtN : (t0 : ℝ) < (N : ℝ) := by nlinarith
+    have htN : t0 ≤ N := by
+      have : (t0 : ℝ) ≤ (N : ℝ) := ht0LtN.le
+      exact_mod_cast this
+    set p0 : ℝ := (t0 : ℝ) / (N : ℝ)
+    have hp0Pos : 0 < p0 := div_pos ht0Pos hNPos
+    have hp0LtTau : p0 < tau := (div_lt_iff₀ hNPos).mpr (by linarith)
+    have hp0Lt1 : p0 < 1 := lt_trans hp0LtTau ht1
+    have h1mp0 : 0 < 1 - p0 := by linarith
+    have h1mt : 0 < 1 - tau := by linarith
+    set u : ℝ := (p0 * (1 - tau)) / (tau * (1 - p0))
+    have hu0 : 0 < u := div_pos (mul_pos hp0Pos h1mt) (mul_pos ht0 h1mp0)
+    have hu1 : u ≤ 1 := by
+      dsimp only [u]
+      rw [div_le_one (mul_pos ht0 h1mp0)]
+      nlinarith
+    have hch := lpn_binomial_lower_tail_chernoff ht0 ht1 htN hu0 hu1
+    have hlin : 1 - tau + u * tau = (1 - tau) / (1 - p0) := by
+      dsimp only [u]
+      field_simp [ht0.ne', h1mp0.ne']
+      ring
+    have huInv : u ^ (-(t0 : ℤ)) = (tau / p0) ^ t0 * ((1 - p0) / (1 - tau)) ^ t0 := by
+      rw [zpow_neg, zpow_natCast, ← inv_pow, ← mul_pow]
+      congr 1
+      dsimp only [u]
+      field_simp [hp0Pos.ne', h1mt.ne', ht0.ne', h1mp0.ne']
+    have hNsplit : ((1 - tau) / (1 - p0)) ^ N =
+        ((1 - tau) / (1 - p0)) ^ t0 * ((1 - tau) / (1 - p0)) ^ (N - t0) := by
+      conv_lhs => rw [show N = t0 + (N - t0) by omega]
+      rw [pow_add]
+    have hcancel : ((1 - p0) / (1 - tau)) ^ t0 * ((1 - tau) / (1 - p0)) ^ t0 = 1 := by
+      rw [← mul_pow]
+      have h1 : ((1 - p0) / (1 - tau)) * ((1 - tau) / (1 - p0)) = 1 := by
+        field_simp [h1mt.ne', h1mp0.ne']
+      rw [h1, one_pow]
+    rw [hlin, huInv, hNsplit] at hch
+    calc binomLowerTailProbReal N tau t0
+        ≤ (tau / p0) ^ t0 * ((1 - p0) / (1 - tau)) ^ t0 *
+            (((1 - tau) / (1 - p0)) ^ t0 * ((1 - tau) / (1 - p0)) ^ (N - t0)) := hch
+      _ = (tau / p0) ^ t0 * (((1 - p0) / (1 - tau)) ^ t0 * ((1 - tau) / (1 - p0)) ^ t0) *
+            ((1 - tau) / (1 - p0)) ^ (N - t0) := by ring
+      _ = (tau / p0) ^ t0 * ((1 - tau) / (1 - p0)) ^ (N - t0) := by rw [hcancel, mul_one]
+
+/-- **Soundness of `certifyBinomLowerTailBound` (`certifyBinomLowerTailBound_sound`)**:
+Whenever `certifyBinomLowerTailBound N t0 tau targetTailBits prec = true`, the exact binomial
+lower-tail probability satisfies `Pr[Bin(N, τ) ≤ t0] ≤ 2^{-targetTailBits}` over `ℝ`. -/
+theorem certifyBinomLowerTailBound_sound {N t0 : ℕ} {tau targetTailBits : ℚ} {prec : ℕ}
+    (hcert : certifyBinomLowerTailBound N t0 tau targetTailBits prec = true) :
+    binomLowerTailProbReal N (tau : ℝ) t0 ≤ (2 : ℝ) ^ (-(targetTailBits : ℝ)) := by
+  unfold certifyBinomLowerTailBound at hcert
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+  rcases hcert with ⟨⟨⟨ht0Q, ht1Q⟩, hmuQ⟩, htbQ⟩
+  have ht0R : (0 : ℝ) < (tau : ℝ) := by exact_mod_cast ht0Q
+  have ht1R : (tau : ℝ) < 1 := by exact_mod_cast ht1Q
+  have hmuR : (t0 : ℝ) < (N : ℝ) * (tau : ℝ) := by exact_mod_cast hmuQ
+  have h1mtQ : (0 : ℚ) < 1 - tau := by linarith
+  have h1mtR : (0 : ℝ) < 1 - (tau : ℝ) := by linarith
+  have hNne : N ≠ 0 := by
+    intro hN0
+    subst hN0
+    simp only [Nat.cast_zero, zero_mul] at hmuQ
+    linarith [Nat.cast_nonneg (α := ℚ) t0]
+  have hNPosQ : (0 : ℚ) < (N : ℚ) := by exact_mod_cast (Nat.pos_of_ne_zero hNne)
+  have hNPosR : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (Nat.pos_of_ne_zero hNne)
+  have ht0LtN : t0 < N := by
+    have hlt : (t0 : ℝ) < (N : ℝ) := by nlinarith
+    exact_mod_cast hlt
+  have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have htbR : (targetTailBits : ℝ) ≤ (binomKLChernoffNegLog2Lower N t0 tau prec : ℝ) := by
+    exact_mod_cast htbQ
+  have hbadB : (N == 0 || tau ≤ 0 || tau ≥ 1) = false := by
+    simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not, not_le]
+    exact ⟨⟨hNne, ht0Q⟩, ht1Q⟩
+  have hgeB : ¬ ((t0 : ℚ) ≥ (N : ℚ) * tau) := not_le.mpr hmuQ
+  set effPrec := prec + Nat.log2 N + 4
+  have hExpFromLog : ∀ B : ℝ, 0 < B → (targetTailBits : ℝ) ≤ -(Real.log B / Real.log 2) →
+      B ≤ (2 : ℝ) ^ (-(targetTailBits : ℝ)) := by
+    intro B hBPos hle
+    have hlogLe : Real.log B ≤ Real.log 2 * (-(targetTailBits : ℝ)) := by
+      have h1 : Real.log B / Real.log 2 ≤ -(targetTailBits : ℝ) := by linarith
+      have h2 := (div_le_iff₀ hlog2Pos).mp h1
+      linarith
+    rw [Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
+    calc B = Real.exp (Real.log B) := (Real.exp_log hBPos).symm
+      _ ≤ Real.exp (Real.log 2 * (-(targetTailBits : ℝ))) := Real.exp_le_exp.mpr hlogLe
+  by_cases h0 : t0 = 0
+  · subst h0
+    rw [lpn_binomial_lower_tail_zero]
+    have hBPos : 0 < (1 - (tau : ℝ)) ^ N := pow_pos h1mtR N
+    apply hExpFromLog ((1 - (tau : ℝ)) ^ N) hBPos
+    refine le_trans htbR ?_
+    unfold binomKLChernoffNegLog2Lower
+    dsimp only
+    rw [ite_eq_right (by simp [hbadB]), ite_eq_right hgeB]
+    simp only [beq_self_eq_true, ↓reduceIte, Rat.cast_max, Rat.cast_zero, Rat.cast_mul,
+      Rat.cast_natCast]
+    have hlogPow : -(Real.log ((1 - (tau : ℝ)) ^ N) / Real.log 2) =
+        (N : ℝ) * (-(Real.log (1 - (tau : ℝ)) / Real.log 2)) := by
+      rw [Real.log_pow]; ring
+    rw [hlogPow]
+    apply max_le
+    · have hlogNeg : Real.log (1 - (tau : ℝ)) ≤ 0 := Real.log_nonpos h1mtR.le (by linarith)
+      have hdivNeg : Real.log (1 - (tau : ℝ)) / Real.log 2 ≤ 0 :=
+        div_nonpos_of_nonpos_of_nonneg hlogNeg hlog2Pos.le
+      exact mul_nonneg (Nat.cast_nonneg N) (by linarith)
+    · have hc := ((Interval.point_contains (1 - tau)).log2 h1mtQ effPrec).neg
+      exact mul_le_mul_of_nonneg_left (by simpa using hc.1) (Nat.cast_nonneg N)
+  · have hkl := lpn_binomial_lower_tail_kl ht0R ht1R hmuR
+    set p0R : ℝ := (t0 : ℝ) / (N : ℝ)
+    set B : ℝ := ((tau : ℝ) / p0R) ^ t0 * ((1 - (tau : ℝ)) / (1 - p0R)) ^ (N - t0)
+    have ht0PosQ : (0 : ℚ) < (t0 : ℚ) := by exact_mod_cast (Nat.pos_of_ne_zero h0)
+    have ht0PosR : (0 : ℝ) < (t0 : ℝ) := by exact_mod_cast (Nat.pos_of_ne_zero h0)
+    have hp0PosR : 0 < p0R := div_pos ht0PosR hNPosR
+    have hp0Lt1R : p0R < 1 := (div_lt_one hNPosR).mpr (by exact_mod_cast ht0LtN)
+    have h1mp0R : 0 < 1 - p0R := by linarith
+    have hBPos : 0 < B := mul_pos (pow_pos (div_pos ht0R hp0PosR) t0)
+      (pow_pos (div_pos h1mtR h1mp0R) (N - t0))
+    refine le_trans hkl (hExpFromLog B hBPos ?_)
+    refine le_trans htbR ?_
+    unfold binomKLChernoffNegLog2Lower
+    dsimp only
+    have h0B : (t0 == 0) = false := beq_false_of_ne h0
+    rw [ite_eq_right (by simp [hbadB]), ite_eq_right hgeB, ite_eq_right (by simp [h0B])]
+    simp only [Rat.cast_max, Rat.cast_zero, Rat.cast_add, Rat.cast_mul, Rat.cast_natCast]
+    have hlogB : Real.log B =
+        -((t0 : ℝ) * Real.log (p0R / (tau : ℝ)) +
+          ((N - t0 : ℕ) : ℝ) * Real.log ((1 - p0R) / (1 - (tau : ℝ)))) := by
+      dsimp only [B]
+      rw [Real.log_mul (pow_pos (div_pos ht0R hp0PosR) t0).ne'
+            (pow_pos (div_pos h1mtR h1mp0R) (N - t0)).ne',
+          Real.log_pow, Real.log_pow,
+          Real.log_div ht0R.ne' hp0PosR.ne',
+          Real.log_div h1mtR.ne' h1mp0R.ne',
+          Real.log_div hp0PosR.ne' ht0R.ne',
+          Real.log_div h1mp0R.ne' h1mtR.ne']
+      ring
+    have hnegLog2B : -(Real.log B / Real.log 2) =
+        (t0 : ℝ) * (Real.log (p0R / (tau : ℝ)) / Real.log 2) +
+        ((N - t0 : ℕ) : ℝ) * (Real.log ((1 - p0R) / (1 - (tau : ℝ))) / Real.log 2) := by
+      rw [hlogB]; ring
+    rw [hnegLog2B]
+    apply max_le
+    · -- Nonnegativity of KL divergence (`Gibbs' inequality`): `log B ≤ 0`
+      have hA : Real.log ((tau : ℝ) / p0R) ≤ (tau : ℝ) / p0R - 1 :=
+        Real.log_le_sub_one_of_pos (div_pos ht0R hp0PosR)
+      have hC : Real.log ((1 - (tau : ℝ)) / (1 - p0R)) ≤ (1 - (tau : ℝ)) / (1 - p0R) - 1 :=
+        Real.log_le_sub_one_of_pos (div_pos h1mtR h1mp0R)
+      have hmulA : (t0 : ℝ) * Real.log ((tau : ℝ) / p0R) ≤ (t0 : ℝ) * ((tau : ℝ) / p0R - 1) :=
+        mul_le_mul_of_nonneg_left hA (Nat.cast_nonneg t0)
+      have hmulC : ((N - t0 : ℕ) : ℝ) * Real.log ((1 - (tau : ℝ)) / (1 - p0R)) ≤
+          ((N - t0 : ℕ) : ℝ) * ((1 - (tau : ℝ)) / (1 - p0R) - 1) :=
+        mul_le_mul_of_nonneg_left hC (Nat.cast_nonneg (N - t0))
+      have hsubCast : ((N - t0 : ℕ) : ℝ) = (N : ℝ) - (t0 : ℝ) := by
+        rw [Nat.cast_sub ht0LtN.le]
+      have hsumZero : (t0 : ℝ) * ((tau : ℝ) / p0R - 1) +
+          ((N - t0 : ℕ) : ℝ) * ((1 - (tau : ℝ)) / (1 - p0R) - 1) = 0 := by
+        rw [hsubCast]
+        dsimp only [p0R]
+        have h1mp0Eq : 1 - (t0 : ℝ) / (N : ℝ) = ((N : ℝ) - (t0 : ℝ)) / (N : ℝ) := by
+          field_simp [hNPosR.ne']
+        rw [h1mp0Eq]
+        have hNmTNe : (N : ℝ) - (t0 : ℝ) ≠ 0 := by linarith [show (t0 : ℝ) < (N : ℝ) by exact_mod_cast ht0LtN]
+        field_simp [ht0PosR.ne', hNPosR.ne', hNmTNe]
+        ring
+      have hlogBLe0 : Real.log B ≤ 0 := by
+        dsimp only [B]
+        rw [Real.log_mul (pow_pos (div_pos ht0R hp0PosR) t0).ne'
+              (pow_pos (div_pos h1mtR h1mp0R) (N - t0)).ne',
+            Real.log_pow, Real.log_pow]
+        linarith
+      rw [← hnegLog2B]
+      have hdivLe0 : Real.log B / Real.log 2 ≤ 0 :=
+        div_nonpos_of_nonpos_of_nonneg hlogBLe0 hlog2Pos.le
+      linarith
+    · -- Interval soundness for `r1 = p0 / tau` and `r2 = (1 - p0) / (1 - tau)`
+      set p0Q : ℚ := (t0 : ℚ) / (N : ℚ)
+      have hp0PosQ : (0 : ℚ) < p0Q := div_pos ht0PosQ hNPosQ
+      have hp0Lt1Q : p0Q < 1 := (div_lt_one hNPosQ).mpr (by exact_mod_cast ht0LtN)
+      have hr1PosQ : (0 : ℚ) < p0Q / tau := div_pos hp0PosQ ht0Q
+      have hr2PosQ : (0 : ℚ) < (1 - p0Q) / (1 - tau) := div_pos (by linarith) h1mtQ
+      have hc1 := (Interval.point_contains (p0Q / tau)).log2 hr1PosQ effPrec
+      have hc2 := (Interval.point_contains ((1 - p0Q) / (1 - tau))).log2 hr2PosQ effPrec
+      have hr1Cast : ((p0Q / tau : ℚ) : ℝ) = p0R / (tau : ℝ) := by
+        dsimp only [p0Q, p0R]; push_cast; rfl
+      have hr2Cast : (((1 - p0Q) / (1 - tau) : ℚ) : ℝ) = (1 - p0R) / (1 - (tau : ℝ)) := by
+        dsimp only [p0Q, p0R]; push_cast; rfl
+      rw [hr1Cast] at hc1
+      rw [hr2Cast] at hc2
+      exact add_le_add
+        (mul_le_mul_of_nonneg_left hc1.1 (Nat.cast_nonneg t0))
+        (mul_le_mul_of_nonneg_left hc2.1 (Nat.cast_nonneg (N - t0)))
+
+/-- Soundness of `findCertifiedWeightFloorForParams`: any returned weight floor `t0` certifies
+`Pr[Bin(bigN, tau) ≤ t0] ≤ 2^{-targetTailBits}` for the extracted `(bigN, tau)`. -/
+theorem findCertifiedWeightFloorForParams_sound {p : LPNParams} {targetTailBits : ℚ}
+    {prec t0 : ℕ}
+    (hfind : findCertifiedWeightFloorForParams p targetTailBits prec = some t0) :
+    ∃ (bigN : ℕ) (tau : ℚ),
+      randomWeightBinomParams p = some (bigN, tau) ∧
+      binomLowerTailProbReal bigN (tau : ℝ) t0 ≤ (2 : ℝ) ^ (-(targetTailBits : ℝ)) := by
+  unfold findCertifiedWeightFloorForParams at hfind
+  cases hrw : randomWeightBinomParams p with
+  | none => rw [hrw] at hfind; cases hfind
+  | some val =>
+    rcases val with ⟨bigN, tau⟩
+    rw [hrw] at hfind
+    dsimp only at hfind
+    by_cases hok : certifyBinomLowerTailBound bigN
+        (findCertifiedWeightFloor bigN tau targetTailBits prec) tau targetTailBits prec = true
+    · rw [ite_eq_left hok] at hfind
+      cases hfind
+      exact ⟨bigN, tau, rfl, certifyBinomLowerTailBound_sound hok⟩
+    · rw [ite_eq_right hok] at hfind
+      cases hfind
+
+/-- **End-to-End Random-Weight LPN Soundness Theorem (`certifyRandomWeightLPN_sound`)**:
+Composes `certifyBinomLowerTailBound_sound` with `certifyPrangeUnbounded_sound` (and optionally
+`certifyISDUnbounded_sound` / `certifyISDRepSafeUnbounded_sound`) on the conditioned exact-weight
+instance `pCond := { p.effectiveCertParams with noise := .exactWeight t0 }`.
+Whenever `certifyRandomWeightLPN p t0 targetBits targetTailBits quantum includeISD includeRepSafe ellMax prec = true`:
+1. The random weight `W ~ Bin(bigN, tau)` satisfies `Pr[W ≤ t0] ≤ 2^{-targetTailBits}`;
+2. Conditioned on `W = t0`, Prange costs `≥ targetBits` across all valid `N'`;
+3. If `includeISD = true`, 2-list Stern/Dumer/Peters ISD costs `≥ targetBits` across all `(pw, ell)`;
+4. If `includeRepSafe = true`, representation-safe universal ISD costs `≥ targetBits` across all `(pw, ell)` with `ell ≤ ellMax`. -/
+theorem certifyRandomWeightLPN_sound {p : LPNParams} {t0 : ℕ} {targetBits targetTailBits : ℚ}
+    {quantum includeISD includeRepSafe : Bool} {ellMax prec : ℕ}
+    (hcert : certifyRandomWeightLPN p t0 targetBits targetTailBits
+      quantum includeISD includeRepSafe ellMax prec = true) :
+    ∃ (bigN : ℕ) (tau : ℚ),
+      randomWeightBinomParams p = some (bigN, tau) ∧
+      binomLowerTailProbReal bigN (tau : ℝ) t0 ≤ (2 : ℝ) ^ (-(targetTailBits : ℝ)) ∧
+      let pCond : LPNParams := { p.effectiveCertParams with noise := .exactWeight t0 }
+      let pEff := pCond.effectiveCertParams
+      let kEff := pEff.regularElimDim
+      (∀ N' : ℕ,
+        (if pEff.m = 0 then kEff < N'
+         else if pEff.isRegular then kEff < N' ∧ N' ≤ pEff.m
+         else kEff + pEff.expectedWeight ≤ N' ∧ N' ≤ pEff.m) →
+        (targetBits : ℝ) ≤ prangeLog2CostReal pCond N' quantum) ∧
+      (includeISD = true →
+        ∀ pw ell : ℕ,
+          (if pEff.m = 0 then pw ≤ kEff
+           else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+             ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
+          (targetBits : ℝ) ≤ isdLog2CostReal pCond pw ell quantum) ∧
+      (includeRepSafe = true →
+        ∀ pw ell : ℕ,
+          (if pEff.m = 0 then pw ≤ kEff
+           else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+             ell ≤ ellMax ∧ ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
+          (targetBits : ℝ) ≤ isdRepSafeLog2CostReal pCond pw ell quantum) := by
+  unfold certifyRandomWeightLPN at hcert
+  cases hrw : randomWeightBinomParams p with
+  | none => rw [hrw] at hcert; cases hcert
+  | some val =>
+    rcases val with ⟨bigN, tau⟩
+    rw [hrw] at hcert
+    dsimp only at hcert
+    simp only [Bool.and_eq_true] at hcert
+    rcases hcert with ⟨⟨⟨hTail, hPrange⟩, hISD⟩, hRepSafe⟩
+    refine ⟨bigN, tau, rfl, certifyBinomLowerTailBound_sound hTail,
+      certifyPrangeUnbounded_sound hPrange, ?_, ?_⟩
+    · intro hInc
+      rw [hInc] at hISD
+      exact certifyISDUnbounded_sound hISD
+    · intro hRep
+      rw [hRep] at hRepSafe
+      exact certifyISDRepSafeUnbounded_sound hRepSafe
+
 end
 
 end FormalProof4FHE.LWE.Estimator.LPN

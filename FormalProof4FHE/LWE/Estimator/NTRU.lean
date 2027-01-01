@@ -2737,6 +2737,209 @@ def certifyHybridUnbounded (rawParams : NTRUParams) (model : RedCostModel)
             checkNTRUHybridLoopZAllModels p.n zLim zSt model targetBits hSplitBits guessScale rotBitsHi
               pre.logQ pre.logXi pre.logSigmaE tbl prec 0 numZ
 
+/-! #### Kernel-Certified Unbounded Homogeneous NTRU Babai Nearest-Plane (`η = 1`) Hybrid Checker (`certifyBabaiHybridUnbounded`) -/
+
+/-- Closed-form `O(1)` upper bound on the homogeneous NTRU GSA last Gram-Schmidt log-norm
+`ntruGsaLastLogBStarReal d nRem q β ξ = ((d - nRem) ln q + nRem ln ξ) / d - (d - 1) ln δ(β)`
+across ALL `nRem ∈ [nRemMin, nRemMax]` and ALL `d ∈ [dMin, dMax]` (`2 ≤ dMin ≤ dMax`),
+using exact endpoint monotonicity on `[dMin, dMax]` plus AM-GM when the interior optimum lies in
+`(dMin, dMax)`. -/
+def ntruGsaLastLogBStarBlockUpper (nRemMin nRemMax dMin dMax : Nat)
+    (logQ logXi : Interval) (logDLo : Rat) (prec : Nat := 16) : Rat :=
+  let diffHi : Rat := logXi.hi - logQ.lo
+  let cHi : Rat :=
+    if 0 ≤ diffHi then (nRemMax : Rat) * diffHi else (nRemMin : Rat) * diffHi
+  if 0 ≤ cHi then
+    logQ.hi + cHi / (dMin : Rat) - ((dMin - 1 : Nat) : Rat) * logDLo
+  else
+    let negC : Rat := -cHi
+    if negC ≤ (dMin : Rat) * (dMin : Rat) * logDLo then
+      logQ.hi - negC / (dMin : Rat) - ((dMin - 1 : Nat) : Rat) * logDLo
+    else if (dMax : Rat) * (dMax : Rat) * logDLo ≤ negC then
+      logQ.hi - negC / (dMax : Rat) - ((dMax - 1 : Nat) : Rat) * logDLo
+    else
+      let sqrtProdLo : Rat := (Interval.sqrtRat (negC * logDLo) prec).lo
+      logQ.hi + logDLo - 2 * sqrtProdLo
+
+/-- Adaptive 1D `β`-bisection check on `[bLo, bHi]` (`41 ≤ bLo ≤ bHi`) for homogeneous NTRU
+Babai Nearest-Plane (`η = 1`) hybrid at a fixed `[zLo, zHi]` block. -/
+def checkNTRUBabaiBBisect (model : RedCostModel)
+    (targetBits guessRawLo rotBitsHi ampScale logSqrt2PiSigLo : Rat)
+    (nRemMin nRemMax dMax : Nat) (logQ logXi : Interval)
+    (prec : Nat) : Nat → Nat → Nat → Interval → Bool
+  | fuel, bLo, bHi, logD =>
+    let dMin := max nRemMin bLo
+    if dMax < dMin then true
+    else if logD.lo ≤ 0 then false
+    else
+      let bStarHi := ntruGsaLastLogBStarBlockUpper nRemMin nRemMax dMin dMax logQ logXi logD.lo prec
+      let tailSumLo : Rat := PrimalHybrid.gsaBabaiTailLogSumBlockLower dMin logSqrt2PiSigLo bStarHi logD.hi
+      let ampLo : Rat := ampScale * (tailSumLo / Interval.ln2.hi)
+      let onlineLo : Rat := max 0 (guessRawLo + ampLo - rotBitsHi)
+      if targetBits ≤ onlineLo then true
+      else
+        let bkzLo := model.unboundedCostBlockLower bLo bHi dMin prec
+        if targetBits ≤ bkzLo then true
+        else if targetBits ≤ max bkzLo onlineLo + 1 &&
+            targetBits ≤ (RedCostModel.log2Add (Interval.point bkzLo) (Interval.point onlineLo) prec).lo then
+          true
+        else match fuel with
+          | 0 => false
+          | fNext + 1 =>
+            if bLo < bHi then
+              let bMid := (bLo + bHi) / 2
+              checkNTRUBabaiBBisect model targetBits guessRawLo rotBitsHi ampScale logSqrt2PiSigLo
+                nRemMin nRemMax dMax logQ logXi prec fNext bLo bMid (logDeltaBlockInterval bLo bMid prec) &&
+              checkNTRUBabaiBBisect model targetBits guessRawLo rotBitsHi ampScale logSqrt2PiSigLo
+                nRemMin nRemMax dMax logQ logXi prec fNext (bMid + 1) bHi (logDeltaBlockInterval (bMid + 1) bHi prec)
+            else false
+
+/-- Single `[zLo, zHi]` block check across ALL `β ≥ 2` and ALL `d ∈ [max (n - ζ) β, 2n - ζ]`
+for homogeneous NTRU Babai Nearest-Plane (`η = 1`) hybrid. -/
+def checkNTRUBabaiZBlock (n : Nat) (model : RedCostModel)
+    (targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo : Rat)
+    (logQ logXi : Interval)
+    (smallBuckets : List (Nat × Interval))
+    (logD40 : Interval) (bCut : Nat) (bMeta : List (Nat × Nat × Interval))
+    (prec zLo zHi : Nat) : Bool :=
+  if zHi ≥ n then false
+  else
+    let guessRawLo : Rat := guessScale * (zLo : Rat) * hSplitBits
+    let guessLo : Rat := max 0 (guessRawLo - rotBitsHi)
+    if targetBits ≤ guessLo then true
+    else
+      let nRemMin := n - zHi
+      let nRemMax := n - zLo
+      let dMax := 2 * n - zLo
+      let smallOk := smallBuckets.all fun (bBucketLo, logDI) =>
+        let dMin := max nRemMin bBucketLo
+        if dMax < dMin then true
+        else if logDI.lo ≤ 0 then false
+        else
+          let bStarHi := ntruGsaLastLogBStarBlockUpper nRemMin nRemMax dMin dMax logQ logXi logDI.lo prec
+          let tailSumLo : Rat := PrimalHybrid.gsaBabaiTailLogSumBlockLower dMin logSqrt2PiSigLo bStarHi logDI.hi
+          let ampLo : Rat := ampScale * (tailSumLo / Interval.ln2.hi)
+          let onlineLo : Rat := max 0 (guessRawLo + ampLo - rotBitsHi)
+          decide (targetBits ≤ onlineLo) ||
+            (decide (targetBits ≤ max 0 onlineLo + 1) &&
+              decide (targetBits ≤ (RedCostModel.log2Add (Interval.point 0) (Interval.point onlineLo) prec).lo))
+      if !smallOk then false
+      else
+        let dMin40 := max nRemMin 40
+        let ok40 : Bool :=
+          if dMax < dMin40 then true
+          else if logD40.lo ≤ 0 then false
+          else
+            let bStarHi40 := ntruGsaLastLogBStarBlockUpper nRemMin nRemMax dMin40 dMax logQ logXi logD40.lo prec
+            let tailSumLo40 : Rat := PrimalHybrid.gsaBabaiTailLogSumBlockLower dMin40 logSqrt2PiSigLo bStarHi40 logD40.hi
+            let ampLo40 : Rat := ampScale * (tailSumLo40 / Interval.ln2.hi)
+            let onlineLo40 : Rat := max 0 (guessRawLo + ampLo40 - rotBitsHi)
+            if targetBits ≤ onlineLo40 then true
+            else
+              let bkz40 := model.unboundedCostBlockLower 40 40 dMin40 prec
+              decide (targetBits ≤ bkz40) ||
+                (decide (targetBits ≤ max bkz40 onlineLo40 + 1) &&
+                  decide (targetBits ≤ (RedCostModel.log2Add (Interval.point bkz40) (Interval.point onlineLo40) prec).lo))
+        if !ok40 then false
+        else if bCut ≤ 41 then true
+        else
+          bMeta.all fun (bLo, bHi, logD) =>
+            if bLo ≥ bCut then true
+            else
+              checkNTRUBabaiBBisect model targetBits guessRawLo rotBitsHi ampScale logSqrt2PiSigLo
+                nRemMin nRemMax dMax logQ logXi prec 5 bLo bHi logD
+
+/-- Adaptive 1D `ζ`-bisection on `[zLo, zHi]` for `checkNTRUBabaiZBlock`. -/
+def checkNTRUBabaiZBisect (n : Nat) (model : RedCostModel)
+    (targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo : Rat)
+    (logQ logXi : Interval)
+    (smallBuckets : List (Nat × Interval))
+    (logD40 : Interval) (bCut : Nat) (bMeta : List (Nat × Nat × Interval))
+    (prec zLo zHi : Nat) : Nat → Bool
+  | 0 =>
+    checkNTRUBabaiZBlock n model targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo
+      logQ logXi smallBuckets logD40 bCut bMeta prec zLo zHi
+  | fuel + 1 =>
+    if checkNTRUBabaiZBlock n model targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo
+        logQ logXi smallBuckets logD40 bCut bMeta prec zLo zHi then true
+    else if zLo ≥ zHi then false
+    else
+      let mid := (zLo + zHi) / 2
+      checkNTRUBabaiZBisect n model targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo
+        logQ logXi smallBuckets logD40 bCut bMeta prec zLo mid fuel &&
+      checkNTRUBabaiZBisect n model targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo
+        logQ logXi smallBuckets logD40 bCut bMeta prec (mid + 1) zHi fuel
+
+def checkNTRUBabaiLoopZ (n zLim zStep : Nat) (model : RedCostModel)
+    (targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo : Rat)
+    (logQ logXi : Interval)
+    (smallBuckets : List (Nat × Interval))
+    (logD40 : Interval) (bCut : Nat) (bMeta : List (Nat × Nat × Interval))
+    (prec z0 : Nat) : Nat → Bool
+  | 0 => true
+  | rem + 1 =>
+    if z0 > zLim then true
+    else
+      let zHi := min zLim (z0 + zStep - 1)
+      if checkNTRUBabaiZBisect n model targetBits hSplitBits guessScale ampScale rotBitsHi logSqrt2PiSigLo
+          logQ logXi smallBuckets logD40 bCut bMeta prec z0 zHi 4 then
+        checkNTRUBabaiLoopZ n zLim zStep model targetBits hSplitBits guessScale ampScale rotBitsHi
+          logSqrt2PiSigLo logQ logXi smallBuckets logD40 bCut bMeta prec (zHi + 1) rem
+      else false
+
+/-- **Kernel-Certified Unbounded Homogeneous NTRU Babai Nearest-Plane (`η = 1`) Hybrid Checker
+(`∀ ζ ≤ n`, including Pure Guessing `ζ = n` AND `0 ≤ ζ < n`, `∀ β ≥ 2`,
+`∀ d ∈ [max (n - ζ) β, 2n - ζ]`, ALL 31 `RedCostModel`s, `decide +kernel`-ready)**:
+Certifies the exact multi-coordinate Babai Nearest-Plane survival product
+`∏_{j < d} erf(‖b*_j‖ / (2√2 σ_e))` (NO Kannan `τ`) with zero `bddSucceeds` assumption.
+Supports classical plain (`guessScale = 1, ampScale = 1`), classical Odlyzko/MITM hybrid
+(`guessScale = 1/2, ampScale = 1`), and quantum Grover hybrid (`guessScale = 1/2, ampScale = 1/2`),
+with optional circulant rotational speedup (`useRingRot = true`).
+At `ζ = 0`, also covers pure homogeneous NTRU BDD with Babai Nearest-Plane (`η = 1`). -/
+def certifyBabaiHybridUnbounded (rawParams : NTRUParams) (model : RedCostModel)
+    (targetBits hSplitBits : Rat) (guessScale : Rat := 1)
+    (useRingRot : Bool := false) (zStep : Nat := 16)
+    (blockStep : Nat := 16) (prec : Nat := 16) (ampScale : Rat := 1) : Bool :=
+  if hSplitBits ≤ 0 || guessScale ≤ 0 || ampScale < 0 then false
+  else if targetBits ≤ 0 then true
+  else
+    let p := rawParams.normalize prec
+    if p.n < 2 then false
+    else
+      let pre := precompute rawParams prec
+      let rotDim : Nat := if p.ntruType == .matrix then 1 else p.n
+      let rotRawHi : Rat :=
+        if useRingRot && decide (1 < rotDim) then
+          max 0 (Interval.log2 (Interval.ofNat rotDim) prec).hi
+        else 0
+      let rotBitsHi : Rat := PrimalHybrid.rotScaleOf ampScale * rotRawHi
+      let pureGuessLo : Rat := max 0 (guessScale * (p.n : Rat) * hSplitBits - rotBitsHi)
+      if !(targetBits ≤ pureGuessLo) then false
+      else
+        let logSqrt2PiSigLo : Rat :=
+          (Interval.add
+            (Interval.scaleNonneg (1 / 2) (Interval.add Interval.ln2 (Interval.log Interval.pi prec)))
+            pre.logSigmaE).lo
+        let zCutNat : Nat :=
+          (Interval.ratCeil (max 0 ((targetBits + rotBitsHi) / (guessScale * hSplitBits)))).toNat
+        let zLim : Nat := min (p.n - 1) zCutNat
+        let cutoffOk : Bool :=
+          zLim == p.n - 1 ||
+          decide (targetBits ≤ max 0 (guessScale * ((zLim + 1 : Nat) : Rat) * hSplitBits - rotBitsHi))
+        if !cutoffOk then false
+        else
+          let bStep := max 1 blockStep
+          let bCut := PrimalHybrid.bddEffectiveCutoffAllModels model targetBits bStep prec
+          let smallBuckets : List (Nat × Interval) :=
+            ([2, 5, 10, 15, 20, 25, 28] : List Nat).map fun bRep => (bRep, logDeltaInterval bRep prec)
+          let logD40 := logDeltaInterval 40 prec
+          let numB := if bCut ≤ 41 then 0 else (bCut - 41 + bStep - 1) / bStep
+          let bMeta := PrimalHybrid.bddBuildBMetaAllModels bCut bStep prec 41 numB
+          let zSt := max 1 zStep
+          let numZ := (zLim + 1 + zSt - 1) / zSt
+          checkNTRUBabaiLoopZ p.n zLim zSt model targetBits hSplitBits guessScale ampScale rotBitsHi
+            logSqrt2PiSigLo pre.logQ pre.logXi smallBuckets logD40 bCut bMeta prec 0 numZ
+
 /-! #### Kernel-Certified NTRU MITM & Secret-Support Checker (`certifyMITMAndSupportUnbounded`) -/
 
 /-- **Kernel-Certified NTRU Secret-Support & MITM/Rep-0 Lower-Bound Checker (`decide +kernel`-ready)**:
