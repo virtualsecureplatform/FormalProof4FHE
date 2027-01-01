@@ -1,0 +1,135 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+def tagOf (c : Commitment types) := profileBytes c.root
+def vectorOf (v : Vec (Commitment types)) := v.val.map tagOf
+def rowsOf (v : Vec (Vec (Commitment types))) := v.val.map vectorOf
+
+def prefixArrays (p : Object .nand17) : Arrays :=
+    ⟨rowsOf p.payload.coefficients_per_gate,rowsOf p.payload.key_switches.coefficients_per_gate,[],
+      rowsOf p.payload.fused_decomposition.borrow_commitments_per_gate,
+      rowsOf p.payload.key_switches.fused_decomposition.borrow_commitments_per_gate⟩
+
+/-- Read the payload, including the embedded v17 proof in a wired
+submission. The two deferred groups of a direct proof each form one
+row, regardless of how many digests the prover actually submitted. -/
+def arrays : (s : Surface) → Object s → Arrays
+  | .direct16, p =>
+    ⟨[vectorOf p.payload.coefficients],[vectorOf p.payload.key_switch.coefficients],
+      [tagOf p.payload.input_accumulator],[vectorOf p.payload.decomposition.borrow_commitments],
+      [vectorOf p.payload.key_switch.decomposition.borrow_commitments]⟩
+  | .batch16, p =>
+    ⟨rowsOf p.payload.coefficients_per_gate,rowsOf p.payload.key_switches.coefficients_per_gate,
+      vectorOf p.payload.input_accumulators_per_gate,
+      rowsOf p.payload.fused_decomposition.borrow_commitments_per_gate,
+      rowsOf p.payload.key_switches.fused_decomposition.borrow_commitments_per_gate⟩
+  | .nand17, p => prefixArrays p
+  | .wired17, p => prefixArrays p.v17_proof
+
+theorem digestVector (v : Vec (Commitment types)) :
+    (fields.vec (Commitment.encode (fields (α := α)))).emit v = roots (vectorOf v) := by
+  rw [Caller.Values.roots,vectorOf,List.map_map]
+  rfl
+
+theorem digestRows (v : Vec (Vec (Commitment types))) :
+    (fields.vec (fields.vec (Commitment.encode (fields (α := α))))).emit v = pack (rowsOf v) := by
+  change Value.fields (v.val.map (fields.vec (Commitment.encode (fields (α := α)))).emit) = _
+  rw [pack,rowsOf,List.map_map]
+  exact congrArg Value.fields (List.map_congr_left fun x _ => digestVector x)
+
+theorem projected (s : Surface) (p : Object s) :
+    Projection (arrays s p) s ((encoder (α := α) s).emit p) := by
+  cases s with
+  | direct16 =>
+    exact ⟨digestVector _,digestVector _,fun _ => rfl,digestVector _,digestVector _⟩
+  | batch16 =>
+    exact ⟨digestRows _,digestRows _,fun _ => digestVector _,digestRows _,digestRows _⟩
+  | nand17 | wired17 =>
+    exact ⟨digestRows _,digestRows _,fun h => by contradiction,digestRows _,digestRows _⟩
+
+#print axioms digestVector
+#print axioms digestRows
+#print axioms projected
+end Execution
+end
+end ProjectedTyped
