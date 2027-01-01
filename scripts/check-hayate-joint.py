@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRootOutcome", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRootReceipts", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1028,6 +1028,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.batch_path", "Caller.MachineCode.Blocks.Fresh.batch_stages", "Caller.MachineCode.Blocks.Fresh.mapped_unit",
     "Caller.MachineCode.Blocks.Fresh.map_call", "Caller.MachineCode.Blocks.Fresh.map_error_step", "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.rejected",
     "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.accepted",
+    "Caller.MachineCode.Blocks.Fresh.rosters_installed", "Caller.MachineCode.Blocks.Fresh.frame_plan", "Caller.MachineCode.Blocks.Fresh.planned_visit",
+    "Caller.MachineCode.Blocks.Fresh.columns_visit", "Caller.MachineCode.Blocks.Fresh.entered_columns", "Caller.MachineCode.Blocks.Fresh.Occurs.read",
+    "Caller.MachineCode.Blocks.Fresh.column_read", "Caller.MachineCode.Blocks.Fresh.direct_read", "Caller.MachineCode.Blocks.Fresh.batch_read",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
