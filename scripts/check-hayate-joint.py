@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWarmInstalled", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWarmReach", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1468,6 +1468,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.build_sequence", "Caller.MachineCode.Blocks.Fresh.build_constructor", "Caller.MachineCode.Blocks.Fresh.build_warm",
     "Caller.MachineCode.Blocks.Fresh.CurrentFrame.parent_warm", "Caller.MachineCode.Blocks.Fresh.warm_select", "Caller.MachineCode.Blocks.Fresh.warm_writes",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.constructors",
+    "Caller.MachineCode.Blocks.Fresh.warm_table", "Caller.MachineCode.Blocks.Fresh.WarmEntry.begin", "Caller.MachineCode.Blocks.Fresh.PendingBound.enter",
+    "Caller.MachineCode.Blocks.Fresh.PendingBound.forward", "Caller.MachineCode.Blocks.Fresh.ActionSource.issued_warm", "Caller.MachineCode.Blocks.Fresh.WarmEvent.shift",
+    "Caller.MachineCode.Blocks.Fresh.warm_calls", "Caller.MachineCode.Blocks.Fresh.ActionSource.warm_calls", "Caller.MachineCode.Blocks.Fresh.ActionSource.warm_entry",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.warm_role",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
