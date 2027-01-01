@@ -1,0 +1,126 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+abbrev Notes (α T : Type) := Labels → World → Annotation (Item α) T
+abbrev ObservedState (α T : Type) := T × CallLog (Item α)
+
+def Device.logging (d : Device T) (note : Notes α T) : Device (ObservedState α T) where
+  source := d.source
+  imports y w := instrument (d.imports y w) (note y w)
+  init y := (d.init y,CallLog.empty)
+
+variable (d : Device T) (note : Notes α T)
+
+theorem Device.returns (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w : World)
+    (stop : Base T) :
+    (d.runtime y).returns Unit t a pk w stop ↔
+      ∃ log, ((d.logging note).runtime y).returns Unit t a pk w (decorate stop log) := by
+  constructor
+  · rintro ⟨fuel,depth,h⟩
+    obtain ⟨log,ok⟩ := (preserves (d.imports y w) (note y w) ((d.runtime y).start w)
+      stop CallLog.empty (ans := Caller.MachineCode.Port.success)
+      (i := Caller.rootId t.api) (fuel := fuel) (depth := depth)
+      (mem := PublicMemory.memory Unit (d.runtime y).tables y.id (y.bank.data a w pk)
+        t.api t.input t.proof)
+      (xs := Caller.MachineCode.Port.arguments t.api (gateCount t.api t.input))).mp h
+    exact ⟨log,fuel,depth,ok⟩
+  rintro ⟨log,fuel,depth,h⟩
+  refine ⟨fuel,depth,?_⟩
+  exact (preserves (d.imports y w) (note y w) ((d.runtime y).start w) stop CallLog.empty).mpr
+    ⟨log,h⟩
+
+theorem Device.success (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w : World) :
+    ((d.logging note).runtime y).accepts Unit t a pk w ↔
+      (d.runtime y).accepts Unit t a pk w := by
+  constructor
+  · rintro ⟨⟨cursor,aux,log⟩,run⟩
+    exact ⟨(cursor,aux),(d.returns note y t a pk w _).mpr ⟨log,run⟩⟩
+  rintro ⟨stop,h⟩
+  obtain ⟨log,run⟩ := (d.returns note y t a pk w stop).mp h
+  exact ⟨_,run⟩
+
+theorem Device.matched (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w : World) :
+    (d.logging note).passed y t a pk w ↔ d.passed y t a pk w :=
+  and_congr_right fun _ => d.success note y t a pk w
+
+def Experiment.logging (g : Experiment k T R) (notes : Setup → Notes α T) :
+    Experiment k (ObservedState α T) R :=
+  ⟨fun a => (g.device a).logging (notes a),g.key,g.decode⟩
+
+theorem Experiment.unchanged (g : Experiment k T R) (notes : Setup → Notes α T) :
+    (g.logging notes).failure = g.failure := by
+  funext a w z
+  apply propext
+  apply exists_congr
+  intro t
+  exact and_congr_right fun _ => and_congr ((g.device a).success (notes a)
+    ((g.device a).labels a w) t a (g.key a) w) Iff.rfl
+
+#print axioms Device.returns
+#print axioms Device.success
+#print axioms Device.matched
+#print axioms Experiment.unchanged
+end Execution
+end
+end ProjectedTyped
