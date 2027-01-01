@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshAlgebraDirect", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCurrentCuts", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1320,6 +1320,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LookupCuts.From.actions", "Caller.MachineCode.Blocks.Fresh.LookupRole.checked_intervals", "Caller.MachineCode.Blocks.Fresh.binding_spent",
     "Caller.MachineCode.Blocks.Fresh.RoleTokens.Quiet.account", "Caller.MachineCode.Blocks.Fresh.RoleTokens.ParentOnly.gaps", "Caller.MachineCode.Blocks.Fresh.direct_algebra",
     "Caller.MachineCode.Blocks.Fresh.LookupRole.direct_charge",
+    "Caller.MachineCode.Blocks.Fresh.prior_event", "Caller.MachineCode.Blocks.Fresh.prior_roles", "Caller.MachineCode.Blocks.Fresh.ActionSource.role_time",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.inner_time", "Caller.MachineCode.Blocks.Fresh.CurrentFrame.tape", "Caller.MachineCode.Blocks.Fresh.current_child",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.current_lookup", "Caller.MachineCode.Blocks.Fresh.ReaderRole.current_lookup", "Caller.MachineCode.Blocks.Fresh.Focus.no_ports",
+    "Caller.MachineCode.Blocks.Fresh.CurrentFrame.read", "Caller.MachineCode.Blocks.Fresh.Descent.current", "Caller.MachineCode.Blocks.Fresh.ReaderRole.current",
+    "Caller.MachineCode.Blocks.Fresh.SessionRole.current", "Caller.MachineCode.Blocks.Fresh.current_foreign", "Caller.MachineCode.Blocks.Fresh.current_cut",
+    "Caller.MachineCode.Blocks.Fresh.CurrentLookup.calls",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
