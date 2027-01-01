@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTraceGateOrder", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTracePrefix", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1266,6 +1266,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ReaderRole.rotation_frames", "Caller.MachineCode.Blocks.Fresh.ReaderRole.switch_frames", "Caller.MachineCode.Blocks.Fresh.RotationFrames.order",
     "Caller.MachineCode.Blocks.Fresh.RotationFrames.query", "Caller.MachineCode.Blocks.Fresh.RotationFrames.zero_call", "Caller.MachineCode.Blocks.Fresh.SwitchFrames.order",
     "Caller.MachineCode.Blocks.Fresh.SwitchFrames.no_pad", "Caller.MachineCode.Blocks.Fresh.SwitchFrames.query", "Caller.MachineCode.Blocks.Fresh.SwitchFrames.zero_call",
+    "Caller.MachineCode.Blocks.Fresh.cut_rest", "Caller.MachineCode.Blocks.Fresh.sections_rest", "Caller.MachineCode.Blocks.Fresh.last_accumulator",
+    "Caller.MachineCode.Blocks.Fresh.final_samples_order", "Caller.MachineCode.Blocks.Fresh.FinalSamples.Source.point_call", "Caller.MachineCode.Blocks.Fresh.RecordedRole.final_samples",
+    "Caller.MachineCode.Blocks.Fresh.ReaderRole.final_samples",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
