@@ -1,0 +1,116 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+
+theorem inputs_at {s : Surface} {x : RustKernels.Public s} {p : RustKernels.Proof α s}
+    (eq : inner.arg 2 = other.arg 2)
+    (inputs : RustKernels.Inputs s x p inner) : RustKernels.Inputs s x p other := by
+  cases s <;> simp only [RustKernels.Inputs,eq] at inputs ⊢ <;> exact inputs
+
+/-- The former local proof obligations imply the public ones. In particular
+the two reads here are the same ones used by the private trace proof. -/
+theorem ValuesAt.publicLog
+    (inventory : d.source.Checked)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (facts : ValuesAt (instrumented d (sourceTables stock services) obj a y)
+      (sourceTables stock services a y) obj sym t a pk w stop)
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop)
+    (log : FromLog cfg obj t a y pk w stop.2.2) :
+    PublicLog cfg obj t a y pk w stop.2.2 := by
+  let rt := instrumented d (sourceTables stock services) obj a y
+  let rep := (sym.meaning rt (sourceTables stock services a y)).forwarded
+  let sem := rep.semantics obj a
+  let u := rt.verifier (obj a) sem
+  obtain ⟨e,rot,sw,_,ok,_⟩ := facts.opened inventory log.fits imports raw
+  have args := api rt (obj a) sem t a pk w
+  have headOK := ProjectedTyped.metadata (u := u) (s := t.api)
+    (x := t.input) (p := t.proof) (a := a) (pk := pk) args ok.run
+  have prof : u.Profile t.ticket cfg :=
+    ⟨profile inventory,rfl,log.fits.version,headOK.count.trans_eq t.count,log.fits.batch⟩
+  have init := prof.ready.initial (arguments args (empty pk k))
+  have inside := facts.inside inventory log.fits imports raw
+  have dims := (determined inventory log.fits (rt := rt) (rep := rep) ok inside).1
+  have source := inputs_at (submittedCall_eq (rt := rt) (rep := rep) ok)
+    (ProjectedPublic.inputs prof.width args ok.run)
+  refine ⟨⟨headOK,dims,source⟩,log,?_⟩
+  obtain ⟨h,built,_,root,repeated,_,packet⟩ :=
+    derived inventory log.fits (rt := rt) (rep := rep) ok inside
+  have calls := rep.foreign (rt := rt) (obj := obj) (a := a) (w := w)
+  have methods := (calls.localCalls pk).methods
+  have fields := Caller.KeyFields.from_setup ok.run init.key root repeated
+  have order := ok.roots methods.roots init.publicData methods.adaptation init.registered fields packet
+  obtain ⟨ts,xs,us,ys,left,right⟩ := ok.run.record calls.events
+  have tracked := rep.tracked (rt := rt) (obj := obj) (a := a) (w := w)
+  have eq := readback_eq (rt := rt) (rep := rep) ok
+    (tracked.complete ok.run rfl left right) built
+  exact ⟨_,eq,ok.first.profile,ok.second.profile,order⟩
+
+theorem Experiment.RunChecked.publicChecked
+    (proof : g.RunChecked stock services obj cfg)
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
+    g.PublicChecked stock services obj cfg := by
+  intro a w z t d y rt parsed stop raw bad
+  obtain ⟨⟨data,facts⟩,log⟩ := runChecked_iff.mp proof a w z t parsed stop raw bad
+  have valid := imports a y w
+  exact (facts.values valid).publicLog (inventory a) valid raw log
+#print axioms inputs_at
+#print axioms ValuesAt.publicLog
+
+#print axioms Experiment.RunChecked.publicChecked
+
+end Execution
+end
+end ProjectedTyped
