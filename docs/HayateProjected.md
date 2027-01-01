@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_run`](../interop/aeneas/hayate-source/Jointbyrun.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_registers`](../interop/aeneas/hayate-source/Jointbyregisters.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -59,9 +59,56 @@ success on the heap built from these values, while
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
 
+### Public checks on the two recorded calls
+
+[`Experiment.pq128_service_registers`](../interop/aeneas/hayate-source/Jointbyregisters.lean.in)
+applies to the original failure event with the source service table
+installed. It has two implementation hypotheses. The device must use the
+registered profile bytes and each decoded success that violates
+correctness must satisfy `Experiment.RegisterChecked`. For a general
+device, `pq128_of_registers` also requires its imports to match the
+table. A [checked inventory](../interop/aeneas/hayate-source/Jointbyports.lean.in)
+implies the profile byte equality.
+
+[`RegisterLog`](../interop/aeneas/hayate-source/Jointregisterlog.lean.in)
+separates the checks for one successful return into three parts.
+
+1. The [submitted metadata](../interop/aeneas/hayate-source/Jointmetadata.lean.in)
+   matches the computed profile, protocol, gate count and accumulator
+   count, including the declared count in v17.
+2. The log has two opening records and no trailing ordinary queries.
+   The [register checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRegisters.lean)
+   compare both vectors of commitments with the [computed header](../interop/aeneas/hayate-source/Jointportheader.lean.in).
+   They inspect the rotation height at table index 17, the plain
+   switching layout tag and, for one gate, the first table of switching
+   stage 2. Its index is 14 for v16 and 26 for v17.
+3. [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
+   must hold for the matching openings. It checks the order of the
+   operations, the helper calls, their operands and the copied cells on
+   the two recorded token lists.
+
+The proof [tracks the two logs together](../FormalProof4FHE/HasteBoots/HayateJointSurfaceBalancedStack.lean)
+through nested evaluator calls. A successful service reply supplies
+the opening and its actual receiver. [`Balanced.selected`](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortLinked.lean)
+establishes existence of the matching openings, so the third condition
+cannot pass vacuously. [`ArgumentsAt.Opens.agree`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceOperandWidth.lean)
+fixes the result independently of the parsing indices.
+
+The [switch helper proofs](../interop/aeneas/hayate-source/Jointportwidth.lean.in)
+derive the 2,048-word width of every final accumulator and show that
+the prepared input cannot be empty. This excludes failed
+[NAND conversion or wired resolution](../interop/aeneas/hayate-source/Jointportadapt.lean.in).
+The [packed review](../interop/aeneas/hayate-source/Jointportreview.lean.in)
+uses those facts, charges exceptional draws and handles repeated oracle
+addresses. No private frame assignments are required.
+
+The service table still takes ordinary method implementations as
+parameters. Proving the three checks above for all successful returns
+of a concrete implementation remains necessary to apply this bound.
+
 ### Successful helper calls on the recorded operations
 
-The main evaluator theorem,
+The earlier frame proof,
 [`Experiment.pq128_of_run`](../interop/aeneas/hayate-source/Jointbyrun.lean.in),
 requires a checked parameter inventory and agreement between device
 imports and the selected method table. For the evaluator with that table
@@ -69,8 +116,11 @@ installed, `Experiment.pq128_service_run` proves import agreement by
 construction. Both use `Experiment.RunChecked` on decoded, successful
 returns that would violate correctness. The failure event still uses
 the original evaluator without instrumentation.
+[`RunChecked.publicChecked`](../interop/aeneas/hayate-source/Jointportorigin.lean.in)
+and [`registerChecked_iff`](../interop/aeneas/hayate-source/Jointbyregisters.lean.in)
+show that this route implies the public register checks.
 
-The two remaining conditions refer to the same return.
+The two conditions in this route refer to the same return.
 
 * [`CheckAt`](../interop/aeneas/hayate-source/Jointrunat.lean.in) checks
   the visited Rust frames at the fuel and depth used for that return.

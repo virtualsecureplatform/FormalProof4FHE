@@ -4,10 +4,10 @@ See the [HayateBoots proof guide](docs/HayateBoots.md) for Protocols
 16 and 17, the registered PQ128 bound, remaining assumptions and focused
 Lean and Rust checks.
 
-The [projected opening guide](docs/HayateProjected.md#successful-helper-calls-on-the-recorded-operations)
+The [projected opening guide](docs/HayateProjected.md#public-checks-on-the-two-recorded-calls)
 traces the conditional joint bound from a Rust evaluator return through
 the two projected openings. It explains how the proof handles retries,
-derives query positions and counts, and which frame and local call facts
+derives query positions and counts, and which public checks and helper calls
 still need evidence from the concrete verifier.
 
 See [registered Protocol 13](docs/RegisteredV13Service.md) for the measured

@@ -38,7 +38,7 @@ contract, the ideal oracle and the resource limits below.
 [`Native.Checked.any_return`](#what-an-ordinary-verifier-return-establishes)
 is the corresponding result for the control-flow projection of the
 WHIR entry points. For the projected code replacement, use
-[`ProjectedTyped.Execution.Experiment.pq128_of_run`](HayateProjected.md#successful-helper-calls-on-the-recorded-operations).
+[`ProjectedTyped.Execution.Experiment.pq128_of_registers`](HayateProjected.md#public-checks-on-the-two-recorded-calls).
 
 For a general verifier the four layout theorems require
 `HayateConformance.Conforms`. It says that acceptance and the claim
