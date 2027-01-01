@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortCompare", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWrapperProof", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1049,6 +1049,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.stage_leading", "Caller.MachineCode.Blocks.Fresh.cell_offset", "Caller.MachineCode.Blocks.Fresh.cell_tag",
     "Caller.MachineCode.Blocks.Fresh.encoded_roots_iff", "Caller.MachineCode.Blocks.Fresh.encoded_tag", "Caller.MachineCode.Blocks.Fresh.encoded_offset",
     "Caller.MachineCode.Blocks.Fresh.cells_iff",
+    "Caller.MachineCode.Blocks.Fresh.wrapper_port", "Caller.MachineCode.Blocks.Fresh.Occurs.entered", "Caller.MachineCode.Blocks.Fresh.wrapper_entry",
+    "Caller.MachineCode.Blocks.Fresh.prepared_at", "Caller.MachineCode.Blocks.Fresh.wrapper_call", "Caller.MachineCode.Blocks.Fresh.PreparedAt.argument",
+    "Caller.MachineCode.Blocks.Fresh.slice_source", "Caller.MachineCode.Blocks.Fresh.slice_input", "Caller.MachineCode.Blocks.Fresh.live_slice",
+    "Caller.MachineCode.Blocks.Fresh.PreparedAt.slice", "Caller.MachineCode.Blocks.Fresh.wrapper_roots", "Caller.MachineCode.Blocks.Fresh.wrapper_stages",
+    "Caller.MachineCode.Blocks.Fresh.wrapper_preserved", "Caller.MachineCode.Blocks.Fresh.lift_source", "Caller.MachineCode.Blocks.Fresh.wrapper_option",
+    "Caller.MachineCode.Blocks.Fresh.wrapper_proof", "Caller.MachineCode.Blocks.Fresh.port_fields", "Caller.MachineCode.Blocks.Fresh.wrapper_tag",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
