@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceCellsStack"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceCellsServices"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -749,6 +749,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Cells.relocate", "Caller.MachineCode.Blocks.Cells.Preserves.readback", "Caller.MachineCode.Blocks.Cells.Preserves.clear", "Caller.MachineCode.Blocks.Cells.Preserves.updates",
     "Caller.MachineCode.Blocks.Cells.Preserves.reply", "Caller.MachineCode.Blocks.Cells.dispatched", "Caller.MachineCode.Blocks.Cells.call_safe", "Caller.MachineCode.Blocks.Cells.body",
     "Caller.MachineCode.Blocks.Cells.loop", "Caller.MachineCode.Blocks.Cells.Boundary.children", "Caller.MachineCode.Blocks.Cells.Boundary.frame", "Caller.MachineCode.Blocks.Cells.Boundary.changes",
+    "Caller.MachineCode.Blocks.Cells.inspect_tags", "Caller.MachineCode.Blocks.Cells.advance_tags", "Caller.MachineCode.Blocks.Cells.standard_tags", "Caller.MachineCode.Blocks.Cells.step_tags",
+    "Caller.MachineCode.Blocks.Cells.row_tags", "Caller.MachineCode.Blocks.Cells.perform_tags", "Caller.MachineCode.Blocks.Cells.evaluate_tags", "Caller.MachineCode.Blocks.Cells.early_tags",
+    "Caller.MachineCode.Blocks.Cells.box_tags", "Caller.MachineCode.Blocks.Cells.slice_tags", "Caller.MachineCode.Blocks.Cells.rejected", "Caller.MachineCode.Blocks.Cells.fixed",
+    "Caller.MachineCode.Blocks.Cells.Controlled.standard", "Caller.MachineCode.Blocks.Cells.Controlled.early", "Caller.MachineCode.Blocks.Cells.Controlled.middle", "Caller.MachineCode.Blocks.Cells.Controlled.parents",
+    "Caller.MachineCode.Blocks.Cells.Controlled.installed", "Caller.MachineCode.Blocks.Cells.Controlled.imported", "Caller.MachineCode.Blocks.Cells.after_silent", "Caller.MachineCode.Blocks.Cells.Controlled.instrumented",
+    "Caller.MachineCode.Blocks.Cells.complete", "Caller.MachineCode.Blocks.Cells.Program.same", "Caller.MachineCode.Blocks.Cells.Program.safe", "Caller.MachineCode.Blocks.Cells.Choice.law",
+    "Caller.MachineCode.Blocks.Cells.Services.controlled", "Caller.MachineCode.Blocks.Cells.Services.same", "Caller.MachineCode.Blocks.Cells.Services.localControl", "Caller.MachineCode.Blocks.Cells.Services.boundary",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
