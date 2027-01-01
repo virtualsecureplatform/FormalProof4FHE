@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceRoleFrames"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopTargets"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -608,6 +608,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.distinct", "Caller.MachineCode.Blocks.index", "Caller.MachineCode.Blocks.Checks.tracked", "Caller.MachineCode.Blocks.Checks.recorded",
     "Caller.MachineCode.Blocks.origin", "Caller.MachineCode.Blocks.role_origin", "Caller.MachineCode.Blocks.Checks.callees", "Caller.MachineCode.Blocks.Rows.main",
     "Caller.MachineCode.Blocks.Rows.key", "Caller.MachineCode.Blocks.Checks.inside",
+    "Caller.MachineCode.Blocks.marked", "Caller.MachineCode.Blocks.block_at", "Caller.MachineCode.Blocks.locate", "Caller.MachineCode.Blocks.Ordered.reached",
+    "Caller.MachineCode.Blocks.fused_goal", "Caller.MachineCode.Blocks.prefix_goal", "Caller.MachineCode.Blocks.switch_goal", "Caller.MachineCode.Blocks.Terminal.touched",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
