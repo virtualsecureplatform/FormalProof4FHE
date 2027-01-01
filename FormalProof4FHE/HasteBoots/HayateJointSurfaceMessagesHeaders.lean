@@ -39,7 +39,7 @@ theorem Position.rotation (eq : ts = .append (utf8 (name v k)) data :: rest) :
   exact (Position.beginning (secondary v k)
     ([.append (utf8 (name v k)) data] ++ rest)).skip (name_quiet v k data)
 
-theorem Position.transfer (pos : Position key (.top []) ts [] d o slot h)
+theorem Position.transfer {gaps : ℕ} (pos : Position key (.top []) ts [] d o slot h gaps)
     (ok : KeyTag key) (us : List Token) (op : Opening n) :
     Position key (beginKey op ts) us us 0 o slot h := by
   obtain ⟨root,buf,idx,count,fresh⟩ := pos.done.2.2

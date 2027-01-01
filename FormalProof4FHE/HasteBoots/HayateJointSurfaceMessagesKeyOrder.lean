@@ -53,7 +53,7 @@ def KeyOrder (v : Version) (us : List Token) (header : Bytes) (chunks : Fin k �
     Turns (secondary v k) lead turn 0 7 ∧ marks (secondary v k) last = []
 
 theorem KeyOrder.placed (run : KeyOrder v us header chunks shared data body lead turn)
-    (first : Position (secondary v k) (.top []) ts [] (total l) o 1 0)
+    (first : Position (secondary v k) (.top []) ts [] (total l) o 1 0 4)
     (known : Known w (spent ts) us) (check : Counted w q body)
     (early : digitDraws k + frontDraws k 7 = q.xs.length) (late : k*9 = q.ys.length)
     (op : Opening l.r) :
@@ -64,7 +64,7 @@ theorem KeyOrder.placed (run : KeyOrder v us header chunks shared data body lead
     (∀ i, AtRun (beginKey op ts) us (turn i) (lateStart q+i.val*9)
       ((o.shift 7 (trials k)).shift 7 i.val)) ∧
     Position (secondary v k) (beginKey op ts) us [] (total q)
-      ((o.shift 7 (trials k)).shift 7 k) 2 1 := by
+      ((o.shift 7 (trials k)).shift 7 k) 2 1 4 := by
   obtain ⟨rest,last,eq,read,mid,steps,quiet⟩ := run
   have tag := secondary_distinct v k
   obtain ⟨sent,start⟩ := StartsWithHeader.switch (first.transfer tag us op) tag eq

@@ -82,7 +82,7 @@ theorem profile_header (v : Version) (k : Nat) (profile suite header : Bytes) :
     HeaderBlock (HayateParentBytes.name v k) (secondary v k) header
       (initialBindings profile suite ++
         [.append (utf8 (HayateParentBytes.name v k)) header]) :=
-  ⟨_,rfl,initial_primary ..,initial_secondary ..⟩
+  ⟨_,rfl,.plain (initial_primary ..),.plain (initial_secondary ..)⟩
 #print axioms initial_primary
 #print axioms initial_secondary
 #print axioms profile_header

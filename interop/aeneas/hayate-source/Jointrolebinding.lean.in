@@ -55,10 +55,10 @@ variable {log : ReaderLog s k} {title headerKey : String} {part : RoleTokens}
 structure RoleBinding (part : RoleTokens) (title headerKey : String)
     (mh data : Bytes) (ts : List Token) : Prop where
   header : Caller.Messages.HeaderBlock title headerKey mh part.header
-  pre : marks headerKey part.pre = []
-  mid : marks headerKey part.mid = []
+  pre : Caller.Messages.Gap headerKey part.pre
+  mid : Caller.Messages.Gap headerKey part.mid
   lookup : ∃ flat sources, part.lookup = linked data flat ts sources
-  extra : marks headerKey part.extra = []
+  extra : Caller.Messages.Gap headerKey part.extra
 
 theorem RoleBinding.check (binding : RoleBinding part title headerKey mh data ts)
     (shared : marks headerKey part.shared = frontMarks k n) :

@@ -58,7 +58,7 @@ theorem PrefixOrder.placed (run : PrefixOrder k bits ts header shared data body 
     Located ts (product ++ finals) (lateStart l) ∧
     AtRun (.top []) ts product (lateStart l) (zeroOffset.shift 17 (trials k)) ∧
     Located ts finals (lateStart l+(17+bits+2)) ∧
-    Position (secondary .prefixed k) (.top []) ts [] (total l) (afterMain true k bits) 1 0 := by
+    Position (secondary .prefixed k) (.top []) ts [] (total l) (afterMain true k bits) 1 0 4 := by
   obtain ⟨rest,eq,mid,printed,close⟩ := run
   obtain ⟨sent,start⟩ := eq.rotation
   obtain ⟨first,child,after⟩ := start.middle mid (secondary_distinct ..) (by decide)

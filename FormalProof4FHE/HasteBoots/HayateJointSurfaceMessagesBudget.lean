@@ -41,18 +41,19 @@ theorem total_limit (task : Spec i k goal) : total task ≤ 2^18 := by
   unfold total lateStart
   omega
 
-theorem Position.bill (pos : Position key state ts [] (total task) o slot h) :
-    spent ts ≤ 2^19 + 6*slot := by
+theorem Position.bill {gaps : ℕ} (pos : Position key state ts [] (total task) o slot h gaps) :
+    spent ts ≤ 2^19 + 6*slot + gaps*2^16 := by
   have count := total_limit task
   have le := pos.done.2.1
   omega
 
 /-- A conservative bound allows one lookup on the first role and
-charges both recorded slots on the second role. -/
+charges both recorded slots on the second role. Each role has four
+bounded intervals where independent digest queries are permitted. -/
 theorem joint_bill
-    (one : Position key (.top []) ts [] (total l) o 1 0)
-    (two : Position key (beginKey op ts) us [] (total q) idx 2 1) :
-    spent ts + spent us ≤ 2^20 + 18 := by
+    (one : Position key (.top []) ts [] (total l) o 1 0 4)
+    (two : Position key (beginKey op ts) us [] (total q) idx 2 1 4) :
+    spent ts + spent us ≤ 2^20 + 2^19 + 18 := by
   have a := one.bill
   have b := two.bill
   omega

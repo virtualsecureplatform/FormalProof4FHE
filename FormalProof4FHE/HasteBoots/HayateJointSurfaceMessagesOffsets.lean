@@ -64,10 +64,10 @@ theorem announced_slots (ok : KeyTag key) (root : Stream) (data flat : Bytes) :
   simp only [announced,Buffer.offset,Buffer.outer,fields_snoc]
   simp [a,b,c,d,e,ok.table.symm,ok.flat.symm]
 
-theorem Position.link (pos : Position key state ts (linked data flat body sources ++ rest)
-    d o slot h) (ok : KeyTag key) (clean : ∀ t ∈ body, interior t) :
+theorem Position.link {gaps : ℕ} (pos : Position key state ts (linked data flat body sources ++ rest)
+    d o slot h gaps) (ok : KeyTag key) (clean : ∀ t ∈ body, interior t) :
     AtLookup state ts body d slot data ∧
-    Position key state ts rest (d+Draws.count body) o (slot+1) h := by
+    Position key state ts rest (d+Draws.count body) o (slot+1) h gaps := by
   obtain ⟨pre,root,eq,buf,rfl,rfl,rfl,rfl,paid⟩ := pos
   refine ⟨⟨pre,flat,closing sources ++ rest,root,?_,rfl,buf,rfl⟩,?_⟩
   · simpa only [linked,List.append_assoc] using eq

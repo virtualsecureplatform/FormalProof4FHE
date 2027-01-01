@@ -81,6 +81,13 @@ intervals from the calls reached in the same execution.
   keeps the relation and monomial bindings outside each nested zero
   check. In v17 the [final accumulator](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTracePrefix.lean)
   uses a seven-coordinate point followed by a separate half challenge.
+* A [role header](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesPreamble.lean)
+  occupies the first slot with its label. The [rotation preamble](../interop/aeneas/hayate-source/Jointprofilebinding.lean.in)
+  may include the typed field, the four phase messages, the trusted
+  profile and the Merkle hash suite. The [digest accounting proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesDigests.lean)
+  keeps independent hash queries on the recorded log. It proves that
+  omitting them when checking parent labels preserves both the parent
+  buffer and the draw count.
 * The [gate visits](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateRecorded.lean)
   recover each callback in gate order. [`GateLog.At.order`](../interop/aeneas/hayate-source/Jointgatehistory.lean.in)
   accounts for the rotation loop, the input-digit loop and the
@@ -483,8 +490,13 @@ recovers feedback on the prefixes within the allowance. The
 and [lookup count](../interop/aeneas/hayate-source/Jointlimitedcount.lean.in)
 then rule out extra attempts on this path. The
 [two-role accounting proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesBudget.lean)
-bounds the ordinary charge by 2²⁰ + 18. This is a bound for the reduction
-and imposes no retry limit on Rust.
+bounds the ordinary charge by 2²⁰ + 2¹⁹ + 18. The 2¹⁹ term allows
+2¹⁶ queries in each of four intervals per role. These intervals cover
+the prefix of the header, the span before the shared product, the span
+between that product and the lookup, and the span after the lookup
+before the next reader. The bound on each interval is part of the
+reader hypotheses. These accounting bounds impose no retry limit
+on Rust.
 
 For the frame check, [`FrameChecks.local`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshFrameChecks.lean)
 derives initialization of each return slot used by a guard or a call.

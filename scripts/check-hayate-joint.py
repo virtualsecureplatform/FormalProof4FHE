@@ -1278,6 +1278,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.SessionRole.rotation", "Caller.MachineCode.Blocks.Fresh.SessionRole.switch", "Caller.MachineCode.Blocks.Fresh.SessionRole.batch",
     "Caller.MachineCode.Blocks.Fresh.SessionRole.final_samples", "Caller.MachineCode.Blocks.Fresh.SessionRole.rotation_order", "Caller.MachineCode.Blocks.Fresh.SessionRole.rotation_frames",
     "Caller.MachineCode.Blocks.Fresh.SessionRole.switch_frames",
+    "Caller.Messages.parent_append", "Caller.Messages.parent_final", "Caller.Messages.parent_count",
+    "Caller.Messages.Gap.plain", "Caller.Messages.Gap.parent", "Caller.Messages.Gap.draws",
+    "Caller.Messages.Position.gap",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

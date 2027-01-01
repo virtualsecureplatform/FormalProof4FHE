@@ -55,11 +55,11 @@ theorem known_child (known : Known w paid (linked data flat body sources ++ rest
 
 theorem Position.lookup
     (pos : Position key state ts (linked data flat body sources ++ rest)
-      task.xs.length o slot h) (tag : KeyTag key) (prior : slot ≤ 1)
+      task.xs.length o slot h 3) (tag : KeyTag key) (prior : slot ≤ 1)
     (known : Known w paid ts) (small : paid ≤ 2^20)
     (check : Counted w task body) :
     AtLookup state ts body task.xs.length slot data ∧
-    Position key state ts rest (lateStart task) o (slot+1) h := by
+    Position key state ts rest (lateStart task) o (slot+1) h 3 := by
   have ready : Draws.count body = (HayateGkr.calls task.j task.n).length ∧
       ∀ t ∈ body, interior t := by
     obtain ⟨pre,root,eq,_,_,_,_,_,cost⟩ := pos

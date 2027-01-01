@@ -29,11 +29,11 @@ variable {rest tail : List Token} {x y : ℕ} {idx : Offset}
 /-- State just before the remaining suffix of a role. Keep the parent
 slot counters and the ordinary query charge on the very same prefix. -/
 def Position (key : String) (state : Buffer) (ts rest : List Token)
-    (d : ℕ) (o : Offset) (slot h : ℕ) : Prop :=
+    (d : ℕ) (o : Offset) (slot h : ℕ) (gaps : ℕ := 0) : Prop :=
   ∃ pre root, ts = pre ++ rest ∧ state.final pre = .top root ∧
     Draws.count pre = d ∧ (Buffer.top root).offset = o ∧
     (fields multiplicities root).length = slot ∧ (fields key root).length = h ∧
-    spent pre ≤ 2*d + 6*slot
+    spent pre ≤ 2*d + 6*slot + gaps*2^16
 
 def advance (o : Offset) (m r : ℕ) : Offset := ⟨o.first + m,o.rounds + r⟩
 
@@ -43,19 +43,21 @@ theorem Position.beginning (key : String) (ts : List Token) :
     Position key (.top []) ts ts 0 zeroOffset 0 0 :=
   ⟨[],[],rfl,rfl,rfl,rfl,rfl,rfl,le_refl _⟩
 
-theorem Position.product (pos : Position key state ts (body ++ rest) d o slot h) :
+variable {gaps : ℕ}
+
+theorem Position.product (pos : Position key state ts (body ++ rest) d o slot h gaps) :
     AtRun state ts body d o := by
   obtain ⟨pre,root,eq,buf,time,idx,_⟩ := pos
   exact ⟨pre,rest,eq.trans (List.append_assoc ..).symm,time,by rw [buf];rfl,by rw [buf,idx]⟩
 
-theorem Position.at_rest (pos : Position key state ts rest d o slot h) :
+theorem Position.at_rest (pos : Position key state ts rest d o slot h gaps) :
     Located ts rest d := by
   obtain ⟨pre,root,eq,_,time,_⟩ := pos
   exact ⟨pre,[],by rw [List.append_nil];exact eq,time⟩
 
-theorem Position.step (pos : Position key state ts (body ++ rest) d o slot h)
+theorem Position.step (pos : Position key state ts (body ++ rest) d o slot h gaps)
     (front : Line key body e m r) :
-    Position key state ts rest (d+e) (advance o m r) slot h := by
+    Position key state ts rest (d+e) (advance o m r) slot h gaps := by
   obtain ⟨pre,root,eq,buf,rfl,rfl,rfl,rfl,cost⟩ := pos
   obtain ⟨page,finish,first,rows,count,next⟩ := front.parent root
   refine ⟨pre ++ body,page,eq.trans (List.append_assoc ..).symm,?_,?_,?_,count,next,?_⟩
@@ -66,13 +68,13 @@ theorem Position.step (pos : Position key state ts (body ++ rest) d o slot h)
   have limit := front.charge
   omega
 
-theorem Position.skip (pos : Position key state ts (body ++ rest) d o slot h)
+theorem Position.skip (pos : Position key state ts (body ++ rest) d o slot h gaps)
     (quiet : marks key body = []) :
-    Position key state ts rest d o slot h :=
+    Position key state ts rest d o slot h gaps :=
   pos.step ((show Mark.Counts [] 0 0 0 from draws_only 0).line quiet)
 
-theorem Position.done (pos : Position key state ts [] d o slot h) :
-    Draws.count ts = d ∧ spent ts ≤ 2*d + 6*slot ∧
+theorem Position.done (pos : Position key state ts [] d o slot h gaps) :
+    Draws.count ts = d ∧ spent ts ≤ 2*d + 6*slot + gaps*2^16 ∧
     ∃ root, state.final ts = .top root ∧ (Buffer.top root).offset = o ∧
       (fields multiplicities root).length = slot ∧ (fields key root).length = h := by
   obtain ⟨pre,root,eq,buf,time,idx,count,next,paid⟩ := pos

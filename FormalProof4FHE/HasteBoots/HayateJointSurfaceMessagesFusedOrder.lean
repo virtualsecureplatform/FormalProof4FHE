@@ -59,7 +59,7 @@ theorem FusedOrder.placed (run : FusedOrder ts header shared data body lead turn
     (∀ i, Located ts (lead i) (lateStart l+i.val*37) ∧
       AtRun (.top []) ts (turn i) (lateStart l+(i.val*37+18))
         ((zeroOffset.shift 17 (trials k)).shift 17 i.val)) ∧
-    Position (secondary .fused k) (.top []) ts [] (total l) (afterMain false k bits) 1 0 := by
+    Position (secondary .fused k) (.top []) ts [] (total l) (afterMain false k bits) 1 0 4 := by
   obtain ⟨rest,last,eq,mid,steps,quiet⟩ := run
   obtain ⟨sent,start⟩ := eq.rotation
   obtain ⟨first,child,after⟩ := start.middle mid (secondary_distinct ..) (by decide)
@@ -67,7 +67,7 @@ theorem FusedOrder.placed (run : FusedOrder ts header shared data body lead turn
   obtain ⟨each,close⟩ := after.turns steps
   refine ⟨sent,first,child,each,?_⟩
   rw [total,←late]
-  exact (show Position _ _ _ (last ++ []) _ _ _ _ from by rw [List.append_nil];exact close).skip quiet
+  exact (show Position _ _ _ (last ++ []) _ _ _ _ 4 from by rw [List.append_nil];exact close).skip quiet
 end Caller.Messages
 
 end

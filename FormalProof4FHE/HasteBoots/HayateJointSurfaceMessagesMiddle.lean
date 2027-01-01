@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesEnclosed
+public import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesDigests
 
 @[expose] public section
 /-! Locate the shared product and linked lookup by composing their local operation patterns. -/
@@ -59,22 +60,22 @@ def Middle (key : String) (k n : ℕ) (ops shared : List Token)
     (data : Bytes) (body late : List Token) :=
   ∃ pre mid flat sources extra,
     ops = pre ++ (shared ++ (mid ++ (linked data flat body sources ++ (extra ++ late)))) ∧
-    marks key pre = [] ∧ marks key shared = frontMarks k n ∧
-    marks key mid = [] ∧ marks key extra = []
+    Gap key pre ∧ marks key shared = frontMarks k n ∧
+    Gap key mid ∧ Gap key extra
 
-theorem Position.middle (pos : Position key state ts rest d o slot h)
+theorem Position.middle (pos : Position key state ts rest d o slot h 1)
     (run : Middle key k n rest shared data body late)
     (tag : KeyTag key) (prior : slot ≤ 1) (known : Known w paid ts)
     (small : paid ≤ 2^20) (check : Counted w task body)
     (size : d + frontDraws k n = task.xs.length) :
     AtRun state ts shared d o ∧ AtLookup state ts body task.xs.length slot data ∧
-    Position key state ts late (lateStart task) (o.shift n (trials k)) (slot+1) h := by
+    Position key state ts late (lateStart task) (o.shift n (trials k)) (slot+1) h 4 := by
   obtain ⟨pre,mid,flat,sources,extra,rfl,before,printed,passed,after⟩ := run
-  have start := pos.skip before
-  have next := (start.step ((trial_counts k n).line printed)).skip passed
+  have start := pos.gap before
+  have next := (start.step ((trial_counts k n).line printed)).gap passed
   rw [size] at next
   obtain ⟨lookup,here⟩ := next.lookup tag prior known small check
-  exact ⟨start.product,lookup,here.skip after⟩
+  exact ⟨start.product,lookup,here.gap after⟩
 end Caller.Messages
 
 end

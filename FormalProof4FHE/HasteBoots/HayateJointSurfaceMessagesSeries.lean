@@ -20,7 +20,7 @@ open HayateRustGkr (multiplicities)
 namespace Caller.Messages
 open Accounting (spent spent_append queries)
 variable {key : String} {ts us vs pre post body : List Token} {t : Token}
-    {d m r e n s slot h : ℕ} {root page : Stream} {a b data : Bytes}
+    {d m r e n s slot h gaps : ℕ} {root page : Stream} {a b data : Bytes}
     {state : Buffer} {o : Offset}
 open HayateRustGkr (sourceName expanded)
 variable {flat sources : Bytes} {inner : Stream}
@@ -34,6 +34,7 @@ open Circuit.Replay (Spec)
 variable {i : Fin 6} {goal : Circuit.Statement k → Prop} {task : Spec i k goal}
     {l : Circuit.Replay.Rotation k} {q : Circuit.Replay.Key k}
 open HayateRustSeries (flatten)
+variable {gaps : ℕ}
 variable {chunks lead turn : Fin k → List Token} {j : Fin k} {p : ℕ}
 theorem Line.chain (all : ∀ i, Line key (chunks i) d m r) :
     Line key (flatten chunks) (k*d) (k*m) (k*r) := by
@@ -50,10 +51,10 @@ theorem advance_more (o : Offset) (m r n s : ℕ) :
     advance (advance o m r) n s = advance o (m+n) (r+s) := by
   simp [advance,Nat.add_assoc]
 
-theorem Position.series (pos : Position key state ts (flatten chunks ++ rest) d o slot h)
+theorem Position.series (pos : Position key state ts (flatten chunks ++ rest) d o slot h gaps)
     (all : ∀ i, Line key (chunks i) e m r) (i : Fin k) :
     ∃ tail, Position key state ts (chunks i ++ tail) (d+i.val*e)
-      (advance o (i.val*m) (i.val*r)) slot h := by
+      (advance o (i.val*m) (i.val*r)) slot h gaps := by
   induction k generalizing d o with
   | zero => exact Fin.elim0 i
   | succ k ih =>
@@ -76,7 +77,7 @@ theorem Located.sub (whole : Located ts body d) (part : Located body us e) :
   obtain ⟨a,b,rfl,rfl⟩ := part
   exact ⟨pre ++ a,b ++ post,by simp only [List.append_assoc],count_append _ _⟩
 
-theorem Position.point (pos : Position key state ts (flatten chunks ++ rest) d o slot h)
+theorem Position.point (pos : Position key state ts (flatten chunks ++ rest) d o slot h gaps)
     (all : ∀ i, marks key (chunks i) = List.replicate n .draw) (i : Fin k) :
     Located ts (chunks i) (d+i.val*n) := by
   obtain ⟨tail,here⟩ := pos.series (fun j => (draws_only n).line (all j)) i

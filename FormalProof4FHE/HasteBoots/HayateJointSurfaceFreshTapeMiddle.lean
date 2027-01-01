@@ -46,11 +46,11 @@ variable {ver : Version} {title key : String} {head data : Bytes}
 structure RoleTokens.Check (p : RoleTokens) (title key : String) (k n : Nat)
     (head data : Bytes) (body : List Token) : Prop where
   header : Caller.Messages.HeaderBlock title key head p.header
-  pre : marks key p.pre = []
+  pre : Caller.Messages.Gap key p.pre
   shared : marks key p.shared = frontMarks k n
-  mid : marks key p.mid = []
+  mid : Caller.Messages.Gap key p.mid
   lookup : ∃ flat sources, p.lookup = Caller.Messages.linked data flat body sources
-  extra : marks key p.extra = []
+  extra : Caller.Messages.Gap key p.extra
 
 def RoleTokens.rest (p : RoleTokens) :=
   p.pre ++ (p.shared ++ (p.mid ++ (p.lookup ++

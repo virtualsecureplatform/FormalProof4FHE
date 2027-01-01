@@ -58,9 +58,9 @@ def lookupCalls (t : LookupTape) : LookupCalls :=
   ⟨t.requests,t.top,t.layers⟩
 
 structure ParentGaps (part : RoleTokens) (key : String) : Prop where
-  pre : marks key part.pre = []
-  mid : marks key part.mid = []
-  extra : marks key part.extra = []
+  pre : Caller.Messages.Gap key part.pre
+  mid : Caller.Messages.Gap key part.mid
+  extra : Caller.Messages.Gap key part.extra
 
 structure Boundaries (main key : RoleTokens) (v : Version) (k : Nat) (s : Surface)
     (proof : Object s) (mh kh : Bytes) (left right : LookupTape) : Prop where
