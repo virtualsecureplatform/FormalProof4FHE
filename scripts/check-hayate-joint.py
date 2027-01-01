@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopProducer"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopLive"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -627,6 +627,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.at_tail", "Caller.MachineCode.Blocks.Loop.begins", "Caller.MachineCode.Blocks.Loop.previous", "Caller.MachineCode.Blocks.Loop.uniqueFrom_source",
     "Caller.MachineCode.Blocks.Loop.earlier", "Caller.MachineCode.Blocks.Loop.fused_back", "Caller.MachineCode.Blocks.Loop.prefixed_back", "Caller.MachineCode.Blocks.Loop.keyBatch_back",
     "Caller.MachineCode.Blocks.Loop.direct_reply", "Caller.MachineCode.Blocks.Loop.produced",
+    "Caller.MachineCode.Blocks.Loop.StdLib.InRange.option", "Caller.MachineCode.Blocks.Loop.StdLib.Vector.word", "Caller.MachineCode.Blocks.Loop.StdLib.Captured.boolean", "Caller.MachineCode.Blocks.Loop.fetched",
+    "Caller.MachineCode.Blocks.Loop.fused_from_85", "Caller.MachineCode.Blocks.Loop.fused_from_90", "Caller.MachineCode.Blocks.Loop.fused_from_103", "Caller.MachineCode.Blocks.Loop.fused_from_119",
+    "Caller.MachineCode.Blocks.Loop.keyBatch_from_94", "Caller.MachineCode.Blocks.Loop.keyBatch_from_129", "Caller.MachineCode.Blocks.Loop.keyBatch_from_144", "Caller.MachineCode.Blocks.Loop.prefixed_from_91",
+    "Caller.MachineCode.Blocks.Loop.prefixed_from_96", "Caller.MachineCode.Blocks.Loop.prefixed_from_103", "Caller.MachineCode.Blocks.Loop.Inputs.fused", "Caller.MachineCode.Blocks.Loop.Inputs.keyBatch",
+    "Caller.MachineCode.Blocks.Loop.Inputs.prefixed", "Caller.MachineCode.Blocks.Loop.Live.slots",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
