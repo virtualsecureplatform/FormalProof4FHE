@@ -42,7 +42,9 @@ def SourceRead (lib : Imports S) (pick : Decode α S) (entry : Input α S)
     (lift : Bool) (start : S) (cells : PortCells) :=
   ∃ i fuel depth x mem xs post ans y a ps p ev m,
     VisitedFrame lib pick entry fuel depth i x mem xs post ans y a ps ∧
-    p ∈ ps ∧ p.start = start ∧ FromCaller lift cells p ev i m
+    p ∈ ps ∧ p.start = start ∧ FromCaller lift cells p ev i m ∧
+    ∃ ref : SiteRef, Tick.call ref true (markAt pick i a p) ∈ p.notes i (markAt pick i a p) ∧
+      (site i ref).target = .body (deferredEntry lift)
 
 theorem caller_read (reach : Reach lib pick entry k x mem xs ans y a)
     (wrapper : k = deferredEntry lift) (arity : xs.length = (sourceBody k).arity)
@@ -58,7 +60,7 @@ theorem caller_read (reach : Reach lib pick entry k x mem xs ans y a)
     have valid := hit.valid path
     obtain ⟨m,sent⟩ := prepared_at valid rfl event
     refine ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,⟨parent,frame,pass,path⟩,seen,rfl,
-      ?_,event,sent,arity,read⟩
+      ⟨?_,event,sent,arity,read⟩,ref,called,link⟩
     obtain ⟨ev',found,recorded,_⟩ := valid.real frame.top link called
     cases Option.some.inj (found.symm.trans event)
     have invocation := valid.called

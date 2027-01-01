@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWrapperParent", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortLocated", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1059,6 +1059,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.borrow_list_push", "Caller.MachineCode.Blocks.Fresh.borrow_roots_push", "Caller.MachineCode.Blocks.Fresh.frame_arg",
     "Caller.MachineCode.Blocks.Fresh.wrapper_reads", "Caller.MachineCode.Blocks.Fresh.port_catalog", "Caller.MachineCode.Blocks.Fresh.parent_port",
     "Caller.MachineCode.Blocks.Fresh.caller_read", "Caller.MachineCode.Blocks.Fresh.PortAt.caller",
+    "Caller.MachineCode.Blocks.Fresh.index_table", "Caller.MachineCode.Blocks.Fresh.call_index", "Caller.MachineCode.Blocks.Fresh.port_index",
+    "Caller.MachineCode.Blocks.Fresh.ordered_calls", "Caller.MachineCode.Blocks.Fresh.raw_seen", "Caller.MachineCode.Blocks.Fresh.inactive_at",
+    "Caller.MachineCode.Blocks.Fresh.inactive_plan", "Caller.MachineCode.Blocks.Fresh.scheduled_plan", "Caller.MachineCode.Blocks.Fresh.scheduled_call",
+    "Caller.MachineCode.Blocks.Fresh.reached_index", "Caller.MachineCode.Blocks.Fresh.parent_role", "Caller.MachineCode.Blocks.Fresh.read_role",
+    "Caller.MachineCode.Blocks.Fresh.variant_table", "Caller.MachineCode.Blocks.Fresh.variant_step", "Caller.MachineCode.Blocks.Fresh.reached_variant",
+    "Caller.MachineCode.Blocks.Fresh.variant_role", "Caller.MachineCode.Blocks.Fresh.RoleRead.located", "Caller.MachineCode.Blocks.Fresh.AtRole.switch_plain",
+    "Caller.MachineCode.Blocks.Fresh.source_role",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
