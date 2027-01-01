@@ -1,0 +1,135 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+open HayateLookupSources (rotation switched)
+open HayateLocations (Version)
+open Caller.Documents renaming Tables → LookupTables
+variable {s : Surface} {p : Object s} {v : Version} {e : Nat} {tab : LookupTables v k e}
+open wiring.Concrete (raw)
+open WhirAuxLinear (combine)
+open Caller.Feedback (Equation)
+open tuples (Forms Requests FormsVec)
+variable {forms : Forms} {reqs : Requests} {len : Usize} {scs : Vec Sextic}
+    {source : Fin d → K} {outcome : HayateGkr.Output j n}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Caller.Feedback (aggregate contribution)
+open HayateGateProjection (weighted)
+variable {l : HayateStack.Layout} {data : Option tuples.GateData} {vals : List K}
+    {rows : tuples.GateData} {b : Bool} {slots : Usize} {gs : Vec Sextic}
+open HayateStack (roundOuter)
+open HayateBundles (Tuple)
+open HayateReadOpening (Entry)
+open HayateLocations (keyCount)
+open Caller.Feedback (main_aggregate key_aggregate)
+open Circuit (Lookup)
+
+theorem Gkr.Executed.front
+    (exec : Gkr.Executed (Gkr.lookups s p).1 HayateLookupRequests.main (20+e)
+      (roundOuter e) k (Gkr.gates s p true) w x y ts us vs ds)
+    (parsed : Gkr.read v k e s p = some tab) (fit : k ≤ 2^e) :
+    ds.length = (HayateGkr.calls 17 (20+e)).length ∧
+    ∀ pool suffix, Gkr.Final (Gkr.lookups s p).1 HayateLookupRequests.main
+      (roundOuter e) k (Gkr.gates s p true)
+      ((tab.rotationRows.data.play pool).run (ds.map (page w) ++ suffix)) := by
+  obtain ⟨_,_,_,_,calls,comp,gates⟩ := exec.steps
+  have run := calls.rotation_played exec.observed parsed
+  exact ⟨run.count,run.final comp gates (fun _ => rfl)
+    (by simp only [roundOuter]; omega) fit⟩
+
+theorem Gkr.Executed.back
+    (exec : Gkr.Executed (Gkr.lookups s p).2 HayateLookupRequests.key (10+e)
+      (HayateStack.switching e) k (Gkr.gates s p false) w x y ts us vs ds)
+    (parsed : Gkr.read v k e s p = some tab) (fit : k ≤ 2^e) :
+    ds.length = (HayateGkr.calls 12 (10+e)).length ∧
+    ∀ pool suffix, Gkr.Final (Gkr.lookups s p).2 HayateLookupRequests.key
+      (HayateStack.switching e) k (Gkr.gates s p false)
+      ((tab.switchingRows.data.play pool).run (ds.map (page w) ++ suffix)) := by
+  obtain ⟨_,_,_,_,calls,comp,gates⟩ := exec.steps
+  have run := calls.switching_played exec.observed parsed
+  exact ⟨run.count,run.final comp gates (fun _ => rfl)
+    (by simp only [HayateStack.switching]; omega) fit⟩
+
+theorem Gkr.Final.main_terminal
+    {entry : HayateReadOpening.Entry (HayateLocations.count v k)}
+    {o : HayateGkr.Output 17 (20+e)}
+    (ok : Gkr.Final lk HayateLookupRequests.main (roundOuter e) k data o)
+    (fit : k ≤ 2^e) (read : Circuit.Lookup tab.rotationRows entry o.tree.point)
+    (matchGate : ∀ (i : Fin 18) (g : Fin k), Gkr.localValue lk data i.val g.val =
+      contribution (HayateLookupRoutes.main v k) (roundOuter e) 18 (List.ofFn o.tree.point)
+        (fun z => (read.pull z).value entry.2) i g.val) :
+    tab.rotationRows.data.terminal read.values o := by
+  apply Caller.Feedback.main_terminal tab read ok.equation
+  intro i
+  rw [main_aggregate fit,ok.sums i]
+  exact congrArg _ (funext (matchGate i))
+
+theorem Gkr.Final.key_terminal
+    {entry : HayateReadOpening.Entry (HayateLocations.keyCount k)}
+    {o : HayateGkr.Output 12 (10+e)}
+    (ok : Gkr.Final lk HayateLookupRequests.key (HayateStack.switching e) k data o)
+    (fit : k ≤ 2^e) (read : Circuit.Lookup tab.switchingRows entry o.tree.point)
+    (matchGate : ∀ (i : Fin 25) (g : Fin k), Gkr.localValue lk data i.val g.val =
+      contribution (HayateLookupRoutes.key v k) (HayateStack.switching e) 11 (List.ofFn o.tree.point)
+        (fun z => (read.pull z).value entry.2) i g.val) :
+    tab.switchingRows.data.terminal read.values o := by
+  apply Caller.Feedback.key_terminal tab read ok.equation
+  intro i
+  rw [key_aggregate fit,ok.sums i]
+  exact congrArg _ (funext (matchGate i))
+
+#print axioms Gkr.Executed.front
+#print axioms Gkr.Executed.back
+#print axioms Gkr.Final.main_terminal
+#print axioms Gkr.Final.key_terminal
+end Execution
+end
+end ProjectedTyped

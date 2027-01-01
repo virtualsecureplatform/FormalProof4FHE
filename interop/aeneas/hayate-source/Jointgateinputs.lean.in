@@ -1,0 +1,128 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+open HayateLookupSources (rotation switched)
+open HayateLocations (Version)
+open Caller.Documents renaming Tables → LookupTables
+variable {s : Surface} {p : Object s} {v : Version} {e : Nat} {tab : LookupTables v k e}
+open wiring.Concrete (raw)
+open WhirAuxLinear (combine)
+open Caller.Feedback (Equation)
+open tuples (Forms Requests FormsVec)
+variable {forms : Forms} {reqs : Requests} {len : Usize} {scs : Vec Sextic}
+    {source : Fin d → K} {outcome : HayateGkr.Output j n}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Caller.Feedback (aggregate contribution)
+open HayateGateProjection (weighted)
+variable {l : HayateStack.Layout} {data : Option tuples.GateData} {vals : List K}
+    {rows : tuples.GateData} {b : Bool} {slots : Usize} {gs : Vec Sextic}
+
+def Gkr.gateColumns (b : FusedBatchVirtualMultProof types) : tuples.GateData :=
+  (Gkr.map (Gkr.map (Gkr.map raw)) b.per_gate_evals).deref
+
+def Gkr.gates : (s : Surface) → Object s → Bool → Option tuples.GateData
+  | .direct16,_,_ => none
+  | .batch16,p,true => some (Gkr.gateColumns p.payload.fused_decomposition)
+  | .batch16,p,false => some (Gkr.gateColumns p.payload.key_switches.fused_decomposition)
+  | .nand17,p,true => some (Gkr.gateColumns p.payload.fused_decomposition)
+  | .nand17,p,false => some (Gkr.gateColumns p.payload.key_switches.fused_decomposition)
+  | .wired17,p,true => some (Gkr.gateColumns p.v17_proof.payload.fused_decomposition)
+  | .wired17,p,false => some (Gkr.gateColumns p.v17_proof.payload.key_switches.fused_decomposition)
+
+def Gkr.localValue (lk : LookupProof types) (data : Option tuples.GateData) (i g : Nat) : K :=
+  match data with
+  | none => Gkr.column lk i
+  | some rows => tuples.gateValue rows i g
+
+/-- The direct API uses the single submitted source column. The fused
+APIs run the split and the projection comparison on the very point
+returned by the lookup loop. -/
+inductive Gkr.Projection (lk : LookupProof types) (l : HayateStack.Layout)
+    (d : Nat) (point : Vec Sextic) : Nat → Option tuples.GateData → Prop
+  | direct (single : l.gates = 0) : Gkr.Projection lk l d point 1 none
+  | fused {k : Nat} {rows : tuples.GateData} {split bits slots : Usize}
+      {sc gs : Vec Sextic} {ex : tuples.Extra Unit Raw Sextic}
+      (count : rows.val.length = k) (width : slots.val = d)
+      (layout : (⟨split.val,bits.val⟩ : HayateStack.Layout) = l)
+      (partition : tuples.split_point tuples.field tuples.subtract point split bits = ok (sc,gs))
+      (check : tuples.«matches» tuples.datum tuples.field tuples.letters tuples.subtract ex
+        ⟨none,()⟩ 8#usize slots gs rows (Gkr.columns lk) = ok (.Ok true)) :
+      Gkr.Projection lk l d point k (some rows)
+
+theorem Gkr.Projection.weighted (h : Gkr.Projection lk l d point k data)
+    (height : l.split+l.gates ≤ point.val.length) (fit : k ≤ 2^l.gates)
+    (i : Fin d) :
+    Gkr.column lk i.val = HayateGateProjection.weighted (l.index (point.val.map decode))
+      (fun g : Fin k => Gkr.localValue lk data i.val g.val) := by
+  cases h with
+  | direct single =>
+    simp [HayateStack.Layout.index,single,HayateGateProjection.weighted,HayateOpening.weights,
+      Gkr.localValue]
+  | @fused k rows split bits slots sc gs ex count width layout partition check =>
+    have eq := (tuples.separated partition).2
+    rw [layout] at eq
+    have length : gs.val.length = l.gates := by
+      have len := congrArg List.length eq
+      rw [List.length_map,HayateStack.Layout.index,List.length_take,List.length_drop,
+        List.length_map,min_eq_left (by omega)] at len
+      exact len
+    have enough : rows.val.length ≤ 2^gs.val.length := by rw [count,length]; exact fit
+    obtain ⟨_,row,found,_,weighted⟩ := tuples.check_slots
+      (Q := ⟨none,()⟩) (data := rows) (gs := gs) rfl enough check i.val (by omega)
+    rw [Gkr.column,found,Option.map_some,Option.getD_some,weighted,
+      tuples.weighted_total gs rows count,eq]
+    rfl
+
+#print axioms Gkr.Projection.weighted
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,114 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+open HayateLookupSources (rotation switched)
+open HayateLocations (Version)
+open Caller.Documents renaming Tables → LookupTables
+variable {s : Surface} {p : Object s} {v : Version} {e : Nat} {tab : LookupTables v k e}
+open wiring.Concrete (raw)
+open WhirAuxLinear (combine)
+open Caller.Feedback (Equation)
+open tuples (Forms Requests FormsVec)
+variable {forms : Forms} {reqs : Requests} {len : Usize} {scs : Vec Sextic}
+    {source : Fin d → K} {outcome : HayateGkr.Output j n}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Caller.Feedback (aggregate contribution)
+open HayateGateProjection (weighted)
+variable {l : HayateStack.Layout} {data : Option tuples.GateData} {vals : List K}
+    {rows : tuples.GateData} {b : Bool} {slots : Usize} {gs : Vec Sextic}
+
+/-- The terminal verifier returns the exact scalars handed to the
+checker, with their gate indices and their link to the submitted source
+columns. No acceptance equation occurs in the premises below. -/
+structure Gkr.Executed (lk : LookupProof types) (spec : Fin (j+1) → Spec d)
+    (n : Nat) (l : HayateStack.Layout) (k : Nat) (data : Option tuples.GateData)
+    (w : World) (x y : Cursor) (ts us vs : List Token) (ds : List Bytes) : Prop where
+  observed : Replay w x (ts ++ (us ++ vs)) y ds
+  steps : ∃ coins trials point claims,
+    Gkr.Methods lk spec n ts us vs coins trials point claims ∧
+    Gkr.Compared lk spec coins claims ∧ Gkr.Projection lk l d point k data
+
+theorem Gkr.Executed.accepted (run : Gkr.Executed lk spec n l k data w x y ts us vs ds) :
+    Gkr.Accepted lk spec n := by
+  obtain ⟨_,_,_,_,steps,_⟩ := run.steps
+  exact steps.accepted
+
+structure Gkr.Final (lk : LookupProof types) (spec : Fin (j+1) → Spec d)
+    (l : HayateStack.Layout) (k : Nat) (data : Option tuples.GateData)
+    (out : HayateGkr.Output j n) : Prop where
+  tree : out.tree.ok
+  equation : Equation spec (fun i => Gkr.column lk i.val) out
+  sums : ∀ i : Fin d, Gkr.column lk i.val =
+    HayateGateProjection.weighted (l.index (List.ofFn out.tree.point))
+      (fun g : Fin k => Gkr.localValue lk data i.val g.val)
+
+theorem Gkr.Played.final (run : Gkr.Played lk jobs' w ds coins point claims)
+    (comp : Gkr.Compared lk spec coins claims)
+    (gates : Gkr.Projection lk l d point k data)
+    (degrees : ∀ i, (jobs'.tasks i).degree = (spec i).table.degree)
+    (height : l.split + l.gates ≤ n+1) (fit : k ≤ 2^l.gates)
+    (pool : Pool I) (suffix : List Tape) :
+    Gkr.Final lk spec l k data ((jobs'.play pool).run (ds.map (page w) ++ suffix)) := by
+  obtain ⟨ok,atEnd,_⟩ := run.result pool suffix
+  have len := congrArg List.length atEnd.1
+  rw [List.length_map,List.length_ofFn] at len
+  refine ⟨ok,run.equation comp degrees pool suffix,?_⟩
+  intro i
+  have eq := gates.weighted (by rw [len];exact height) fit i
+  rw [atEnd.1] at eq
+  exact eq
+
+#print axioms Gkr.Executed.accepted
+#print axioms Gkr.Played.final
+end Execution
+end
+end ProjectedTyped
