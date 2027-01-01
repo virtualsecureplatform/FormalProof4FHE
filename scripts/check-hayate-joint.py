@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCostRoles", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitProof", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1380,6 +1380,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.StackedCounts.algebra", "Caller.MachineCode.Blocks.Fresh.CostedPath.algebra", "Caller.MachineCode.Blocks.Fresh.LookupCuts.From.cost",
     "Caller.MachineCode.Blocks.Fresh.Focus.Read.stacked_before", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.stacked_pair", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.stacked_before",
     "Caller.MachineCode.Blocks.Fresh.LookupRole.stacked_charge",
+    "Caller.MachineCode.Blocks.Fresh.event_count_at", "Caller.MachineCode.Blocks.Fresh.Ranked.count_events", "Caller.MachineCode.Blocks.Fresh.Ranked.bound",
+    "Caller.MachineCode.Blocks.Fresh.OnEdge.transition", "Caller.MachineCode.Blocks.Fresh.OnEdge.allowed", "Caller.MachineCode.Blocks.Fresh.rank_edges",
+    "Caller.MachineCode.Blocks.Fresh.DigestLoop.valid", "Caller.MachineCode.Blocks.Fresh.LoopBound.Proved.edge", "Caller.MachineCode.Blocks.Fresh.LoopBound.Proved.ranked",
+    "Caller.MachineCode.Blocks.Fresh.LoopBound.Proved.count",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
