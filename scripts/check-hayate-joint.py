@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopBranches"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopTests"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -616,6 +616,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.rotation_ok", "Caller.MachineCode.Blocks.Loop.prefix_ok", "Caller.MachineCode.Blocks.Loop.switching_ok",
     "Caller.MachineCode.Blocks.Loop.zero_at", "Caller.MachineCode.Blocks.Loop.references", "Caller.MachineCode.Blocks.Loop.reads", "Caller.MachineCode.Blocks.Loop.main_pins",
     "Caller.MachineCode.Blocks.Loop.side_pins", "Caller.MachineCode.Blocks.Loop.prefix_pins",
+    "Caller.MachineCode.Blocks.Loop.quiet_frame", "Caller.MachineCode.Blocks.Loop.actual", "Caller.MachineCode.Blocks.Loop.Word.store", "Caller.MachineCode.Blocks.Loop.same_value",
+    "Caller.MachineCode.Blocks.Loop.main_compare", "Caller.MachineCode.Blocks.Loop.key_compare", "Caller.MachineCode.Blocks.Loop.main_carry", "Caller.MachineCode.Blocks.Loop.side_carry",
+    "Caller.MachineCode.Blocks.Loop.ring_compare", "Caller.MachineCode.Blocks.Loop.overwrite", "Caller.MachineCode.Blocks.Loop.iter_main", "Caller.MachineCode.Blocks.Loop.iter_key",
+    "Caller.MachineCode.Blocks.Loop.prefix_cols", "Caller.MachineCode.Blocks.Loop.prefix_rows", "Caller.MachineCode.Blocks.Loop.prefix_borrows", "Caller.MachineCode.Blocks.Loop.local_of_reports",
+    "Caller.MachineCode.Blocks.Loop.exhausted", "Caller.MachineCode.Blocks.Loop.main_eval", "Caller.MachineCode.Blocks.Loop.key_eval", "Caller.MachineCode.Blocks.Loop.main",
+    "Caller.MachineCode.Blocks.Loop.key",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
