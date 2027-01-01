@@ -118,14 +118,18 @@ theorem Built.unique {h' : Session v k} (one : Built t version data left right c
     cases gatesUnique first second
     exact eq.trans eq'.symm
 
-theorem Built.fields (made : Built t version data left right c h)
-    (sizes : Dimensions t) : (t.ticket (α := α)).fields version c h := by
+theorem Built.fields_of_widths (made : Built t version data left right c h)
+    (widths : Widths t.api t.input t.proof) : (t.ticket (α := α)).fields version c h := by
   obtain ⟨gs,source,eq⟩ := made
   unfold ProjectedPublic.Ticket.fields
   change ProjectedPublic.Fields t.api t.input (argument t.api t.proof) c
     (version.symm ▸ t.count.symm ▸ h)
   rw [eq]
-  exact ⟨source,written sizes.widths⟩
+  exact ⟨source,written widths⟩
+
+theorem Built.fields (made : Built t version data left right c h)
+    (sizes : Dimensions t) : (t.ticket (α := α)).fields version c h :=
+  made.fields_of_widths sizes.widths
 
 theorem Built.packets (made : Built t version data left right c h) (sizes : Dimensions t)
     (prof : Caller.Profiled t.api.kind v k) :
@@ -142,6 +146,7 @@ theorem Built.packets (made : Built t version data left right c h) (sizes : Dime
 
 #print axioms build
 #print axioms Built.unique
+#print axioms Built.fields_of_widths
 #print axioms Built.fields
 #print axioms Built.packets
 end Execution

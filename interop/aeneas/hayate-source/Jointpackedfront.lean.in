@@ -162,7 +162,7 @@ theorem Built.front (made : Built submission ver data₀ left right call hdr)
     exact prepared.front (read gate) rfl ring width (represented _ _ (Packed.allow claim))
 
 theorem Built.accumulator_words (made : Built submission ver data₀ left right call hdr)
-    (sizes : Dimensions submission) (pk : Key) (gate : Fin gateCount) :
+    (widths : Widths submission.api submission.input submission.proof) (pk : Key) (gate : Fin gateCount) :
     ∃ ac, (accumulators submission.api submission.proof)[gate.val]? = some ac ∧
       (Gkr.map raw ac).val.length = 2048 ∧
       curves.AccWords (Gkr.map raw ac).val ((HayatePublicClaim.recorded pk hdr.x).handoff gate) := by
@@ -171,7 +171,7 @@ theorem Built.accumulator_words (made : Built submission ver data₀ left right 
     subst gateCount
     subst v
     obtain ⟨gs,read,rfl⟩ := made
-    have len := sizes.widths gate
+    have len := widths gate
     cases stored : (accumulators api proof)[gate.val]? with
     | none =>
       rw [words,stored] at len
@@ -180,7 +180,7 @@ theorem Built.accumulator_words (made : Built submission ver data₀ left right 
       rw [words,stored] at len
       refine ⟨ac,rfl,len,?_⟩
       intro b i
-      have same := congrFun (congrFun (congrFun (recoveredWords sizes.widths).2 gate) b) i
+      have same := congrFun (congrFun (congrFun (recoveredWords widths).2 gate) b) i
       change HayateStatementWords.handoff (accum api input proof gate) b i =
         curves.wordAt (words api proof gate.val) (HayateLocations.coordinate b i).val at same
       rw [words,stored] at same

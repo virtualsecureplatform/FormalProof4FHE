@@ -163,7 +163,7 @@ theorem Packed.PrefixRun.verified
     (made : Built submission vp data₀ left right call hdr₂)
     (inputs : RustKernels.Inputs submission.api submission.input
       (argument submission.api submission.proof) call)
-    (sizes : Dimensions submission) (pk : Key)
+    (widths : Widths submission.api submission.input submission.proof) (pk : Key)
     (decoded : pre.read le pf = some body₀)
     (sent : Caller.Documents.Delivered obj true hdr₂ setup w op₂ start regs xs)
     (valid : NativeBatch.Valid op₂.request.stages op₂.proof)
@@ -178,7 +178,7 @@ theorem Packed.PrefixRun.verified
   apply Circuit.Part.Verified.serially
   · exact mono.verified count pos front placed decoded sent valid pool
   intro _
-  exact endAt.verified front (made.finish_group sizes pk copy) placed.final sent valid pool
+  exact endAt.verified front (made.finish_group widths pk copy) placed.final sent valid pool
 
 #print axioms Packed.PrefixRun.present
 

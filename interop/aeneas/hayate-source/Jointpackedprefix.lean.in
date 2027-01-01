@@ -145,7 +145,7 @@ theorem Packed.single_prefix
     {version : branch ticket.api.kind = .prefixed}
     (made : Built ticket version data₀ left right call header)
     (inputs : RustKernels.Inputs ticket.api ticket.input (argument ticket.api ticket.proof) call)
-    (sizes : Dimensions ticket) (pk : Key) (tab : Caller.Documents.Tables .prefixed 1 0)
+    (widths : Widths ticket.api ticket.input ticket.proof) (pk : Key) (tab : Caller.Documents.Tables .prefixed 1 0)
     (decoded : Packed.one17 p₇ pre₁ sw = some single)
     (count : pre₁.gates.val = 1)
     (shared : Packed.FoldRun o true w sharedSeg 17 0 p₇.fused_hadamard)
@@ -158,7 +158,7 @@ theorem Packed.single_prefix
   · intro valid pool
     exact shared.single main (main_factors (g := 0) (by decide) sent valid) pool
   · intro valid pool _ _
-    exact late.verified count Nat.zero_lt_one made inputs sizes pk endAt sent valid pool
+    exact late.verified count Nat.zero_lt_one made inputs widths pk endAt sent valid pool
 
 theorem Packed.batch_prefix
     {ticket : Submission batch₀.gates} {header : Session .prefixed batch₀.gates}
@@ -166,7 +166,7 @@ theorem Packed.batch_prefix
     {version : branch ticket.api.kind = .prefixed}
     (made : Built ticket version data₀ left right call header)
     (inputs : RustKernels.Inputs ticket.api ticket.input (argument ticket.api ticket.proof) call)
-    (sizes : Dimensions ticket) (pk : Key)
+    (widths : Widths ticket.api ticket.input ticket.proof) (pk : Key)
     (tab : Caller.Documents.Tables .prefixed batch₀.gates batch₀.bits)
     (decoded : Packed.many17 batch₀ p₇ pre₆ switches = some pref)
     (count : pre₆.gates.val = batch₀.gates)
@@ -181,7 +181,7 @@ theorem Packed.batch_prefix
   · intro valid pool
     exact shared.many batch₀.multiple main (main_factors batch₀.size sent valid) pool
   · intro valid pool _ _
-    exact late.verified count (Nat.succ_pos _) made inputs sizes pk endAt sent valid pool
+    exact late.verified count (Nat.succ_pos _) made inputs widths pk endAt sent valid pool
 
 #print axioms Packed.single_prefix
 

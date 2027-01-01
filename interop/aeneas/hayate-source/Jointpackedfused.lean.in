@@ -148,7 +148,7 @@ theorem Packed.direct_rotation
     {version : branch ticket.api.kind = .fused}
     (made : Built ticket version data₀ left right call header)
     (inputs : RustKernels.Inputs ticket.api ticket.input (argument ticket.api ticket.proof) call)
-    (sizes : Dimensions ticket) (pk : Key) (tab : Caller.Documents.Tables .fused 1 0)
+    (widths : Widths ticket.api ticket.input ticket.proof) (pk : Key) (tab : Caller.Documents.Tables .fused 1 0)
     (decoded : Packed.one16 p₁ rot sw = some single)
     (direct : Packed.DirectRun o true w sharedSeg 17 p₁.payload.hadamard)
     (late : Packed.GateRun ticket call o 0 w ds rot p₁.payload.accumulator p₁.payload.monomial)
@@ -160,7 +160,7 @@ theorem Packed.direct_rotation
   · intro valid pool
     exact direct.verified main (main_factors (g := 0) (by decide) sent valid) pool
   · intro valid pool _ _
-    exact late.verified made inputs sizes pk endAt sent valid pool
+    exact late.verified made inputs widths pk endAt sent valid pool
 
 theorem Packed.batch_rotation
     {ticket : Submission batch₀.gates} {header : Session .fused batch₀.gates}
@@ -168,7 +168,7 @@ theorem Packed.batch_rotation
     {version : branch ticket.api.kind = .fused}
     (made : Built ticket version data₀ left right call header)
     (inputs : RustKernels.Inputs ticket.api ticket.input (argument ticket.api ticket.proof) call)
-    (sizes : Dimensions ticket) (pk : Key)
+    (widths : Widths ticket.api ticket.input ticket.proof) (pk : Key)
     (tab : Caller.Documents.Tables .fused batch₀.gates batch₀.bits)
     (decoded : Packed.many16 batch₀ p₆ rotation switches = some fused)
     (shared : Packed.FoldRun o true w sharedSeg 17 batch₀.pred p₆.payload.fused_hadamard)
@@ -187,7 +187,7 @@ theorem Packed.batch_rotation
     obtain ⟨cmx,mono,_,hit,run⟩ := gates i
     have endAt := last i
     rw [Packed.gateAt,hit] at endAt
-    exact run.verified made inputs sizes pk endAt sent valid pool
+    exact run.verified made inputs widths pk endAt sent valid pool
 
 #print axioms Packed.GateCall.present
 

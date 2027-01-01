@@ -148,7 +148,7 @@ theorem Packed.GateRun.verified
     (made : Built submission vf data₀ left right call hdr₁)
     (inputs : RustKernels.Inputs submission.api submission.input
       (argument submission.api submission.proof) call)
-    (sizes : Dimensions submission) (pk : Key)
+    (widths : Widths submission.api submission.input submission.proof) (pk : Key)
     (decoded : rot.read mono = some body)
     (sent : Caller.Documents.Delivered obj true hdr₁ setup w op₁ start regs xs)
     (valid : NativeBatch.Valid op₁.request.stages op₁.proof)
@@ -158,7 +158,7 @@ theorem Packed.GateRun.verified
       Circuit.Part.product pool check.mono).Verified w ds (registered op₁ valid) := by
   obtain ⟨cfg,pl,ix,ac,before,after,dim,width,prepared,plan,stored,rfl,cyc,rotRun⟩ := run
   have front := made.front inputs pk dim width prepared
-  obtain ⟨other,hit,len,words⟩ := made.accumulator_words sizes pk gate
+  obtain ⟨other,hit,len,words⟩ := made.accumulator_words widths pk gate
   cases Option.some.inj (stored.symm.trans hit)
   apply Circuit.Part.Verified.serially
   · exact cyc.verified ((List.length_map raw).trans front.size) len front.initial words sent valid pool

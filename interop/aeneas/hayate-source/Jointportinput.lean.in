@@ -57,7 +57,7 @@ variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
 /-- Checks on the submission, before using any challenge transcript. -/
 structure PublicData (α : Type) (t : Submission k) (y : Labels) : Prop where
   header : Header t.api t.input t.proof y.id
-  sizes : Dimensions t
+  widths : Widths t.api t.input t.proof
   inputs : RustKernels.Inputs t.api t.input (argument t.api t.proof)
     (submittedCall (α := α) t)
 
@@ -88,7 +88,7 @@ theorem PublicData.claim (valid : PublicData α t y)
     (bad : ¬ t.correct pk y.id) :
     ∃ claim, hdr.represents pk claim ∧ ByteOracle.Xof.Deferred.Packed.wrong claim := by
   obtain ⟨claim,sent,posted⟩ := ProjectedPublic.Ticket.recoverAt
-    (made.fields valid.sizes) valid.inputs pk
+    (made.fields_of_widths valid.widths) valid.inputs pk
   exact ⟨claim,posted,ProjectedPublic.Ticket.failure sent
     (fun pass => bad (ProjectedTyped.correct valid.header pass))⟩
 

@@ -86,7 +86,7 @@ theorem Readback.Ready.review
   have seen := ok.captured (docs stmt).front
   refine ok.on_visits (p := docs stmt) root repeated ready.order posted wrong charge clear ?_
   intro main key _
-  obtain ⟨rotation,switching⟩ := run.verified read made valid.inputs valid.sizes pk main key
+  obtain ⟨rotation,switching⟩ := run.verified_widths read made valid.inputs valid.widths pk main key
   have written := run.published read (cuts.placed first second) (rotation.early_length main)
     (switching.early_length key) cuts.scheduled (hdr := info.header) ⟨firstHdr,lastHdr⟩ stmt
   exact ⟨⟨rotation.computed main (Streams.covers first cuts.left),

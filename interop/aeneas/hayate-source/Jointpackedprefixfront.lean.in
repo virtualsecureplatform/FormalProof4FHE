@@ -176,11 +176,11 @@ theorem Packed.PrefixFront.group
   rw [List.getElem?_map,xAt]; rfl
 
 theorem Built.finish_group (made : Built submission vp data₀ left right call hdr₂)
-    (sizes : Dimensions submission) (pk : Key)
+    (widths : Widths submission.api submission.input submission.proof) (pk : Key)
     (copy : fins.val = (accumulators submission.api submission.proof).map (Gkr.map raw)) :
     curves.FinishGroup (HayatePublicClaim.recorded pk hdr₂.x) fins := by
   intro g
-  obtain ⟨ac,hit,size,words⟩ := made.accumulator_words sizes pk g
+  obtain ⟨ac,hit,size,words⟩ := made.accumulator_words widths pk g
   exact ⟨Gkr.map raw ac,by rw [copy,List.getElem?_map,hit]; rfl,size,words⟩
 
 #print axioms Packed.PrefixFront.group

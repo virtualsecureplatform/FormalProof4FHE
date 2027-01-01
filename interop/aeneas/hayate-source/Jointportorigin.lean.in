@@ -84,7 +84,7 @@ theorem ValuesAt.publicLog
   have dims := (determined inventory log.fits (rt := rt) (rep := rep) ok inside).1
   have source := inputs_at (submittedCall_eq (rt := rt) (rep := rep) ok)
     (ProjectedPublic.inputs prof.width args ok.run)
-  refine ⟨⟨headOK,dims,source⟩,log,?_⟩
+  refine ⟨⟨headOK,dims.widths,source⟩,log,?_⟩
   obtain ⟨h,built,_,root,repeated,_,packet⟩ :=
     derived inventory log.fits (rt := rt) (rep := rep) ok inside
   have calls := rep.foreign (rt := rt) (obj := obj) (a := a) (w := w)

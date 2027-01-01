@@ -84,12 +84,12 @@ structure Packed.Complete (p : Object s) (w : World) (v : Version) (k : Nat)
   products : Packed.Parts side task body o w parts.early parts.late
   lookup : ∀ x, Gkr.Segment p w v k parts.lookup side o ((task.role body).registry x)
 
-theorem Form.Played.verified
+theorem Form.Played.verified_widths
     (run : f.Played t p c w op keyOp front back)
     (load : f.read p = some docs)
     (made : Built t ver data₀ left right c hdr)
     (inputs : RustKernels.Inputs t.api t.input (argument t.api t.proof) c)
-    (sizes : Dimensions t) (pk : Key)
+    (widths : Widths t.api t.input t.proof) (pk : Key)
     (one : Caller.Documents.Delivered obj true hdr a w op start first xs)
     (two : Caller.Documents.Delivered obj false hdr a w keyOp middle second ys) :
     let pair := docs (HayatePublicClaim.recorded pk hdr.x)
@@ -101,7 +101,7 @@ theorem Form.Played.verified
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
     obtain ⟨look,main,endAt,_,_,cut,key,gate⟩ := run
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq (by decide)
-    refine ⟨⟨Packed.direct_rotation made inputs sizes pk tab eq main.run endAt one,
+    refine ⟨⟨Packed.direct_rotation made inputs widths pk tab eq main.run endAt one,
       fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     rw [cut]
     obtain ⟨_,_,early,late⟩ := Packed.one16_fields eq
@@ -112,7 +112,7 @@ theorem Form.Played.verified
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
     obtain ⟨look,main,endAt,_,_,cut,key,gate⟩ := run
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq (by decide)
-    refine ⟨⟨Packed.single_prefix made inputs sizes pk tab eq count main.run endAt one,
+    refine ⟨⟨Packed.single_prefix made inputs widths pk tab eq count main.run endAt one,
       fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     rw [cut]
     obtain ⟨_,_,early,late⟩ := Packed.one17_fields eq
@@ -125,7 +125,7 @@ theorem Form.Played.verified
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq batch.fits
     refine ⟨⟨?_,fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     · rw [cut]
-      exact Packed.batch_rotation made inputs sizes pk tab eq main.run gates one
+      exact Packed.batch_rotation made inputs widths pk tab eq main.run gates one
     rw [init,stop]
     exact Packed.batch_switch (batch₀ := batch) (switches := sw) (folded := body.shared)
       (share := Packed.fromBatch p.payload) made pk tab (Packed.many16_fields eq).1 keys key.run two
@@ -134,12 +134,26 @@ theorem Form.Played.verified
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
     obtain ⟨look,main,endAt,_,_,_,init,stop,key,keys⟩ := run
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq batch.fits
-    refine ⟨⟨Packed.batch_prefix made inputs sizes pk tab eq count main.run endAt one,
+    refine ⟨⟨Packed.batch_prefix made inputs widths pk tab eq count main.run endAt one,
       fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     rw [init,stop]
     exact Packed.batch_switch (batch₀ := batch) (switches := sw) (folded := body.shared)
       (share := Packed.prefixed (src.payload p)) made pk tab (Packed.many17_fields eq).1 keys key.run two
 
+theorem Form.Played.verified
+    (run : f.Played t p c w op keyOp front back)
+    (load : f.read p = some docs)
+    (made : Built t ver data₀ left right c hdr)
+    (inputs : RustKernels.Inputs t.api t.input (argument t.api t.proof) c)
+    (sizes : Dimensions t) (pk : Key)
+    (one : Caller.Documents.Delivered obj true hdr a w op start first xs)
+    (two : Caller.Documents.Delivered obj false hdr a w keyOp middle second ys) :
+    let pair := docs (HayatePublicClaim.recorded pk hdr.x)
+    Packed.Complete p w cfg.version k true l pair.front op front ∧
+    Packed.Complete p w cfg.version k false r pair.back keyOp back :=
+  run.verified_widths load made inputs sizes.widths pk one two
+
+#print axioms Form.Played.verified_widths
 #print axioms Form.Played.verified
 
 end Execution
