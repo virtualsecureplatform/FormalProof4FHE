@@ -1,0 +1,79 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+open HayateRustUllbcHeap (Datum textBytes)
+open HayateRustEntry (fromNand suite)
+
+abbrev relationName :=
+  "pcs::matrix_weighted::whir::batchfold::projected::impl::RELATION_DOMAIN"
+
+def sourceLiteral (name : String) : V α :=
+  if name = relationName then .bytes ("hayate/prs/relation/v1".toUTF8.data.toList.map (·.toNat))
+  else .fields []
+
+def releaseModel (bundle : Bundle α) : M α := frameModel bundle sourceLiteral
+
+theorem fixed_symbols (bundle : Bundle α) :
+    let m := releaseModel bundle
+    m.named fromNand = .atom .mapper ∧
+    m.named HayateRustSchedule.extension = .word 6 ∧
+    m.named (HayateRustRoles.version .direct16) = .word 16 ∧
+    m.named (HayateRustRoles.version .general17) = .word 17 ∧
+    m.named "snarks::packed_pbs::canonical::statement" = .flag false ∧
+    m.named "snarks::packed_pbs::canonical::normalize_general_statement" = .flag true ∧
+    m.named suite = RustKernels.shakeSuite ∧
+    m.named relationName = .bytes ("hayate/prs/relation/v1".toUTF8.data.toList.map (·.toNat)) := by
+  refine ⟨rfl,rfl,?_,?_,rfl,rfl,rfl,rfl⟩
+  all_goals
+    simp [releaseModel,frameModel,model,RustKernels.bindInput,RustKernels.publicCalls,
+      RustKernels.literal,HayateRustRoles.version,fromNand,suite,
+      profile.PROTOCOL_VERSION_GKR_PREFIX,profile.PROTOCOL_VERSION_GKR_VIRTUAL]
+
+def bytesAt (v : V α) : Option Datum :=
+  match v with
+  | .bytes bs => some (.array (bs.map Datum.bits))
+  | _ => none
+
+theorem fixed_labels (bundle : Bundle α) :
+    let m := releaseModel bundle
+    bytesAt (m.named suite) = Caller.MachineCode.Statics.actual 17 ∧
+    bytesAt (m.named relationName) = Caller.MachineCode.Statics.actual 160 := by
+  dsimp only
+  rw [Caller.MachineCode.Statics.suite,Caller.MachineCode.Statics.relation]
+  exact ⟨rfl,rfl⟩
+#print axioms fixed_symbols
+#print axioms fixed_labels
+end Execution
+end
+end ProjectedTyped
