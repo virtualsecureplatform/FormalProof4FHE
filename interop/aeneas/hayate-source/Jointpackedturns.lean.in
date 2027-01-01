@@ -1,0 +1,109 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+
+theorem Packed.prime (called : CalledPrime ts us name n rs)
+    (read : Read w x ts us y ds) (used : utf8 name ≠ HayateFlow.identity) :
+    ∃ a, ds = [a] ∧ rs.val.map baseValue = List.ofFn (vector n (page w a)) := by
+  obtain ⟨xs,cut,eq⟩ := called
+  rw [eq]
+  exact read.prime_value (a := utf8 name) (n := n) (u := xs) cut used
+
+theorem Packed.turn (width : k.val = 8)
+    (raw : rs.val = List.ofFn lineData)
+    (step : curves.Turn packedFeedback k ts us rs e o q)
+    (read : Read w x ts us y ds) :
+    ∃ a, ds = [a] ∧ ∀ (d : ℕ) (row : Row),
+      e.val.map baseValue = List.ofFn row →
+      (shifted d).checks row (HayatePackedMessages.values lineData) ∧
+      curves.EncodedPair q (curves.paired (vector 8 (page w a))) ∧
+      o.val.map baseValue = List.ofFn ((shifted d).next (HayatePackedMessages.values lineData)
+        (vector 8 (page w a))) := by
+  obtain ⟨xs,v,cut,eq,check,result,query⟩ := unpack_turn step
+  rw [width] at cut
+  rw [cut] at read
+  obtain ⟨a,rfl,ans⟩ := Packed.prime (name := independent) (n := 8)
+    (rs := v) ⟨xs,rfl,eq⟩ (read.post ⟨_,rfl⟩) (by decide)
+  refine ⟨a,rfl,?_⟩
+  intro d row initial
+  have data : (Vec.deref rs).val.map baseValue =
+      List.ofFn (HayatePackedMessages.values lineData) := by
+    change rs.val.map baseValue = _
+    rw [raw,List.map_ofFn]
+    rfl
+  have points : (Vec.deref v).val.map baseValue = List.ofFn (vector 8 (page w a)) := ans
+  exact ⟨curves.checked (s := shifted d) width data initial check,
+    curves.pair points query,curves.next_values (s := shifted d) data points result⟩
+
+/-- Follow every translated round in order on its own recorded challenge. -/
+theorem Packed.turns (width : k.val = 8)
+    (raw : msgs.map (fun r => r.val) = List.ofFn (fun j => List.ofFn (tail j)))
+    (steps : curves.Played packedFeedback k ts msgs e us o pairs)
+    (read : Read w x ts us y ds) :
+    ds.length = n ∧ ∀ (d : ℕ) (row : Row),
+      e.val.map baseValue = List.ofFn row →
+      curves.Correct (shifted d) (fun j => HayatePackedMessages.values (tail j))
+        row (ds.map (page w)) pairs o := by
+  induction n generalizing x ts msgs e pairs ds with
+  | zero =>
+    simp only [List.ofFn_zero,List.map_eq_nil_iff] at raw
+    subst msgs
+    cases steps
+    rw [read.nil.2]
+    exact ⟨rfl,fun _ _ => curves.Correct.nil⟩
+  | succ n ih =>
+    rw [List.ofFn_succ] at raw
+    cases steps with
+    | nil => contradiction
+    | @cons _ u _ r rs _ mid _ item rest one more =>
+      obtain ⟨eq,raw⟩ := List.cons.inj raw
+      obtain ⟨xs,_,cut,_⟩ := unpack_turn one
+      obtain ⟨m,ls,ks,rfl,front,back⟩ := read.split
+        ⟨_ :: primeTokens _ _ xs,cut⟩ (play_prefix more)
+      obtain ⟨a,rfl,head⟩ := Packed.turn width eq one front
+      obtain ⟨len,rec'⟩ := ih (tail := Fin.tail tail) raw more back
+      refine ⟨by simp [len],?_⟩
+      intro d row initial
+      obtain ⟨check,pair,next⟩ := head d row initial
+      exact curves.Correct.step check pair (rec' d _ next)
+
+#print axioms Packed.prime
+#print axioms Packed.turn
+#print axioms Packed.turns
+end Execution
+end
+end ProjectedTyped

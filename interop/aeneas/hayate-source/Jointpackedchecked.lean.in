@@ -1,0 +1,121 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+
+/-- The successful translated zero check fixes the arithmetic result
+and query on the recorded segment, for every later continuation. -/
+structure Packed.Checked (w : World) (ds : List Bytes) (u : ProductData n d)
+    (query : MVec) : Prop where
+  size : ds.length = n+2
+  valid : ∀ {I : Type} (pool : Pool I) (tables : I → Rows (Factor d) (n+1))
+      (rest : List Tape),
+    let z := (u.proof.play pool tables).run (ds.map (page w) ++ rest)
+    z.2 ∧ curves.Matches query.val (z.1.query nodes) ∧
+      z.1.check (shape d).arity (shape d).coefficient (shape d).indices u.values = true
+
+theorem Packed.checked (geo : Geometry sh n d) (pos : 0 < d) (small : n ≤ 68)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us))
+    (read : Read w x ts us y ds)
+    (pass : curves.ZeroSubclaim.check curves.gold sub sh values = ok (.Ok ()))
+    (decoded : Packed.packet n proof = some pkt) :
+    Packed.Checked w ds ⟨pkt.proof d small,curves.factors d values⟩ sub.query := by
+  obtain ⟨size,pkt',same,acc⟩ := Packed.accepted geo pos small draw read
+  cases Option.some.inj (same.symm.trans decoded)
+  refine ⟨size,?_⟩
+  intro I pool tables rest
+  have eq := acc.checked pool tables rest
+  exact ⟨eq.1,eq.2.1,curves.checked_terminal pass geo eq.2⟩
+
+theorem Packed.checked_direct {body : ProductData n d}
+    (geo : Geometry sh n d) (pos : 0 < d)
+    (draw : zeroReader.verify ts sh (Packed.zero u.zero) = ok (.Ok sub,us))
+    (read : Read w x ts us y ds)
+    (pass : curves.ZeroSubclaim.check curves.gold sub sh (Packed.matrix u.values).deref =
+      ok (.Ok ())) (decoded : Packed.direct n d limit u = some body) :
+    Packed.Checked w ds body sub.query := by
+  obtain ⟨pkt,found,rfl⟩ := Option.map_eq_some_iff.mp decoded
+  exact Packed.checked geo pos limit draw read pass found
+
+theorem Packed.checked_late {body : ProductData n 1}
+    (decoded : Packed.late limit t zz term = some body)
+    (read : ∀ sub tail, zeroReader.verify t.stream t.sh (Packed.zero zz) = ok (.Ok sub,tail) →
+      Read w x t.stream tail y ds) :
+    ∃ query rows e, term query = some (rows,e) ∧
+      body.values = curves.factors 1 rows.deref ∧ Packed.Checked w ds body query := by
+  obtain ⟨sub,tail,rows,e,pkt,draw,issued,pass,found,rfl⟩ := Packed.late_iff.mp decoded
+  exact ⟨_,_,_,issued,rfl,Packed.checked t.geo (by decide) limit draw (read _ _ draw) pass found⟩
+
+theorem Packed.Checked.plain {body : ProductData n d} {query : MVec}
+    (h : Packed.Checked w ds body query)
+    (pool : Pool (Tuple r)) (columns : Data r dim n d 0) (rest : List Tape) (bs : List Bool) :
+    let component := part (bs := bs) pool (body.single columns)
+    let res := component.play.run (ds.map (page w) ++ rest)
+    component.check res ∧ curves.Matches query.val (res.1.query nodes) := by
+  have v := h.valid pool (fun u j => (columns.tables (sole j)).table (HayateBase.rows dim u)) rest
+  exact ⟨⟨v.1,v.2.2⟩,v.2.1⟩
+
+theorem Packed.Checked.product {body : ProductData n 1} {query : MVec}
+    (h : Packed.Checked w ds body query)
+    (pool : Pool (Tuple r)) (columns : Factor 1 → HayateMatrix.Source r dim (n+1))
+    (rest : List Tape) (bs : List Bool) :
+    let component := (body.product columns).part (bs := bs) pool
+    let res := component.play.run (ds.map (page w) ++ rest)
+    component.check res ∧ curves.Matches query.val (res.1.query nodes) := by
+  have v := h.valid pool (fun u j => (columns j).table (HayateBase.rows dim u)) rest
+  exact ⟨⟨v.1,v.2.2⟩,v.2.1⟩
+
+#print axioms Packed.checked
+#print axioms Packed.checked_direct
+#print axioms Packed.checked_late
+#print axioms Packed.Checked.plain
+#print axioms Packed.Checked.product
+end Execution
+end
+end ProjectedTyped

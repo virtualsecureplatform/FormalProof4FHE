@@ -1,0 +1,98 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open RustMachine (got consumed shapeBytes columns_first)
+
+/-- The submitted rectangular packet and both kinds of draw come from
+the same successful translated zero check and recorded transcript. -/
+theorem Packed.accepted (geo : Geometry sh n d) (pos : 0 < d) (limit : n ≤ 68)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us))
+    (read : Read w x ts us y ds) :
+    ds.length = n+2 ∧ ∃ pkt : Packet n, Packed.packet n proof = some pkt ∧
+      curves.Accepted (shape d) (pkt.proof d limit) (ds.map (page w))
+        sub.query.val sub.expected sub.equality := by
+  obtain ⟨q,rep,eq,accepted,fst,snd,third⟩ := as_zero draw
+  rw [fst,snd,third]
+  obtain ⟨degree,t₁,t₂,t₃,points,mix,claim,red,initial,checked,sampled,
+    reduced,er,verify,publicEq⟩ := curves.zero_path accepted
+  obtain ⟨degreeEq,l₁,tag₁,post₁⟩ := curves.zero_header initial
+  obtain ⟨firstRows,hfirst,boundary⟩ := curves.first_check geo.width
+    (curves.first_degree geo pos degreeEq) checked
+  obtain ⟨_,_,pointWords,tag₂,len₂,demand₂,pointsEq⟩ := curves.sampled_points geo sampled
+  obtain ⟨l₃,t₄,coin,tag₃,post₃,firstChallenge,firstPair,firstVal⟩ :=
+    curves.reduced_first reduced
+  obtain ⟨_,_,mixWords,tag₄,len₄,demand₄,mixEq⟩ :=
+    curves.first_coins geo.width firstChallenge
+  have redSpec := curves.reduction geo er
+  obtain ⟨t₆,⟨rounds,hrounds⟩,bind,turns⟩ := curves.packed_run redSpec pos verify
+  obtain ⟨l₅,l₆,t₅,tag₅,tag₆,post₅,post₆⟩ := curves.packed_header bind
+  have post₁ := consumed (addr := data l₁) (out := shapeBytes sh) post₁
+  have post₃ := consumed (addr := data l₃) (out := HayateRustPrime.matrix
+    ((Vec.deref proof.first).val.map (fun v : Vec Raw => v.val))) post₃
+  have post₅ := consumed (addr := data l₅) (out := shapeBytes red) post₅
+  have post₆ := consumed (addr := data l₆) (out := HayateRustPrime.line (Vec.deref claim).val) post₆
+  have ask₂ := got tag₂ len₂ demand₂
+  have ask₄ := got tag₄ len₄ demand₄
+  have rest := play_prefix turns
+  have paid := (rest.prepend post₆).prepend post₅
+  have part := ask₄.spent.join paid
+  rw [post₁] at read
+  have after₁ := read.post (ask₂.spent.join (part.prepend post₃))
+  obtain ⟨x₂,ls,rs,rfl,two,after₂⟩ := after₁.split ask₂.spent (part.prepend post₃)
+  rw [post₃] at after₂
+  have after₃ := after₂.post part
+  obtain ⟨x₄,ks,js,rfl,four,after₄⟩ := after₃.split ask₄.spent paid
+  rw [post₅] at after₄
+  have after₅ := after₄.post (rest.prepend post₆)
+  rw [post₆] at after₅
+  obtain ⟨a,rfl,firstTape⟩ := Packed.prime ask₂ two (by decide +kernel)
+  obtain ⟨b,rfl,secondTape⟩ := Packed.prime ask₄ four (by decide +kernel)
+  obtain ⟨len,turns⟩ := Packed.turns redSpec.width hrounds turns (after₅.post rest)
+  let packet : Packet n := ⟨firstRows,rounds⟩
+  refine ⟨by simp only [List.length_append,List.length_cons,List.length_nil,len]; omega,packet,Packed.packet_iff.mpr ⟨hfirst,hrounds⟩,?_⟩
+  have c₂ := pointsEq (vector (8*n) (page w a)) firstTape
+  obtain ⟨mixing,atRow⟩ := mixEq (vector 72 (page w b)) secondTape
+  have c₄ := curves.mixed_values (s := shape d) geo.width (columns_first hfirst)
+    mixing atRow firstVal
+  refine curves.accepted (pt := page w a) (mix := page w b) (ts := js.map (page w))
+    geo.width ?_ c₂ (curves.pair atRow firstPair) mixing (turns d _ c₄) publicEq
+  exact (NativePackedZeroFirst.checkFirst_iff _ _).mpr boundary
+
+#print axioms Packed.accepted
+end Execution
+end
+end ProjectedTyped
