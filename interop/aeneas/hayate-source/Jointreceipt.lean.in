@@ -139,7 +139,8 @@ the stack interpretation, compiler histories and intermediate cursors. -/
 def Receipt (t : Submission k) (domain : Domain t cfg) (obj : Setup → Bool → V α)
     (a : Setup) (y : Labels) (pk : Key) (w : World) (log : CallLog (Item α)) :=
   ∀ h, SourceHeader α t domain a y pk w h →
-    log.Publication cfg obj a pk w h (HayateFlow.start app y.id)
+    log.Publication cfg obj a pk w h (HayateFlow.start app y.id) ∨
+    log.Displayed cfg obj a pk w h (HayateFlow.start app y.id)
 
 theorem ValuesAt.inside
     (inventory : d.source.Checked) (domain : Domain t cfg)

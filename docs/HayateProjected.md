@@ -95,6 +95,16 @@ as parameters. Both results require the operand and circuit obligations.
 also accepts external cleanup and allocation implementations with explicit
 local contracts and a complete frame interpretation.
 
+The [page check](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportDisplay.lean)
+can discharge the replay condition using the completed log alone.
+It reads parent challenges directly and finds the [candidate child pages](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportParents.lean)
+by scanning the new child closures between the two recorded cursors.
+For a child it drops the seed response from the parent frames preceding
+the close. The check requires publication on every candidate page
+for that draw. Lean [locates the actual page](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportPages.lean)
+without assuming unique hashes or asking for the internal operation
+list. The circuit arithmetic and shared payload still require evidence.
+
 The [reduction](../interop/aeneas/hayate-source/Jointexposed.lean.in)
 uses a [unique accepted opening](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportOpening.lean)
 for each recorded set of operands in the same oracle world. The

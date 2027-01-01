@@ -163,9 +163,16 @@ theorem ValuesAt.exposes
   have inputs := ProjectedPublic.inputs prof.width args ok.run
   obtain ⟨claim,sent,matchClaim⟩ := ProjectedPublic.Ticket.recover fields inputs pk
   have failed := Submission.failure (profile (rt := rt) inventory) accepted bad
-  have publication := receipt h ⟨_,inputs,made⟩
+  have evidence := receipt h ⟨_,inputs,made⟩
   have cursor := began (d.logging (observer (sourceTables stock services) obj a)) y
     meaning.emissions w
+  have publication : (watch stop).Publication cfg obj a pk w h (rt.start w).1 := by
+    rcases evidence with written|display
+    · exact written
+    have sized := ok.sized init methods.columns methods.adaptation (calls.localCalls pk).verifier claim
+    exact display.publication (view := Prod.fst) (u := rt.start w) ok completed
+      (left.sent calls.events calls.labels calls.sizes) (right.sent calls.events calls.labels calls.sizes)
+      cursor sized.1
   exact publication.exposes (view := Prod.fst) (u := rt.start w) ok completed methods
     (calls.localCalls pk).verifier init cursor root repeated packet matchClaim (ProjectedPublic.Ticket.failure sent failed)
 
