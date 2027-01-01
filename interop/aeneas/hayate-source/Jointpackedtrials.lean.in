@@ -1,0 +1,105 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+
+structure Packed.Six (w : World) (ds : List Bytes) (body : FoldData n d g)
+    (query : Fin 6 → MVec) : Prop where
+  size : ds.length = (HayateProducts.calls n).length
+  valid : ∀ {r dim : Nat} (pool : Pool (Tuple r)) (columns : Data r dim n d g)
+    (rest : List Tape),
+    let v := body.shared columns
+    let res := (v.play pool).run (ds.map (page w) ++ rest)
+    v.check res ∧ ∀ j, curves.Matches (query j).val ((res.rounds j).1.query nodes)
+
+theorem Packed.six_checked {body : FoldData n d g}
+    {blocks : Fin 6 → List Bytes} {query : Fin 6 → MVec}
+    (checked : ∀ j, Packed.Checked w (blocks j)
+      ⟨body.proofs j,mix (body.values j) (vector 6 (page w a) j)⟩ (query j)) :
+    Packed.Six w (a :: flatten blocks) body query := by
+  have sizes (j : Fin 6) := (checked j).size
+  refine ⟨?_,?_⟩
+  · rw [List.length_cons,HayateRustSeries.length sizes,(HayateProducts.count n).1,
+      Nat.add_comm]
+  intro r dim pool columns rest
+  dsimp only
+  rw [List.map_cons,HayateRustSeries.mapped]
+  obtain ⟨same,each⟩ := HayateRustSeries.shared pool (body.shared columns) (page w a)
+    (blocks := fun j => (blocks j).map (page w))
+    (by intro j;rw [List.length_map,sizes]) rest
+  have test (j : Fin 6) := (checked j).valid pool
+    (fun u => columns.layer u (vector 6 (page w a) j))
+  constructor
+  · intro j
+    obtain ⟨tail,result⟩ := each j
+    rw [same,result]
+    exact ⟨(test j tail).1,(test j tail).2.2⟩
+  intro j
+  obtain ⟨tail,result⟩ := each j
+  rw [result]
+  exact (test j tail).2.1
+
+theorem Packed.Folding.checked {body : FoldData n d g}
+    (run : Packed.Folding w ds n d (g+1) trial out) (many : 0 < g)
+    (pos : 0 < d) (decoded : Packed.folded n d g limit trial = some body) :
+    ∃ query, out.val = List.ofFn query ∧ Packed.Six w ds body query := by
+  obtain ⟨_,body',query,a,blocks,found,ret,rfl,test⟩ := run.six many pos limit
+  cases Option.some.inj (found.symm.trans decoded)
+  exact ⟨query,ret,Packed.six_checked test⟩
+
+#print axioms Packed.six_checked
+#print axioms Packed.Folding.checked
+end Execution
+end
+end ProjectedTyped

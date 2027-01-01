@@ -1,0 +1,124 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+
+/-- At the index used by the Rust loop the checked factors are the
+mix of the actual submitted columns. -/
+theorem Packed.trial_check (geo : Geometry sh n count.val) (pos : 0 < count.val)
+    (small : n ≤ 68) (powers : Weighted rows (g+1) taus)
+    (decoded : Packed.trials n m batch = some packets)
+    {idx : Usize} {point : Vec Raw} {vals : WordsList}
+    (found : batch.checks.val[idx.val]? = some proof)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us))
+    (read : Read w x ts us y ds)
+    (atRow : rows.val[idx.val]? = some point)
+    (terms : curves.product_factors curves.gold sh.width batch point.deref count idx = ok vals)
+    (pass : curves.ZeroSubclaim.check curves.gold sub sh vals.deref = ok (.Ok ()))
+    (a : Fin m) (same : a.val = idx.val) :
+    Packed.Checked w ds ⟨(packets a).proof count.val small,
+      mix (batch.inputs count.val g a.val) (taus a)⟩ sub.query := by
+  obtain ⟨z,atZ,got⟩ := Packed.located decoded a
+  rw [same] at atZ
+  cases Option.some.inj (atZ.symm.trans found)
+  have row := powers.get a (by rw [same]; exact atRow)
+  have eq := curves.factor_layout (w := point.deref) row geo.width terms
+  rw [same,←eq]
+  exact Packed.checked geo pos small draw read pass got
+
+/-- Partition exactly the observed challenges into consecutive blocks.
+Each returned query is paired with the packet at its loop index. -/
+theorem Packed.walk (geo : Geometry sh n count.val) (pos : 0 < count.val)
+    (small : n ≤ 68) (powers : Weighted rows (g+1) taus)
+    (decoded : Packed.trials n m batch = some packets)
+    (path : SharedPath zeroReader sh batch rows.deref count i ts us qs)
+    (read : Read w x ts us y ds) (len : i+j = m) :
+    ∃ blocks : Fin j → List Bytes, ds = flatten blocks ∧
+      ∀ h : Fin j, ∃ query, qs[h.val]? = some query ∧
+        ∀ a : Fin m, a.val = i+h.val →
+          Packed.Checked w (blocks h) ⟨(packets a).proof count.val small,
+            mix (batch.inputs count.val g a.val) (taus a)⟩ query := by
+  have size := powers.size
+  induction j generalizing i x ds ts qs with
+  | zero =>
+    cases path with
+    | stop => exact ⟨Fin.elim0,by rw [read.nil.2]; simp [flatten],fun h => Fin.elim0 h⟩
+    | step inside => change _ < rows.val.length at inside; omega
+  | succ j ih =>
+    cases path with
+    | stop => change rows.val.length + _ = m at len; omega
+    | @step idx _ mid _ p row vals sub tail inside found draw atRow terms pass more =>
+      obtain ⟨z,front,back,rfl,one,two⟩ := read.split
+        (zero_spent geo pos draw) (product_prefix geo pos more)
+      obtain ⟨blocks,rfl,checks⟩ := ih more two (by omega)
+      refine ⟨Fin.cons front blocks,by rw [HayateRustSeries.cons]; simp,?_⟩
+      intro h
+      induction h using Fin.cases with
+      | zero =>
+        refine ⟨sub.query,rfl,?_⟩
+        intro a eq
+        rw [Fin.cons_zero]
+        exact Packed.trial_check geo pos small powers decoded found draw one atRow terms pass a eq
+      | succ h =>
+        obtain ⟨query,sel,test⟩ := checks h
+        refine ⟨query,sel,?_⟩
+        intro a eq
+        rw [Fin.cons_succ]
+        exact test a (by simp only [Fin.val_succ] at eq; omega)
+
+#print axioms Packed.trial_check
+#print axioms Packed.walk
+end Execution
+end
+end ProjectedTyped

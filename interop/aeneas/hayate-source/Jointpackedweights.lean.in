@@ -1,0 +1,108 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+
+theorem Packed.by_index (geo : Geometry sh n d) (pos : 0 < d)
+    (terms : count.val = d) (small : n ≤ 68) (powers : Weighted rows (g+1) taus)
+    (decoded : Packed.trials n m batch = some packets)
+    (run : curves.verify_shared zeroReader curves.gold ts sh batch rows.deref count =
+      ok (.Ok out,us)) (read : Read w x ts us y ds) :
+    ∃ (blocks : Fin m → List Bytes) (query : Fin m → MVec),
+      ds = flatten blocks ∧ out.val = List.ofFn query ∧
+      ∀ h, Packed.Checked w (blocks h) ⟨(packets h).proof d small,
+        mix (batch.inputs d g h.val) (taus h)⟩ (query h) := by
+  subst d
+  have path := curves.shared_path run
+  have total : out.val.length = m := by
+    have len := remaining_products path
+    rw [Nat.zero_add] at len
+    exact len.trans powers.size
+  obtain ⟨blocks,eq,each⟩ := Packed.walk geo pos small powers decoded path read (Nat.zero_add m)
+  choose query found checked using each
+  refine ⟨blocks,query,eq,?_,fun h => checked h h (Nat.zero_add _).symm⟩
+  apply List.ext_getElem
+  · rw [total,List.length_ofFn]
+  intro i hi _
+  rw [List.getElem_ofFn]
+  exact Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans (found ⟨i,by omega⟩))
+
+/-- A single gate consumes no folding challenge. For a batch the first
+recorded draw supplies all six powers used by the translated verifier. -/
+theorem Packed.weights_single (one : num.val = 1) (degree : deg.val = 6)
+    (draw : curves.fold_weights curves.gold packedFeedback ts num deg b = ok (rows,us)) :
+    ts = us ∧ Weighted rows 1 (fun _ : Fin 1 => 1) := by
+  rcases curves.derived_weights (by omega) degree draw with ⟨_,eq,rules⟩ | ⟨big,_⟩
+  · rw [one] at rules
+    exact ⟨eq,rules⟩
+  omega
+
+theorem Packed.weights_six (many : 1 < num.val) (degree : deg.val = 6)
+    (draw : curves.fold_weights curves.gold packedFeedback ts num deg b = ok (rows,us))
+    (read : Read w x ts vs y ds) (later : Consumes us vs) :
+    ∃ a z ls, ds = a :: ls ∧ Weighted rows num.val (vector 6 (page w a)) ∧
+      Read w z us vs y ls := by
+  rcases curves.derived_weights (by omega) degree draw with ⟨eq,_⟩ | ⟨_,l,v,tag,e,h⟩
+  · omega
+  have call := RustMachine.got tag (show (6#usize).val = 6 from rfl) e
+  obtain ⟨z,one,rest,rfl,front,back⟩ := read.split call.spent later
+  obtain ⟨a,rfl,eq⟩ := Packed.prime call front (by cases b <;> decide +kernel)
+  exact ⟨a,z,rest,rfl,h _ eq,back⟩
+
+#print axioms Packed.by_index
+#print axioms Packed.weights_single
+#print axioms Packed.weights_six
+end Execution
+end
+end ProjectedTyped
