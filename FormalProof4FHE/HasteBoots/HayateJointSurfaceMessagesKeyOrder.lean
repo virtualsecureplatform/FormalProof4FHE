@@ -47,7 +47,7 @@ variable {header : Bytes} {last product finals : List Token}
 products come after the linked lookup, one per gate. -/
 def KeyOrder (v : Version) (us : List Token) (header : Bytes) (chunks : Fin k → List Token)
     (shared : List Token) (data : Bytes) (body : List Token) (lead turn : Fin k → List Token) :=
-  ∃ rest last, us = .append (utf8 (secondary v k)) header :: (flatten chunks ++ rest) ∧
+  ∃ rest last, StartsWithHeader (secondary v k) (secondary v k) header us (flatten chunks ++ rest) ∧
     (∀ i, marks (secondary v k) (chunks i) = List.replicate 8 .draw) ∧
     Middle (secondary v k) k 7 rest shared data body (turnList lead turn ++ last) ∧
     Turns (secondary v k) lead turn 0 7 ∧ marks (secondary v k) last = []
@@ -67,7 +67,7 @@ theorem KeyOrder.placed (run : KeyOrder v us header chunks shared data body lead
       ((o.shift 7 (trials k)).shift 7 k) 2 1 := by
   obtain ⟨rest,last,eq,read,mid,steps,quiet⟩ := run
   have tag := secondary_distinct v k
-  obtain ⟨sent,start⟩ := (first.transfer tag us op).switch tag eq
+  obtain ⟨sent,start⟩ := StartsWithHeader.switch (first.transfer tag us op) tag eq
   obtain ⟨points,here⟩ := start.digits read
   simp only [Nat.zero_add,←digit_count] at here
   have small : spent ts ≤ 2^20 := by have := first.bill;omega

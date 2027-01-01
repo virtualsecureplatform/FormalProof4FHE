@@ -1,0 +1,91 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open HayateStack (roundOuter)
+open Caller.Messages (piece_append switch_intro switch_end fused_end prefix_end)
+variable {p : Object s} {c : C α} {f : Form s cfg}
+    {leftOps rightOps : Streams} {ds₁ ds₂ : List Bytes}
+open Caller.Capped (Known quota)
+open Caller.Accounting (spent)
+open Caller.Messages (Before Counted FusedOrder PrefixOrder KeyOrder joint_bill
+  fused_lengths prefix_lengths key_lengths one_fused_lengths one_prefix_lengths
+  one_key_lengths batch_trials)
+variable {mh kh : Bytes} {hdr : Session cfg.version k}
+open Caller.MachineCode.Blocks.Fresh (RoleTokens)
+open Caller.Messages (marks packetMarks Turns turnList)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+variable {main key : RoleTokens} {ver : Version} {data : Bytes} {bits : Nat}
+    {lead turn digits pad : Fin k → List Token}
+open Caller.MachineCode.Blocks.Fresh (one_turn one_chunk)
+variable {left right : LookupCalls}
+open Caller.MachineCode.Blocks.Fresh (GateWindows Window)
+variable {history : GateLog s k} {views : GateWindows k}
+open Caller.MachineCode.Blocks.Fresh (FinalSamples)
+open Caller.Messages (frontMarks linked)
+open NativeTranscript (utf8)
+variable {log : ReaderLog s k} {title headerKey : String} {part : RoleTokens}
+open Caller.MachineCode.Blocks.Fresh (LookupTape)
+variable {front back : LookupTape}
+open Caller.Messages (HeaderBlock)
+open HayateProfileBytes (profileLabel)
+
+/-- The typed field and four challenge schedules are followed by the
+serialized profile, the hash suite and finally the primary role header. -/
+def initialBindings (profile suite : Bytes) : List Token :=
+  RustMachine.mainFrames ++
+    [.append (utf8 profileLabel) profile,
+     .append (utf8 "HasteBoots merkle hash suite v1") suite]
+
+theorem initial_primary (v : Version) (k : Nat) (profile suite : Bytes) :
+    marks (HayateParentBytes.name v k) (initialBindings profile suite) = [] := by
+  change marks (HayateParentBytes.name v k) (initialBindings [] []) = []
+  unfold HayateParentBytes.name
+  split
+  · decide +kernel
+  split <;> decide +kernel
+
+theorem initial_secondary (v : Version) (k : Nat) (profile suite : Bytes) :
+    marks (secondary v k) (initialBindings profile suite) = [] := by
+  change marks (secondary v k) (initialBindings [] []) = []
+  unfold secondary
+  split <;> decide +kernel
+
+theorem profile_header (v : Version) (k : Nat) (profile suite header : Bytes) :
+    HeaderBlock (HayateParentBytes.name v k) (secondary v k) header
+      (initialBindings profile suite ++
+        [.append (utf8 (HayateParentBytes.name v k)) header]) :=
+  ⟨_,rfl,initial_primary ..,initial_secondary ..⟩
+#print axioms initial_primary
+#print axioms initial_secondary
+#print axioms profile_header
+end Execution
+end
+end ProjectedTyped

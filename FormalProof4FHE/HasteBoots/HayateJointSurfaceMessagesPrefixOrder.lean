@@ -45,7 +45,7 @@ variable {header : Bytes} {last product finals : List Token}
 
 def PrefixOrder (k bits : ℕ) (ts : List Token) (header : Bytes) (shared : List Token)
     (data : Bytes) (body product finals : List Token) : Prop :=
-  ∃ rest, ts = .append (utf8 (name .prefixed k)) header :: rest ∧
+  ∃ rest, StartsWithHeader (name .prefixed k) (secondary .prefixed k) header ts rest ∧
     Middle (secondary .prefixed k) k 17 rest shared data body (product ++ finals) ∧
     marks (secondary .prefixed k) product = packetMarks (17+bits) ∧
     marks (secondary .prefixed k) finals = List.replicate 8 .draw
@@ -60,7 +60,7 @@ theorem PrefixOrder.placed (run : PrefixOrder k bits ts header shared data body 
     Located ts finals (lateStart l+(17+bits+2)) ∧
     Position (secondary .prefixed k) (.top []) ts [] (total l) (afterMain true k bits) 1 0 := by
   obtain ⟨rest,eq,mid,printed,close⟩ := run
-  obtain ⟨sent,start⟩ := Position.rotation eq
+  obtain ⟨sent,start⟩ := eq.rotation
   obtain ⟨first,child,after⟩ := start.middle mid (secondary_distinct ..) (by decide)
     known (Nat.zero_le _) check (by rw [Nat.zero_add,early])
   have finish := after.step ((packet_marks _).line printed)

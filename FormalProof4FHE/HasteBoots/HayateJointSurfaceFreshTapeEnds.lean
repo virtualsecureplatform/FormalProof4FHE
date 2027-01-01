@@ -50,7 +50,7 @@ theorem RoleTokens.Check.prefixed (h : parts.Check (HayateParentBytes.name .pref
     (finals : marks (secondary .prefixed k) parts.tail = List.replicate 8 .draw) :
     PrefixOrder k bits parts.all head parts.shared data body parts.turn parts.tail := by
   refine ⟨parts.rest,?_,?_,packets,finals⟩
-  · rw [h.opening,empty,List.nil_append]
+  · simpa only [empty,List.nil_append] using h.opening
   simpa only [front,List.nil_append] using h.middle
 
 theorem RoleTokens.Check.switching (h : parts.Check (secondary ver k)
@@ -62,7 +62,7 @@ theorem RoleTokens.Check.switching (h : parts.Check (secondary ver k)
     (quiet : marks (secondary ver k) parts.tail = []) :
     KeyOrder ver parts.all head digits parts.shared data body lead turn := by
   refine ⟨parts.rest,parts.tail,?_,counts,?_,gates,quiet⟩
-  · rw [h.opening,chunks]
+  · simpa only [chunks] using h.opening
   simpa only [front,List.nil_append,late] using h.middle
 
 theorem one_turn (a b : List Token) :

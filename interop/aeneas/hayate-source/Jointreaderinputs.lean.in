@@ -64,8 +64,8 @@ structure ParentGaps (part : RoleTokens) (key : String) : Prop where
 
 structure Boundaries (main key : RoleTokens) (v : Version) (k : Nat) (s : Surface)
     (proof : Object s) (mh kh : Bytes) (left right : LookupTape) : Prop where
-  primary : main.header = [.append (utf8 (HayateParentBytes.name v k)) mh]
-  keyHeader : key.header = [.append (utf8 (HayateParentBytes.secondary v k)) kh]
+  primary : Caller.Messages.HeaderBlock (HayateParentBytes.name v k) (secondary v k) mh main.header
+  keyHeader : Caller.Messages.HeaderBlock (secondary v k) (secondary v k) kh key.header
   rotation : left.Linked (Gkr.countBytes (Gkr.lookups s proof).1)
   switching : right.Linked (Gkr.countBytes (Gkr.lookups s proof).2)
 

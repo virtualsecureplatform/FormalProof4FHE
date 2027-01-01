@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesMiddle
+public import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesPreamble
 
 @[expose] public section
 /-! Fused rotation positions from the order of emitted operations. -/
@@ -47,7 +47,7 @@ variable {header : Bytes} {last product finals : List Token}
 eighteen-point prelude and product per gate, in gate order. -/
 def FusedOrder (ts : List Token) (header : Bytes) (shared : List Token)
     (data : Bytes) (body : List Token) (lead turn : Fin k → List Token) : Prop :=
-  ∃ rest last, ts = .append (utf8 (name .fused k)) header :: rest ∧
+  ∃ rest last, StartsWithHeader (name .fused k) (secondary .fused k) header ts rest ∧
     Middle (secondary .fused k) k 17 rest shared data body (turnList lead turn ++ last) ∧
     Turns (secondary .fused k) lead turn 18 17 ∧ marks (secondary .fused k) last = []
 
@@ -61,7 +61,7 @@ theorem FusedOrder.placed (run : FusedOrder ts header shared data body lead turn
         ((zeroOffset.shift 17 (trials k)).shift 17 i.val)) ∧
     Position (secondary .fused k) (.top []) ts [] (total l) (afterMain false k bits) 1 0 := by
   obtain ⟨rest,last,eq,mid,steps,quiet⟩ := run
-  obtain ⟨sent,start⟩ := Position.rotation eq
+  obtain ⟨sent,start⟩ := eq.rotation
   obtain ⟨first,child,after⟩ := start.middle mid (secondary_distinct ..) (by decide)
     known (Nat.zero_le _) check (by rw [Nat.zero_add,early])
   obtain ⟨each,close⟩ := after.turns steps

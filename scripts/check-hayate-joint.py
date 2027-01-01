@@ -911,6 +911,7 @@ THEOREMS = [
     "Caller.Capped.affordable_reads",
     "Caller.Messages.known_child", "Caller.Messages.Position.lookup", "Caller.Messages.trial_counts",
     "Caller.Messages.Position.middle",
+    "Caller.Messages.HeaderBlock.single", "Caller.Messages.StartsWithHeader.rotation", "Caller.Messages.StartsWithHeader.switch",
     "Caller.Messages.FusedOrder.placed", "Caller.Messages.PrefixOrder.placed", "Caller.Messages.KeyOrder.placed",
     "Caller.Messages.batch_trials", "Caller.Messages.batch_front", "Caller.Messages.fused_lengths",
     "Caller.Messages.prefix_lengths", "Caller.Messages.key_lengths", "Caller.Messages.one_fused_lengths",

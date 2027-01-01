@@ -45,7 +45,7 @@ variable {ver : Version} {title key : String} {head data : Bytes}
     {body : List Token} {digits lead turn : Fin k → List Token} {bits : Nat}
 structure RoleTokens.Check (p : RoleTokens) (title key : String) (k n : Nat)
     (head data : Bytes) (body : List Token) : Prop where
-  header : p.header = [.append (utf8 title) head]
+  header : Caller.Messages.HeaderBlock title key head p.header
   pre : marks key p.pre = []
   shared : marks key p.shared = frontMarks k n
   mid : marks key p.mid = []
@@ -57,9 +57,8 @@ def RoleTokens.rest (p : RoleTokens) :=
     (p.extra ++ (p.lead ++ (p.turn ++ p.tail))))))
 
 theorem RoleTokens.Check.opening (h : parts.Check title key k n head data body) :
-    parts.all = .append (utf8 title) head :: (parts.digits ++ parts.rest) := by
-  rw [RoleTokens.all,h.header]
-  rfl
+    Caller.Messages.StartsWithHeader title key head parts.all (parts.digits ++ parts.rest) :=
+  ⟨parts.header,h.header,rfl⟩
 
 theorem RoleTokens.Check.middle (h : parts.Check title key k n head data body) :
     Middle key k n parts.rest parts.shared data body
@@ -75,7 +74,7 @@ theorem RoleTokens.Check.fused (h : parts.Check (HayateParentBytes.name .fused k
     (quiet : marks (secondary .fused k) parts.tail = []) :
     FusedOrder parts.all head parts.shared data body lead turn := by
   refine ⟨parts.rest,parts.tail,?_,?_,gates,quiet⟩
-  · rw [h.opening,empty,List.nil_append]
+  · simpa only [empty,List.nil_append] using h.opening
   rw [←late,List.append_assoc]
   exact h.middle
 

@@ -54,7 +54,7 @@ open NativeTranscript (utf8)
 variable {log : ReaderLog s k} {title headerKey : String} {part : RoleTokens}
 structure RoleBinding (part : RoleTokens) (title headerKey : String)
     (mh data : Bytes) (ts : List Token) : Prop where
-  header : part.header = [.append (utf8 title) mh]
+  header : Caller.Messages.HeaderBlock title headerKey mh part.header
   pre : marks headerKey part.pre = []
   mid : marks headerKey part.mid = []
   lookup : ∃ flat sources, part.lookup = linked data flat ts sources
