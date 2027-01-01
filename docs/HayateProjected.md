@@ -63,6 +63,15 @@ NAND and wired entry points of v17.
 
 ### Reading the two calls from Rust memory
 
+[`Experiment.pq128_service_header_order`](../interop/aeneas/hayate-source/Jointbyheaderorder.lean.in)
+gives the bound for the installed services under a checked inventory and
+[`HeaderAndOrder`](../interop/aeneas/hayate-source/Jointreadorder.lean.in).
+For every decoded, successful, incorrect submission this hypothesis
+requires a protocol form, agreement of both ordered commitment lists
+with the submitted header, and the operation trace for the two proofs
+read from memory. Lean derives the Lift flag and the single-gate table
+index. The commitment and trace obligations are still open.
+
 [`Experiment.pq128_service_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
 installs [`physicalInputs`](../interop/aeneas/hayate-source/Jointportpayload.lean.in).
 For each recorded opening, [`physical_read`](../interop/aeneas/hayate-source/Jointportstorage.lean.in)
@@ -147,8 +156,24 @@ installs the single-gate digit reader and checks writes on the direct
 and two switching paths. A disallowed helper output is replaced by a
 [`vacant` value with no writes](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshStorageScript.lean).
 This does not prove that every external Rust helper obeys those limits.
-Matching the collector inputs to the submitted header, establishing
-the 19-gate layout check and proving the operation order remain open.
+
+### Recovering the Lift flag
+
+[`checkedParameters`](../interop/aeneas/hayate-source/Jointrotationorigin.lean.in)
+adds the borrowed parameter record to `checkedStorage`. The
+[constructor](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshParameterRecord.lean)
+models the four profile roles as shared references. The
+[ABI checks](../scripts/hayate_rust/joint_abi.py) pin its input, return
+type, field order and four-element accumulator array. The
+[call proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshParameterCall.lean)
+tracks the returned record into the inner verifier, including the two
+extra [wired wrappers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshBundleWrappers.lean).
+[`RotationOrigin.logical_rows`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGeometryOrigin.lean)
+follows the coefficients reference from this record to the receiver of
+`lift_logical_rows`. The [checked profile](../interop/aeneas/hayate-source/Jointprofilequery.lean.in)
+has eight logical rows. [`ReadAt.lifted`](../interop/aeneas/hayate-source/Jointrotationorigin.lean.in)
+therefore gives the first opening's layout tag for every gate count,
+including the possible 19-gate overlap.
 
 ### Public checks on the two recorded calls
 
