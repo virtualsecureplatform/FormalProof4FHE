@@ -8,9 +8,11 @@ for the original opening schemes.
 
 ## Joint projected openings in Protocols 16 and 17
 
-For the conditional bound on an arbitrary typed Rust submission, start
-with [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
-The graph-level theorem is
+The main conditional theorem for an arbitrary typed submission to the
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.Refined.pq128`](../interop/aeneas/hayate-source/Jointrefined.lean.in).
+The earlier typed graph theorem is
+[`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
+The abstract caller theorem is
 [`Caller.Game.Registered.sound`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceCompiled.lean).
 The underlying adaptive verification theorem is in
 [`HayateJointPackedReadPQ`](../FormalProof4FHE/HasteBoots/HayateJointPackedReadPQ.lean).
@@ -43,7 +45,60 @@ the inputs recovers the receipt. The receipt only includes a circuit
 input if it starts with a zero byte and is outside the challenge
 domain. All circuit queries still count toward C. See `HayateJointPackedReadCost`.
 
-### Public Rust success
+### Success of the projected Rust evaluator
+
+[`Experiment.failure`](../interop/aeneas/hayate-source/Jointexperiment.lean.in)
+uses the original evaluator without a log. The setup fixes the device
+and evaluation key. The two code tags, profile identifier and four
+context digests use the same byte world as verification. The measured
+output and computed labels determine a public input, an entry point
+and an arbitrary typed proof. A decoding failure cannot win. The
+predicate tests whether some finite fuel and stack depth return
+success on the heap built from these values, while
+[`Correct`](../interop/aeneas/hayate-source/Jointevaluation.lean.in)
+fails. It covers the direct and batch entry points of v16 and the
+NAND and wired entry points of v17.
+
+[`Experiment.Refined.pq128`](../interop/aeneas/hayate-source/Jointrefined.lean.in)
+bounds that event by 2⁻¹²⁸ under the following hypotheses.
+
+* The device starts from a checked parameter inventory. The decoded
+  version matches the suite. The batch v16 path has at least two
+  gates. The one-gate v16 theorem uses the direct entry point.
+* A table fixed by setup and public labels implements the successful
+  imports. A method can return a pure result, run an adaptive script
+  of transcript operations or invoke the projected port. A successful
+  port needs the registered shape, a verified deferred call, the
+  operand match and bounded slices. The table must reproduce the
+  actual return value, changes to memory and updated cursor.
+* [`Runtime.Local`](../interop/aeneas/hayate-source/Jointruntime.lean.in)
+  relates Rust memory to typed operands. Its frame invariant must
+  hold at entry and survive each block. Returns must satisfy the
+  [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in).
+  This is where a concrete implementation has to justify its
+  representation of references, calls, branches and cleanup.
+* [`Published`](../interop/aeneas/hayate-source/Jointcapture.lean.in)
+  relates the public fields, circuit messages, arithmetic and lookup
+  checks to the two calls and bounds the auxiliary tally by 2³⁸.
+  The current reduction takes these implementation obligations as
+  hypotheses. Its exact interface is
+  [`Refinement`](../interop/aeneas/hayate-source/Jointrefinement.lean.in).
+
+The proof replays the recursive evaluator as an adaptive reader.
+Lean proves that recording the two pre-call operand records and
+ordinary query keys preserves every returned frame and the original
+[failure event](../interop/aeneas/hayate-source/Jointerasure.lean.in).
+The reader obtains each response before choosing the next operation.
+This removes the separate cross-world history agreement hypothesis
+of the graph-level proof. A successful deferred call costs at most
+4,524,316 queries by
+[`Logged.opening_cost`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSinglePort.lean).
+The conservative total adds seven setup queries and 2³¹ for both
+observed calls to the adaptive verification charge above, including
+the second pass that reconstructs the report. The total fits 2⁴⁰.
+`Experiment.Refined.envelope` gives the pointwise majorant.
+
+### Typed Rust caller
 
 `ProjectedTyped.Trial` fixes a verifier and public evaluation key for
 each setup. Decoding a measurement yields a choice of the four entry
@@ -169,7 +224,12 @@ to be verified one method at a time.
 | --- | --- |
 | `Opening`, `Groups`, `Binding`, `Slots` | Independent coefficients bind rows across authenticated trees. |
 | `Budget`, `Shared`, `PQ` | Both openings and the outer protocol share one digest database. |
-| `SurfaceCompiled`, `SurfaceSemantics` | Derive the full-domain public success bound and identify its remaining implementation assumptions. |
+| `SurfaceObservedPQ`, `SurfaceReview` | Bound the observed evaluator and recompute both calls from the recorded operands. |
+| `SurfaceScript`, `SurfaceRouter` | Compile transcript operations and projected imports to deterministic byte programs. |
+| `SurfaceInstrument`, `SurfaceObserver` | Prove that logging preserves evaluator outcomes and implements the recorded query budget. |
+| `SurfaceRefinement`, `SurfacePortMemory` | Derive graph runs from local frame invariants and check both heap relocations. |
+| `SurfaceDescriptor`, `SurfaceProvision` | Encode the public parameter descriptor and derive setup labels in the same byte world. |
+| `SurfaceCompiled`, `SurfaceSemantics` | Derive the graph-level public success bound. |
 | `SurfaceSource`, `SurfacePair` | Recover the two registered role checks and the adaptive verification certificate. |
 | `SurfaceStrategy`, `SurfaceLanguages` | Construct byte readers from histories, including field receipts and pre-call operands. |
 | `SurfaceOrigin`, `SurfaceUnique` | Identify the submitted commitment arrays and the unique accepted opening. |
