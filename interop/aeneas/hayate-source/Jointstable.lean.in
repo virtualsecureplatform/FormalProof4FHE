@@ -55,189 +55,211 @@ open HayateRustUllbcWriter (Writer inner phantom empty)
 open Caller.Records
 variable {f : Encoder (Item α) X} {f' : Encoder (Item Unit) X} {p₁ : Writer f} {p₂ : Writer f'}
 
-/-- The simulation's choice of atom type cannot change the public heap. -/
-def Same (p : Writer f) (q : Writer f') := ∀ x, p.value x = q.value x
+open HayateRustUllbcHeap (Root)
+open HayateRustUllbcRelocate (mapValues value map_eq push pop back)
 
-theorem Same.cons {xs ys : List Datum} (h : Same p₁ p₂) (x : X) (tail : xs = ys) :
-    p₁.value x :: xs = p₂.value x :: ys := congrArg₂ List.cons (h x) tail
+/-- Relocating a proof across a nested call gives the same representation
+for any choice of the simulation's atom type. -/
+def Same (p : Writer f) (q : Writer f') :=
+  ∀ x (ren : Root → Root), value ren (p.value x) = q.value x
 
-theorem Same.list (h : Same p₁ p₂) (xs : List X) :
-    (xs.map f.emit).map p₁.put = (xs.map f'.emit).map p₂.put := by
-  rw [List.map_map,List.map_map,show p₁.put ∘ f.emit = p₂.put ∘ f'.emit from funext h]
+theorem Same.cons {xs ys : List Datum} {ren : Root → Root}
+    (h : Same p₁ p₂) (x : X) (tail : mapValues ren xs = ys) :
+    mapValues ren (p₁.value x :: xs) = p₂.value x :: ys :=
+  congrArg₂ List.cons (h x ren) tail
+
+theorem Same.list (h : Same p₁ p₂) (xs : List X) (ren : Root → Root) :
+    mapValues ren ((xs.map f.emit).map p₁.put) = (xs.map f'.emit).map p₂.put := by
+  rw [map_eq,List.map_map,List.map_map,List.map_map]
+  exact List.map_congr_left fun x _ => h x ren
 
 theorem Same.vec (h : Same p₁ p₂) : Same (writers.vec p₁) (writers.vec p₂) :=
-  fun x => congrArg Datum.vector (h.list x.val)
+  fun x ren => congrArg Datum.vector (h.list x.val ren)
 
 theorem Same.array2 (h : Same p₁ p₂) : Same (writers.array2 p₁) (writers.array2 p₂) :=
-  fun x => congrArg Datum.array (h.list x.val)
+  fun x ren => congrArg Datum.array (h.list x.val ren)
 
 variable (α : Type)
 
-theorem Same.gold : Same (writers (α := α)).gold writers.gold := fun _ => rfl
+theorem Same.gold : Same (writers (α := α)).gold writers.gold := fun _ _ => rfl
 
-theorem Same.uint32 : Same (writers (α := α)).uint32 writers.uint32 := fun _ => rfl
+theorem Same.uint32 : Same (writers (α := α)).uint32 writers.uint32 := fun _ _ => rfl
 
-theorem Same.extension : Same (writers (α := α)).extension writers.extension :=
-  fun x => (Storage.coefficients x).trans (Storage.coefficients x).symm
+theorem Same.extension : Same (writers (α := α)).extension writers.extension := by
+  intro x ren
+  change value ren (Storage.wideWord (α := α) (scalar (sextic x))) =
+    Storage.wideWord (α := Unit) (scalar (sextic x))
+  refine (congrArg (value ren) (Storage.coefficients (α := α) x)).trans
+    (Eq.trans ?_ (Storage.coefficients (α := Unit) x).symm)
+  simp only [Storage.wrapped,value,map_eq,List.map_cons,List.map_nil,List.map_ofFn]
+  rfl
 
-theorem Same.digest : Same (writers (α := α)).digest writers.digest := fun _ => rfl
+theorem Same.digest : Same (writers (α := α)).digest writers.digest := by
+  intro x ren
+  change value ren (Storage.wrapped 3 (((List.ofFn (profileBytes x)).map Fin.val).map Datum.bits)) = _
+  rw [Storage.wrapped,value,map_eq,List.map_cons,List.map_nil,value,map_eq,List.map_map]
+  rfl
 
 theorem Same.id : Same (inner (writers (α := α)).digest) (inner writers.digest) :=
-  fun _ => rfl
+  fun x => Same.digest α x
 
-theorem Same.ciphertext : Same (writers (α := α)).ciphertext writers.ciphertext := fun _ => rfl
+theorem Same.ciphertext : Same (writers (α := α)).ciphertext writers.ciphertext := by
+  intro x ren
+  change value ren (Storage.cipher x) = Storage.cipher x
+  simp only [Storage.cipher,value,map_eq,List.map_cons,List.map_nil,List.map_map]
+  rfl
 
-theorem Same.zero : @Same α Unit _ _ empty empty := fun _ => rfl
+theorem Same.zero : @Same α Unit _ _ empty empty := fun _ _ => rfl
 
-theorem Same.marker : @Same α Unit _ _ (phantom 31) (phantom 31) := fun _ => rfl
+theorem Same.marker : @Same α Unit _ _ (phantom 31) (phantom 31) := fun _ _ => rfl
 
 theorem Same.Commitment :
     Same (Commitment.memory (writers (α := α))) (Commitment.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 70 none) (
-    (Same.digest α).cons x.root (rfl : ([] : List Datum) = []))
+    (Same.digest α).cons x.root (rfl : mapValues ren [] = []))
 
 theorem Same.PackedProof :
     Same (PackedProof.memory (writers (α := α))) (PackedProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 358 none) (
-    (Same.gold α).vec.vec.cons x.rounds (rfl : ([] : List Datum) = []))
+    (Same.gold α).vec.vec.cons x.rounds (rfl : mapValues ren [] = []))
 
 theorem Same.ZeroProof :
     Same (ZeroProof.memory (writers (α := α))) (ZeroProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 192 none) (
     (Same.gold α).vec.vec.cons x.first <|
-    (Same.PackedProof α).cons x.rest (rfl : ([] : List Datum) = []))
+    (Same.PackedProof α).cons x.rest (rfl : mapValues ren [] = []))
 
 theorem Same.BatchedCanonicalRelationProof :
     Same (BatchedCanonicalRelationProof.memory (writers (α := α))) (BatchedCanonicalRelationProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 78 none) (
     (Same.ZeroProof α).cons x.zero <|
     (Same.gold α).vec.vec.cons x.values <|
-    (Same.zero α).cons x.opening (rfl : ([] : List Datum) = []))
+    (Same.zero α).cons x.opening (rfl : mapValues ren [] = []))
 
 theorem Same.CubicPoly :
     Same (CubicPoly.memory (writers (α := α))) (CubicPoly.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 668 none) (
     (Same.extension α).cons x.c0 <|
     (Same.extension α).cons x.c1 <|
     (Same.extension α).cons x.c2 <|
-    (Same.extension α).cons x.c3 (rfl : ([] : List Datum) = []))
+    (Same.extension α).cons x.c3 (rfl : mapValues ren [] = []))
 
 theorem Same.LayerProof :
     Same (LayerProof.memory (writers (α := α))) (LayerProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 443 none) (
     (Same.CubicPoly α).vec.cons x.sumcheck <|
-    (Same.extension α).array2.vec.cons x.child_evals (rfl : ([] : List Datum) = []))
+    (Same.extension α).array2.vec.cons x.child_evals (rfl : mapValues ren [] = []))
 
 theorem Same.LookupProof :
     Same (LookupProof.memory (writers (α := α))) (LookupProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 245 none) (
     (Same.uint32 α).vec.vec.cons x.multiplicities <|
     (Same.extension α).array2.vec.cons x.top_evals <|
     (Same.LayerProof α).vec.cons x.layers <|
     (Same.gold α).vec.vec.cons x.source_values <|
-    (Same.zero α).cons x.source_opening (rfl : ([] : List Datum) = []))
+    (Same.zero α).cons x.source_opening (rfl : mapValues ren [] = []))
 
 theorem Same.VirtualMultProof :
     Same (VirtualMultProof.memory (writers (α := α))) (VirtualMultProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 79 none) (
     (Same.Commitment α).vec.cons x.borrow_commitments <|
-    (Same.LookupProof α).cons x.comparisons (rfl : ([] : List Datum) = []))
+    (Same.LookupProof α).cons x.comparisons (rfl : mapValues ren [] = []))
 
 theorem Same.VirtualCmuxProof :
     Same (VirtualCmuxProof.memory (writers (α := α))) (VirtualCmuxProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 80 none) (
     (Same.gold α).vec.vec.cons x.input_acc_values <|
-    (Same.gold α).vec.array2.cons x.sum_product_values (rfl : ([] : List Datum) = []))
+    (Same.gold α).vec.array2.cons x.sum_product_values (rfl : mapValues ren [] = []))
 
 theorem Same.VirtualCmuxDeferredProof :
     Same (VirtualCmuxDeferredProof.memory (writers (α := α))) (VirtualCmuxDeferredProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 81 none) (
     (Same.ZeroProof α).cons x.product <|
     (Same.gold α).vec.cons x.input_acc_ntt_value <|
     (Same.gold α).vec.vec.cons x.digit_a_ntt_values <|
-    (Same.gold α).vec.vec.cons x.digit_b_ntt_values (rfl : ([] : List Datum) = []))
+    (Same.gold α).vec.vec.cons x.digit_b_ntt_values (rfl : mapValues ren [] = []))
 
 theorem Same.Directory :
     Same (Directory.memory (writers (α := α))) (Directory.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 22 none) (
     (Same.digest α).vec.cons x.trees <|
     (Same.uint32 α).vec.cons x.slots <|
-    (Same.uint32 α).vec.cons x.sizes (rfl : ([] : List Datum) = []))
+    (Same.uint32 α).vec.cons x.sizes (rfl : mapValues ren [] = []))
 
 theorem Same.MerkleMultiProof :
     Same (MerkleMultiProof.memory (writers (α := α))) (MerkleMultiProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 244 none) (
-    (Same.digest α).vec.cons x.aux_hashes (rfl : ([] : List Datum) = []))
+    (Same.digest α).vec.cons x.aux_hashes (rfl : mapValues ren [] = []))
 
 theorem Same.Opening :
     Same (Opening.memory (writers (α := α))) (Opening.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 74 none) (
     (Same.gold α).vec.cons x.symbols <|
-    (Same.MerkleMultiProof α).cons x.path (rfl : ([] : List Datum) = []))
+    (Same.MerkleMultiProof α).cons x.path (rfl : mapValues ren [] = []))
 
 theorem Same.Round :
     Same (Round.memory (writers (α := α))) (Round.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 76 none) (
     (Same.extension α).vec.cons x.answers <|
     (Same.extension α).array2.vec.cons x.polys <|
-    (Same.Opening α).cons x.opening (rfl : ([] : List Datum) = []))
+    (Same.Opening α).cons x.opening (rfl : mapValues ren [] = []))
 
 theorem Same.Authentication :
     Same (Authentication.memory (writers (α := α))) (Authentication.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 29 none) (
     (Same.extension α).vec.cons x.answers <|
     (Same.Opening α).vec.cons x.base <|
     (Same.digest α).vec.cons x.roots <|
     (Same.Round α).vec.cons x.extensions <|
-    (Same.extension α).vec.cons x.final_table (rfl : ([] : List Datum) = []))
+    (Same.extension α).vec.cons x.final_table (rfl : mapValues ren [] = []))
 
 theorem Same.Proof :
     Same (Proof.memory (writers (α := α))) (Proof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 8 none) (
     (Same.Directory α).cons x.directory <|
     (Same.gold α).vec.vec.vec.vec.cons x.physical <|
     (Same.extension α).array2.vec.cons x.rounds <|
     (Same.extension α).vec.cons x.targets <|
-    (Same.Authentication α).cons x.authentication (rfl : ([] : List Datum) = []))
+    (Same.Authentication α).cons x.authentication (rfl : mapValues ren [] = []))
 
 theorem Same.Extraction :
     Same (Extraction.memory (writers (α := α))) (Extraction.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 83 none) (
     (Same.ZeroProof α).cons x.zero <|
     (Same.gold α).vec.cons x.value <|
-    (Same.zero α).cons x.opening (rfl : ([] : List Datum) = []))
+    (Same.zero α).cons x.opening (rfl : mapValues ren [] = []))
 
 theorem Same.VirtualDeferredBackendProof :
     Same (VirtualDeferredBackendProof.memory (writers (α := α))) (VirtualDeferredBackendProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 82 none) (
     (Same.Commitment α).vec.cons x.coefficients <|
     (Same.gold α).vec.vec.cons x.input_digit_evals <|
     (Same.BatchedCanonicalRelationProof α).cons x.product <|
     (Same.VirtualMultProof α).cons x.decomposition <|
     (Same.Extraction α).cons x.extraction <|
-    (Same.Proof α).cons x.role2_opening (rfl : ([] : List Datum) = []))
+    (Same.Proof α).cons x.role2_opening (rfl : mapValues ren [] = []))
 
 theorem Same.VirtualGkrPayload :
     Same (VirtualGkrPayload.memory (writers (α := α))) (VirtualGkrPayload.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 30 none) (
     (Same.uint32 α).cons x.protocol_version <|
     (Same.Commitment α).vec.cons x.coefficients <|
@@ -248,46 +270,46 @@ theorem Same.VirtualGkrPayload :
     (Same.VirtualCmuxProof α).cons x.accumulator <|
     (Same.VirtualCmuxDeferredProof α).cons x.monomial <|
     (Same.Proof α).cons x.role0_opening <|
-    (Same.VirtualDeferredBackendProof α).cons x.key_switch (rfl : ([] : List Datum) = []))
+    (Same.VirtualDeferredBackendProof α).cons x.key_switch (rfl : mapValues ren [] = []))
 
 theorem Same.VirtualGkrProof :
     Same (VirtualGkrProof.memory (writers (α := α))) (VirtualGkrProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 6 none) (
     (Same.id α).cons x.profile_id <|
     (Same.VirtualGkrPayload α).cons x.payload <|
-    (Same.marker α).cons x._marker (rfl : ([] : List Datum) = []))
+    (Same.marker α).cons x._marker (rfl : mapValues ren [] = []))
 
 theorem Same.SharedKeyFoldedRelationProof :
     Same (SharedKeyFoldedRelationProof.memory (writers (α := α))) (SharedKeyFoldedRelationProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 185 none) (
     (Same.ZeroProof α).vec.cons x.checks <|
     (Same.gold α).vec.vec.vec.cons x.key_values <|
-    (Same.gold α).vec.vec.vec.vec.cons x.gate_coeff_ntt_values (rfl : ([] : List Datum) = []))
+    (Same.gold α).vec.vec.vec.vec.cons x.gate_coeff_ntt_values (rfl : mapValues ren [] = []))
 
 theorem Same.FusedBatchVirtualMultProof :
     Same (FusedBatchVirtualMultProof.memory (writers (α := α))) (FusedBatchVirtualMultProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 186 none) (
     (Same.Commitment α).vec.vec.cons x.borrow_commitments_per_gate <|
     (Same.LookupProof α).cons x.comparisons <|
-    (Same.gold α).vec.vec.vec.cons x.per_gate_evals (rfl : ([] : List Datum) = []))
+    (Same.gold α).vec.vec.vec.cons x.per_gate_evals (rfl : mapValues ren [] = []))
 
 theorem Same.BatchedVirtualFusedBackendProof :
     Same (BatchedVirtualFusedBackendProof.memory (writers (α := α))) (BatchedVirtualFusedBackendProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 189 none) (
     (Same.Commitment α).vec.vec.cons x.coefficients_per_gate <|
     (Same.gold α).vec.vec.vec.cons x.input_digit_evals_per_gate <|
     (Same.SharedKeyFoldedRelationProof α).cons x.fused_product <|
     (Same.FusedBatchVirtualMultProof α).cons x.fused_decomposition <|
     (Same.Extraction α).vec.cons x.extractions_per_gate <|
-    (Same.Proof α).cons x.role2_opening (rfl : ([] : List Datum) = []))
+    (Same.Proof α).cons x.role2_opening (rfl : mapValues ren [] = []))
 
 theorem Same.BatchedVirtualGkrPayload :
     Same (BatchedVirtualGkrPayload.memory (writers (α := α))) (BatchedVirtualGkrPayload.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 45 none) (
     (Same.uint32 α).cons x.protocol_version <|
     (Same.Commitment α).vec.vec.cons x.coefficients_per_gate <|
@@ -298,28 +320,28 @@ theorem Same.BatchedVirtualGkrPayload :
     (Same.VirtualCmuxProof α).vec.cons x.accumulators_per_gate <|
     (Same.VirtualCmuxDeferredProof α).vec.cons x.monomials_per_gate <|
     (Same.Proof α).cons x.role0_opening <|
-    (Same.BatchedVirtualFusedBackendProof α).cons x.key_switches (rfl : ([] : List Datum) = []))
+    (Same.BatchedVirtualFusedBackendProof α).cons x.key_switches (rfl : mapValues ren [] = []))
 
 theorem Same.BatchedVirtualGkrProof :
     Same (BatchedVirtualGkrProof.memory (writers (α := α))) (BatchedVirtualGkrProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 12 none) (
     (Same.id α).cons x.profile_id <|
     (Same.BatchedVirtualGkrPayload α).cons x.payload <|
-    (Same.marker α).cons x._marker (rfl : ([] : List Datum) = []))
+    (Same.marker α).cons x._marker (rfl : mapValues ren [] = []))
 
 theorem Same.FusedPrefixMonomialProof :
     Same (FusedPrefixMonomialProof.memory (writers (α := α))) (FusedPrefixMonomialProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 228 none) (
     (Same.ZeroProof α).cons x.product <|
     (Same.gold α).vec.vec.vec.cons x.co2d_gt_ntt_values <|
     (Same.gold α).vec.vec.vec.cons x.digit_a_ntt_values <|
-    (Same.gold α).vec.vec.vec.cons x.digit_b_ntt_values (rfl : ([] : List Datum) = []))
+    (Same.gold α).vec.vec.vec.cons x.digit_b_ntt_values (rfl : mapValues ren [] = []))
 
 theorem Same.PrefixVirtualGkrPayload :
     Same (PrefixVirtualGkrPayload.memory (writers (α := α))) (PrefixVirtualGkrPayload.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 46 none) (
     (Same.uint32 α).cons x.protocol_version <|
     (Same.uint32 α).cons x.num_gates <|
@@ -329,30 +351,39 @@ theorem Same.PrefixVirtualGkrPayload :
     (Same.FusedBatchVirtualMultProof α).cons x.fused_decomposition <|
     (Same.FusedPrefixMonomialProof α).cons x.fused_monomial <|
     (Same.Proof α).cons x.role0_opening <|
-    (Same.BatchedVirtualFusedBackendProof α).cons x.key_switches (rfl : ([] : List Datum) = []))
+    (Same.BatchedVirtualFusedBackendProof α).cons x.key_switches (rfl : mapValues ren [] = []))
 
 theorem Same.PrefixVirtualGkrProof :
     Same (PrefixVirtualGkrProof.memory (writers (α := α))) (PrefixVirtualGkrProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 13 none) (
     (Same.id α).cons x.profile_id <|
     (Same.PrefixVirtualGkrPayload α).cons x.payload <|
-    (Same.marker α).cons x._marker (rfl : ([] : List Datum) = []))
+    (Same.marker α).cons x._marker (rfl : mapValues ren [] = []))
 
 theorem Same.WiredPrefixVirtualGkrProof :
     Same (WiredPrefixVirtualGkrProof.memory (writers (α := α))) (WiredPrefixVirtualGkrProof.memory writers) := by
-  intro x
+  intro x ren
   exact congrArg (Datum.data 15 none) (
     (Same.ciphertext α).vec.cons x.gate_outputs <|
-    (Same.PrefixVirtualGkrProof α).cons x.v17_proof (rfl : ([] : List Datum) = []))
+    (Same.PrefixVirtualGkrProof α).cons x.v17_proof (rfl : mapValues ren [] = []))
+
+theorem proof_normalized (s : Surface) (p : ProjectedTyped.Object s) (ren : Root → Root) :
+    value ren (stored α s p) = stored Unit s p := by
+  cases s with
+  | direct16 => exact Same.VirtualGkrProof α p ren
+  | batch16 => exact Same.BatchedVirtualGkrProof α p ren
+  | nand17 => exact Same.PrefixVirtualGkrProof α p ren
+  | wired17 => exact Same.WiredPrefixVirtualGkrProof α p ren
 
 theorem proof_fixed (s : Surface) (p : ProjectedTyped.Object s) :
     stored α s p = stored Unit s p := by
-  cases s with
-  | direct16 => exact Same.VirtualGkrProof α p
-  | batch16 => exact Same.BatchedVirtualGkrProof α p
-  | nand17 => exact Same.PrefixVirtualGkrProof α p
-  | wired17 => exact Same.WiredPrefixVirtualGkrProof α p
+  have eq := (proof_normalized α s p push).trans (proof_normalized Unit s p push).symm
+  simpa only [back] using congrArg (value pop) eq
+
+theorem proof_relocated (s : Surface) (p : ProjectedTyped.Object s) (ren : Root → Root) :
+    value ren (stored α s p) = stored α s p :=
+  (proof_normalized α s p ren).trans (proof_fixed α s p).symm
 
 theorem heap_fixed (m : Material) (id : Digest) (d : HayateSetupBytes.Setup) (s : Surface)
     (x : RustKernels.Public s) (p : ProjectedTyped.Object s) :
@@ -409,7 +440,9 @@ theorem fixed (rt : Runtime T) (t : Submission k) (a : Setup) (pk : Key) (w : Wo
 #print axioms Same.PrefixVirtualGkrPayload
 #print axioms Same.PrefixVirtualGkrProof
 #print axioms Same.WiredPrefixVirtualGkrProof
+#print axioms proof_normalized
 #print axioms proof_fixed
+#print axioms proof_relocated
 #print axioms heap_fixed
 #print axioms fixed
 end Execution
