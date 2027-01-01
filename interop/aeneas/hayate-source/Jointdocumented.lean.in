@@ -1,0 +1,118 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+open Caller.Inventory (Labels)
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode.Erasure (watch)
+open HayateProfileBytes (app)
+variable {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {stop : Reported α T} {log : Caller.CallLog (Item α)}
+
+/-- Test the recorded headers against the two documents decoded from
+the submitted proof and the late calls of this particular execution. -/
+structure Form.Check (t : Submission k) (f : Form t.api cfg) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) (pk : Key) (w : World) (log : Caller.CallLog (Item α)) : Prop where
+  calls : f.Calls t.proof
+  recorded : ∀ docs, f.read t.proof = some docs → ∀ header,
+    SourceHeader α t (f.domain (t := t)) a y pk w header →
+    (docs (HayatePublicClaim.recorded pk header.x)).Check (header := header) log obj a w
+      (HayateFlow.start app y.id)
+
+theorem Form.Check.receipt {f : Form t.api cfg}
+    (h : Form.Check t f obj a y pk w log) :
+    Receipt t (f.domain (t := t)) obj a y pk w log := by
+  obtain ⟨docs,load,_⟩ := h.calls.read
+  intro header built
+  exact Or.inr (Caller.Documents.Pair.displayed (h.recorded docs load header built))
+
+/-- Frame observations and the verifier calls suffice. There are no
+independent circuit witnesses, task tables, or payloads in this condition. -/
+def Documented (d : Device T) (stock : Setup → Labels → Other)
+    (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) (pk : Key) (t : Submission k) (w : World)
+    (stop : Reported α T) (cfg : Suite l r) :=
+  let rt := instrumented d (sourceTables stock services) obj a y
+  (∃ f : Form t.api cfg, Form.Check t f obj a y pk w (watch stop)) ∧
+    ∃ sym, ValuesAt rt (sourceTables stock services a y) obj sym t a pk w stop
+
+theorem Documented.certified
+    (h : Documented d stock services obj a y pk t w stop cfg) :
+    CertifiedReturn d stock services obj a y pk t w stop cfg := by
+  obtain ⟨⟨f,checked⟩,facts⟩ := h
+  exact ⟨f.domain,checked.receipt,facts⟩
+
+def Experiment.Documents (g : Experiment k T R) (stock : Setup → Labels → Other)
+    (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
+    (cfg : Suite l r) :=
+  ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             g.decode a y z = some t → ∀ stop,
+               (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
+               Documented d stock services obj a y (g.key a) t w stop cfg
+
+theorem Experiment.Documents.receipts (h : g.Documents stock services obj cfg) :
+    g.Receipts stock services obj cfg :=
+  fun a w z t parsed stop raw => (h a w z t parsed stop raw).certified
+
+#print axioms Form.Check.receipt
+#print axioms Documented.certified
+#print axioms Experiment.Documents.receipts
+end Execution
+end
+end ProjectedTyped

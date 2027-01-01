@@ -115,6 +115,60 @@ The earlier [history formulation](../interop/aeneas/hayate-source/Jointbyvalues.
 uses publication for every pair of histories and bounds the auxiliary
 tally by 2³⁸.
 
+### Decoding the submitted circuit proofs
+
+[`Experiment.pq128_of_documents`](../interop/aeneas/hayate-source/Jointbydocuments.lean.in)
+and `Experiment.pq128_service_documents` give the same bound using a
+[per-return check](../interop/aeneas/hayate-source/Jointdocumented.lean.in).
+They retain the inventory and frame conditions above. The first theorem
+also uses the external import condition. The second uses the installed
+service table. In place of a separate domain witness and a freely
+chosen circuit pair, the check uses one
+[layout](../interop/aeneas/hayate-source/Jointdocument.lean.in) and the
+typed submission. A layout fixes the API, suite, protocol version,
+gate count and registry sizes. It supplies the late transcript segments,
+plans and other arguments to the terminal helpers.
+
+| API | Main and key products | Monomials | Extractions |
+| --- | --- | --- | --- |
+| Direct v16 | Two plain products | One | One |
+| Batch v16 with k ≥ 2 | Six trials each | One per gate | One per gate |
+| NAND or wired v17 with k = 1 | One shared trial each | One prefix product | One |
+| NAND or wired v17 with k ≥ 2 | Six trials each | One prefix product | One per gate |
+
+[`Form.Calls.read`](../interop/aeneas/hayate-source/Jointdocumentcalls.lean.in)
+proves that successful helper checks determine a unique pair of
+documents as a function of the public claim. The following steps
+produce that pair.
+
+* [Both lookup proofs](../interop/aeneas/hayate-source/Jointgkrread.lean.in)
+  come from the same payload. The [count and tree proofs](../interop/aeneas/hayate-source/Jointgkrtables.lean.in)
+  use the translated total checks, initial evaluations and layer loop.
+  They recover the submitted counts, all 18 and 13 top pairs and the
+  two paths of depths 20 + e and 10 + e, where e is the gate index width.
+  The [lookup compiler](../FormalProof4FHE/HasteBoots/HayateJointSurfaceDocumentTables.lean)
+  determines the common multiplicity page, routes and physical slots.
+* The [zero check](../interop/aeneas/hayate-source/Jointpackedzero.lean.in)
+  recovers exactly 8 × 31 first words and 46 words per later round.
+  The [shared loop](../interop/aeneas/hayate-source/Jointpackedseries.lean.in)
+  reads every trial at its actual index. Direct and shared evaluations
+  come from the [corresponding typed fields](../interop/aeneas/hayate-source/Jointpackeddata.lean.in).
+* Each [late check](../interop/aeneas/hayate-source/Jointpackedlate.lean.in)
+  uses the query returned by the zero check, executes the
+  [appropriate terminal helper](../interop/aeneas/hayate-source/Jointpackedterm.lean.in)
+  and checks its returned factors. Each extraction reads the
+  [accumulator and proof at the same gate index](../interop/aeneas/hayate-source/Jointpackedgates.lean.in).
+  [Registration](../FormalProof4FHE/HasteBoots/HayateJointSurfaceDocumentPair.lean)
+  follows for both roles of the resulting pair for every outcome.
+
+The theorem is conditional. The remaining implementation work includes
+deriving these helper executions and their arguments from the actual
+frame trace, relating feedback to the recorded oracle draws, and
+establishing the [log checks](../FormalProof4FHE/HasteBoots/HayateJointSurfaceDocumentResult.lean)
+on the decoded pair. Those checks cover the query bound, draw counts,
+header and message publication, arithmetic, physical opening links and
+lookup terminals. The decoder alone does not establish those checks.
+
 ### How the evaluator establishes the frame checks
 
 The [control-flow certificate](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshCertificate.lean)
