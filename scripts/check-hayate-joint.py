@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRootTransfer", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStageChecked", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1097,6 +1097,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.loads_forward", "Caller.MachineCode.Blocks.Fresh.loads_backward", "Caller.MachineCode.Blocks.Fresh.loads_iff",
     "Caller.MachineCode.Blocks.Fresh.LoadsRoots.retained", "Caller.MachineCode.Blocks.Fresh.LoadsRoots.append", "Caller.MachineCode.Blocks.Fresh.LoadsRoots.singleton",
     "Caller.MachineCode.Blocks.Fresh.LoadsRoots.entered", "Caller.MachineCode.Blocks.Fresh.roots_outer", "Caller.MachineCode.Blocks.Fresh.LoadsRoots.check",
+    "Caller.MachineCode.Blocks.Fresh.local_slice", "Caller.MachineCode.Blocks.Fresh.stage_borrow", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.stage_receiver",
+    "Caller.MachineCode.Blocks.Fresh.ScheduleSite.stage_view", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.stage_again", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.stage_argument",
+    "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Checked.stage_input", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Steps.stage_kept",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
