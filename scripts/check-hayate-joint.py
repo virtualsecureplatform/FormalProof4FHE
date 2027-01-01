@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopEarlyRouter"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceParentsPaths"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -699,6 +699,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.rot_entered", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.pre_entered", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.key_entered", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Arguments.enters",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.separate_paths", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.no_overlap", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.responds", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.realizes",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Methods.instrumented", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.all_imports",
+    "Caller.MachineCode.Blocks.Parents.catalog", "Caller.MachineCode.Blocks.Parents.permitted", "Caller.MachineCode.Blocks.Parents.Before.walk", "Caller.MachineCode.Blocks.Parents.invariant",
+    "Caller.MachineCode.Blocks.Parents.moved_slot", "Caller.MachineCode.Blocks.Parents.Sends.unpack", "Caller.MachineCode.Blocks.Parents.Locals.extract", "Caller.MachineCode.Blocks.Parents.Locals.kept",
+    "Caller.MachineCode.Blocks.Parents.slice_borrow", "Caller.MachineCode.Blocks.Parents.Locals.slice", "Caller.MachineCode.Blocks.Parents.Before.batch16_path", "Caller.MachineCode.Blocks.Parents.Before.general_path",
+    "Caller.MachineCode.Blocks.Parents.Before.wired_path", "Caller.MachineCode.Blocks.Parents.Before.v17_path", "Caller.MachineCode.Blocks.Parents.Before.handoffs_path",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
