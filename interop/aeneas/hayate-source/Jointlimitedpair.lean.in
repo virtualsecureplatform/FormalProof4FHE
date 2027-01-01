@@ -1,0 +1,110 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+open Caller.Messages (Buffer Emits Prints TreeAt prior)
+open HayateRustFrames (CleanLabel)
+open HayateRustMessages (Note publish)
+open RustMachine (cubicLog parsed_coin cubic_sent evaluations_sent asked top_sent)
+open NativeTranscript (utf8)
+variable {tag : String} {fit : j < 2^64} {state : Buffer}
+open HayateRustTreeBytes (prompts prompt)
+open HayatePayload (ordinal)
+open Caller.Feedback (Replay)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {width : j+1 < 2^64} {path : TreePath (j+1) n}
+
+open Caller.Capped (Known quota)
+open Caller.Accounting (spent spent_append)
+open RustMachine (coinTokens)
+variable {base : Nat} {more : List Token}
+/-- On a clear prefix the first two field calls suffice. In particular
+this lemma never needs feedback for a repeat of the reciprocal draw. -/
+theorem Gkr.first_attempt (reg : RegistryItem job rq counts)
+    (run : tuples.Proved play ts us rq.config counts.deref a' c')
+    (seen : Known w base ts) (room : base + 4 ≤ quota) :
+    ∃ taken, ts = taken ++ us ∧ spent taken = 4 ∧ Caller.Draws.count taken = 2 := by
+  obtain ⟨n,table,_,_,_,col,draw,_⟩ := run
+  obtain ⟨a,b,l,t,one,two,_,_,_,retry⟩ :=
+    RustMachine.sampled_prefix (tuples.width reg.1 col) reg.1 draw
+  obtain ⟨xs,ea,outA⟩ := RustMachine.parsed_coin one
+  obtain ⟨ys,eb,outB⟩ := RustMachine.parsed_coin two
+  let both := coinTokens tuples.hashLabel xs ++ coinTokens tuples.reciprocal ys
+  have used : ts = both ++ t := by rw [ea,eb];simp only [both,List.append_assoc]
+  have amount : spent both = 4 := rfl
+  obtain ⟨ds,_,x,y,paid⟩ := seen both t used (by rw [amount];exact room)
+  have legal : ¬ rejected job.table (decode a) (decode b) := by
+    rw [outA,outB]
+    have receipt := paid.read []
+    exact Caller.Feedback.Read.initial_pair (rest := []) (u := xs) (v := ys)
+      receipt job.columns reg.2.2
+  obtain ⟨rfl,_⟩ := retry.resolve_left legal
+  exact ⟨both,used,amount,by rfl⟩
+
+theorem Gkr.initial_requests (jobsOk : LookupJobs rs mults jobs)
+    (run : tuples.Sequence play ticketPost rs mults top coins off ts us)
+    (seen : Known w base ts) (room : base + 4*(j-off) ≤ quota) :
+    Caller.Draws.count ts = 2*(j-off) + Caller.Draws.count us := by
+  induction run generalizing base with
+  | halt => rw [jobsOk.size,Nat.sub_self];simp
+  | @step s z u t i q m a c send req count layer paid pass tail ih =>
+    have lt : i.val < j := by rw [← jobsOk.size]; exact (List.getElem?_eq_some_iff.mp req).choose
+    have reg := jobsOk.entry ⟨_,lt⟩ q m req count
+    rw [RustMachine.ticket send] at seen ⊢
+    have after : Known w base z := by
+      change Known w base ([.append tuples.requestLabel (ordinal i.val)] ++ z) at seen
+      exact seen.after
+    obtain ⟨prefix₀,used,cost,draws⟩ := Gkr.first_attempt reg pass after (by omega)
+    rw [used] at after
+    have last := ih after.after (by rw [cost];omega)
+    change 0 + Caller.Draws.count z = _
+    rw [used,Caller.Messages.count_append,draws,last]
+    omega
+#print axioms Gkr.first_attempt
+#print axioms Gkr.initial_requests
+end Execution
+end
+end ProjectedTyped
