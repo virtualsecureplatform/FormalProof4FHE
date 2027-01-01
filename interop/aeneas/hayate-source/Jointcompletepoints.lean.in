@@ -1,0 +1,143 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : curves.Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open Caller.Physical (factors)
+open Caller (Opening)
+open HayateRustPrime renaming watched → packedLabel
+open HayatePackedMessages (Offset)
+variable {state : Buffer} {start : Nat} {base : Offset} {ops : List Token}
+    {op : Opening r} {unit : ProductData n (factors b)}
+    {manyData : FoldData n (factors b) g}
+open Caller.Messages (piece piece_append Recorded Located)
+open Caller.Physical (cell)
+variable {keys : List Bytes} {logs : List Token} {k₀ : Nat}
+open RustMachine (coordinate_spent)
+variable {label : Slice U8} {width vars : Usize} {ev : MVec}
+open HayateLocations (keyCount)
+open Caller.Physical (atQuery atVector extractAt gateSlot)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction VirtualCmuxDeferredProof VirtualCmuxProof FusedPrefixMonomialProof)
+open curves.endpoints (Config View PackedTable)
+open RustMachine (submittedGate spectrum)
+open curves (CmxClaims MonoClaim MonoClaims PrefixQueries ByteMessages)
+open NativeNTTRoots (goldilocksMain)
+variable {α : Type} {gateCount : Nat} {call : RustKernels.C α} {submission : Submission gateCount}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {lead stop : Nat}
+    {op₁ : Opening (HayateLocations.count .fused gateCount)}
+    {op₂ : Opening (HayateLocations.count .prefixed gateCount)}
+    {rot : Packed.Gate} {mono : VirtualCmuxDeferredProof types} {cmx : VirtualCmuxProof types}
+    {pre : Packed.Last n} {fins : ByteMessages} {pf : FusedPrefixMonomialProof types}
+open HayateParentBytes (secondary)
+open HayateLocations (Version)
+open Caller.MachineCode.Blocks.Fresh (RoleTokens Window GateWindows)
+open Caller.Messages (marks marks_append packetMarks frontMarks)
+variable {ver : Version} {total : Nat} {win : Window} {data₀ : Bytes}
+def Packed.CyclicFrame (op : Opening (HayateLocations.count .fused gateCount))
+    (gate : Fin gateCount) (win : Window)
+    (init final : Vec Raw) (p : VirtualCmuxProof types) :=
+  ∃ (ends : curves.Endpoints) (label : Slice U8)
+      (ev : MVec) (claims : CmxClaims),
+    curves.cyclic.cmux_public curves.gold 8#usize init.deref final.deref = ok ends ∧
+    data label = utf8 "accumulator independent lane challenges" ∧
+    curves.point curves.gold packedFeedback win.body 18#usize 8#usize label = ok (.Ok ev,[]) ∧
+    curves.cyclic.accepted_cmux curves.gold ⟨1024#usize,728#usize,1024#usize⟩ ends ev
+      (Packed.cmxProof p) = ok (.Ok claims) ∧
+    Packed.Issued op (gateSlot gate.val 0) claims.1 ∧
+    Packed.Issued op (gateSlot gate.val 1) claims.2.1
+
+theorem Packed.CyclicFrame.calls {init final : Vec Raw}
+    (pad : Padded .fused gateCount win)
+    (run : Packed.CyclicFrame op₁ gate win init final cmx) :
+    Packed.CyclicCalls op₁ gate win.all 0 init final cmx ∧
+    marks (secondary .fused gateCount) win.all = List.replicate 18 .draw := by
+  obtain ⟨ends,label,ev,claims,built,tag,draw,rest⟩ := run
+  refine ⟨⟨ends,label,win.body,[],ev,claims,built,tag,draw,pad.located,rest⟩,?_⟩
+  rw [pad.visible,Packed.point_marks .fused gateCount tag (by decide +kernel)
+    (show (18#usize).val = 18 from rfl) draw]
+  exact List.append_nil _
+
+def Packed.InputFrame (opened : Opening (keyCount gateCount)) (gate : Fin gateCount)
+    (win : Window) (ac : Vec U64) (digits : Vec (Vec U64)) :=
+  ∃ (cfg : Config) (view : View) (input : PackedTable Raw) (ev : MVec)
+      (label : Slice U8),
+    cfg.n.val = 1024 ∧ view.width.val = 8 ∧ view.num_vars.val = 8 ∧
+    curves.endpoints.input_dimensions curves.gold view.num_vars view.width cfg
+      (Gkr.map raw ac).deref = ok (.Ok input) ∧
+    data label = utf8 "canonical key-switch virtual input challenges v16" ∧
+    curves.point curves.gold packedFeedback win.body view.num_vars view.width label = ok (.Ok ev,[]) ∧
+    (Packed.matrix digits).val.length = 13 ∧
+    curves.endpoints.known curves.gold view 5#u32 input ev.deref (Packed.matrix digits).deref =
+      ok (.Ok ()) ∧
+    atQuery opened gate.val 0 = Packed.question ev ∧
+    ∀ j : Fin 13, Packed.Copy (Packed.matrix digits).val[j.val]? (atVector opened gate.val j.val 0)
+
+theorem Packed.InputFrame.calls
+    (pad : Padded ver gateCount win)
+    (run : Packed.InputFrame opened gate win ac digits) :
+    Packed.InputCalls opened gate win.all ac digits 0 ∧
+    marks (secondary ver gateCount) win.all = List.replicate 8 .draw := by
+  obtain ⟨cfg,view,input,ev,label,ring,width,size,built,tag,draw,rest⟩ := run
+  refine ⟨⟨cfg,view,input,ev,label,win.body,[],ring,width,size,built,tag,draw,pad.located,rest⟩,?_⟩
+  rw [pad.visible,Packed.point_marks ver gateCount tag (by decide +kernel) size draw]
+  exact List.append_nil _
+#print axioms Packed.CyclicFrame.calls
+#print axioms Packed.InputFrame.calls
+
+end Execution
+end
+end ProjectedTyped
