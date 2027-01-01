@@ -82,7 +82,7 @@ def Form.Played {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Ke
     Form s cfg → Submission k → Object s → C α → World → Opening l.r → Opening r.r →
       Segments → Segments → Prop
   | .one16 rot sw, ticket, p, c, w, main, key, a, b =>
-    Gkr.Both p w .fused 1 0 main key a.lookup b.lookup ∧
+    Gkr.Both p w .fused 1 0 main key a b ∧
     Packed.DirectRun main true w a.early 17 p.payload.hadamard ∧
     Packed.GateRun ticket c main 0 w a.late rot p.payload.accumulator p.payload.monomial ∧
     ∃ digits trial, b.early = digits ++ trial ∧
@@ -91,14 +91,14 @@ def Form.Played {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Ke
       p.payload.key_switch.input_digit_evals sw p.payload.key_switch.extraction
   | .one17 src rot sw _, ticket, p, c, w, main, key, a, b =>
     let u := src.payload p
-    Gkr.Both p w .prefixed 1 0 main key a.lookup b.lookup ∧
+    Gkr.Both p w .prefixed 1 0 main key a b ∧
     Packed.FoldRun main true w a.early 17 0 u.fused_hadamard ∧
     Packed.PrefixRun ticket c main w a.late rot u.fused_monomial ∧
     ∃ digits trial, b.early = digits ++ trial ∧
     Packed.FoldRun key false w trial 7 0 u.key_switches.fused_product ∧
     Packed.KeyCall ticket c key 0 w digits b.late (Packed.prefixed u) sw
   | .many16 batch rot sw, ticket, p, c, w, main, key, a, b =>
-    Gkr.Both p w .fused batch.gates batch.bits main key a.lookup b.lookup ∧
+    Gkr.Both p w .fused batch.gates batch.bits main key a b ∧
     Packed.FoldRun main true w a.early 17 batch.pred p.payload.fused_hadamard ∧
     ∃ blocks digits trial post, a.late = flatten blocks ∧ b.early = flatten digits ++ trial ∧
     b.late = flatten post ∧ Packed.FoldRun key false w trial 7 batch.pred p.payload.key_switches.fused_product ∧
@@ -106,7 +106,7 @@ def Form.Played {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Ke
     ∀ i, Packed.KeyCall ticket c key i w (digits i) (post i) (Packed.fromBatch p.payload) (sw i)
   | .many17 batch src rot sw _, ticket, p, c, w, main, key, a, b =>
     let u := src.payload p
-    Gkr.Both p w .prefixed batch.gates batch.bits main key a.lookup b.lookup ∧
+    Gkr.Both p w .prefixed batch.gates batch.bits main key a b ∧
     Packed.FoldRun main true w a.early 17 batch.pred u.fused_hadamard ∧
     Packed.PrefixRun ticket c main w a.late rot u.fused_monomial ∧
     ∃ digits trial post, b.early = flatten digits ++ trial ∧ b.late = flatten post ∧

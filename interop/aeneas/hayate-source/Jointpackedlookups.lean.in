@@ -74,6 +74,12 @@ structure Packed.Segments where
   early : List Bytes
   lookup : List Bytes
   late : List Bytes
+  requests : List Token
+  top : List Token
+  layers : List Token
+
+def Packed.Segments.operations (parts : Packed.Segments) :=
+  parts.requests ++ (parts.top ++ parts.layers)
 
 def Packed.Segments.covers (parts : Packed.Segments) (xs : List Bytes) :=
   effective xs = parts.early ++ parts.lookup ++ parts.late
@@ -82,26 +88,28 @@ def Packed.Segments.covers (parts : Packed.Segments) (xs : List Bytes) :=
 submission. The two roles keep separate cursors and directories. -/
 structure Gkr.Both (p : Object s) (w : World) (v : Version) (k n : Nat)
     (rot : Opening (HayateLocations.count v k)) (sw : Opening (keyCount k))
-    (main key : List Bytes) : Prop where
-  main : ∃ x y ts us vs, Gkr.Stage (Gkr.lookups s p).1 HayateLookupRequests.main (20+n)
-    (roundOuter n) k (Gkr.gates s p true) v true rot w x y ts us vs main
-  key : ∃ x y ts us vs, Gkr.Stage (Gkr.lookups s p).2 HayateLookupRequests.key (10+n)
-    (HayateStack.switching n) k (Gkr.gates s p false) v false sw w x y ts us vs key
+    (main key : Packed.Segments) : Prop where
+  main : ∃ x y, Gkr.Stage (Gkr.lookups s p).1 HayateLookupRequests.main (20+n)
+    (roundOuter n) k (Gkr.gates s p true) v true rot w x y
+    main.requests main.top main.layers main.lookup
+  key : ∃ x y, Gkr.Stage (Gkr.lookups s p).2 HayateLookupRequests.key (10+n)
+    (HayateStack.switching n) k (Gkr.gates s p false) v false sw w x y
+    key.requests key.top key.layers key.lookup
 
 variable {rot : Opening (HayateLocations.count v k)} {sw : Opening (keyCount k)}
-    {tab : LookupTables v k n}
-theorem Gkr.Both.ready (run : Gkr.Both p w v k n rot sw ds ls) :
+    {tab : LookupTables v k n} {front back : Packed.Segments}
+theorem Gkr.Both.ready (run : Gkr.Both p w v k n rot sw front back) :
     Gkr.Ready s p n := by
-  obtain ⟨_,_,_,_,_,main⟩ := run.main
-  obtain ⟨_,_,_,_,_,key⟩ := run.key
+  obtain ⟨_,_,main⟩ := run.main
+  obtain ⟨_,_,key⟩ := run.key
   exact ⟨main.executed.accepted,key.executed.accepted⟩
 
-theorem Gkr.Both.segments (run : Gkr.Both p w v k n rot sw ds ls)
+theorem Gkr.Both.segments (run : Gkr.Both p w v k n rot sw front back)
     (parsed : Gkr.read v k n s p = some tab) (fit : k ≤ 2^n) :
-    Gkr.Segment p w v k ds true rot tab.rotationRows ∧
-      Gkr.Segment p w v k ls false sw tab.switchingRows := by
-  obtain ⟨_,_,_,_,_,main⟩ := run.main
-  obtain ⟨_,_,_,_,_,key⟩ := run.key
+    Gkr.Segment p w v k front.lookup true rot tab.rotationRows ∧
+      Gkr.Segment p w v k back.lookup false sw tab.switchingRows := by
+  obtain ⟨_,_,main⟩ := run.main
+  obtain ⟨_,_,key⟩ := run.key
   exact ⟨.rotation parsed fit main,.switching parsed fit key⟩
 
 open Caller.Physical (factors)

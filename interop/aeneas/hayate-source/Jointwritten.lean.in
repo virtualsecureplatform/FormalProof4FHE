@@ -1,0 +1,119 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+
+open Caller (Opening)
+open HayateLocations (keyCount)
+open HayateCallList (effective)
+open HayateRustSeries (flatten)
+open Caller.Documents renaming Tables → LookupTables
+open HayateStack (roundOuter)
+open HayateSwitch.Wire (Bytes)
+open HayateFlow (Cursor)
+open HayateRustTokens (Token)
+variable {f : Form s cfg} {docs : DocumentsFor cfg}
+    {op : Opening l.r} {keyOp : Opening r.r} {i : Nat} {side : Bool}
+    {ds ls : List Bytes} {x' : Cursor} {name : String}
+
+open Packed (Segments)
+variable {front back : Segments} {ys xs : List Bytes}
+    {first second : Caller.ArgumentsAt (Item α)} {hdr : Session cfg.version k}
+    {start middle : Cursor} {data₀ : HayateSetupBytes.Setup} {left right : Digest}
+    {ver : branch t.api.kind = cfg.version}
+open ByteOracle.Xof.Deferred (resume)
+open Caller (CallLog)
+variable {log : CallLog (Item α)} {goal : Circuit.Statement k → Prop}
+    {task : Circuit.Replay.Spec (Vectors.index side) k goal}
+    {rdr : Notice.RoleReader v side task} {small : k ≤ 1024} {book : HayatePayload.Stream}
+    {body : task.P} {opening : Opening task.r} {header : Session v k}
+open Caller.Messages (AtLookup TreeAt Buffer LookupAt Before beginKey OuterWrites Written)
+open HayateRustGkr (multiplicities)
+open HayatePayload (atSlot)
+open Caller.Records (LookupProof)
+open HayateLookupSources (rotationPlan switchingPlan)
+variable {ts us : List Token} {tab : LookupTables v k n} {lk : LookupProof types}
+    {rot : Opening (HayateLocations.count v k)} {sw : Opening (keyCount k)}
+variable {claim : Circuit.Statement k}
+theorem Form.Played.written
+    (run : f.Played t p c w op keyOp front back)
+    (load : f.read p = some docs)
+    (cut : Gkr.Placed p op ts us front back)
+    (len : front.early.length = l.xs.length) (len' : back.early.length = r.xs.length)
+    (outer : OuterWrites cfg hdr op ts us (docs claim)) :
+    Written cfg hdr op ts us (docs claim) := by
+  cases f <;> simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
+  all_goals
+    obtain ⟨tab,tabEq,body,_,rfl⟩ := load
+    simp only [Form.Played] at run
+    have printed := run.1.printed tabEq cut
+    rw [len,len'] at printed
+    obtain ⟨data,addr,before,tree⟩ := printed.first
+    obtain ⟨data',addr',before',tree'⟩ := printed.second
+    exact outer.written ⟨data,addr,before,fun _ => tree⟩ ⟨data',addr',before',fun _ => tree'⟩
+
+theorem Packed.Complete.early_length
+    (ran : Packed.Complete p w v k side task body opening front)
+    (sent : Caller.Documents.Delivered obj side header a w opening start first xs) :
+    front.early.length = task.xs.length :=
+  (ran.products.early sent.valid (Circuit.pool (r := task.r) a (Vectors.index side) 0)).size
+#print axioms Form.Played.written
+
+#print axioms Packed.Complete.early_length
+
+end Execution
+end
+end ProjectedTyped
