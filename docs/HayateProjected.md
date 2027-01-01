@@ -8,8 +8,10 @@ for the original opening schemes.
 
 ## Joint projected openings in Protocols 16 and 17
 
-The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_checks`](../interop/aeneas/hayate-source/Jointbychecks.lean.in).
+The conditional theorem for an arbitrary typed submission with the Rust
+heap reader installed is [`ProjectedTyped.Execution.Experiment.pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in).
+[`pq128_of_checks`](../interop/aeneas/hayate-source/Jointbychecks.lean.in)
+uses the corresponding register checks for a more general service table.
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -58,6 +60,38 @@ success on the heap built from these values, while
 [`Correct`](../interop/aeneas/hayate-source/Jointevaluation.lean.in)
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
+
+### Reading the two calls from Rust memory
+
+[`Experiment.pq128_service_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
+installs [`physicalInputs`](../interop/aeneas/hayate-source/Jointportpayload.lean.in).
+For each recorded opening, [`physical_read`](../interop/aeneas/hayate-source/Jointportstorage.lean.in)
+finds an actual call of `verify_deferred` in a visited Rust frame at that
+log index. [`portCells`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshPortCells.lean)
+follows the root slice and each commitment reference, the stage slice,
+the optional Lift layout slice and the proof pointer. A failed read
+rejects. Setup selection and transcript handling remain separate.
+
+[`port_read_exact`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshPortPayload.lean)
+recovers the original cells from every successful read.
+[`physical_opening_iff`](../interop/aeneas/hayate-source/Jointportproof.lean.in)
+also proves the converse for matching openings with a typed proof.
+The proof decoder uses a noncomputable inverse of the injective Rust
+writer on its image. Charon treats the query matrix as opaque.
+[`joint_abi.py`](../scripts/hayate_rust/joint_abi.py) checks its Goldilocks
+instance, both wrapper signatures and the deferred signature.
+[`encoding.py`](../scripts/hayate_rust/encoding.py) checks its Rust fields
+and serialization order. The heap model uses a width and a value vector.
+
+[`submitted_collections`](../interop/aeneas/hayate-source/Jointrootcapture.lean.in)
+locates the calls that collect commitment references for both roles.
+The [translated helpers](../interop/aeneas/hayate-source/Jointrootframes.lean.in)
+establish the returned vectors in their own frames. Connecting these
+vectors to the submitted header and the two downstream reads still
+requires proof. [`physical_checks_iff`](../interop/aeneas/hayate-source/Jointportobligations.lean.in)
+shows that the remaining cell and helper checks are equivalent to the
+register conditions below on successful runs with the reader installed.
+The bound remains conditional on these checks and the device profile.
 
 ### Public checks on the two recorded calls
 
