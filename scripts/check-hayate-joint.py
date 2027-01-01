@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionGates", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionFinal", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1307,6 +1307,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.rotation_prefix", "Caller.MachineCode.Blocks.Fresh.Focus.Read.accumulator", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.clean_query",
     "Caller.MachineCode.Blocks.Fresh.SessionRole.clean_rotation", "Caller.MachineCode.Blocks.Fresh.SessionRole.clean_known", "Caller.MachineCode.Blocks.Fresh.RotationFrames.clean",
     "Caller.MachineCode.Blocks.Fresh.SwitchFrames.clean",
+    "Caller.MachineCode.Blocks.Fresh.Started.aligned", "Caller.MachineCode.Blocks.Fresh.ActionSource.past", "Caller.MachineCode.Blocks.Fresh.ActionSource.quiet",
+    "Caller.MachineCode.Blocks.Fresh.ActionPath.remaining", "Caller.MachineCode.Blocks.Fresh.role_tail_checked", "Caller.MachineCode.Blocks.Fresh.RecordedRole.tail_clean",
+    "Caller.MachineCode.Blocks.Fresh.SessionRole.tail_clean", "Caller.MachineCode.Blocks.Fresh.final_suffix", "Caller.MachineCode.Blocks.Fresh.half_suffix",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.clean_finals", "Caller.MachineCode.Blocks.Fresh.SessionRole.clean_finals",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

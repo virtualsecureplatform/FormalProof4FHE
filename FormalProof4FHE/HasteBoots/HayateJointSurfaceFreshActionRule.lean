@@ -91,8 +91,7 @@ def transcriptTarget (name : String) :=
 def foreignRule (name : String) (args : List (List Expr)) : ActionRule :=
   if name == "helper::transcript::impl::append_message" then bindingAt args
   else if name == "helper::transcript::impl::is_classical" then .idle
-  else if transcriptTarget name || name == "sumcheck::packed::challenge_pair"
-    then .general
+  else if transcriptTarget name then .general
   else if name == "pcs::utils::hash::impl::output_reset" ||
       name == "pcs::utils::hash::impl::output_reset<Blake3Hash>" ||
       name == "digest::digest::impl::digest" then .digest
