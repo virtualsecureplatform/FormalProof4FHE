@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitInstallContract", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWarmInstalled", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1461,6 +1461,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.CostMethod.installed", "Caller.MachineCode.Blocks.Fresh.write_meets", "Caller.MachineCode.Blocks.Fresh.cost_terminal",
     "Caller.MachineCode.Blocks.Fresh.cost_service_base", "Caller.MachineCode.Blocks.Fresh.cost_slice", "Caller.MachineCode.Blocks.Fresh.cost_deref",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.cost_method", "Caller.MachineCode.Blocks.Fresh.LinkServices.cost_contract",
+    "Caller.MachineCode.Blocks.Fresh.id_order", "Caller.MachineCode.Blocks.Fresh.build_order", "Caller.MachineCode.Blocks.Fresh.Warm.empty",
+    "Caller.MachineCode.Blocks.Fresh.Warm.add", "Caller.MachineCode.Blocks.Fresh.Warm.relax", "Caller.MachineCode.Blocks.Fresh.Warm.digest",
+    "Caller.MachineCode.Blocks.Fresh.Warm.binding", "Caller.MachineCode.Blocks.Fresh.Warm.gaps", "Caller.MachineCode.Blocks.Fresh.Warm.with_header",
+    "Caller.MachineCode.Blocks.Fresh.ActionTree.id_step", "Caller.MachineCode.Blocks.Fresh.profile_digest", "Caller.MachineCode.Blocks.Fresh.ActionTree.profile",
+    "Caller.MachineCode.Blocks.Fresh.build_sequence", "Caller.MachineCode.Blocks.Fresh.build_constructor", "Caller.MachineCode.Blocks.Fresh.build_warm",
+    "Caller.MachineCode.Blocks.Fresh.CurrentFrame.parent_warm", "Caller.MachineCode.Blocks.Fresh.warm_select", "Caller.MachineCode.Blocks.Fresh.warm_writes",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.constructors",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
