@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshVisitorCount", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTapeVisitors", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1237,6 +1237,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Visitor.index_arg", "Caller.MachineCode.Blocks.Fresh.Visitor.Status.end_count", "Caller.MachineCode.Blocks.Fresh.Visitor.Status.entering",
     "Caller.MachineCode.Blocks.Fresh.Visitor.after_commit", "Caller.MachineCode.Blocks.Fresh.Visitor.Status.advance", "Caller.MachineCode.Blocks.Fresh.Visitor.enumerate",
     "Caller.MachineCode.Blocks.Fresh.Visitor.count_turns",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.reported", "Caller.MachineCode.Blocks.Fresh.event_in_journal", "Caller.MachineCode.Blocks.Fresh.Visitor.notes",
+    "Caller.MachineCode.Blocks.Fresh.located_note", "Caller.MachineCode.Blocks.Fresh.Visitor.entries", "Caller.MachineCode.Blocks.Fresh.Visitor.event_order",
+    "Caller.MachineCode.Blocks.Fresh.note_passed", "Caller.MachineCode.Blocks.Fresh.Visitor.callback_frame", "Caller.MachineCode.Blocks.Fresh.selected_label",
+    "Caller.MachineCode.Blocks.Fresh.selected_tokens", "Caller.MachineCode.Blocks.Fresh.selected_tape", "Caller.MachineCode.Blocks.Fresh.Visitor.only_callbacks",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.calls",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
