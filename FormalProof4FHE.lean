@@ -8508,6 +8508,7 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesWritten
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesEmits
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesTyped
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesTree
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesLookup
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
