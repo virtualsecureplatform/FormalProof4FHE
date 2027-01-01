@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceMessagesLengths", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFrameChecks", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -938,6 +938,10 @@ THEOREMS = [
     "Caller.productLayer.stable", "Caller.helper47.stable", "Caller.helper48.stable", "Caller.stackedIssue.stable",
     "Caller.directBind.stable", "Caller.tupleDraw.stable", "Caller.productCubics.stable", "Caller.stackedBind.stable",
     "Caller.helper54.stable",
+    "Caller.MachineCode.Blocks.Fresh.Initialized.drop", "Caller.MachineCode.Blocks.Fresh.Initialized.test", "Caller.MachineCode.Blocks.Fresh.Initialized.call",
+    "Caller.MachineCode.Blocks.Fresh.from_walk", "Caller.MachineCode.Blocks.Fresh.frame_walk", "Caller.MachineCode.Blocks.Fresh.Initialized.here",
+    "Caller.MachineCode.Blocks.Fresh.listed", "Caller.MachineCode.Blocks.Fresh.Values.inputs", "Caller.MachineCode.Blocks.Fresh.Comparisons.probes",
+    "Caller.MachineCode.Blocks.Fresh.FrameValues.admitted", "Caller.MachineCode.Blocks.Fresh.FrameValues.facts", "Caller.MachineCode.Blocks.Fresh.FrameChecks.local",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
