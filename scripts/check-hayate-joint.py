@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRotationSend", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBinderLength", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1195,6 +1195,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RotationBorrow.kept", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.height", "Caller.MachineCode.Blocks.Fresh.copied_config_field",
     "Caller.MachineCode.Blocks.Fresh.RotationWords.kept", "Caller.MachineCode.Blocks.Fresh.RotationBorrow.copied", "Caller.MachineCode.Blocks.Fresh.RotationBorrow.words",
     "Caller.MachineCode.Blocks.Fresh.RotationWords.sent", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.request",
+    "Caller.MachineCode.Blocks.Fresh.direct_length_path", "Caller.MachineCode.Blocks.Fresh.direct_length_read", "Caller.MachineCode.Blocks.Fresh.direct_length_signal",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.direct_length", "Caller.MachineCode.Blocks.Fresh.visited_child", "Caller.MachineCode.Blocks.Fresh.to_binder",
+    "Caller.MachineCode.Blocks.Fresh.in_binder", "Caller.MachineCode.Blocks.Fresh.Storage.binder_setup", "Caller.MachineCode.Blocks.Fresh.binder_slice",
+    "Caller.MachineCode.Blocks.Fresh.binder_enter", "Caller.MachineCode.Blocks.Fresh.binder_digits", "Caller.MachineCode.Blocks.Fresh.binder_branch",
+    "Caller.MachineCode.Blocks.Fresh.binder_read", "Caller.MachineCode.Blocks.Fresh.binder_len", "Caller.MachineCode.Blocks.Fresh.binder_signal",
+    "Caller.MachineCode.Blocks.Fresh.binder_arguments", "Caller.MachineCode.Blocks.Fresh.binder_length", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.switch_length",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
