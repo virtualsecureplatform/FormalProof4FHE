@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshSwitchOrigins", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshInterval", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1088,6 +1088,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PureCollectors.provides", "Caller.MachineCode.Blocks.Fresh.collectors_installed", "Caller.MachineCode.Blocks.Fresh.ReadMethod.retains",
     "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.preserved", "Caller.MachineCode.Blocks.Fresh.BorrowSite.inputs", "Caller.MachineCode.Blocks.Fresh.direct_collector",
     "Caller.MachineCode.Blocks.Fresh.batch_collector", "Caller.MachineCode.Blocks.Fresh.single_collected", "Caller.MachineCode.Blocks.Fresh.batch_collected",
+    "Caller.MachineCode.Blocks.Fresh.port_ordinary", "Caller.MachineCode.Blocks.Fresh.ordinary_route", "Caller.MachineCode.Blocks.Fresh.scoped_silent",
+    "Caller.MachineCode.Blocks.Fresh.scoped_answer", "Caller.MachineCode.Blocks.Fresh.layout_free", "Caller.MachineCode.Blocks.Fresh.layout_installed",
+    "Caller.MachineCode.Blocks.Fresh.layout_kept", "Caller.MachineCode.Blocks.Fresh.retained_interval",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
