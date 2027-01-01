@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCostSources", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCostRoles", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1373,6 +1373,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ActionTree.digest_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.context_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.context_cost",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.slot_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.slots_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.used_charges",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.used_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.ordinal_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.ordinal_cost",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.bind_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.bind_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.issue_charges",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.issue_cost", "Caller.MachineCode.Blocks.Fresh.ActionSource.preflight_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.preflight_cost",
+    "Caller.MachineCode.Blocks.Fresh.eventBudget.gap", "Caller.MachineCode.Blocks.Fresh.CostedPath.before", "Caller.MachineCode.Blocks.Fresh.CostedPath.pass",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.stack_charges", "Caller.MachineCode.Blocks.Fresh.ActionSource.algebra_charges", "Caller.MachineCode.Blocks.Fresh.StackedCounts.wrapper",
+    "Caller.MachineCode.Blocks.Fresh.StackedCounts.algebra", "Caller.MachineCode.Blocks.Fresh.CostedPath.algebra", "Caller.MachineCode.Blocks.Fresh.LookupCuts.From.cost",
+    "Caller.MachineCode.Blocks.Fresh.Focus.Read.stacked_before", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.stacked_pair", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.stacked_before",
+    "Caller.MachineCode.Blocks.Fresh.LookupRole.stacked_charge",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
