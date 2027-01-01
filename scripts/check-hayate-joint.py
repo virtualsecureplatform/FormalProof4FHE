@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceParentsHost"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceCellsStack"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -740,6 +740,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Parents.discard_safe", "Caller.MachineCode.Blocks.Parents.discard_local", "Caller.MachineCode.Blocks.Parents.slice_place", "Caller.MachineCode.Blocks.Parents.mapped_pure",
     "Caller.MachineCode.Blocks.Parents.slice_readonly", "Caller.MachineCode.Blocks.Parents.slice_import", "Caller.MachineCode.Blocks.Parents.box_import", "Caller.MachineCode.Blocks.Parents.parent_contracts",
     "Caller.MachineCode.Blocks.Parents.all_contracts",
+    "Caller.MachineCode.Blocks.Cells.Preserves.refl", "Caller.MachineCode.Blocks.Cells.Preserves.trans", "Caller.MachineCode.Blocks.Cells.local_write", "Caller.MachineCode.Blocks.Cells.Admissible.plain",
+    "Caller.MachineCode.Blocks.Cells.Admissible.preserves", "Caller.MachineCode.Blocks.Cells.untagged", "Caller.MachineCode.Blocks.Cells.empty", "Caller.MachineCode.Blocks.Cells.one",
+    "Caller.MachineCode.Blocks.Cells.moved", "Caller.MachineCode.Blocks.Cells.movedAll", "Caller.MachineCode.Blocks.Cells.prepared", "Caller.MachineCode.Blocks.Cells.binary_preserves",
+    "Caller.MachineCode.Blocks.Cells.borrowed", "Caller.MachineCode.Blocks.Cells.evaluated", "Caller.MachineCode.Blocks.Cells.assign_target", "Caller.MachineCode.Blocks.Cells.assignment_safe",
+    "Caller.MachineCode.Blocks.Cells.statements", "Caller.MachineCode.Blocks.Cells.local_body", "Caller.MachineCode.Blocks.Cells.dropped", "Caller.MachineCode.Blocks.Cells.test_stable",
+    "Caller.MachineCode.Blocks.Cells.left_stable", "Caller.MachineCode.Blocks.Cells.Cleanup.safe", "Caller.MachineCode.Blocks.Cells.discards", "Caller.MachineCode.Blocks.Cells.observed_call",
+    "Caller.MachineCode.Blocks.Cells.relocate", "Caller.MachineCode.Blocks.Cells.Preserves.readback", "Caller.MachineCode.Blocks.Cells.Preserves.clear", "Caller.MachineCode.Blocks.Cells.Preserves.updates",
+    "Caller.MachineCode.Blocks.Cells.Preserves.reply", "Caller.MachineCode.Blocks.Cells.dispatched", "Caller.MachineCode.Blocks.Cells.call_safe", "Caller.MachineCode.Blocks.Cells.body",
+    "Caller.MachineCode.Blocks.Cells.loop", "Caller.MachineCode.Blocks.Cells.Boundary.children", "Caller.MachineCode.Blocks.Cells.Boundary.frame", "Caller.MachineCode.Blocks.Cells.Boundary.changes",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
