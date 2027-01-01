@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_inputs`](../interop/aeneas/hayate-source/Jointbyinputs.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,13 +67,14 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_inputs`](../interop/aeneas/hayate-source/Jointbyinputs.lean.in)
-uses [`checkedLoans`](../interop/aeneas/hayate-source/Jointloanhandlers.lean.in).
+[`Experiment.pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
+uses [`checkedLinks`](../interop/aeneas/hayate-source/Jointrowhandlers.lean.in).
 For each decoded, successful return that violates correctness,
-[`InputsAt`](../interop/aeneas/hayate-source/Jointlookupsat.lean.in) requires a
-protocol form and [`ReaderInputs`](../interop/aeneas/hayate-source/Jointreaderinputs.lean.in)
-for the two openings. The proof recovers the order and the transcript
-intervals from the calls reached in the same execution.
+[`LinksAt`](../interop/aeneas/hayate-source/Jointlinkreads.lean.in) requires a
+protocol form, two role headers, an upper bound on the stacked hash
+costs and the translated reader operands. These checks refer to the
+executed openings and gate visits. The proof derives the following
+facts about that same execution.
 
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
@@ -100,6 +101,22 @@ intervals from the calls reached in the same execution.
   [reached methods](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLookupMethods.lean)
   fix the inputs to `top_products` and `begin_tree`. The layer interval
   extends from there to the terminal source message.
+* The [classical branch proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLinkOrder.lean)
+  uses the actual mode tests at child creation and finalization.
+  The [installed actions](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLinkMethods.lean)
+  read the multiplicities, expanded vector and final source vectors
+  from the heap. The [row invariant](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshRowReach.lean)
+  follows the proof allocation across nested calls. It separates the
+  two roles by the number of already closed openings. For each of
+  the four entry points, [`Gkr.submitted_matrix`](../interop/aeneas/hayate-source/Jointrowtyped.lean.in)
+  identifies the serialized multiplicities with the corresponding
+  field of the submitted proof. [`RoleAt.published`](../interop/aeneas/hayate-source/Jointrowpublished.lean.in)
+  derives both transcript links and the direct path's zero query cost
+  in the parent gaps.
+* [`ReaderLog.obtain_clean`](../interop/aeneas/hayate-source/Jointactionpadding.lean.in)
+  derives padding from the recorded calls and both v17 option tests.
+  The [interval proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshAlgebraBoundary.lean)
+  excludes additional parent draws and reserved labels between readers.
 * [`Packed.packet_marks`](../interop/aeneas/hayate-source/Jointmarkpacket.lean.in)
   recovers the draw and matrix order and preserves the unconsumed
   suffix. [`Packed.fold_marks`](../interop/aeneas/hayate-source/Jointmarkfold.lean.in)
@@ -107,14 +124,15 @@ intervals from the calls reached in the same execution.
   [translated weight loop](../interop/aeneas/hayate-source/Jointfoldsizes.lean.in)
   and shared product verification.
 
-The remaining premises concern the header and child-link messages,
-the absence of extra draws or reserved labels around the readers, and
+The stacked path still needs a bound of 2¹⁶ oracle queries in each of
+the middle and final parent gaps. Independent digest queries contribute
+to this cost. Both paths still require the header bytes and
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
-The last condition includes successful translated computations at the
-specified positions, terminal checks and the queries and values copied
-to the opening stages. These facts still need a proof from the Rust
-execution and the semantics of the imported methods. The conditional
-bound does not by itself establish that implication.
+The latter relates the translated computations at the specified positions
+to terminal checks and the queries and values copied to the openings.
+These obligations keep the bound conditional. The service model also
+assumes that the source inventory is checked and that imported methods
+implement the installed interface.
 
 ### Reading the two calls from Rust memory
 
