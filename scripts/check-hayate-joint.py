@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortCount", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshVersionGuard", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -993,6 +993,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.service_tree", "Caller.MachineCode.Blocks.Fresh.service_count", "Caller.MachineCode.Blocks.Fresh.service_pair",
     "Caller.MachineCode.Blocks.Parents.Before.v16_path", "Caller.MachineCode.Blocks.Parents.Nested.v16", "Caller.MachineCode.Blocks.Parents.InputKey.direct",
     "Caller.MachineCode.Blocks.Parents.Issued.transcript_write",
+    "Caller.MachineCode.Blocks.Fresh.required_event", "Caller.MachineCode.Blocks.Fresh.required_step", "Caller.MachineCode.Blocks.Fresh.Entered.first",
+    "Caller.MachineCode.Blocks.Fresh.Entered.child", "Caller.MachineCode.Blocks.Fresh.Entered.outer", "Caller.MachineCode.Blocks.Fresh.Entered.rotation",
+    "Caller.MachineCode.Blocks.Fresh.Entered.switch", "Caller.MachineCode.Blocks.Fresh.reached_roles", "Caller.MachineCode.Blocks.Fresh.version_site",
+    "Caller.MachineCode.Blocks.Fresh.entry_step", "Caller.MachineCode.Blocks.Fresh.version_read", "Caller.MachineCode.Blocks.Fresh.version_code",
+    "Caller.MachineCode.Blocks.Fresh.version_load", "Caller.MachineCode.Blocks.Fresh.version_equal", "Caller.MachineCode.Blocks.Fresh.ambient_constant",
+    "Caller.MachineCode.Blocks.Fresh.preserves_constant", "Caller.MachineCode.Blocks.Fresh.reached_constant", "Caller.MachineCode.Blocks.Fresh.main_frame",
+    "Caller.MachineCode.Blocks.Fresh.protocol_guard",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
