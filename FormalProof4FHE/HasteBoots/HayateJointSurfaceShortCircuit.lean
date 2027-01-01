@@ -29,7 +29,7 @@ theorem rotation_empty (h : Record library m direct.id a r t) (no : (r 18).tag �
     refine accepts_narrow (f := fun g => g.admits (eval m a r g.expr).tag) ?_ h.control
     intro g mem ok
     simp only [direct.guards,List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl|rfl|rfl|rfl <;>
+    rcases mem with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
       first | rfl | simp [Guard.admits,eval,no] at ok
   obtain ⟨c,⟨_,eq,xs⟩,_⟩ := invoked h (direct.shortCircuit run)
   exact Value.word.inj (xs.1.symm.trans (Eq.trans eq xs.2.1))
@@ -40,7 +40,8 @@ theorem switching_empty (h : Record library m key.id a r t) (no : (r 14).tag ≠
     refine accepts_narrow (f := fun g => g.admits (eval m a r g.expr).tag) ?_ h.control
     intro g mem ok
     simp only [key.guards,List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl|rfl <;> first | rfl | simp [Guard.admits,eval,no] at ok
+    rcases mem with rfl|rfl|rfl|rfl|rfl|rfl <;>
+      first | rfl | simp [Guard.admits,eval,no] at ok
   obtain ⟨c,⟨_,eq,xs⟩,_⟩ := invoked h (key.shortCircuit run)
   exact Value.word.inj (xs.1.symm.trans (Eq.trans eq xs.2.1))
 

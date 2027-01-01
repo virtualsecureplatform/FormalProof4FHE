@@ -25,6 +25,8 @@ def on_loop(f, i):
 
 
 class Operands:
+    comparison_keys = frozenset({"proofOfWork", "fused", "prefixed"})
+
     def __init__(self, crate, f, selected):
         self.crate = crate
         self.f = f
@@ -264,7 +266,7 @@ class Operands:
                 a, b = self.operand(x), self.operand(y)
                 if a and b:
                     return (next(iter(kind)).lower(), a, b)
-        if "BinaryOp" in rhs and (self.whir or self.lookup or self.gate or self.f.key in {"proofOfWork", "fused", "prefixed"}):
+        if "BinaryOp" in rhs and (self.whir or self.lookup or self.gate or self.f.key in self.comparison_keys):
             kind, x, y = rhs["BinaryOp"]
             if kind == "Gt" and "Move" in x and self.operand(y) == ("size", 0):
                 ty = self.crate.resolve(x["Move"]["ty"])

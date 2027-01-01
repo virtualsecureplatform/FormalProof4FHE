@@ -99,6 +99,8 @@ def inventory(c, rust):
 class ProjectedOperands(Operands):
     """The projected parameters store the matrix dimensions in geometry."""
 
+    comparison_keys = Operands.comparison_keys | {"keyBatch", "direct", "key"}
+
     def site(self, i):
         args, bind = super().site(i)
         if self.f.key in FORWARD and self.selected[i][2] == ENTRY:
