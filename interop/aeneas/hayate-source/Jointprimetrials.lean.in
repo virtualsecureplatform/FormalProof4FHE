@@ -1,0 +1,113 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : curves.Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open Caller.Physical (factors)
+open Caller (Opening)
+open HayateRustPrime renaming watched → packedLabel
+open HayatePackedMessages (Offset)
+variable {state : Buffer} {start : Nat} {base : Offset} {ops : List Token}
+    {op : Opening r} {unit : ProductData n (factors b)}
+    {manyData : FoldData n (factors b) g}
+theorem Packed.late_printed {body : ProductData n 1}
+    (cut : AtRun state ops t.stream start base)
+    (read : Packed.late limit t zz term = some body) :
+    PacketAt state ops start base body.proof := by
+  obtain ⟨sub,_,_,_,pkt,draw,_,_,ok,rfl⟩ := Packed.late_iff.mp read
+  exact (cut.packet (d := 1) (Packed.print_packet t.geo (by decide) draw ok) limit).1
+
+theorem Packed.DirectAt.printed (run : Packed.DirectAt op b w ds n u ts)
+    (cut : AtRun state ops ts start base)
+    (read : Packed.direct n (factors b) limit u = some unit) :
+    PacketAt state ops start base unit.proof := by
+  obtain ⟨us,sh,sub,_,_,geo,draw,_⟩ := run
+  obtain ⟨pkt,ok,rfl⟩ := Option.map_eq_some_iff.mp read
+  have msgs := Packed.print_packet geo (by cases b <;> decide) draw ok
+  exact (cut.packet (d := factors b) msgs limit).1
+
+/-- The shared loop advances one matrix and exactly n rows each iteration.
+The product position is derived by induction on the translated path. -/
+theorem Packed.print_trials (geo : Geometry sh n d) (pos : 0 < d)
+    (small : n ≤ 68) (size : weights.val.length = m)
+    (decoded : Packed.trials n m batch = some packets)
+    (path : SharedPath zeroReader sh batch weights count i ts us qs)
+    (cut : AtRun state ops ts (start+i*(n+2)) (base.shift n i)) :
+    ∀ a : Fin m, i ≤ a.val → PacketAt state ops (start+a.val*(n+2))
+      (base.shift n a.val) ((packets a).proof d small) := by
+  induction path with
+  | stop => intro a;omega
+  | @step idx x y z p row vals sub tail inside found draw _ _ _ more ih =>
+    let h : Fin m := ⟨idx.val,by omega⟩
+    obtain ⟨zz,seen,ok⟩ := Packed.located decoded h
+    cases Option.some.inj (seen.symm.trans found)
+    obtain ⟨written,next⟩ := cut.packet (d := d) (Packed.print_packet geo pos draw ok) small
+    have time : start+idx.val*(n+2)+(n+2) = start+(idx.val+1)*(n+2) := by
+      rw [Nat.add_mul,Nat.one_mul,Nat.add_assoc]
+    have shift : (base.shift n idx.val).shift n 1 = base.shift n (idx.val+1) := by
+      simp [Offset.shift,Nat.mul_add,Nat.add_assoc]
+    rw [time,shift] at next
+    intro a lo
+    by_cases now : a = h
+    · subst a
+      exact written
+    exact ih next a (by
+      have : a.val ≠ idx.val := fun eq => now (Fin.ext eq)
+      omega)
+#print axioms Packed.late_printed
+#print axioms Packed.DirectAt.printed
+#print axioms Packed.print_trials
+end Execution
+end
+end ProjectedTyped
