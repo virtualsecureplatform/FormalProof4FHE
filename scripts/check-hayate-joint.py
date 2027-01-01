@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWorkerStep", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshVisitorCount", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1225,6 +1225,18 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Storage.monomial_saves", "Caller.MachineCode.Blocks.Fresh.Storage.known_saves", "Caller.MachineCode.Blocks.Fresh.Storage.extract_saves",
     "Caller.MachineCode.Blocks.Fresh.terminal_effect", "Caller.MachineCode.Blocks.Fresh.final_worker", "Caller.MachineCode.Blocks.Fresh.Storage.worker_call",
     "Caller.MachineCode.Blocks.Fresh.Storage.worker_step", "Caller.MachineCode.Blocks.Fresh.Storage.worker_body", "Caller.MachineCode.Blocks.Fresh.Storage.worker_preserves",
+    "Caller.MachineCode.Blocks.Fresh.Storage.worker_return", "Caller.MachineCode.Blocks.Fresh.worker_paths", "Caller.MachineCode.Blocks.Fresh.worker_effects",
+    "Caller.MachineCode.Blocks.Fresh.Storage.worker_writeback", "Caller.MachineCode.Blocks.Fresh.Visitor.active", "Caller.MachineCode.Blocks.Fresh.Visitor.dispatch",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.receiver", "Caller.MachineCode.Blocks.Fresh.Visitor.carries", "Caller.MachineCode.Blocks.Fresh.Visitor.plain",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.held", "Caller.MachineCode.Blocks.Fresh.Visitor.kept", "Caller.MachineCode.Blocks.Fresh.Visitor.Loaded.next",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.Loaded.save", "Caller.MachineCode.Blocks.Fresh.Visitor.zero", "Caller.MachineCode.Blocks.Fresh.Visitor.bump_eq",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.increment", "Caller.MachineCode.Blocks.Fresh.Visitor.test", "Caller.MachineCode.Blocks.Fresh.Visitor.edges_valid",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.edge", "Caller.MachineCode.Blocks.Fresh.residual_call", "Caller.MachineCode.Blocks.Fresh.residual_step",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.residual", "Caller.MachineCode.Blocks.Fresh.no_call_import", "Caller.MachineCode.Blocks.Fresh.Visitor.cleanup",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.return_slot", "Caller.MachineCode.Blocks.Fresh.Visitor.index_copy", "Caller.MachineCode.Blocks.Fresh.Visitor.pack_step",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.index_arg", "Caller.MachineCode.Blocks.Fresh.Visitor.Status.end_count", "Caller.MachineCode.Blocks.Fresh.Visitor.Status.entering",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.after_commit", "Caller.MachineCode.Blocks.Fresh.Visitor.Status.advance", "Caller.MachineCode.Blocks.Fresh.Visitor.enumerate",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.count_turns",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
