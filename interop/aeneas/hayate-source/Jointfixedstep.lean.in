@@ -1,0 +1,121 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+
+/-- Helper calls with inputs fixed by the release profile or the
+selected role. The call metadata is carried through unchanged. -/
+inductive StaticStep
+  | profile
+  | parameters
+  | decompose (rotation : Bool)
+  | digits (rotation : Bool)
+  | switchDigits
+  | mode (rotation : Bool)
+
+def StaticStep.label : StaticStep → String
+  | .profile => getter
+  | .parameters => param
+  | .decompose b => decomp b
+  | .digits _ => HayateRustChecks.digits
+  | .switchDigits => keyDigits
+  | .mode _ => special
+
+def withArgs (info : Item α) (args : List (V α)) (out : V α) : C α :=
+  ⟨fun i => args[i]?.getD (.fields []),out,info⟩
+
+def parameterOutput (bundle : Bundle α) : V α :=
+  match profile.classical.parameters bundle with
+  | .ok p => parameterValue p
+  | _ => .fields []
+
+def StaticStep.call (bundle : Bundle α) (info : Item α) : StaticStep → C α
+  | .profile => withArgs info [bundleValue bundle] (profileValue bundle.profile)
+  | .parameters => withArgs info [bundleValue bundle] (parameterOutput bundle)
+  | .decompose b => withArgs info
+      [if b then rotateValue mainRotation else switchValue mainSwitch] (radixInput (releaseRadix b))
+  | .digits b => withArgs info [radixInput (releaseRadix b)] (.word (digitsFor b))
+  | .switchDigits => withArgs info [switchValue mainSwitch] (.word 13)
+  | .mode b => withArgs info [radixInput (releaseRadix b)] (.flag b)
+
+theorem StaticStep.helper (step : StaticStep) (bundle : Bundle α) (info : Item α) :
+    Helper step.label (step.call bundle info) := by
+  cases step with
+  | profile | parameters =>
+    constructor
+    · intro b h;cases b <;> contradiction
+    all_goals intro h;rw [StaticStep.label] at h;contradiction
+  | decompose b =>
+    constructor
+    · intro side eq
+      cases b <;> cases side <;> try contradiction
+      · exact ⟨_,rfl,mainSwitch,rfl,make_switch⟩
+      exact ⟨_,rfl,mainRotation,rfl,make_rotation⟩
+    all_goals intro h;cases b <;> contradiction
+  | digits b =>
+    obtain ⟨d,ret,size⟩ := digit_result b
+    constructor
+    · intro side h;rw [StaticStep.label] at h;cases side <;> contradiction
+    case digit => exact fun _ => ⟨_,d,rfl,ret,congrArg Value.word size.symm⟩
+    all_goals intro h;rw [StaticStep.label] at h;contradiction
+  | switchDigits =>
+    obtain ⟨d,ret,size⟩ := key_size_return
+    constructor
+    · intro side h;rw [StaticStep.label] at h;cases side <;> contradiction
+    case switching => exact fun _ => ⟨_,d,rfl,ret,congrArg Value.word size.symm⟩
+    all_goals intro h;rw [StaticStep.label] at h;contradiction
+  | mode b =>
+    constructor
+    · intro side h;rw [StaticStep.label] at h;cases side <;> contradiction
+    case radix => exact fun _ => ⟨_,_,rfl,mode_result b,rfl⟩
+    all_goals intro h;rw [StaticStep.label] at h;contradiction
+
+def frameModel (bundle : Bundle α) (named : String → V α) :=
+  model RustMachine.nativeConfig bundle (typed (publicModel ⟨named,fun _ _ => True⟩))
+
+theorem StaticStep.valid (step : StaticStep) (bundle : Bundle α)
+    (info : Item α) (named : String → V α) :
+    (frameModel bundle named).primitive step.label (step.call bundle info) := by
+  have wire : step.label ≠ resolver := by
+    cases step <;> first | decide +kernel | rename_i b; cases b <;> decide +kernel
+  have nand : step.label ≠ nandStatements := by
+    cases step <;> first | decide +kernel | rename_i b; cases b <;> decide +kernel
+  simp only [frameModel,model,RustKernels.bindInput,ite_eq_right wire,ite_eq_right nand]
+  refine ⟨?_,?_,step.helper bundle info,fun _ => trivial⟩
+  · intro hit
+    cases step <;> rw [StaticStep.label] at hit <;> try contradiction
+    case decompose b => cases b <;> contradiction
+    intro _
+    obtain ⟨p,read⟩ := parameter_return bundle
+    refine ⟨p,read,?_⟩
+    change parameterOutput bundle = _
+    rw [parameterOutput,read]
+  intro hit
+  cases step <;> rw [StaticStep.label] at hit <;> try contradiction
+  case decompose b => cases b <;> contradiction
+  intro _
+  rfl
+#print axioms StaticStep.helper
+#print axioms StaticStep.valid
+end Execution
+end
+end ProjectedTyped
