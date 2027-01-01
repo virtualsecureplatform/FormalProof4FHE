@@ -168,7 +168,14 @@ def sections(c, groups, bodies, keys, trace, entry, rust):
             f = bodies[key]
             plan, selected, names = pick(f, c, spec)
             events = trace.get(key, {})
+            explicit = set(names.values())
             monitor(f, events, plan, selected, names)
+            if key in {"algebra", "stackedAlgebra"}:
+                # Virtual-linear binding and used_slots belong to preflight.
+                # Certify that neither can interrupt the GKR child. Keep the
+                # explicit ZK and validation loops, including both layer arms.
+                for loop, _ in plan[3:]:
+                    loop[:] = [letter for letter in loop if letter in explicit]
             # The two opening boundaries must be adjacent to the handoff and
             # return, respectively. Ask the control certificate to prove this
             # over the full graph, including every extra monitored helper.
