@@ -8513,6 +8513,7 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesPrelude
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesParts
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesPackets
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesPosted
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceMessagesNext
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
