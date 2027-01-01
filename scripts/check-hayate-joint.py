@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceParentsExisting"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceParentsBoxSites"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -716,6 +716,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Parents.nand_covered", "Caller.MachineCode.Blocks.Parents.History.prior", "Caller.MachineCode.Blocks.Parents.History.segment", "Caller.MachineCode.Blocks.Parents.Before.induct",
     "Caller.MachineCode.Blocks.Parents.Existing.refl", "Caller.MachineCode.Blocks.Parents.Existing.thenKept", "Caller.MachineCode.Blocks.Parents.Existing.fresh", "Caller.MachineCode.Blocks.Parents.Existing.store",
     "Caller.MachineCode.Blocks.Parents.Existing.load", "Caller.MachineCode.Blocks.Parents.Main.kept", "Caller.MachineCode.Blocks.Parents.Before.existing",
+    "Caller.MachineCode.Blocks.Parents.new_cell", "Caller.MachineCode.Blocks.Parents.box_created", "Caller.MachineCode.Blocks.Parents.first_box", "Caller.MachineCode.Blocks.Parents.second_box",
+    "Caller.MachineCode.Blocks.Parents.box_initialized", "Caller.MachineCode.Blocks.Parents.Fresh.kept", "Caller.MachineCode.Blocks.Parents.first_write", "Caller.MachineCode.Blocks.Parents.second_write",
+    "Caller.MachineCode.Blocks.Parents.box_preserves",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
