@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionFinal", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPrefixGuards", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1311,6 +1311,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ActionPath.remaining", "Caller.MachineCode.Blocks.Fresh.role_tail_checked", "Caller.MachineCode.Blocks.Fresh.RecordedRole.tail_clean",
     "Caller.MachineCode.Blocks.Fresh.SessionRole.tail_clean", "Caller.MachineCode.Blocks.Fresh.final_suffix", "Caller.MachineCode.Blocks.Fresh.half_suffix",
     "Caller.MachineCode.Blocks.Fresh.RecordedRole.clean_finals", "Caller.MachineCode.Blocks.Fresh.SessionRole.clean_finals",
+    "Caller.MachineCode.Blocks.Fresh.test_edge", "Caller.MachineCode.Blocks.Fresh.withMethods_overlay", "Caller.MachineCode.Blocks.Fresh.installed_prefix_readers",
+    "Caller.MachineCode.Blocks.Fresh.ParameterRows.early", "Caller.MachineCode.Blocks.Fresh.rowsPresent_result", "Caller.MachineCode.Blocks.Fresh.early_unique",
+    "Caller.MachineCode.Blocks.Fresh.early_enabled", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.first_lift", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.second_lift",
+    "Caller.MachineCode.Blocks.Fresh.lift_failures", "Caller.MachineCode.Blocks.Fresh.lift_probes", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.lift_tests",
+    "Caller.MachineCode.Blocks.Fresh.RotationOrigin.prefixed_route",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

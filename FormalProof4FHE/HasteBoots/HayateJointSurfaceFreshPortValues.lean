@@ -29,8 +29,8 @@ open HayateRustCalls (Value eval)
 open HayateRustMir (markers checks)
 variable {q : Projection α S} {env env' : Nat → Value α} {e : Expr} {u : Assembly α S}
 
-theorem test_source {D : Type} {mark : D} (hit : Tick.test g ∈ p.notes i mark) :
-    g ∈ (methods i).tests := by
+theorem test_edge {D : Type} {mark : D} (hit : Tick.test g ∈ p.notes i mark) :
+    g ∈ (methods i).tests ∧ g.src = p.code.probe ∧ g.dst = nextPC p.next := by
   rw [Passage.notes,List.mem_append,List.mem_append] at hit
   rcases hit with (early | mid) | last
   · unfold Passage.assignments localReports at early
@@ -49,7 +49,7 @@ theorem test_source {D : Type} {mark : D} (hit : Tick.test g ∈ p.notes i mark)
       cases eq
       unfold probes at test
       split at test
-      · exact (List.mem_filter.mp test).1
+      · simpa only [Bool.and_eq_true,beq_iff_eq] using List.mem_filter.mp test
       · contradiction
     · unfold closing at done
       split at done
@@ -58,6 +58,10 @@ theorem test_source {D : Type} {mark : D} (hit : Tick.test g ∈ p.notes i mark)
           split at done <;> simp at done
         · contradiction
       · contradiction
+
+theorem test_source {D : Type} {mark : D} (hit : Tick.test g ∈ p.notes i mark) :
+    g ∈ (methods i).tests :=
+  (test_edge hit).1
 
 theorem wrapper_unguarded (port : wrapper i = true) : (methods i).tests = [] := by
   simp only [wrapper,Bool.or_eq_true,beq_iff_eq] at port
