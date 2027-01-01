@@ -1,0 +1,97 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+open Fresh (ScheduleRefs ScheduleSite BorrowSite)
+open _root_.Aeneas.Std.core.result.Result (Ok)
+open HayateRustUllbcCall (Request)
+variable {s : ScheduleSite} {q : Passage S} {e ev : Caller.MachineCode.Receipt} {z : Heap}
+    {refs : ScheduleRefs} {rows : List Datum} {bs : BorrowSite} {r₀ : Passage S}
+open HayateRustUllbcCall (Reply)
+variable {pick : Decode α S} {entry : Input α S} {fuel depth : Nat} {x y₀ : S}
+    {mem post : Heap} {xs : List Datum} {ans : Reply} {call : HayateRustCalls.Call α}
+    {cfg : ScheduleArgs}
+open HayateRustUllbcHeap renaming Address → Addr
+open Fresh (Occurs ReadMethod directPc directMethod directSlot BatchSite inputSlots PureCollectors)
+open Loop.Wiring.Prelude (ReadOnly)
+variable {site : BatchSite} {os : List Addr} {base : Heap}
+open Fresh (rotationPath LayoutMethods GeometryRead)
+variable {lift : Bool}
+open Fresh (Scheduling borrowSlice claimCell putFields tableAt2 leadingTable)
+open RustPack (stageList claims)
+open support (Registry)
+variable {p : Passage S} {m : Heap} {data : ScheduleData}
+open HayateLocations (Version)
+variable {ver : Version}
+def switchSite : Version → ScheduleSite
+  | .fused => .singleKey
+  | .prefixed => .batchKey
+
+structure ScheduleArgs.KeyDimensions (cfg : ScheduleArgs) : Prop where
+  ring : cfg.n.val = 1024
+  lwe : cfg.lwe.val = 728
+  digits : cfg.digits.val = 13
+  gates : cfg.gates.val = 1
+
+theorem switch_census
+    (flags : cfg.Fixed (switchSite ver)) (sizes : cfg.KeyDimensions)
+    (run : cfg.run data = ok (Ok (data.roots,data.stages,data.layouts))) :
+    Caller.Census false ver 1 (ProjectedSchedule.roots (α := Unit) data.roots)
+      (stageList data.stages) (RustPack.layouts data.layouts) := by
+  have ring : cfg.n = 1024#usize := UScalar.eq_of_val_eq sizes.ring
+  have lwe : cfg.lwe = 728#usize := UScalar.eq_of_val_eq sizes.lwe
+  have digits : cfg.digits = 13#usize := UScalar.eq_of_val_eq sizes.digits
+  have degree : cfg.degree = 6#usize := UScalar.eq_of_val_eq flags.extension
+  have mode : cfg.lifted = false := flags.mode.trans (by cases ver <;> rfl)
+  have direct : cfg.direct = HayateStageOrder.direct ver cfg.gates.val := by
+    rw [flags.single,sizes.gates]
+    cases ver <;> rfl
+  have pre : cfg.prefixed = false := flags.prefixFlag.trans (by cases ver <;> rfl)
+  unfold ScheduleArgs.run at run
+  rw [ring,lwe,digits,degree,mode,direct,pre] at run
+  obtain ⟨_,_,_,pass⟩ := support.accepted_schedule (ver := ver) (b := false) (n := cfg.gates)
+    (sizes.gates.trans_le (by decide)) (by intro h; cases h) run
+  rw [sizes.gates] at pass
+  exact ProjectedSchedule.census pass
+
+theorem switch_offset
+    (flags : cfg.Fixed (switchSite ver)) (sizes : cfg.KeyDimensions)
+    (run : cfg.run data = ok (Ok (data.roots,data.stages,data.layouts)))
+    (values : cs.stages = liftedSlice (putFields claimCell (stageList (α := Unit) data.stages))) :
+    tableAt2 cs.stages = some (if ver = .fused then 14 else 26) := by
+  rw [values]
+  exact registry_switch_table (switch_census flags sizes run)
+#print axioms switch_census
+
+#print axioms switch_offset
+
+end Execution
+end
+end ProjectedTyped

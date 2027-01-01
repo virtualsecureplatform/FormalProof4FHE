@@ -1,0 +1,110 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+open Fresh (ScheduleRefs ScheduleSite BorrowSite)
+open _root_.Aeneas.Std.core.result.Result (Ok)
+open HayateRustUllbcCall (Request)
+variable {s : ScheduleSite} {q : Passage S} {e ev : Caller.MachineCode.Receipt} {z : Heap}
+    {refs : ScheduleRefs} {rows : List Datum} {bs : BorrowSite} {r₀ : Passage S}
+open HayateRustUllbcCall (Reply)
+variable {pick : Decode α S} {entry : Input α S} {fuel depth : Nat} {x y₀ : S}
+    {mem post : Heap} {xs : List Datum} {ans : Reply} {call : HayateRustCalls.Call α}
+    {cfg : ScheduleArgs}
+open HayateRustUllbcHeap renaming Address → Addr
+open Fresh (Occurs ReadMethod directPc directMethod directSlot BatchSite inputSlots PureCollectors)
+open Loop.Wiring.Prelude (ReadOnly)
+variable {site : BatchSite} {os : List Addr} {base : Heap}
+open Fresh (rotationPath LayoutMethods GeometryRead)
+variable {lift : Bool}
+open Fresh (Scheduling borrowSlice claimCell putFields tableAt2 leadingTable)
+open RustPack (stageList claims)
+open support (Registry)
+variable {p : Passage S} {m : Heap} {data : ScheduleData}
+def StageLog (lib : Imports S) (s : ScheduleSite) (cs : PortCells) (ps : List (Passage S)) :=
+  ∃ p ∈ ps, ∃ ev m q e z refs, ∃ (cfg : ScheduleArgs) (data : ScheduleData),
+    Fresh.FromCaller cs.layouts.isSome cs p ev s.path.method m ∧
+    s.Checked lib scheduleAt ps q e z refs ev ∧ cfg.Fixed s ∧
+    e.request.values = cfg.encode refs ∧ data.present e.taken refs ∧
+    cfg.run data = ok (Ok (data.roots,data.stages,data.layouts)) ∧
+    cs.stages = liftedSlice (putFields claimCell (stageList (α := Unit) data.stages))
+
+theorem port_stage_log
+    (got : Fresh.FromCaller cs.layouts.isSome cs p ev (role b v) m)
+    (visit : VisitedFrame lib pick entry fuel depth (role b v) x mem xs post ans y₀ call ps)
+    (member : p ∈ ps) (adapters : Scheduling lib scheduleAt) (safe : ReadOnly lib)
+    (bound : Cells.Boundary lib) (init : entry.heap (.global 5) = .bits 6)
+    (path : (rootBorrow b v cs.layouts.isSome).schedule = some s) :
+    StageLog lib s cs ps := by
+  have back : rootBorrow b v cs.layouts.isSome = s.borrow := by
+    generalize rootBorrow b v cs.layouts.isSome = bs at path ⊢
+    cases bs <;> cases path <;> rfl
+  have method : role b v = s.path.method := by
+    rw [←Fresh.root_method b v cs.layouts.isSome,back]
+    cases s <;> rfl
+  have pc := Fresh.parent_wrapper (b := b) (v := v) got.site
+  rw [back,show s.borrow.wrapper = s.path.forward by cases s <;> rfl] at pc
+  rw [method] at visit got
+  have sent := got.sent
+  rw [pc] at sent
+  obtain ⟨q,e,z,refs,cert,values⟩ := s.stage_receipt visit.2.2.2 adapters safe
+    schedule_method ⟨member,pc⟩ sent got.read
+  obtain ⟨cfg,data,args,loaded,ok⟩ := checked_schedule_call cert
+  refine ⟨p,member,ev,m,q,e,z,refs,cfg,data,got,cert,
+    ScheduleArgs.fixed cert visit bound init args,args,loaded,ok,?_⟩
+  have reads := loaded.2.1
+  cases h : borrowSlice e.taken refs.stages.arg with
+  | none => simp [h] at reads
+  | some fields =>
+    rw [h,Option.map_some] at reads values
+    rw [←Option.some.inj values,Datum.array.inj (Option.some.inj reads)]
+
+theorem ReadAt.stage_log
+    (imports : (sourceTables stock (checkedSchedules ad services) a y).Handles
+      obj a w (d.imports y w))
+    (seen : ReadAt d (sourceTables stock (checkedSchedules ad services)) obj t a y pk w stop n reg cs)
+    (path : (rootBorrow (n == 0) t.api.kind cs.layouts.isSome).schedule = some s) :
+    let tables := sourceTables stock (checkedSchedules ad services)
+    let rt := instrumented d tables obj a y
+    InFrame (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
+      (rt.input obj a pk w t stop) (role (n == 0) t.api.kind) fun ps =>
+        StageLog (rt.imports w) s cs ps := by
+  obtain ⟨adapters,safe⟩ := schedule_handlers (d := d) (ad := ad) (services := services)
+    (stock := stock) imports
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,visit,_,p,member,ev,m,_,_,got,_⟩ := seen.vectors imports
+  exact ⟨_,_,_,_,_,_,_,_,_,_,visit,port_stage_log got visit member adapters safe
+    ((checkedSchedules ad services a y).boundary imports) rfl path⟩
+#print axioms port_stage_log
+
+#print axioms ReadAt.stage_log
+
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,57 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+open Fresh (ScheduleRefs ScheduleMethod PureFn scheduleError)
+variable {refs : ScheduleRefs} {out : Datum}
+open Fresh (leadingTable tableAt2 putFields claimCell liftedSlice)
+open HayateRustUllbcRelocate (value push)
+open HayateLocations (Version)
+variable {ver : Version}
+theorem claim_leading (c : support.DeferredStageClaim Raw) :
+    leadingTable (value push (claimCell.put (claims (α := α) c))) =
+      (Caller.Values.request (claims (α := α) c)).tables.head? := by
+  rw [ProjectedSchedule.stage_of]
+  unfold claims arrayVec arrayOf ProjectedSchedule.label support.requestData support.numbers
+  cases c.table_indices.val <;> rfl
+
+theorem registry_table (reg : Registry) :
+    tableAt2 (liftedSlice (putFields claimCell (stageList (α := α) reg))) =
+      (Caller.Values.registry (stageList (α := α) reg))[2]?.bind fun u => u.tables.head? := by
+  simp only [tableAt2,liftedSlice,putFields,Caller.Values.registry,Caller.Values.elements,
+    stageList,arrayOf,List.getElem?_map]
+  cases reg.val[2]? with
+  | none => rfl
+  | some c => exact claim_leading c
+
+theorem registry_switch_table {roots plans : V α}
+    (pass : Caller.Census false ver 1 roots (stageList reg) plans) :
+    tableAt2 (liftedSlice (putFields claimCell (stageList (α := α) reg))) =
+      some (if ver = .fused then 14 else 26) := by
+  rw [registry_table,pass.order]
+  cases ver <;> rfl
+#print axioms claim_leading
+#print axioms registry_table
+#print axioms registry_switch_table
+end Execution
+end
+end ProjectedTyped
