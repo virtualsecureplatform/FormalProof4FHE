@@ -1,0 +1,127 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+open Caller.Inventory (Labels)
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode.Erasure (watch)
+open HayateProfileBytes (app)
+variable {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {stop : Reported α T} {log : Caller.CallLog (Item α)}
+
+theorem ScreenReturn.observed
+    (inventory : d.source.Checked)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop)
+    (cert : ScreenReturn d stock services obj a y pk t w stop cfg)
+    (bad : ¬ t.correct pk y.id) :
+    let tables := sourceTables stock services
+    let logged := d.logging (observer tables obj a)
+    Caller.Game.Examined cfg obj a pk w y.bank ((monitor tables obj a y).run logged y t) := by
+  let o := monitor (sourceTables stock services) obj a y
+  let logged := d.logging (observer (sourceTables stock services) obj a)
+  exact ⟨_,o.replay (d := logged) imports.realizes.implements raw,
+    cert.reviewed inventory imports raw bad⟩
+
+/-- Check only decoded submissions, at the actual computed labels and
+on successful instrumented returns. No run needs a shared stack assignment
+across different oracle worlds. -/
+def Experiment.Screened (g : Experiment k T R) (stock : Setup → Labels → Other)
+    (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
+    (cfg : Suite l r) :=
+  ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             g.decode a y z = some t → ∀ stop,
+               (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
+               ScreenReturn d stock services obj a y (g.key a) t w stop cfg
+
+theorem Experiment.Screened.observed
+    (checked : g.Screened stock services obj cfg)
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
+    Caller.Game.Screened cfg g.key obj g.failure := by
+  rintro a z y ⟨w,computed,win⟩
+  have inv := inventory a
+  have first := ((g.device a).computed inv a w).trans computed
+  unfold Experiment.failure at win
+  dsimp only at win
+  rw [first] at win
+  obtain ⟨t,parsed,_⟩ := win
+  let tables := sourceTables stock services
+  let note := observer tables obj a
+  let logged := (g.device a).logging note
+  refine ⟨(monitor tables obj a y).run logged y t,?_⟩
+  intro u again won
+  have labels := ((g.device a).computed inv a u).trans again
+  unfold Experiment.failure at won
+  dsimp only at won
+  rw [labels] at won
+  obtain ⟨t',parsed',pass,bad⟩ := won
+  cases Option.some.inj (parsed.symm.trans parsed')
+  have instrument := ((g.device a).matched note y t a (g.key a) u).mpr ⟨labels,pass⟩
+  obtain ⟨stop,raw⟩ := (fixed α _ _ _ _ _).mpr instrument.2
+  have proof := checked a u z t
+  dsimp only at proof
+  rw [labels] at proof
+  exact (proof parsed stop raw).observed inv (imports a y u) raw bad
+
+#print axioms ScreenReturn.observed
+#print axioms Experiment.Screened.observed
+end Execution
+end
+end ProjectedTyped

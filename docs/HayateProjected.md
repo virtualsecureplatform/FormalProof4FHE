@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_receipts`](../interop/aeneas/hayate-source/Jointbyreceipt.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_screened`](../interop/aeneas/hayate-source/Jointbyscreen.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -114,6 +114,30 @@ can vary per successful return. The monitor stays fixed across worlds.
 The earlier [history formulation](../interop/aeneas/hayate-source/Jointbyvalues.lean.in)
 uses publication for every pair of histories and bounds the auxiliary
 tally by 2³⁸.
+
+### Handling exceptional challenges
+
+[`Experiment.pq128_of_screened`](../interop/aeneas/hayate-source/Jointbyscreen.lean.in)
+and `Experiment.pq128_service_screened` use the decoded circuit proofs
+below. A [successful return](../interop/aeneas/hayate-source/Jointscreencalls.lean.in)
+must always satisfy the log charge bound. Its frame observations, helper
+calls and ordinary circuit equations are required only if the following
+scan is clear. This matters when a sampler reads past its finite tape or
+the lookup verifier retries a reciprocal challenge.
+
+The proof reader scans the effective challenge addresses in the two logs.
+It reads each response from the same oracle, looking for a tape that
+cannot supply 548 words or a cancellation test that fires at adjacent
+positions in the encoded parent transcript. Either
+[flag](../FormalProof4FHE/HasteBoots/HayateJointSurfaceExceptionFlag.lean)
+produces a report for an exception already included in the bound.
+When the scan is clear, [coverage](../FormalProof4FHE/HasteBoots/HayateJointSurfaceExceptionCovered.lean)
+gives `HayateRustPairs.Safe` at every prefix length of the combined draws.
+The [cost proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceExceptionCost.lean)
+uses disjointness of the challenge and retained receipt addresses to
+fit the scan into the same 2⁴⁰ queries. The Rust verifier is unchanged.
+[`Experiment.Screened.envelope`](../interop/aeneas/hayate-source/Jointbyscreen.lean.in)
+bounds the failure mass pointwise by a function with average at most 2⁻¹²⁸.
 
 ### Decoding the submitted circuit proofs
 

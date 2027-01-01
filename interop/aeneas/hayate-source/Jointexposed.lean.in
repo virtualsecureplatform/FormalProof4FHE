@@ -127,16 +127,29 @@ open Caller.MachineCode.Blocks.Cells (Services)
 variable {svc : Services (Item α) T} {table : Router (Item α) T}
     {services : Setup → Labels → Services (Item α) T}
 variable {sym : Symbols α T}
-/-- Convert one successful return into the false-acceptance report used by the
-adaptive verifier game. The log can have any replay satisfying the receipt. -/
-theorem ValuesAt.exposes
+/-- Consequences of the frame and argument proofs for a single false
+return. The same reconstructed source header is used on both paths. -/
+structure ReturnedAt (t : Submission k) (domain : Domain t cfg) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) (pk : Key) (w : World) (log : CallLog (Item α))
+    (h : Session cfg.version k) : Prop where
+  source : SourceHeader α t domain a y pk w h
+  display : log.Displayed cfg obj a pk w h (HayateFlow.start app y.id) →
+    log.Publication cfg obj a pk w h (HayateFlow.start app y.id)
+  exposes : log.Publication cfg obj a pk w h (HayateFlow.start app y.id) →
+    log.Exposes cfg obj y.bank a pk w
+  ordinary : log.within → Caller.Audit.Clear w log.checkedDraws →
+    ∀ p : Caller.Documents.Pair cfg (HayatePublicClaim.recorded pk h.x),
+      p.Ordinary (header := h) log obj a w (HayateFlow.start app y.id) →
+      log.Reviewed cfg obj y.bank a pk w
+
+theorem ValuesAt.returned
     (inventory : d.source.Checked) (domain : Domain t cfg)
     (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
     (facts : ValuesAt (instrumented d (sourceTables stock services) obj a y)
       (sourceTables stock services a y) obj sym t a pk w stop)
     (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop)
-    (receipt : Receipt t domain obj a y pk w (watch stop)) (bad : ¬ t.correct pk y.id) :
-    (watch stop).Exposes cfg obj y.bank a pk w := by
+    (bad : ¬ t.correct pk y.id) :
+    ∃ h, ReturnedAt t domain obj a y pk w (watch stop) h := by
   let rt := instrumented d (sourceTables stock services) obj a y
   let meaning := (sym.meaning rt (sourceTables stock services a y)).forwarded
   let sem := meaning.semantics obj a
@@ -163,19 +176,39 @@ theorem ValuesAt.exposes
   have inputs := ProjectedPublic.inputs prof.width args ok.run
   obtain ⟨claim,sent,matchClaim⟩ := ProjectedPublic.Ticket.recover fields inputs pk
   have failed := Submission.failure (profile (rt := rt) inventory) accepted bad
-  have evidence := receipt h ⟨_,inputs,made⟩
   have cursor := began (d.logging (observer (sourceTables stock services) obj a)) y
     meaning.emissions w
-  have publication : (watch stop).Publication cfg obj a pk w h (rt.start w).1 := by
-    rcases evidence with written|display
-    · exact written
-    have sized := ok.sized init methods.columns methods.adaptation (calls.localCalls pk).verifier claim
-    exact display.publication (view := Prod.fst) (u := rt.start w) ok completed
-      (left.sent calls.events calls.labels calls.sizes) (right.sent calls.events calls.labels calls.sizes)
+  have sized := ok.sized init methods.columns methods.adaptation (calls.localCalls pk).verifier claim
+  have main := left.sent calls.events calls.labels calls.sizes
+  have key := right.sent calls.events calls.labels calls.sizes
+  have wrong := ProjectedPublic.Ticket.failure sent failed
+  refine ⟨h,⟨_,inputs,made⟩,?_,?_,?_⟩
+  · intro display
+    exact display.publication (view := Prod.fst) (u := rt.start w) ok completed main key
       cursor sized.1
-  exact publication.exposes (view := Prod.fst) (u := rt.start w) ok completed methods
-    (calls.localCalls pk).verifier init cursor root repeated packet matchClaim (ProjectedPublic.Ticket.failure sent failed)
+  · intro publication
+    exact publication.exposes (view := Prod.fst) (u := rt.start w) ok completed methods
+      (calls.localCalls pk).verifier init cursor root repeated packet matchClaim wrong
+  · intro bound clear p ordinary
+    have publication := Caller.Documents.Pair.publication (view := Prod.fst)
+      (u := rt.start w) ordinary ok completed main key cursor sized.1 bound clear
+    exact publication.reviewed (view := Prod.fst) (u := rt.start w) ok completed methods
+      (calls.localCalls pk).verifier init cursor root repeated packet matchClaim wrong clear
 
+/-- Convert one successful return into the false-acceptance report used by the
+adaptive verifier game. The log can have any replay satisfying the receipt. -/
+theorem ValuesAt.exposes
+    (inventory : d.source.Checked) (domain : Domain t cfg)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (facts : ValuesAt (instrumented d (sourceTables stock services) obj a y)
+      (sourceTables stock services a y) obj sym t a pk w stop)
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop)
+    (receipt : Receipt t domain obj a y pk w (watch stop)) (bad : ¬ t.correct pk y.id) :
+    (watch stop).Exposes cfg obj y.bank a pk w := by
+  obtain ⟨h,run⟩ := facts.returned inventory domain imports raw bad
+  exact run.exposes ((receipt h run.source).elim id run.display)
+
+#print axioms ValuesAt.returned
 #print axioms ValuesAt.exposes
 end Execution
 end
