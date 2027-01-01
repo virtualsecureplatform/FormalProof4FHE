@@ -105,7 +105,7 @@ set_option maxHeartbeats 120000000 in
 theorem transcript_unique (i : Nat) (used : scopedFrame i = true) :
     uniqueFrom i (transcriptPrior i) = true := by
   simp [scopedFrame] at used
-  rcases used with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+  rcases used with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 def borrowSegment (i j src : Nat) (pcs keep : List Nat) :=
   reservedIn i keep && decide (i < count) &&

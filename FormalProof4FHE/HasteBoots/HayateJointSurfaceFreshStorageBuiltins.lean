@@ -99,7 +99,7 @@ theorem bounded_standard (active : scopedFrame i = true)
     permittedWrites i mem req ans = true := by
   have types : decl = 156 ∨ decl = 86 ∨ decl = 157 ∨ i = 20 ∧ j = 94 ∧ decl = 158 := by
     simp [scopedFrame] at active
-    rcases active with rfl | rfl | rfl | rfl | rfl <;> unfold StdLib.site at site <;>
+    rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> unfold StdLib.site at site <;>
       split at site <;> try contradiction
     all_goals (cases site; simp)
   rcases types with rfl | rfl | rfl | ⟨rfl,rfl,rfl⟩

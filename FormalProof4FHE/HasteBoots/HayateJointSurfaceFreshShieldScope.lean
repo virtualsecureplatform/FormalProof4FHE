@@ -62,7 +62,7 @@ open Loop.Wiring.Prelude (Walk)
 open Loop (indexAt countWith)
 open Parents (segment localPointer)
 variable {pcs : List Nat} {back : Incoming} {origin : Heap}
-def scopedFrame (i : Nat) := [5,19,20,42,60].contains i
+def scopedFrame (i : Nat) := [5,19,20,42,60,44,64,65,50,78,79].contains i
 
 def inKey (i : Nat) := i == 19 || i == 20
 
@@ -73,6 +73,10 @@ def reserved : Nat → List Nat
   | 19 => [1,3,7,8,54,34,160,188,219,36]
   | 20 => [1,3,4,7,8,46,47,67,387]
   | 42 | 60 => [2]
+  | 44 | 64 | 65 => [1,2,3,4,7]
+  | 50 => [1,50,112]
+  | 78 => [1,6]
+  | 79 => [1,13]
   | _ => []
 
 structure Storage (lib : Imports S) : Prop where

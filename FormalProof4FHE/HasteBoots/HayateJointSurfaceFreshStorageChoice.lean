@@ -113,7 +113,7 @@ theorem port_writes {c : Choice α T i j mem req} (active : scopedFrame i = true
   cases c with
   | port =>
     simp [scopedFrame] at active
-    rcases active with rfl | rfl | rfl | rfl | rfl <;> contradiction
+    rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> contradiction
   | _ => exact ok
 
 end MachineCode.Blocks.Fresh
