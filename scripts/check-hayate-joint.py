@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPrefixGuards", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshAlgebraDirect", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1316,6 +1316,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.early_enabled", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.first_lift", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.second_lift",
     "Caller.MachineCode.Blocks.Fresh.lift_failures", "Caller.MachineCode.Blocks.Fresh.lift_probes", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.lift_tests",
     "Caller.MachineCode.Blocks.Fresh.RotationOrigin.prefixed_route",
+    "Caller.MachineCode.Blocks.Fresh.ActionPath.algebra_clean", "Caller.MachineCode.Blocks.Fresh.algebra_checks", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Quiet.adjust",
+    "Caller.MachineCode.Blocks.Fresh.LookupCuts.From.actions", "Caller.MachineCode.Blocks.Fresh.LookupRole.checked_intervals", "Caller.MachineCode.Blocks.Fresh.binding_spent",
+    "Caller.MachineCode.Blocks.Fresh.RoleTokens.Quiet.account", "Caller.MachineCode.Blocks.Fresh.RoleTokens.ParentOnly.gaps", "Caller.MachineCode.Blocks.Fresh.direct_algebra",
+    "Caller.MachineCode.Blocks.Fresh.LookupRole.direct_charge",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
