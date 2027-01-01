@@ -63,19 +63,18 @@ theorem monitor_observed
   have path := (Caller.Capped.traced imports).search_ok ok
   exact Caller.Capped.observed path rfl
 
-theorem Experiment.of_capped
+theorem Experiment.of_labels
     (checked : ∀ a w z t, let d := g.device a
              let y := d.labels a w
              g.decode a y z = some t → ∀ stop,
                (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
                ¬ t.correct (g.key a) y.id →
                Caller.Capped.Review cfg obj y.bank a (g.key a) w (watch stop))
-    (inventory : ∀ a, (g.device a).source.Checked)
+    (valid : ∀ a w, (g.device a).labels a w = derive (hash w) a)
     (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
     Caller.Capped.Checked cfg g.key obj g.failure := by
   rintro a z y ⟨w,computed,win⟩
-  have inv := inventory a
-  have first := ((g.device a).computed inv a w).trans computed
+  have first := (valid a w).trans computed
   unfold Experiment.failure at win
   dsimp only at win
   rw [first] at win
@@ -85,7 +84,7 @@ theorem Experiment.of_capped
   let logged := (g.device a).logging note
   refine ⟨(monitor tables obj a y).run logged y t,?_⟩
   intro u again won
-  have labels := ((g.device a).computed inv a u).trans again
+  have labels := (valid a u).trans again
   unfold Experiment.failure at won
   dsimp only at won
   rw [labels] at won
@@ -98,8 +97,21 @@ theorem Experiment.of_capped
   rw [labels] at proof
   exact ⟨_,monitor_observed (d := g.device a) (tables := tables) (imports a y u) raw,
     proof parsed stop raw bad⟩
+
+theorem Experiment.of_capped
+    (checked : ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             g.decode a y z = some t → ∀ stop,
+               (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
+               ¬ t.correct (g.key a) y.id →
+               Caller.Capped.Review cfg obj y.bank a (g.key a) w (watch stop))
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
+    Caller.Capped.Checked cfg g.key obj g.failure :=
+  g.of_labels checked (fun a => (g.device a).computed (inventory a) a) imports
 #print axioms monitor_observed
 
+#print axioms Experiment.of_labels
 #print axioms Experiment.of_capped
 
 end Execution
