@@ -8274,6 +8274,8 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceCarried
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceWidths
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceUniform
 import FormalProof4FHE.HasteBoots.HayateJointSurfacePreflight
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceScalar
+import FormalProof4FHE.HasteBoots.HayateJointSurfacePerGate
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
