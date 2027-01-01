@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRowLate", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRowInstalled", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1349,6 +1349,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RowLive.immediate", "Caller.MachineCode.Blocks.Fresh.RowLive.earlier", "Caller.MachineCode.Blocks.Fresh.row_regions",
     "Caller.MachineCode.Blocks.Fresh.RowLive.borrowed", "Caller.MachineCode.Blocks.Fresh.RowStorage.prefix_history", "Caller.MachineCode.Blocks.Fresh.row_last",
     "Caller.MachineCode.Blocks.Fresh.RowStorage.reached", "Caller.MachineCode.Blocks.Fresh.RowStorage.forwarded",
+    "Caller.MachineCode.Blocks.Fresh.row_output", "Caller.MachineCode.Blocks.Fresh.row_writes", "Caller.MachineCode.Blocks.Fresh.preserve_row_program",
+    "Caller.MachineCode.Blocks.Fresh.original_row_program", "Caller.MachineCode.Blocks.Fresh.row_body", "Caller.MachineCode.Blocks.Fresh.row_action",
+    "Caller.MachineCode.Blocks.Fresh.deref_rows", "Caller.MachineCode.Blocks.Fresh.LinkServices.ordinary", "Caller.MachineCode.Blocks.Fresh.row_frames",
+    "Caller.MachineCode.Blocks.Fresh.row_disjoint", "Caller.MachineCode.Blocks.Fresh.row_base", "Caller.MachineCode.Blocks.Fresh.row_select",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.row_storage",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
