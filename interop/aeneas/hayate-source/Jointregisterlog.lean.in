@@ -54,15 +54,14 @@ variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
     {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
     {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
 
-/-- The only invocation evidence is the ordered helper condition at the
-two actual logged calls. The evaluator supplies existence of the two
-openings, even though the condition below tests only matching reads. -/
+/-- Compare the registers read at the two ports and check the ordered
+helpers for the openings they describe. The raw evaluator establishes
+the two positions and closes both logs. -/
 def RegisterLog (cfg : Suite l r) (obj : Setup → Bool → V α) (t : Submission k)
     (a : Setup) (y : Labels) (pk : Key) (w : World) (book : Book (Item α)) :=
-  Header t.api t.input t.proof y.id ∧
+  Markers t y ∧
   ∃ form : Form t.api cfg, let h := submittedHeader α t form.domain y a pk w
-    ∃ first second xs ys,
-      book.queries = CallLog.pair first second xs ys ∧
+    ∀ first second, book.queries.openings.map Prod.fst = [first,second] →
       Caller.Registers h first second ∧
       ∀ (rot : Opening l.r) (sw : Opening r.r),
         first.Opens obj a w true cfg.version k rot →
@@ -80,7 +79,12 @@ theorem PublicLog.registers (checked : PublicLog cfg obj t a y pk w book) :
   cases Option.some.inj (read.symm.trans found)
   obtain ⟨made,first,second,xs,ys,receipt,main,key⟩ := readback_iff.mp read
   have eq : submittedHeader α t form.domain y a pk w = info.header := made.assemble_eq
-  refine ⟨checked.data.header,form,first,second,xs,ys,receipt,?_,?_⟩
+  refine ⟨markers_of_header checked.data.header,form,?_⟩
+  dsimp only
+  intro lreg rreg matchPorts
+  simp only [receipt,CallLog.pair,List.map_cons,List.map_nil,List.cons.injEq,and_true] at matchPorts
+  obtain ⟨rfl,rfl⟩ := matchPorts
+  constructor
   · rw [eq]
     exact Caller.Registers.of_openings (cfg := cfg) form.positive main key
       ready.main ready.key ready.order
@@ -92,9 +96,15 @@ theorem PublicLog.registers (checked : PublicLog cfg obj t a y pk w book) :
 
 theorem RegisterLog.publicLog
     (checked : RegisterLog cfg obj t a y pk w stop.2.2)
-    (path : Caller.Balanced obj a w (HayateFlow.start app y.id) stop) :
+    (path : Caller.Balanced obj a w (HayateFlow.start app y.id) stop)
+    (pair : ∃ first second us vs, watch stop = CallLog.pair first second us vs) :
     PublicLog cfg obj t a y pk w stop.2.2 := by
-  obtain ⟨metaOk,form,first,second,xs,ys,receipt,link,calls⟩ := checked
+  obtain ⟨metaOk,form,ports⟩ := checked
+  obtain ⟨first,second,xs,ys,receipt⟩ := pair
+  obtain ⟨link,calls⟩ := ports first second (by
+    change (watch stop).openings.map Prod.fst = [first,second]
+    rw [receipt]
+    rfl)
   obtain ⟨rot,sw,main,key,one,two,order⟩ :=
     path.selected (cfg := cfg) receipt link form.positive (empty pk k)
   obtain ⟨left,right,ordered⟩ := calls rot sw main key
@@ -102,14 +112,16 @@ theorem RegisterLog.publicLog
   let info : Readback cfg := ⟨rot,sw,submittedHeader α t form.domain y a pk w⟩
   have hit : readback y obj t form.domain a pk w (watch stop) = some info :=
     readback_iff.mpr ⟨built,first,second,xs,ys,receipt,main,key⟩
-  exact ⟨⟨metaOk,ordered.widths,ordered.inputs⟩,⟨form,info,hit,left,right,ordered⟩,
+  exact ⟨⟨metaOk.header form.positive ordered.widths,ordered.widths,ordered.inputs⟩,⟨form,info,hit,left,right,ordered⟩,
     info,hit,one,two,order⟩
 
 theorem registers_iff
-    (imports : (tables a y).Handles obj a w (d.imports y w))
-    (raw : (instrumented d tables obj a y).returns α t a pk w stop) :
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop) :
     RegisterLog cfg obj t a y pk w stop.2.2 ↔ PublicLog cfg obj t a y pk w stop.2.2 :=
-  ⟨fun ok => ok.publicLog (balanced (d := d) (tables := tables) imports raw),PublicLog.registers⟩
+  ⟨fun ok => ok.publicLog
+    (balanced (d := d) (tables := sourceTables stock services) imports raw)
+    (paired_ports (d := d) (stock := stock) (services := services) imports raw),PublicLog.registers⟩
 #print axioms PublicLog.registers
 #print axioms RegisterLog.publicLog
 

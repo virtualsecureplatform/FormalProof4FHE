@@ -69,7 +69,7 @@ theorem Experiment.registerChecked_iff
     g.RegisterChecked stock services obj cfg ↔ g.PublicChecked stock services obj cfg := by
   constructor
   · intro proof a w z t d y rt parsed stop raw bad
-    have eq := registers_iff (cfg := cfg) (tables := sourceTables stock services) (d := d)
+    have eq := registers_iff (cfg := cfg) (stock := stock) (services := services) (d := d)
       (imports a y w) raw
     exact eq.mp (proof a w z t parsed stop raw bad)
   · intro proof a w z t d y rt parsed stop raw bad

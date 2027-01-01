@@ -1,0 +1,115 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+
+theorem counted_ports
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop) :
+    (watch stop).openings.length = 2 ∧ (watch stop).pending = [] ∧
+      (Caller.MachineCode.Erasure.written stop).closed.length = 2 ∧ (Caller.MachineCode.Erasure.written stop).pending = [] := by
+  obtain ⟨fuel,depth,done⟩ := raw
+  exact Fresh.service_count (radix := radixCode) (other := stock a y) (svc := services a y)
+    (initial := (d.runtime y).start w) (s := t.api) imports done (submittedCall t)
+
+theorem paired_ports
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop) :
+    ∃ first second us vs, watch stop = CallLog.pair first second us vs := by
+  obtain ⟨fuel,depth,done⟩ := raw
+  exact Fresh.service_pair (radix := radixCode) (other := stock a y) (svc := services a y)
+    (initial := (d.runtime y).start w) (s := t.api) imports done (submittedCall t)
+
+theorem Widths.enough {s : Surface} {x : RustKernels.Public s} {p : Object s}
+    (h : Widths s x p) : gateCount s x ≤ (accumulators s p).length := by
+  by_contra! lt
+  have last := h ⟨(accumulators s p).length,lt⟩
+  rw [words,List.getElem?_eq_none (Nat.le_refl _)] at last
+  contradiction
+
+/-- Only excess accumulators need to be ruled out. Each switch helper
+has already used a stored row for its gate. -/
+structure Markers (t : Submission k) (y : Labels) : Prop where
+  profile : profileBytes (identifier t.api t.proof) = y.id
+  protocol : (version t.api t.proof).val = RustKernels.protocol t.api
+  noExtra : t.api ≠ .direct16 → (accumulators t.api t.proof).length ≤ k
+  declaredCount : t.api.kind = .general17 → declared t.api t.proof = k
+
+theorem markers_of_header (hdr : Header t.api t.input t.proof y.id) : Markers t y :=
+  ⟨hdr.field,hdr.protocol,fun _ => (hdr.rows.trans t.count).le,
+    fun eq => (hdr.prefixLength eq).trans t.count⟩
+
+theorem Markers.header (info : Markers t y) (positive : 1 ≤ k)
+    (widths : Widths t.api t.input t.proof) : Header t.api t.input t.proof y.id := by
+  refine ⟨info.profile,info.protocol,positive.trans_eq t.count.symm,
+    Nat.le_antisymm ?_ widths.enough,fun eq => (info.declaredCount eq).trans t.count.symm⟩
+  rw [t.count]
+  by_cases direct : t.api = .direct16
+  · cases t
+    cases direct
+    exact positive
+  exact info.noExtra direct
+#print axioms counted_ports
+
+#print axioms paired_ports
+
+#print axioms Widths.enough
+#print axioms markers_of_header
+#print axioms Markers.header
+end Execution
+end
+end ProjectedTyped
