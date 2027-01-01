@@ -63,14 +63,27 @@ NAND and wired entry points of v17.
 
 ### Reading the two calls from Rust memory
 
-[`Experiment.pq128_service_header_order`](../interop/aeneas/hayate-source/Jointbyheaderorder.lean.in)
-gives the bound for the installed services under a checked inventory and
-[`HeaderAndOrder`](../interop/aeneas/hayate-source/Jointreadorder.lean.in).
-For every decoded, successful, incorrect submission this hypothesis
-requires a protocol form, agreement of both ordered commitment lists
-with the submitted header, and the operation trace for the two proofs
-read from memory. Lean derives the Lift flag and the single-gate table
-index. The commitment and trace obligations are still open.
+[`Experiment.pq128_service_traces`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
+gives the bound for [`checkedLoans`](../interop/aeneas/hayate-source/Jointloanhandlers.lean.in)
+under a checked source inventory and three conditions on each decoded,
+successful, incorrect submission.
+
+1. [`SizedCommitments`](../interop/aeneas/hayate-source/Jointheaderdigests.lean.in)
+   requires one row per gate with 17 rotation and 14 switching digits,
+   two rotation and twelve switching carry entries. It also checks the
+   number of initial accumulator commitments for the protocol.
+2. [`SubmittedColumns`](../interop/aeneas/hayate-source/Jointlisteddigests.lean.in)
+   requires the local key columns at each collector to reference the
+   corresponding setup commitments in order and outside the current frame.
+3. [`OrderedReads`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
+   requires a protocol form and the operation order for the openings
+   matching the two recorded proof cells.
+
+[`ReadAt.roots`](../interop/aeneas/hayate-source/Jointreadroots.lean.in)
+derives both commitment lists from the first two conditions.
+The result supplies the root equalities used by
+[`Experiment.pq128_service_header_order`](../interop/aeneas/hayate-source/Jointbyheaderorder.lean.in).
+Lean already derives the Lift flag and single-gate table index.
 
 [`Experiment.pq128_service_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
 installs [`physicalInputs`](../interop/aeneas/hayate-source/Jointportpayload.lean.in).
@@ -129,6 +142,26 @@ extension degree 6. The Rust checker returns the original slices even
 when its dimension guard skips validation. Applying the stronger
 [`accepted_schedule`](../interop/aeneas/hayate-source/Support.lean.in)
 therefore also requires dimension and gate-count facts.
+
+### From proof fields to the public commitment lists
+
+[`packet_loans`](../interop/aeneas/hayate-source/Jointloanhandlers.lean.in)
+follows the submitted proof into the five callers. It identifies the
+coefficient and carry fields, the initial accumulator when present,
+and the local vector of public key columns. The vector handlers return
+the full slice at the address of the borrowed vector.
+[`RootSource.receipt`](../interop/aeneas/hayate-source/Jointrootreceipt.lean.in)
+locates the collector call whose returned addresses reach the opening.
+
+The [direct](../interop/aeneas/hayate-source/Jointdirectdigests.lean.in)
+and [batch](../interop/aeneas/hayate-source/Jointbatchdigests.lean.in)
+proofs trace the addresses through the typed writers to the digest
+words. Under the dimension condition,
+[`submitted_digests`](../interop/aeneas/hayate-source/Jointheaderdigests.lean.in)
+agrees with the public header in both roles. It handles the single-gate
+carry tail separately and uses the protocol domain to exclude a
+single-gate batch at the v16 batch entry point. The local key columns,
+the dimensions and the operation trace remain proof obligations.
 
 ### Recovering the single-gate table index
 
