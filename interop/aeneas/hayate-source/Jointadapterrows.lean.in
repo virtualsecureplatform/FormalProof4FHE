@@ -1,0 +1,135 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open wiring (CT WireRef WiredProgram Goldilocks)
+open wiring.Concrete (S G)
+open Storage (cipher gold)
+open HayateRustUllbcHeap (Datum Heap)
+open Fresh (Conversion)
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size : Nat}
+open RustMachine (nativeConfig)
+open PublicMemory (program)
+open wiring (WireError)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+variable {arg : WireArgs} {ss : Slice S} {ts : Vec G} {zs : Vec S}
+variable {idx : Nat} {ct : CT Goldilocks} {ref : WireRef} {row : S}
+open PublicMemory (array contents readRow)
+theorem load_mask (get : ptr.load mem = some (cipher ct)) :
+    Port.load mem (maskRef ptr ct.1.deref) = some (array ct.1.deref) := by
+  have field : (ptr.field (.tuple 2) 0).load mem =
+      some (.vector (ct.1.val.map PublicMemory.coefficient)) := by
+    rw [Addr.load,get]
+    rfl
+  change ((ptr.field (.tuple 2) 0).slice ct.1.val.length).load mem = _
+  rw [Addr.load,field]
+  change (if ct.1.val.length ≤ (ct.1.val.map PublicMemory.coefficient).length then
+    some (Datum.array ((ct.1.val.map PublicMemory.coefficient).take ct.1.val.length)) else none) = _
+  rw [List.length_map,ite_eq_left (le_refl _),
+    List.take_of_length_le (by rw [List.length_map])]
+  rfl
+
+theorem WireArgs.Stored.statement (input : arg.Stored mem)
+    (valid : wiring.Resolved arg.circuit arg.values idx row) :
+    readRow (Port.load mem) (wiredStatement arg idx row) = some (contents row) := by
+  obtain ⟨l,r,x,y,z,gate,left,right,out,rfl⟩ := valid
+  rw [wiredStatement,gate]
+  simp only [wiring.make,readRow,load_mask (input.ciphertext left),
+    load_mask (input.ciphertext right),load_mask (input.output out),
+    Option.bind_eq_bind,Option.bind_some]
+  rfl
+
+theorem resolved_contents
+    (run : resolveWired mem xs = some (.ok rows)) :
+    ∃ arg : WireArgs, ∃ out : Vec S, resolveArgs mem xs = some arg ∧
+      wiring.validate_and_resolve_wired_statements wiring.Concrete.goldCopy wiring.Concrete.goldEq
+        arg.circuit arg.values nativeConfig.lwe = ok (Ok out) ∧
+      rows.length = arg.circuit.gates.val.length ∧
+      ∀ (i : Nat) row, out.val[i]? = some row →
+        ∃ raw, rows[i]? = some raw ∧ readRow (Port.load mem) raw = some (contents row) := by
+  obtain ⟨args,read,delivered⟩ := Option.bind_eq_some_iff.mp run
+  unfold resolved at delivered
+  split at delivered
+  · rename_i statements valid
+    cases delivered
+    obtain ⟨_,len,all⟩ := wiring.validation wiring.Concrete.goldEq args.circuit args.values
+      wiring.Concrete.goldCopy nativeConfig.lwe statements valid
+    refine ⟨_,_,read,valid,by rw [List.length_mapIdx,len],?_⟩
+    intro i row got
+    obtain ⟨s,found,resolved⟩ := all i ((List.getElem?_eq_some_iff.mp got).choose.trans_eq len)
+    cases Option.some.inj (found.symm.trans got)
+    exact ⟨_,by rw [List.getElem?_mapIdx,got];rfl,(resolve_stored read).statement resolved⟩
+  all_goals cases delivered
+#print axioms load_mask
+#print axioms WireArgs.Stored.statement
+#print axioms resolved_contents
+
+end Execution
+end
+end ProjectedTyped

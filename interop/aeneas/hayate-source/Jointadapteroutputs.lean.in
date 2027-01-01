@@ -1,0 +1,131 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open wiring (CT WireRef WiredProgram Goldilocks)
+open wiring.Concrete (S G)
+open Storage (cipher gold)
+open HayateRustUllbcHeap (Datum Heap)
+open Fresh (Conversion)
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size : Nat}
+open RustMachine (nativeConfig)
+open PublicMemory (program)
+open wiring (WireError)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+variable {arg : WireArgs} {ss : Slice S} {ts : Vec G} {zs : Vec S}
+def refCipher (arg : WireArgs) : WireRef → Addr
+  | .ProgramInput idx => .element (.field arg.p (.adt 14 none) 0) idx.val
+  | .GateOutput idx => .element arg.outs idx.val
+
+def maskRef (cipher : Addr) (mask : Slice Goldilocks) : Datum :=
+  .pointer (.field cipher (.tuple 2) 0) (some mask.val.length)
+
+def wiredStatement (arg : WireArgs) (idx : Nat) (row : S) : Datum :=
+  match arg.circuit.gates.val[idx]? with
+  | some (left,right) => .data 4 none [
+      maskRef (refCipher arg left) row.left_a,gold row.left_b.val,
+      maskRef (refCipher arg right) row.right_a,gold row.right_b.val,
+      maskRef (.element arg.outs idx) row.output_a,gold row.output_b.val]
+  | none => .vacant
+
+def generalMask (v : Vec Goldilocks) := Datum.vector (v.val.map PublicMemory.coefficient)
+
+def generalStatement (row : G) : Datum :=
+  .data 49 none [generalMask row.input_a,gold row.input_b.val,generalMask row.lut,
+    generalMask row.output_a,gold row.output_b.val]
+
+def wireTag : WireError → Nat
+  | .Dimension => 0
+  | .Output => 1
+  | .Input => 2
+  | .Forward => 3
+
+def resolved (arg : WireArgs) : Option Conversion :=
+  match wiring.validate_and_resolve_wired_statements wiring.Concrete.goldCopy wiring.Concrete.goldEq
+      arg.circuit arg.values nativeConfig.lwe with
+  | ok (Ok out) => some (.ok (out.val.mapIdx (wiredStatement arg)))
+  | ok (Err err) => some (.error (.data 59 (some (wireTag err)) []) rfl)
+  | _ => none
+
+/-- The extracted NAND kernel erases the diagnostic to Unit. Only the
+error branch is observed by this caller, which cannot extract its vector. -/
+def converted (ss : Slice S) : Option Conversion :=
+  match wiring.Concrete.convert nativeConfig ss with
+  | ok (Ok ts) => some (.ok (ts.val.map generalStatement))
+  | ok (Err _) => some (.error (.data 10 none [.data 32 none []]) rfl)
+  | _ => none
+
+def resolveWired (mem : Heap) (xs : List Datum) := (resolveArgs mem xs).bind resolved
+
+def convertNand (mem : Heap) (xs : List Datum) := (nandArgs mem xs).bind converted
+
+
+end Execution
+end
+end ProjectedTyped

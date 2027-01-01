@@ -1,0 +1,141 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open wiring (CT WireRef WiredProgram Goldilocks)
+open wiring.Concrete (S G)
+open Storage (cipher gold)
+open HayateRustUllbcHeap (Datum Heap)
+open Fresh (Conversion)
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size : Nat}
+open RustMachine (nativeConfig)
+open PublicMemory (program)
+open wiring (WireError)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+variable {arg : WireArgs} {ss : Slice S} {ts : Vec G} {zs : Vec S}
+variable {idx : Nat} {ct : CT Goldilocks} {ref : WireRef} {row : S}
+open PublicMemory (array contents readRow)
+def WireArgs.Stored (arg : WireArgs) (mem : Heap) :=
+  arg.p.load mem = some (program arg.circuit) ∧
+    ∃ n, (arg.outs.slice n).load mem = some (outputCells arg.values)
+
+theorem resolve_stored (read : resolveArgs mem xs = some arg) : arg.Stored mem := by
+  unfold resolveArgs at read
+  split at read
+  · obtain ⟨raw,load,next⟩ := Option.bind_eq_some_iff.mp read
+    obtain ⟨q,decoded,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨out,outputs,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨zs,proof,done⟩ := Option.bind_eq_some_iff.mp next
+    cases done
+    exact ⟨load.trans (congrArg some (typed_value decoded).symm),_,
+      outputs.trans (congrArg some (typed_value proof).symm)⟩
+  contradiction
+
+theorem load_element (read : (ptr.slice size).load mem = some (.array rows))
+    (found : rows[idx]? = some (cipher ct)) :
+    (ptr.element idx).load mem = some (cipher ct) := by
+  have lt := (List.getElem?_eq_some_iff.mp found).choose
+  have bound : idx < size := lt.trans_eq (slice_size read)
+  rw [Addr.load] at read
+  obtain ⟨obj,loaded,rest⟩ := Option.bind_eq_some_iff.mp read
+  obtain ⟨arr,items,res⟩ := Option.bind_eq_some_iff.mp rest
+  split at res
+  · cases res
+    rw [List.getElem?_take_of_lt bound] at found
+    simp only [Addr.load,loaded,items,Option.bind_eq_bind,Option.bind_some,found]
+    rfl
+  contradiction
+
+theorem WireArgs.Stored.output (input : arg.Stored mem) (get : arg.values.val[idx]? = some ct) :
+    (arg.outs.element idx).load mem = some (cipher ct) := by
+  obtain ⟨n,outs⟩ := input.2
+  exact load_element outs (by rw [List.getElem?_map,get,Option.map_some])
+
+theorem WireArgs.Stored.ciphertext (input : arg.Stored mem)
+    (source : wiring.lookup arg.circuit arg.values idx ref ct) :
+    (refCipher arg ref).load mem = some (cipher ct) := by
+  cases ref with
+  | ProgramInput i =>
+    have get := source.2
+    have first : (arg.p.field (.adt 14 none) 0).load mem =
+        some (.vector (arg.circuit.inputs.val.map cipher)) := by
+      rw [Addr.load,input.1]
+      rfl
+    rw [refCipher,Addr.load,first]
+    change (do let x ← (arg.circuit.inputs.val.map cipher)[i.val]?; x.present) = _
+    rw [List.getElem?_map,get,Option.map_some]
+    rfl
+  | GateOutput i => exact input.output source.2
+#print axioms resolve_stored
+#print axioms load_element
+#print axioms WireArgs.Stored.output
+#print axioms WireArgs.Stored.ciphertext
+end Execution
+end
+end ProjectedTyped

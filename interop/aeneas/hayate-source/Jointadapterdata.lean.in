@@ -1,0 +1,138 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open wiring (CT WireRef WiredProgram Goldilocks)
+open wiring.Concrete (S G)
+open Storage (cipher gold)
+open HayateRustUllbcHeap (Datum Heap)
+open Fresh (Conversion)
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size : Nat}
+/-- Inverse of an injective typed writer on its image. This is a proof
+model of marshalling, with no arbitrary value on malformed arguments. -/
+def typedValue {X : Type} (put : X → Datum) (raw : Datum) : Option X :=
+  if h : ∃ x, put x = raw then some h.choose else none
+
+theorem typed_value {X : Type} {put : X → Datum} {raw : Datum} {x : X}
+    (read : typedValue put raw = some x) : put x = raw := by
+  rw [typedValue] at read
+  split at read
+  · rename_i hit
+    cases read
+    exact hit.choose_spec
+  contradiction
+
+theorem unmarshal {X : Type} {put : X → Datum} (inj : Function.Injective put) (x : X) :
+    typedValue put (put x) = some x := by
+  have hit : ∃ y, put y = put x := ⟨x,rfl⟩
+  rw [typedValue,dite_eq_left hit,inj hit.choose_spec]
+
+def outputCells (outputs : Slice (CT Goldilocks)) : Datum :=
+  .array (outputs.val.map cipher)
+
+def statementCells (ss : Slice S) : Datum := .array (ss.val.map PublicMemory.contents)
+
+theorem outputCells_inj : Function.Injective outputCells := by
+  intro xs ys eq
+  exact Subtype.ext (List.map_injective_iff.mpr Storage.cipher_injective (Datum.array.inj eq))
+
+theorem statementCells_inj : Function.Injective statementCells := by
+  intro xs ys eq
+  exact Subtype.ext (List.map_injective_iff.mpr PublicMemory.contents_inj (Datum.array.inj eq))
+
+theorem slice_size (read : (ptr.slice size).load mem = some (.array rows)) :
+    rows.length = size := by
+  rw [Addr.load] at read
+  obtain ⟨obj,_,rest⟩ := Option.bind_eq_some_iff.mp read
+  obtain ⟨arr,_,res⟩ := Option.bind_eq_some_iff.mp rest
+  split at res
+  · rename_i h
+    cases res
+    rw [List.length_take,min_eq_left h]
+  contradiction
+
+theorem convert_length {X Y : Type} {xs : List X} {ys : List Y} {f : X → Option Y}
+    (mapped : xs.mapM f = some ys) : ys.length = xs.length := by
+  induction xs generalizing ys with
+  | nil => cases mapped; rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons] at mapped
+    obtain ⟨y,_,rest⟩ := Option.bind_eq_some_iff.mp mapped
+    obtain ⟨zs,ok,ret⟩ := Option.bind_eq_some_iff.mp rest
+    cases ret
+    exact congrArg Nat.succ (ih ok)
+#print axioms typed_value
+#print axioms unmarshal
+#print axioms outputCells_inj
+#print axioms statementCells_inj
+#print axioms slice_size
+#print axioms convert_length
+end Execution
+end
+end ProjectedTyped
