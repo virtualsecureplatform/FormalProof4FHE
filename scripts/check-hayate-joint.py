@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLinkMethods", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLinkRecorded", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1333,6 +1333,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.flat_argument", "Caller.MachineCode.Blocks.Fresh.sources_argument", "Caller.MachineCode.Blocks.Fresh.write_action",
     "Caller.MachineCode.Blocks.Fresh.command_action", "Caller.MachineCode.Blocks.Fresh.fork_fixed", "Caller.MachineCode.Blocks.Fresh.close_fixed",
     "Caller.MachineCode.Blocks.Fresh.fork_enter", "Caller.MachineCode.Blocks.Fresh.link_select", "Caller.MachineCode.Blocks.Fresh.LinkServices.installed",
+    "Caller.MachineCode.Blocks.Fresh.mode_edge", "Caller.MachineCode.Blocks.Fresh.fork_edge", "Caller.MachineCode.Blocks.Fresh.close_edge",
+    "Caller.MachineCode.Blocks.Fresh.mode_test", "Caller.MachineCode.Blocks.Fresh.mode_accepts", "Caller.MachineCode.Blocks.Fresh.LinkMethods.fork_order",
+    "Caller.MachineCode.Blocks.Fresh.LinkMethods.close_order", "Caller.MachineCode.Blocks.Fresh.ActionSource.link_trace", "Caller.MachineCode.Blocks.Fresh.three_fixed",
+    "Caller.MachineCode.Blocks.Fresh.four_fixed", "Caller.MachineCode.Blocks.Fresh.LinkTrace.opened", "Caller.MachineCode.Blocks.Fresh.LinkTrace.closed",
+    "Caller.MachineCode.Blocks.Fresh.CurrentCall.counts", "Caller.MachineCode.Blocks.Fresh.LinkTrace.counts", "Caller.MachineCode.Blocks.Fresh.CurrentFrame.opened",
+    "Caller.MachineCode.Blocks.Fresh.CurrentFrame.closed", "Caller.MachineCode.Blocks.Fresh.CurrentLookup.linked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
