@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitIterBody", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitIterSlices", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1389,6 +1389,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.IterMethods.writes", "Caller.MachineCode.Blocks.Fresh.IterMethods.step", "Caller.MachineCode.Blocks.Fresh.OnEdge.plain",
     "Caller.MachineCode.Blocks.Fresh.IterMethods.test_pass", "Caller.MachineCode.Blocks.Fresh.LoopEdge.iterCheck", "Caller.MachineCode.Blocks.Fresh.IterMethods.preserved",
     "Caller.MachineCode.Blocks.Fresh.IterMethods.proof",
+    "Caller.MachineCode.Blocks.Fresh.DigestIter.walk", "Caller.MachineCode.Blocks.Fresh.iter_stable", "Caller.MachineCode.Blocks.Fresh.Provides.uniform",
+    "Caller.MachineCode.Blocks.Fresh.iter_result", "Caller.MachineCode.Blocks.Fresh.IterSetup.slot_seed", "Caller.MachineCode.Blocks.Fresh.slice_iterator",
+    "Caller.MachineCode.Blocks.Fresh.used_slice", "Caller.MachineCode.Blocks.Fresh.IterSetup.used_seed", "Caller.MachineCode.Blocks.Fresh.IterSetup.contexts_seed",
+    "Caller.MachineCode.Blocks.Fresh.IterSetup.ready", "Caller.MachineCode.Blocks.Fresh.IterSetup.count",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
