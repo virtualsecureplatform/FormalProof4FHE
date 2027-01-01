@@ -68,7 +68,7 @@ theorem bounded_layout (active : scopedFrame i = true) (c : Choice α T i j mem 
   have writes := scoped_answer _ h
   have empty : layoutReceiver i j = none := by
     simp [scopedFrame] at active
-    rcases active with rfl | rfl | rfl <;> rfl
+    rcases active with rfl | rfl | rfl | rfl | rfl <;> rfl
   apply List.all_eq_true.mpr
   intro c live
   have ok := List.all_eq_true.mp writes c live

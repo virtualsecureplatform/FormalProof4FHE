@@ -112,14 +112,17 @@ theorem local_effects (ok : cs.foldlM (HayateRustUllbcEffects.apply mem xs) m₀
 
 def monitored (i : Nat) := [0,1,2,3,4,6,7].contains i
 
-/-- Parameter, setup and proof references are immutable. The public transcript
+/-- Parameter, setup, proof and gate references, gate counts and the result
+of public_oracles are protected across calls. The public transcript
 receiver is slot 31. The pure operations that prepare a private loan or a
 slice are required to leave all slots intact. -/
 def writableAt (i j d : Nat) :=
   match i with
   | 0 | 1 | 4 => j == 44 && d == 31
-  | 6 => !([196,340,343,369,373,377,381,385,389,393].contains j) && d != 1 && d != 2 && d != 4
-  | 7 => !([220,268,275,459,462,465,468,475,507,519,524,528,532,536,539,542].contains j) && d != 1 && d != 2 && d != 4
+  | 6 => !([196,340,343,369,373,377,381,385,389,393].contains j) && d != 1 && d != 2 &&
+      d != 3 && d != 4 && d != 11 && d != 171
+  | 7 => !([220,268,275,459,462,465,468,475,507,519,524,528,532,536,539,542].contains j) &&
+      d != 1 && d != 2 && d != 3 && d != 4 && d != 11 && d != 191
   | _ => false
 
 def allocating (i j : Nat) := i == 7 && (j == 454 || j == 498)
