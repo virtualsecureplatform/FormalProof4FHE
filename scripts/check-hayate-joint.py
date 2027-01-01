@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshVisits"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshEffects"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -759,6 +759,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.from_reference", "Caller.MachineCode.Blocks.Fresh.marked", "Caller.MachineCode.Blocks.Fresh.saved", "Caller.MachineCode.Blocks.Fresh.certificate",
     "Caller.MachineCode.Blocks.Fresh.certified", "Caller.MachineCode.Blocks.Fresh.progress", "Caller.MachineCode.Blocks.Fresh.selection", "Caller.MachineCode.Blocks.Fresh.initial",
     "Caller.MachineCode.Blocks.Fresh.Earlier.advance", "Caller.MachineCode.Blocks.Fresh.Earlier.free", "Caller.MachineCode.Blocks.Fresh.segment", "Caller.MachineCode.Blocks.Fresh.available",
+    "Caller.MachineCode.Blocks.Fresh.private_names", "Caller.MachineCode.Blocks.Fresh.internal", "Caller.MachineCode.Blocks.Fresh.kinds", "Caller.MachineCode.Blocks.Fresh.kind",
+    "Caller.MachineCode.Blocks.Fresh.active", "Caller.MachineCode.Blocks.Fresh.no_io", "Caller.MachineCode.Blocks.Fresh.has_receipt", "Caller.MachineCode.Blocks.Fresh.invoked",
+    "Caller.MachineCode.Blocks.Fresh.routed_choice", "Caller.MachineCode.Blocks.Fresh.routed_silent", "Caller.MachineCode.Blocks.Fresh.routed_local", "Caller.MachineCode.Blocks.Fresh.route_table",
+    "Caller.MachineCode.Blocks.Fresh.loaded", "Caller.MachineCode.Blocks.Fresh.silent_marker", "Caller.MachineCode.Blocks.Fresh.response", "Caller.MachineCode.Blocks.Fresh.imported",
+    "Caller.MachineCode.Blocks.Fresh.leaf", "Caller.MachineCode.Blocks.Fresh.external_call",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

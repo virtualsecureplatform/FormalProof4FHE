@@ -85,36 +85,39 @@ variable {T : Type} {obj : Setup → Bool → Value α} {setup : Setup} {w : Wor
     {radix : Radix} {other : Other} {actions : Parents.ParentMethods T}
     {mode : Logged.Method α T} {tagged : Note α}
 
+def deferred (i j : Nat) :=
+  (i == plainEntry.id || i == liftEntry.id) && j == 0
+
 /-- A silent method can still update Rust storage. Adaptive actions
 require a recorded site, and the PCS port is an inner verifier call. -/
 inductive Choice (α T : Type) (i j : Nat) (mem : Heap) (req : Request)
   | reject
-  | silent (result : Output i j mem req)
-  | script (marked : reference (siteHooks i j) ≠ none) (body : Program T i j mem req)
-  | port (marked : reference (siteHooks i j) ≠ none) (inner : Parents.monitored i = false)
+  | silent (ordinary : deferred i j = false) (result : Output i j mem req)
+  | script (ordinary : deferred i j = false) (marked : reference (siteHooks i j) ≠ none) (body : Program T i j mem req)
+  | port (verified : deferred i j = true) (marked : reference (siteHooks i j) ≠ none) (inner : Parents.monitored i = false)
       (left : Bool) (version : HayateLocations.Version) (gates roots : Nat)
       (args : Call α) (reply : HayateFlow.Cursor → Output i j mem req × T)
 
 def Choice.method (x : Base T) : Choice α T i j mem req → Logged.Method α T
   | .reject => .reject
-  | .silent r => .script (.done (r.answer,x.2))
-  | .script _ p => .script p.erase
-  | .port _ _ b v k n c f => .pcs b v k n c fun y => ((f y).1.answer,(f y).2)
+  | .silent _ r => .script (.done (r.answer,x.2))
+  | .script _ _ p => .script p.erase
+  | .port _ _ _ b v k n c f => .pcs b v k n c fun y => ((f y).1.answer,(f y).2)
 
 theorem Choice.law (choice : Choice α T i j mem req) :
     Law i j start mem req (choice.method start) := by
   cases choice with
   | reject => exact rejected
-  | silent r =>
+  | silent ordinary r =>
     intro obj a w ans stop tag ret
     obtain ⟨rfl,same,note⟩ := ret.unique Logged.Method.pure
     exact ⟨r.safe,fun _ => ⟨same,note⟩⟩
-  | script marked p =>
+  | script ordinary marked p =>
     intro obj a w ans stop tag ret
     rw [method] at ret
     cases ret with
     | script run => exact ⟨p.safe run,fun h => (marked h).elim⟩
-  | port marked inner b v k n c f =>
+  | port verified marked inner b v k n c f =>
     intro obj a w ans stop tag ret
     rw [method] at ret
     cases ret with
@@ -123,8 +126,8 @@ theorem Choice.law (choice : Choice α T i j mem req) :
 def Choice.parent (x : Base T) (mon : Parents.monitored i = true) :
     Choice α T i j mem req → Option (Script (Parents.Delivery T i j mem req))
   | .reject => none
-  | .silent r => some (.done (r.parent mon x.2))
-  | .script _ p => some (p.parent mon)
+  | .silent _ r => some (.done (r.parent mon x.2))
+  | .script _ _ p => some (p.parent mon)
   | .port .. => none
 
 structure Services (α T : Type) where
@@ -149,8 +152,8 @@ theorem same (mon : Parents.monitored i = true) :
   simp only [Parents.localMethod,parents,dite_eq_left mon,router]
   cases svc.select i j start mem req with
   | reject | silent => rfl
-  | script marked p => simp only [Choice.parent,Choice.method,Program.same]
-  | port marked inner => rw [mon] at inner;contradiction
+  | script ordinary marked p => simp only [Choice.parent,Choice.method,Program.same]
+  | port verified marked inner => rw [mon] at inner;contradiction
 
 theorem localControl : LocalControl α svc.parents := by
   intro i j x mem req
