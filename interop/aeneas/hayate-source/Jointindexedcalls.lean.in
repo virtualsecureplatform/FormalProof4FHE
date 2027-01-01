@@ -1,0 +1,114 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open HayateStack (roundOuter)
+open Caller.Messages (piece_append switch_intro switch_end fused_end prefix_end)
+variable {p : Object s} {c : C α} {f : Form s cfg}
+    {leftOps rightOps : Streams} {ds₁ ds₂ : List Bytes}
+open Caller.Capped (Known quota)
+open Caller.Accounting (spent)
+open Caller.Messages (Before Counted FusedOrder PrefixOrder KeyOrder joint_bill
+  fused_lengths prefix_lengths key_lengths one_fused_lengths one_prefix_lengths
+  one_key_lengths batch_trials)
+variable {mh kh : Bytes} {hdr : Session cfg.version k}
+open Caller.MachineCode.Blocks.Fresh (RoleTokens)
+open Caller.Messages (marks packetMarks Turns turnList)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+variable {main key : RoleTokens} {ver : Version} {data : Bytes} {bits : Nat}
+    {lead turn digits pad : Fin k → List Token}
+open Caller.MachineCode.Blocks.Fresh (one_turn one_chunk)
+variable {left right : LookupCalls}
+open Caller.MachineCode.Blocks.Fresh (GateWindows Window)
+variable {history : GateLog s k} {views : GateWindows k}
+def Form.IndexedCalls {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {s : Surface} {cfg : Suite l r} :
+    Form s cfg → Submission k → Object s → C α → Opening l.r → Opening r.r →
+      RoleTokens → RoleTokens → Bytes → Bytes → LookupCalls → LookupCalls → GateLog s k → Prop
+  | .one16 rot sw, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+    Gkr.Calls p .fused 1 0 op back (a.streams main) (b.streams key) ∧
+    Packed.DirectCalls op true 17 p.payload.hadamard main.shared ∧
+    Packed.GateCalls ticket c op 0 main.lead 0 rot p.payload.accumulator p.payload.monomial ∧
+    Packed.DirectCalls back false 7 p.payload.key_switch.product key.shared ∧
+    Packed.SwitchCalls ticket c back 0 key.digits p.payload.final_accumulator
+      p.payload.key_switch.input_digit_evals sw p.payload.key_switch.extraction 0 ∧
+    RoleChecks main key .fused 1 _ p mh kh a b ∧
+    RotationPrint main 1 (history.rotation (by intro h; cases h)) (fun _ => rot.turn.stream) ∧
+    SwitchPrint key .fused 1 history.switching (fun _ => sw.turn.stream)
+  | .one17 src rot sw _, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+    let u := src.payload p
+    Gkr.Calls p .prefixed 1 0 op back (a.streams main) (b.streams key) ∧
+    Packed.FoldCalls op true 17 0 u.fused_hadamard main.shared ∧
+    Packed.PrefixAt ticket c op main.tail 0 rot u.fused_monomial ∧
+    Packed.FoldCalls back false 7 0 u.key_switches.fused_product key.shared ∧
+    Packed.SharedSwitch ticket c back 0 key.digits (Packed.prefixed u) sw 0 ∧
+    RoleChecks main key .prefixed 1 _ p mh kh a b ∧
+    PrefixFinish main 1 0 rot.turn.stream ∧ SwitchPrint key .prefixed 1 history.switching (fun _ => sw.turn.stream)
+  | .many16 batch rot sw, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+    let front := history.rotation (by intro h; cases h)
+    Gkr.Calls p .fused batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
+    Packed.FoldCalls op true 17 batch.pred p.payload.fused_hadamard main.shared ∧
+    (∀ i, Packed.BatchGate ticket c op i (front.lead i) 0 (rot i) p) ∧
+    Packed.FoldCalls back false 7 batch.pred p.payload.key_switches.fused_product key.shared ∧
+    (∀ i, Packed.SharedSwitch ticket c back i (history.switching.digits i) (Packed.fromBatch p.payload) (sw i) 0) ∧
+    RoleChecks main key .fused batch.gates _ p mh kh a b ∧
+    RotationPrint main batch.gates front (fun i => (rot i).turn.stream) ∧
+    SwitchPrint key .fused batch.gates history.switching (fun i => (sw i).turn.stream)
+  | .many17 batch src rot sw _, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+    let u := src.payload p
+    Gkr.Calls p .prefixed batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
+    Packed.FoldCalls op true 17 batch.pred u.fused_hadamard main.shared ∧
+    Packed.PrefixAt ticket c op main.tail 0 rot u.fused_monomial ∧
+    Packed.FoldCalls back false 7 batch.pred u.key_switches.fused_product key.shared ∧
+    (∀ i, Packed.SharedSwitch ticket c back i (history.switching.digits i) (Packed.prefixed u) (sw i) 0) ∧
+    RoleChecks main key .prefixed batch.gates _ p mh kh a b ∧
+    PrefixFinish main batch.gates batch.bits rot.turn.stream ∧
+    SwitchPrint key .prefixed batch.gates history.switching (fun i => (sw i).turn.stream)
+
+theorem Form.IndexedCalls.local_calls (order : GateLog.Order history main key)
+    (calls : f.IndexedCalls t p c op keyOp main key mh kh left right history) :
+    f.LocalCalls t p c op keyOp main key mh kh left right := by
+  cases f with
+  | one16 rot sw =>
+    obtain ⟨gkr,early,late,product,tail,checks,x,y⟩ := calls
+    exact ⟨gkr,early,late,product,tail,checks,x.single order,y.single order⟩
+  | one17 src rot sw _ =>
+    obtain ⟨gkr,early,late,product,tail,checks,x,y⟩ := calls
+    exact ⟨gkr,early,late,product,tail,checks,x,y.single order⟩
+  | many16 batch rot sw =>
+    obtain ⟨gkr,early,late,product,tail,checks,x,y⟩ := calls
+    exact ⟨_,_,_,gkr,early,late,product,tail,checks,x.finish order,y.finish order⟩
+  | many17 batch src rot sw _ =>
+    obtain ⟨gkr,early,late,product,tail,checks,x,y⟩ := calls
+    exact ⟨_,_,gkr,early,late,product,tail,checks,x,y.finish order⟩
+#print axioms Form.IndexedCalls.local_calls
+end Execution
+end
+end ProjectedTyped
