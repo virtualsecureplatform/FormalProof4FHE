@@ -72,7 +72,7 @@ variable {base m₁ m₂ m₃ m₄ m₅ m₆ : Heap}
 theorem BatchSite.Stages.rejected
     (path : site.Stages lib base m₁ m₂ m₃ m₄ m₅ m₆)
     (bad : m₂ (.localSlot site.path.slot) = .data 217 (some 1) [.tuple []]) : False := by
-  obtain ⟨err,present,mapped⟩ := map_error_step (src := site.path.slot)
+  obtain ⟨err,present,mapped⟩ := map_error_step (fromTag := 217) (src := site.path.slot)
     (dst := site.path.slot - 1) (ty := site.mapped) path.adjust
     (by cases site <;> decide +kernel) (by rw [←overwrite bad]; cases site <;> rfl)
   have branch : m₄ (.localSlot (site.path.slot - 2)) = site.stopped err := by

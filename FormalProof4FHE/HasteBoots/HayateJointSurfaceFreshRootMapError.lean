@@ -57,23 +57,27 @@ open HayateRustUllbcCall (resolve)
 open HayateRustUllbcExit (leave)
 variable {src dst d fn : Nat} {inv : Invocation} {child : Child S} {current written : Heap}
 
-def mapSignature (i j : Nat) (inv : Invocation) : Option (Nat × Nat × Nat) :=
+def mapSignature (i j : Nat) (inv : Invocation) : Option (Nat × Nat × Nat × Nat) :=
   match inv.dest,inv.func,inv.args.head?.bind HayateRustUllbc.Operand.direct with
   | .slot target _,.direct fn _,some source =>
     match implementation i j (.direct fn),Results.lookup inv.func with
-    | none,some (_, .mapErr 217 ty) => some (source,target,ty)
+    | none,some (_, .mapErr fromTag ty) => some (source,target,fromTag,ty)
     | _,_ => none
   | _,_,_ => none
 
-def mapsError (i j : Nat) : Option (Nat × Nat × Nat) := do
+def mapsError (i j : Nat) : Option (Nat × Nat × Nat × Nat) := do
   let b ← source i j
   let .call inv .. := b.exit | none
   mapSignature i j inv
 
+variable {fromTag : Nat}
+
 theorem mapped_unit {f : HayateRustUllbcResult.Payload} {id : Nat}
-    (ran : Results.evaluate f id (.mapErr 217 ty) mem (.data 217 (some 1) [.tuple []] :: xs)
+    (ran : Results.evaluate f id (.mapErr fromTag ty) mem (.data fromTag (some 1) [.tuple []] :: xs)
       = some output) :
     ∃ e, e.present = some e ∧ output = .data ty (some 1) [e] := by
+  rw [Results.evaluate,Results.unpack] at ran
+  split at ran <;> try contradiction
   cases xs with
   | nil => contradiction
   | cons closure rest =>
@@ -85,8 +89,8 @@ theorem mapped_unit {f : HayateRustUllbcResult.Payload} {id : Nat}
     obtain ⟨v,_,found⟩ := Option.bind_eq_some_iff.mp got
     exact ⟨e,by cases v <;> cases found <;> rfl,(Option.some.inj eq).symm⟩
 
-theorem map_call (sig : mapSignature i j inv = some (src,dst,ty))
-    (read : mem (.localSlot src) = .data 217 (some 1) [.tuple []])
+theorem map_call (sig : mapSignature i j inv = some (src,dst,fromTag,ty))
+    (read : mem (.localSlot src) = .data fromTag (some 1) [.tuple []])
     (ok : InvocationAt (MachineCode.dispatch lib child) i j x mem inv req current ans written after y) :
     ∃ e, e.present = some e ∧ after (.localSlot dst) = .data ty (some 1) [e] := by
   obtain ⟨arg,_,_,resolved,_⟩ := HayateRustUllbcCall.prepared ok.prepared
@@ -96,7 +100,7 @@ theorem map_call (sig : mapSignature i j inv = some (src,dst,ty))
     rw [func,resolve] at resolved
     have eq := (Prod.mk.inj (Option.some.inj resolved)).1.symm
     split at sig
-    · rename_i ident result other lookup
+    · rename_i ident inputTag result other lookup
       cases Option.some.inj sig
       have invoked := ok.called
       rw [MachineCode.dispatch,eq,other,arg,lookup] at invoked
@@ -114,9 +118,9 @@ theorem map_call (sig : mapSignature i j inv = some (src,dst,ty))
   contradiction
 
 theorem map_error_step (tr : Transition lib i j mem after)
-    (sig : mapsError i j = some (src,dst,ty))
+    (sig : mapsError i j = some (src,dst,fromTag,ty))
     (read : ((source i j).bind fun b => localSteps b.body mem).map
-      (fun m => m (.localSlot src)) = some (.data 217 (some 1) [.tuple []])) :
+      (fun m => m (.localSlot src)) = some (.data fromTag (some 1) [.tuple []])) :
     ∃ e, e.present = some e ∧ after (.localSlot dst) = .data ty (some 1) [e] := by
   obtain ⟨p,fuel,depth,valid,rfl,rfl,rfl⟩ := tr
   simp only [mapsError,valid.hit,Option.bind_eq_bind,Option.bind_some] at sig
