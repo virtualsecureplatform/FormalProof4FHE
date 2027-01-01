@@ -1,0 +1,85 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+def LocalColumns (mem : Heap) (site : ScheduleSite) (ds : List Digest) :=
+  ∀ keys : Slice (CanonicalVerifierOracle Addr Addr),
+    site.columnRef.load mem = some (.vector (keys.val.map rootColumn)) →
+      PublicRoots mem (keys.val.map (·.commitment)) ds
+
+def directDigests (b : Bool) (q : Arrays) (keys : List Digest) :=
+  (digitRows b q).headD [] ++ initialRows b q ++ keys ++ (carryRows b q).headD []
+
+theorem direct_initial {input : Datum} (pf : Object .direct16)
+    (stored : PacketCell α .direct16 pf mem ℓ)
+    (view : Fresh.InitialView (collectorSite b .direct16) mem (packetRef b .direct16 ℓ)
+      (some input)) (parsed : initialRef input = some acc) :
+    PublicRoots mem acc.toList (initialRows b (arrays .direct16 pf)) := by
+  cases b
+  · change some input = some (.data 175 (some 0) []) at view
+    cases Option.some.inj view
+    cases parsed
+    exact PublicRoots.nil _
+  change some input = some (.data 175 (some 1)
+    [.pointer ((packetRef true .direct16 ℓ).field (.adt 30 none) 2) none]) at view
+  cases Option.some.inj view
+  cases parsed
+  exact PublicRoots.single (by intro _;exact nofun) (stored.initial_one pf)
+
+theorem direct_digest_order (pf : Object .direct16)
+    (loan : LoanedPacket b .direct16 (stored α .direct16 pf) ev)
+    (source : DirectBorrow ev.taken ev.request.values os)
+    (keys : LocalColumns ev.taken (collectorSite b .direct16) ds) :
+    PublicRoots ev.taken os (directDigests b (arrays .direct16 pf) ds) := by
+  obtain ⟨ℓ,cell,hd,ha,hb,hk⟩ := loan
+  obtain ⟨p,n,input,q,m,r,t,acc,cols,values,_,parsed,columns,_,rfl⟩ := source
+  have owned : PacketCell α .direct16 pf ev.taken ℓ := cell
+  have direct : (collectorSite b Surface.direct16.kind).single = true := by cases b <;> rfl
+  rw [values,direct] at hd ha hb hk
+  have digits := owned.digit_rows pf b
+  have extra := owned.carry_rows pf b
+  simp only [groupCell,direct,ite_true] at digits extra
+  have out := Fresh.packet_outer b .direct16 ℓ
+  have one := full_roots (p := p) (n := n) hd (ptr := (collectorSite b .direct16).digitRef
+    (packetRef b .direct16 ℓ)) out digits
+  have two := direct_initial pf owned ha parsed
+  have three := keys cols (full_columns hk columns)
+  have four := full_roots (p := r) (n := t) hb (ptr := (collectorSite b .direct16).carryRef
+    (packetRef b .direct16 ℓ)) out extra
+  exact ((one.append two).append three).append four
+#print axioms direct_initial
+#print axioms direct_digest_order
+end Execution
+end
+end ProjectedTyped

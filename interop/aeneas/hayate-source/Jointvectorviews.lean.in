@@ -1,0 +1,97 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+theorem full_view_eq {n : Nat}
+    (view : FullView mem ptr (some (.pointer p (some n))))
+    (loaded : ptr.load mem = some (.vector xs)) : p = ptr ∧ n = xs.length := by
+  obtain ⟨rows,got,eq⟩ := view
+  cases Option.some.inj (loaded.symm.trans got)
+  simpa using eq
+
+theorem full_roots {n : Nat}
+    (view : FullView mem ptr (some (.pointer p (some n)))) (out : Loop.Wiring.Outer ptr)
+    (loaded : ptr.load mem = some (digestVectorCell ds)) :
+    PublicRoots mem (rootSpan p n) ds := by
+  obtain ⟨rfl,rfl⟩ := full_view_eq view loaded
+  rw [List.length_map]
+  exact span_roots out loaded
+
+theorem full_grid {n : Nat}
+    (view : FullView mem ptr (some (.pointer p (some n)))) (out : Loop.Wiring.Outer ptr)
+    (loaded : ptr.load mem = some (digestGridCell ss))
+    (read : (rootSpan p n).mapM (rootRow mem) = some cs.val) :
+    PublicGrid mem cs ss := by
+  obtain ⟨rfl,rfl⟩ := full_view_eq view loaded
+  rw [List.length_map] at read
+  exact grid_roots out loaded read
+
+theorem full_columns {n : Nat}
+    (view : FullView mem ptr (some (.pointer p (some n))))
+    (read : (p.slice n).load mem = some (.array (cols.val.map rootColumn))) :
+    ptr.load mem = some (.vector (cols.val.map rootColumn)) := by
+  obtain ⟨rows,got,eq⟩ := view
+  cases Option.some.inj eq
+  have same := Datum.array.inj (Option.some.inj ((entire_slice got).symm.trans read))
+  rw [←same]
+  exact got
+
+def initialRows (b : Bool) (q : Arrays) : List Digest := if b then q.initial else []
+
+theorem PacketCell.initial_one (p : Object .direct16) (cell : PacketCell α .direct16 p mem ℓ) :
+    ((packetRef true .direct16 ℓ).field (.adt 30 none) 2).load mem =
+      some (rootWord (tagOf p.payload.input_accumulator)) := by
+  refine Eq.trans ?_ (congrArg some (commitment_cell (α := α) p.payload.input_accumulator))
+  unfold PacketCell at cell
+  rw [packet_address,packetAddress,ite_eq_left rfl,payloadAddress,
+    Addr.load,Addr.load,Addr.load,cell]
+  rfl
+
+theorem PacketCell.initial_many (p : Object .batch16) (cell : PacketCell α .batch16 p mem ℓ) :
+    ((packetRef true .batch16 ℓ).field (.adt 45 none) 2).load mem =
+      some (digestVectorCell (arrays .batch16 p).initial) := by
+  refine Eq.trans ?_ (congrArg some (vector_cell (α := α) p.payload.input_accumulators_per_gate))
+  unfold PacketCell at cell
+  rw [packet_address,packetAddress,ite_eq_left rfl,payloadAddress,
+    Addr.load,Addr.load,Addr.load,cell]
+  rfl
+#print axioms full_view_eq
+#print axioms full_roots
+#print axioms full_grid
+#print axioms full_columns
+#print axioms PacketCell.initial_one
+#print axioms PacketCell.initial_many
+end Execution
+end
+end ProjectedTyped

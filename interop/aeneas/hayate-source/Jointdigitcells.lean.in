@@ -1,0 +1,91 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+def groupCell (single : Bool) (ss : List (List Digest)) :=
+  if single then digestVectorCell (ss.headD []) else digestGridCell ss
+
+def digitRows (b : Bool) (q : Arrays) := if b then q.main else q.key
+
+theorem PacketCell.digit_rows (p : Object s) (cell : PacketCell α s p mem ℓ) (b : Bool) :
+    let site := collectorSite b s.kind
+    (site.digitRef (packetRef b s ℓ)).load mem =
+      some (groupCell site.single (digitRows b (arrays s p))) := by
+  unfold PacketCell at cell
+  dsimp only [ScheduleSite.digitRef]
+  cases s <;> cases b
+  · refine Eq.trans ?_ (congrArg some (vector_cell (α := α)
+      p.payload.key_switch.coefficients))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_right (by decide),Addr.load,
+      payloadAddress,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (vector_cell (α := α)
+      p.payload.coefficients))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_left rfl,
+      payloadAddress,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (grid_cell (α := α)
+      p.payload.key_switches.coefficients_per_gate))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_right (by decide),Addr.load,
+      payloadAddress,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (grid_cell (α := α)
+      p.payload.coefficients_per_gate))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_left rfl,
+      payloadAddress,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (grid_cell (α := α)
+      p.payload.key_switches.coefficients_per_gate))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_right (by decide),Addr.load,
+      payloadAddress,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (grid_cell (α := α)
+      p.payload.coefficients_per_gate))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_left rfl,
+      payloadAddress,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (grid_cell (α := α)
+      p.v17_proof.payload.key_switches.coefficients_per_gate))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_right (by decide),Addr.load,
+      payloadAddress,Addr.load,Addr.load,Addr.load,cell]
+    rfl
+  · refine Eq.trans ?_ (congrArg some (grid_cell (α := α)
+      p.v17_proof.payload.coefficients_per_gate))
+    rw [packet_address,packetAddress,Addr.load,ite_eq_left rfl,
+      payloadAddress,Addr.load,Addr.load,Addr.load,cell]
+    rfl
+#print axioms PacketCell.digit_rows
+end Execution
+end
+end ProjectedTyped
