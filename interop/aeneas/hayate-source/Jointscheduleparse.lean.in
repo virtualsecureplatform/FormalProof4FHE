@@ -1,0 +1,99 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+open Fresh (ScheduleRefs ScheduleMethod PureFn scheduleError)
+variable {refs : ScheduleRefs} {out : Datum}
+
+structure ScheduleArgs where
+  n : Usize
+  lwe : Usize
+  digits : Usize
+  degree : Usize
+  gates : Usize
+  lifted : Bool
+  direct : Bool
+  prefixed : Bool
+  rows : Usize
+
+def readFlag : Datum → Option Bool
+  | .bits 0 => some false
+  | .bits 1 => some true
+  | _ => none
+
+def scheduleArgs : List Datum → Option (ScheduleArgs × ScheduleRefs)
+  | [.bits n,.bits l,.bits d,.bits e,.bits k,b,c,v,.bits a,
+      .pointer p (some x),.pointer q (some y),.pointer r (some z)] => do
+    let n ← fromBits .Usize n
+    let lwe ← fromBits .Usize l
+    let digits ← fromBits .Usize d
+    let degree ← fromBits .Usize e
+    let gates ← fromBits .Usize k
+    let lifted ← readFlag b
+    let direct ← readFlag c
+    let prefixed ← readFlag v
+    let rows ← fromBits .Usize a
+    return (⟨n,lwe,digits,degree,gates,lifted,direct,prefixed,rows⟩,⟨⟨p,x⟩,⟨q,y⟩,⟨r,z⟩⟩)
+  | _ => none
+
+def ScheduleArgs.encode (cfg : ScheduleArgs) (refs : ScheduleRefs) :=
+  [putCount cfg.n,putCount cfg.lwe,putCount cfg.digits,putCount cfg.degree,putCount cfg.gates,
+    .bits cfg.lifted.toNat,.bits cfg.direct.toNat,.bits cfg.prefixed.toNat,putCount cfg.rows] ++
+    refs.values
+
+theorem read_flag (b : Bool) : readFlag (.bits b.toNat) = some b := by cases b <;> rfl
+
+theorem put_flag {b : Bool} (got : readFlag raw = some b) : Datum.bits b.toNat = raw := by
+  unfold readFlag at got
+  split at got <;> cases got <;> rfl
+
+theorem schedule_parse (cfg : ScheduleArgs) (refs : ScheduleRefs) :
+    scheduleArgs (cfg.encode refs) = some (cfg,refs) := by
+  simp only [ScheduleArgs.encode,Fresh.ScheduleRefs.values,Fresh.SliceRef.arg,putCount,
+    List.cons_append,List.nil_append,scheduleArgs,unpack_bits,read_flag,
+    Option.bind_eq_bind,Option.bind_some]
+  rfl
+
+theorem schedule_original {cfg : ScheduleArgs}
+    (parsed : scheduleArgs args = some (cfg,refs)) : cfg.encode refs = args := by
+  unfold scheduleArgs at parsed
+  split at parsed <;> try contradiction
+  obtain ⟨n,hn,more⟩ := Option.bind_eq_some_iff.mp parsed
+  obtain ⟨l,hl,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨d,hd,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨e,he,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨k,hk,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨b,hb,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨c,hc,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨v,hv,more⟩ := Option.bind_eq_some_iff.mp more
+  obtain ⟨a,ha,eq⟩ := Option.bind_eq_some_iff.mp more
+  cases eq
+  simp only [ScheduleArgs.encode,putCount,bits_exact hn,bits_exact hl,bits_exact hd,
+    bits_exact he,bits_exact hk,bits_exact ha,put_flag hb,put_flag hc,put_flag hv]
+  rfl
+#print axioms read_flag
+#print axioms put_flag
+#print axioms schedule_parse
+#print axioms schedule_original
+end Execution
+end
+end ProjectedTyped

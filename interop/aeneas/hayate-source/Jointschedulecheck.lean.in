@@ -1,0 +1,65 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+open Fresh (ScheduleRefs ScheduleMethod PureFn scheduleError)
+variable {refs : ScheduleRefs} {out : Datum}
+
+variable {data : ScheduleData} {cfg : ScheduleArgs}
+
+theorem schedule_executed (sent : scheduleAt mem args = some out) :
+    ∃ (cfg : ScheduleArgs) (refs : ScheduleRefs) (data : ScheduleData),
+      args = cfg.encode refs ∧ data.present mem refs ∧
+      ((cfg.run data = ok (Err ()) ∧ out = scheduleError) ∨
+       (cfg.run data = ok (Ok (data.roots,data.stages,data.layouts)) ∧ out = refs.success)) := by
+  obtain ⟨⟨cfg,refs⟩,parsed,more⟩ := Option.bind_eq_some_iff.mp sent
+  obtain ⟨data,got,reply⟩ := Option.bind_eq_some_iff.mp more
+  exact ⟨_,_,_,(schedule_original parsed).symm,schedule_data.mp got,schedule_result reply⟩
+
+theorem schedule_method : ScheduleMethod scheduleAt := by
+  intro mem args out got
+  obtain ⟨cfg,refs,_,rfl,_,answer⟩ := schedule_executed got
+  exact ⟨refs,⟨rfl,rfl,rfl⟩,answer.imp And.right And.right⟩
+
+theorem schedule_reply (inputs : data.present mem refs) :
+    scheduleAt mem (cfg.encode refs) = scheduleResult cfg data refs := by
+  simp only [scheduleAt,schedule_parse,schedule_data.mpr inputs,Option.bind_eq_bind,
+    Option.bind_some]
+
+theorem schedule_succeeds (inputs : data.present mem refs) :
+    scheduleAt mem (cfg.encode refs) = some refs.success ↔
+      cfg.run data = ok (Ok (data.roots,data.stages,data.layouts)) := by
+  rw [schedule_reply inputs]
+  constructor
+  · intro hit
+    rcases schedule_result hit with bad | good
+    · cases bad.2
+    exact good.1
+  intro pass
+  rw [scheduleResult,pass]
+#print axioms schedule_executed
+#print axioms schedule_method
+#print axioms schedule_reply
+#print axioms schedule_succeeds
+end Execution
+end
+end ProjectedTyped

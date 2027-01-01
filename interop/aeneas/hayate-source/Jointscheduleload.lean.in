@@ -1,0 +1,99 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+open Fresh (ScheduleRefs ScheduleMethod PureFn scheduleError)
+variable {refs : ScheduleRefs} {out : Datum}
+
+structure ScheduleData where
+  roots : Slice (Commitment Digest)
+  stages : Registry
+  layouts : Layouts
+
+variable {data : ScheduleData}
+
+def ScheduleData.present (d : ScheduleData) (mem : Heap) (refs : ScheduleRefs) :=
+  (borrowRoots mem refs.roots.arg).map Datum.array = some (scheduleRoots d.roots) ∧
+  (borrowSlice mem refs.stages.arg).map Datum.array = some (scheduleStages d.stages) ∧
+  (borrowSlice mem refs.layouts.arg).map Datum.array = some (scheduleLayouts d.layouts)
+
+def loadSchedule (mem : Heap) (refs : ScheduleRefs) : Option ScheduleData := do
+  let rs ← (borrowRoots mem refs.roots.arg).map Datum.array
+  let roots ← typedValue scheduleRoots rs
+  let ss ← (borrowSlice mem refs.stages.arg).map Datum.array
+  let stages ← typedValue scheduleStages ss
+  let ls ← (borrowSlice mem refs.layouts.arg).map Datum.array
+  let layouts ← typedValue scheduleLayouts ls
+  return ⟨roots,stages,layouts⟩
+
+theorem schedule_data : loadSchedule mem refs = some data ↔ data.present mem refs := by
+  constructor
+  · intro read
+    obtain ⟨rs,rsRead,more⟩ := Option.bind_eq_some_iff.mp read
+    obtain ⟨roots,r,more⟩ := Option.bind_eq_some_iff.mp more
+    obtain ⟨ss,ssRead,more⟩ := Option.bind_eq_some_iff.mp more
+    obtain ⟨stages,s,more⟩ := Option.bind_eq_some_iff.mp more
+    obtain ⟨ls,lsRead,more⟩ := Option.bind_eq_some_iff.mp more
+    obtain ⟨layouts,l,done⟩ := Option.bind_eq_some_iff.mp more
+    cases done
+    exact ⟨rsRead.trans (congrArg some (typed_value r).symm),
+      ssRead.trans (congrArg some (typed_value s).symm),
+      lsRead.trans (congrArg some (typed_value l).symm)⟩
+  · rintro ⟨r,s,l⟩
+    obtain ⟨rs,ss,ls⟩ := schedule_inputs data.roots data.stages data.layouts
+    simp only [loadSchedule,r,s,l,rs,ss,ls,Option.bind_eq_bind,Option.bind_some]
+    rfl
+
+def ScheduleArgs.run (cfg : ScheduleArgs) (d : ScheduleData) :=
+  support.checked support.gold.PrimeFieldInst group.digestEq cfg.n cfg.lwe cfg.digits cfg.degree
+    cfg.gates cfg.lifted cfg.direct cfg.prefixed cfg.rows d.roots d.stages d.layouts
+
+def scheduleResult (cfg : ScheduleArgs) (d : ScheduleData) (r : ScheduleRefs) : Option Datum :=
+  match cfg.run d with
+  | .ok (.Ok _) => some r.success
+  | .ok (.Err _) => some scheduleError
+  | _ => none
+
+def scheduleAt : PureFn := fun mem args => do
+  let (cfg,refs) ← scheduleArgs args
+  let data ← loadSchedule mem refs
+  scheduleResult cfg data refs
+
+theorem schedule_result {cfg : ScheduleArgs}
+    (reply : scheduleResult cfg data refs = some out) :
+    (cfg.run data = ok (Err ()) ∧ out = scheduleError) ∨
+    (cfg.run data = ok (Ok (data.roots,data.stages,data.layouts)) ∧ out = refs.success) := by
+  unfold scheduleResult at reply
+  split at reply
+  · rename_i returned eq
+    have same := schedule_same eq
+    subst returned
+    exact Or.inr ⟨eq,(Option.some.inj reply).symm⟩
+  · rename_i err eq
+    cases err
+    exact Or.inl ⟨eq,(Option.some.inj reply).symm⟩
+  contradiction
+#print axioms schedule_data
+#print axioms schedule_result
+end Execution
+end
+end ProjectedTyped
