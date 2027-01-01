@@ -101,23 +101,23 @@ theorem Form.Played.verified
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
     obtain ⟨look,main,endAt,_,_,cut,key,gate⟩ := run
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq (by decide)
-    refine ⟨⟨Packed.direct_rotation made inputs sizes pk tab eq main endAt one,
+    refine ⟨⟨Packed.direct_rotation made inputs sizes pk tab eq main.run endAt one,
       fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     rw [cut]
     obtain ⟨_,_,early,late⟩ := Packed.one16_fields eq
     exact Packed.direct_switch (single := body) (sw := sw)
-      made pk tab early late gate key two
+      made pk tab early late gate key.run two
   | one17 src rot sw count =>
     simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
     obtain ⟨look,main,endAt,_,_,cut,key,gate⟩ := run
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq (by decide)
-    refine ⟨⟨Packed.single_prefix made inputs sizes pk tab eq count main endAt one,
+    refine ⟨⟨Packed.single_prefix made inputs sizes pk tab eq count main.run endAt one,
       fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     rw [cut]
     obtain ⟨_,_,early,late⟩ := Packed.one17_fields eq
     exact Packed.single_switch (single := body) (share := Packed.prefixed (src.payload p))
-      (sw := sw) made pk tab early late gate key two
+      (sw := sw) made pk tab early late gate key.run two
   | many16 batch rot sw =>
     simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
@@ -125,20 +125,20 @@ theorem Form.Played.verified
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq batch.fits
     refine ⟨⟨?_,fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     · rw [cut]
-      exact Packed.batch_rotation made inputs sizes pk tab eq main gates one
+      exact Packed.batch_rotation made inputs sizes pk tab eq main.run gates one
     rw [init,stop]
     exact Packed.batch_switch (batch₀ := batch) (switches := sw) (folded := body.shared)
-      (share := Packed.fromBatch p.payload) made pk tab (Packed.many16_fields eq).1 keys key two
+      (share := Packed.fromBatch p.payload) made pk tab (Packed.many16_fields eq).1 keys key.run two
   | many17 batch src rot sw count =>
     simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
     obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
     obtain ⟨look,main,endAt,_,_,_,init,stop,key,keys⟩ := run
     obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq batch.fits
-    refine ⟨⟨Packed.batch_prefix made inputs sizes pk tab eq count main endAt one,
+    refine ⟨⟨Packed.batch_prefix made inputs sizes pk tab eq count main.run endAt one,
       fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
     rw [init,stop]
     exact Packed.batch_switch (batch₀ := batch) (switches := sw) (folded := body.shared)
-      (share := Packed.prefixed (src.payload p)) made pk tab (Packed.many17_fields eq).1 keys key two
+      (share := Packed.prefixed (src.payload p)) made pk tab (Packed.many17_fields eq).1 keys key.run two
 
 #print axioms Form.Played.verified
 

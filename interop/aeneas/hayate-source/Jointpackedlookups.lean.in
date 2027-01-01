@@ -74,6 +74,7 @@ structure Packed.Segments where
   early : List Bytes
   lookup : List Bytes
   late : List Bytes
+  shared : List Token
   requests : List Token
   top : List Token
   layers : List Token
@@ -116,18 +117,29 @@ open Caller.Physical (factors)
 variable {trial : Caller.Records.SharedKeyFoldedRelationProof types} {o : Opening i}
     {g : Nat}
 
+theorem Packed.DirectAt.run {u : Caller.Records.BatchedCanonicalRelationProof types}
+    {ts : List Token} (start : Packed.DirectAt o side w ds n u ts) :
+    Packed.DirectRun o side w ds n u := ⟨ts,start⟩
+
+theorem Packed.FoldAt.run {ts : List Token} (start : Packed.FoldAt o side w ds n g trial ts) :
+    Packed.FoldRun o side w ds n g trial := ⟨ts,start⟩
+
 theorem Packed.FoldRun.once (run : Packed.FoldRun o side w ds n 0 trial) (le : n ≤ 68) :
     Packed.Series n (factors side) 1 trial := by
-  obtain ⟨_,exec,_⟩ := run
+  obtain ⟨ts,out,step,_⟩ := run
+  have exec : Packed.Folding w ds n (factors side) (0+1) trial out := ⟨ts,step⟩
   exact (exec.one (by cases side <;> decide) le).1
 
 theorem Packed.FoldRun.six (run : Packed.FoldRun o side w ds n g trial) (several : 0 < g)
     (le : n ≤ 68) : Packed.Series n (factors side) 6 trial := by
-  obtain ⟨_,exec,_⟩ := run
+  obtain ⟨ts,out,step,_⟩ := run
+  have exec : Packed.Folding w ds n (factors side) (g+1) trial out := ⟨ts,step⟩
   exact (exec.six several (by cases side <;> decide) le).1
 
 #print axioms Gkr.Both.ready
 #print axioms Gkr.Both.segments
+#print axioms Packed.DirectAt.run
+#print axioms Packed.FoldAt.run
 #print axioms Packed.FoldRun.once
 #print axioms Packed.FoldRun.six
 end Execution

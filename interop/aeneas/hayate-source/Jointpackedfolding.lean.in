@@ -56,14 +56,18 @@ variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
 
 /-- Calls made on the same submitted proof, with the weights returned by
 the first call passed directly into the product loop. -/
-def Packed.Folding (w : World) (ds : List Bytes) (n d gates : Nat)
-    (v : SharedKeyFoldedRelationProof types) (out : curves.Subs) :=
-  ∃ ts us vs x y sh, ∃ (count num deg : Usize) (b : Bool) (rows : WordsList),
+def Packed.FoldingAt (w : World) (ds : List Bytes) (n d gates : Nat)
+    (v : SharedKeyFoldedRelationProof types) (out : curves.Subs) (ts : List Token) :=
+  ∃ us vs x y sh, ∃ (count num deg : Usize) (b : Bool) (rows : WordsList),
     Geometry sh n d ∧ count.val = d ∧ num.val = gates ∧ deg.val = 6 ∧
     v.checks.val.length = rows.val.length ∧
     curves.fold_weights curves.gold packedFeedback ts num deg b = ok (rows,us) ∧
     curves.verify_shared zeroReader curves.gold us sh (Packed.shared v) rows.deref count =
       ok (.Ok out,vs) ∧ Read w x ts vs y ds
+
+def Packed.Folding (w : World) (ds : List Bytes) (n d gates : Nat)
+    (v : SharedKeyFoldedRelationProof types) (out : curves.Subs) :=
+  ∃ ts, Packed.FoldingAt w ds n d gates v out ts
 
 theorem Packed.Folding.one (run : Packed.Folding w ds n d 1 trial out)
     (pos : 0 < d) (small : n ≤ 68) :

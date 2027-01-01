@@ -4115,6 +4115,8 @@ THEOREMS = [
     "ProjectedTyped.Execution.Packed.batch_prefix",
     "ProjectedTyped.Execution.Gkr.Both.ready",
     "ProjectedTyped.Execution.Gkr.Both.segments",
+    "ProjectedTyped.Execution.Packed.DirectAt.run",
+    "ProjectedTyped.Execution.Packed.FoldAt.run",
     "ProjectedTyped.Execution.Packed.FoldRun.once",
     "ProjectedTyped.Execution.Packed.FoldRun.six",
     "ProjectedTyped.Execution.Form.Played.calls",

@@ -83,51 +83,51 @@ def Form.Played {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Ke
       Segments → Segments → Prop
   | .one16 rot sw, ticket, p, c, w, main, key, a, b =>
     Gkr.Both p w .fused 1 0 main key a b ∧
-    Packed.DirectRun main true w a.early 17 p.payload.hadamard ∧
+    Packed.DirectAt main true w a.early 17 p.payload.hadamard a.shared ∧
     Packed.GateRun ticket c main 0 w a.late rot p.payload.accumulator p.payload.monomial ∧
     ∃ digits trial, b.early = digits ++ trial ∧
-    Packed.DirectRun key false w trial 7 p.payload.key_switch.product ∧
+    Packed.DirectAt key false w trial 7 p.payload.key_switch.product b.shared ∧
     Packed.KeyAt ticket c key 0 w digits b.late p.payload.final_accumulator
       p.payload.key_switch.input_digit_evals sw p.payload.key_switch.extraction
   | .one17 src rot sw _, ticket, p, c, w, main, key, a, b =>
     let u := src.payload p
     Gkr.Both p w .prefixed 1 0 main key a b ∧
-    Packed.FoldRun main true w a.early 17 0 u.fused_hadamard ∧
+    Packed.FoldAt main true w a.early 17 0 u.fused_hadamard a.shared ∧
     Packed.PrefixRun ticket c main w a.late rot u.fused_monomial ∧
     ∃ digits trial, b.early = digits ++ trial ∧
-    Packed.FoldRun key false w trial 7 0 u.key_switches.fused_product ∧
+    Packed.FoldAt key false w trial 7 0 u.key_switches.fused_product b.shared ∧
     Packed.KeyCall ticket c key 0 w digits b.late (Packed.prefixed u) sw
   | .many16 batch rot sw, ticket, p, c, w, main, key, a, b =>
     Gkr.Both p w .fused batch.gates batch.bits main key a b ∧
-    Packed.FoldRun main true w a.early 17 batch.pred p.payload.fused_hadamard ∧
+    Packed.FoldAt main true w a.early 17 batch.pred p.payload.fused_hadamard a.shared ∧
     ∃ blocks digits trial post, a.late = flatten blocks ∧ b.early = flatten digits ++ trial ∧
-    b.late = flatten post ∧ Packed.FoldRun key false w trial 7 batch.pred p.payload.key_switches.fused_product ∧
+    b.late = flatten post ∧ Packed.FoldAt key false w trial 7 batch.pred p.payload.key_switches.fused_product b.shared ∧
     (∀ i, Packed.GateCall ticket c main i w (blocks i) (rot i) p) ∧
     ∀ i, Packed.KeyCall ticket c key i w (digits i) (post i) (Packed.fromBatch p.payload) (sw i)
   | .many17 batch src rot sw _, ticket, p, c, w, main, key, a, b =>
     let u := src.payload p
     Gkr.Both p w .prefixed batch.gates batch.bits main key a b ∧
-    Packed.FoldRun main true w a.early 17 batch.pred u.fused_hadamard ∧
+    Packed.FoldAt main true w a.early 17 batch.pred u.fused_hadamard a.shared ∧
     Packed.PrefixRun ticket c main w a.late rot u.fused_monomial ∧
     ∃ digits trial post, b.early = flatten digits ++ trial ∧ b.late = flatten post ∧
-    Packed.FoldRun key false w trial 7 batch.pred u.key_switches.fused_product ∧
+    Packed.FoldAt key false w trial 7 batch.pred u.key_switches.fused_product b.shared ∧
     ∀ i, Packed.KeyCall ticket c key i w (digits i) (post i) (Packed.prefixed u) (sw i)
 
 theorem Form.Played.calls (run : f.Played t p c w op keyOp front back) : f.Calls p := by
   cases f with
   | one16 =>
     obtain ⟨lookup,main,endAt,_,_,_,key,gate⟩ := run
-    exact ⟨lookup.ready,main.examined,key.examined,endAt.present,gate.after.present⟩
+    exact ⟨lookup.ready,main.run.examined,key.run.examined,endAt.present,gate.after.present⟩
   | one17 =>
     obtain ⟨lookup,main,endAt,_,_,_,key,gate⟩ := run
-    exact ⟨lookup.ready,main.once (by decide),key.once (by decide),endAt.present _,gate.present⟩
+    exact ⟨lookup.ready,main.run.once (by decide),key.run.once (by decide),endAt.present _,gate.present⟩
   | many16 b =>
     obtain ⟨lookup,main,_,_,_,_,_,_,_,key,gates,keys⟩ := run
-    exact ⟨lookup.ready,main.six b.multiple (by decide),key.six b.multiple (by decide),
+    exact ⟨lookup.ready,main.run.six b.multiple (by decide),key.run.six b.multiple (by decide),
       fun i => (gates i).present,fun i => (keys i).present⟩
   | many17 b =>
     obtain ⟨lookup,main,endAt,_,_,_,_,_,key,keys⟩ := run
-    exact ⟨lookup.ready,main.six b.multiple (by decide),key.six b.multiple (by decide),
+    exact ⟨lookup.ready,main.run.six b.multiple (by decide),key.run.six b.multiple (by decide),
       endAt.present _,fun i => (keys i).present⟩
 
 theorem Form.Played.read (run : f.Played t p c w op keyOp front back) :

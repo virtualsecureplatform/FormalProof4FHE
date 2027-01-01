@@ -68,21 +68,29 @@ variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
 
 /-- Direct v16 passes interleaved factors and the final target to
 the two requests. Only the submitted matrices are used here. -/
-def Packed.DirectRun (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
-    (n : Nat) (u : BatchedCanonicalRelationProof types) :=
-  ∃ ts us sh sub x y, Geometry sh n (factors b) ∧
+def Packed.DirectAt (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
+    (n : Nat) (u : BatchedCanonicalRelationProof types) (ts : List Token) :=
+  ∃ us sh sub x y, Geometry sh n (factors b) ∧
     zeroReader.verify ts sh (Packed.zero u.zero) = ok (.Ok sub,us) ∧
     Read w x ts us y ds ∧
     curves.ZeroSubclaim.check curves.gold sub sh (Packed.matrix u.values).deref = ok (.Ok ()) ∧
     Packed.Asked op b 1 0 sub.query ∧
     ∀ h, Packed.Copy (Packed.matrix u.values).val[curves.position h]? (cell op b 0 0 (sole h))
 
-def Packed.FoldRun (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
-    (n g : Nat) (trial : SharedKeyFoldedRelationProof types) :=
-  ∃ out, Packed.Folding w ds n (factors b) (g+1) trial out ∧
+def Packed.DirectRun (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
+    (n : Nat) (u : BatchedCanonicalRelationProof types) :=
+  ∃ ts, Packed.DirectAt op b w ds n u ts
+
+def Packed.FoldAt (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
+    (n g : Nat) (trial : SharedKeyFoldedRelationProof types) (ts : List Token) :=
+  ∃ out, Packed.FoldingAt w ds n (factors b) (g+1) trial out ts ∧
     ∀ i query, out.val[i]? = some query →
       Packed.Asked op b (g+1) i query ∧
       ∀ h, Packed.Copy (Packed.source (Packed.shared trial) i h) (cell op b g i h)
+
+def Packed.FoldRun (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
+    (n g : Nat) (trial : SharedKeyFoldedRelationProof types) :=
+  ∃ ts, Packed.FoldAt op b w ds n g trial ts
 
 theorem Packed.DirectRun.examined (run : Packed.DirectRun op b w ds n u) :
     Packed.Examined n (factors b) u := by
@@ -106,7 +114,8 @@ theorem Packed.FoldRun.single {columns : Data r dim n (factors b) 0}
     (decoded : Packed.single n (factors b) limit trial = some u₀)
     (support : Supports op b 0 columns ent) (pool : Pool (Tuple r)) :
     (Circuit.Single.part pool (u₀.single columns)).Verified w ds ent := by
-  obtain ⟨out,exec,copies⟩ := run
+  obtain ⟨ts,out,step,copies⟩ := run
+  have exec : Packed.Folding w ds n (factors b) _ trial out := ⟨ts,step⟩
   obtain ⟨_,body,query,eq,ret,test⟩ := exec.one (by cases b <;> decide) limit
   cases Option.some.inj (eq.symm.trans decoded)
   obtain ⟨ask,copy⟩ := copies 0 query (by rw [ret]; rfl)
@@ -120,7 +129,8 @@ theorem Packed.FoldRun.many {columns : Data r dim n (factors b) g}
     (decoded : Packed.folded n (factors b) g limit trial = some u₆)
     (support : Supports op b g columns ent) (pool : Pool (Tuple r)) :
     (Circuit.Part.products pool (u₆.shared columns)).Verified w ds ent := by
-  obtain ⟨out,exec,copies⟩ := run
+  obtain ⟨ts,out,step,copies⟩ := run
+  have exec : Packed.Folding w ds n (factors b) _ trial out := ⟨ts,step⟩
   obtain ⟨query,ret,test⟩ := exec.checked many (by cases b <;> decide) decoded
   have copy (i : Fin 6) := copies i.val (query i) (by
     rw [ret,List.getElem?_ofFn]
