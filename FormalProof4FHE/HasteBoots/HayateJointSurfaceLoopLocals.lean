@@ -83,6 +83,7 @@ variable {ty : Nat}
 
 def writable (keep : List Nat) : Place → Bool
   | .slot d _ => !(keep.contains d)
+  | .field parent .. => writable keep parent
   | _ => false
 
 def allowed (keep : List Nat) : HayateRustUllbc.Operand → Bool
@@ -105,12 +106,24 @@ theorem unchanged (keep : List Nat) (mem : Heap) : Kept keep mem mem :=
 
 theorem write_kept {dest : Place} (ok : write mem dest v = some after)
     (localOnly : writable keep dest = true) : Kept keep mem after := by
-  cases dest with
+  induction dest generalizing v with
   | slot d ty =>
     have same := Option.some.inj
       (show some (replace mem (.localSlot d) v) = some after from ok)
     rw [←same]
     exact (unchanged keep mem).write v (by simpa [writable] using localOnly)
+  | field parent form k ty ih =>
+    rw [write,address] at ok
+    cases atParent : address mem parent with
+    | none => rw [atParent] at ok;contradiction
+    | some a =>
+      simp only [atParent,Option.bind_eq_bind,Option.bind_some,pure,store] at ok
+      obtain ⟨obj,_,rest⟩ := Option.bind_eq_some_iff.mp ok
+      obtain ⟨fields,_,stored⟩ := Option.bind_eq_some_iff.mp rest
+      split at stored <;> try contradiction
+      apply ih (v := rebuild form (fields.set k v)) _ localOnly
+      rw [write,atParent]
+      exact stored
   | _ => contradiction
 
 theorem take_kept (ok : take mem arg = some (v,after))

@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopCells"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopFirstBlocks"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -679,6 +679,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Middle.protects", "Caller.MachineCode.Blocks.Loop.Middle.imports",
     "Caller.MachineCode.Blocks.Loop.Selected.measures", "Caller.MachineCode.Blocks.Loop.Supplied.rows", "Caller.MachineCode.Blocks.Loop.Supplied.perGate",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.main_count", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.key_count", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Enters.start",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.append", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.split", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.uncons", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.finish",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.single", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.first_visit", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.backward", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotPath_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotPath_walk", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.prePath_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.prePath_walk", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyPath_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyPath_walk",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
