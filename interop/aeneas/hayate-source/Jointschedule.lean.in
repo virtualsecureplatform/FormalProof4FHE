@@ -1,0 +1,152 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+
+open Caller (Opening)
+open HayateLocations (keyCount)
+open HayateCallList (effective)
+open HayateRustSeries (flatten)
+open Caller.Documents renaming Tables → LookupTables
+open HayateStack (roundOuter)
+open HayateSwitch.Wire (Bytes)
+open HayateFlow (Cursor)
+open HayateRustTokens (Token)
+variable {f : Form s cfg} {docs : DocumentsFor cfg}
+    {op : Opening l.r} {keyOp : Opening r.r} {i : Nat} {side : Bool}
+    {ds ls : List Bytes} {x' : Cursor} {name : String}
+
+open Packed (Segments)
+variable {front back : Segments} {ys xs : List Bytes}
+    {first second : Caller.ArgumentsAt (Item α)} {hdr : Session cfg.version k}
+    {start middle : Cursor} {data₀ : HayateSetupBytes.Setup} {left right : Digest}
+    {ver : branch t.api.kind = cfg.version}
+open ByteOracle.Xof.Deferred (resume)
+open Caller (CallLog)
+variable {log : CallLog (Item α)} {goal : Circuit.Statement k → Prop}
+    {task : Circuit.Replay.Spec (Vectors.index side) k goal}
+    {rdr : Notice.RoleReader v side task} {small : k ≤ 1024} {book : HayatePayload.Stream}
+    {body : task.P} {opening : Opening task.r} {header : Session v k}
+open Caller.Messages (AtLookup TreeAt Buffer LookupAt Before beginKey OuterWrites Written)
+open HayateRustGkr (multiplicities)
+open HayatePayload (atSlot)
+open Caller.Records (LookupProof)
+open HayateLookupSources (rotationPlan switchingPlan)
+variable {ts us : List Token} {tab : LookupTables v k n} {lk : LookupProof types}
+    {rot : Opening (HayateLocations.count v k)} {sw : Opening (keyCount k)}
+open Circuit.Replay (Spec)
+open Caller.Messages (AtRun PacketAt lateStart digitDraws ProductsAt)
+open HayateReadProducts (afterMain)
+open HayateReadProducts renaming start → origin
+variable {claim : Circuit.Statement k} {keyState : Buffer}
+    {seg : List Token} {offset : Nat} {o : HayatePackedMessages.Offset}
+/-- Product call positions in the two primitive histories. Each cut
+uses the very stream passed to the translated method. -/
+def Form.Scheduled {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {s : Surface} {cfg : Suite l r} :
+    Form s cfg → Buffer → List Token → List Token → Segments → Segments → Prop
+  | .one16 rot sw, key, ts, us, a, b =>
+    AtRun (.top []) ts a.shared 0 origin ∧
+    AtRun key us b.shared 8 (afterMain false 1 0) ∧
+    AtRun (.top []) ts rot.turn.stream (lateStart (Spec.single16 54)+18) (origin.shift 17 1) ∧
+    AtRun key us sw.turn.stream (lateStart (Spec.singleSwitch 25 .fused))
+      ((afterMain false 1 0).shift 7 1)
+  | .one17 _ rot sw _, key, ts, us, a, b =>
+    AtRun (.top []) ts a.shared 0 origin ∧
+    AtRun key us b.shared 8 (afterMain true 1 0) ∧
+    AtRun (.top []) ts rot.turn.stream (lateStart (Spec.single17 54)) (origin.shift 17 1) ∧
+    AtRun key us sw.turn.stream (lateStart (Spec.singleSwitch 25 .prefixed))
+      ((afterMain true 1 0).shift 7 1)
+  | .many16 batch rot sw, key, ts, us, a, b =>
+    AtRun (.top []) ts a.shared 0 origin ∧
+    AtRun key us b.shared (digitDraws batch.gates) (afterMain false batch.gates batch.bits) ∧
+    (∀ i, AtRun (.top []) ts (rot i).turn.stream
+      (lateStart (Spec.fused batch (batch.gates*54))+(i.val*37+18))
+      ((origin.shift 17 6).shift 17 i.val)) ∧
+    ∀ i, AtRun key us (sw i).turn.stream
+      (lateStart (Spec.switching batch (batch.gates*25) .fused)+i.val*9)
+      (((afterMain false batch.gates batch.bits).shift 7 6).shift 7 i.val)
+  | .many17 batch _ rot sw _, key, ts, us, a, b =>
+    AtRun (.top []) ts a.shared 0 origin ∧
+    AtRun key us b.shared (digitDraws batch.gates) (afterMain true batch.gates batch.bits) ∧
+    AtRun (.top []) ts rot.turn.stream (lateStart (Spec.prefixed batch (batch.gates*54)))
+      (origin.shift 17 6) ∧
+    ∀ i, AtRun key us (sw i).turn.stream
+      (lateStart (Spec.switching batch (batch.gates*25) .prefixed)+i.val*9)
+      (((afterMain true batch.gates batch.bits).shift 7 6).shift 7 i.val)
+
+theorem Packed.key_printed {share : Packed.Shared} {sw : Switch}
+    {data : Caller.Documents.ProductData 7 1}
+    (cut : AtRun keyState seg sw.turn.stream offset o)
+    (read : share.atGate i sw = some data) :
+    PacketAt keyState seg offset o data.proof := by
+  simp only [Packed.Shared.atGate,Bind.bind,Option.bind_eq_some_iff] at read
+  obtain ⟨_,_,_,_,ok⟩ := read
+  exact Packed.late_printed cut ok
+
+theorem Packed.gate_printed {p : Object .batch16} {rot : Gate}
+    {data : Caller.Documents.ProductData 17 1}
+    (cut : AtRun keyState seg rot.turn.stream offset o)
+    (read : Packed.gateAt p i rot = some data) :
+    PacketAt keyState seg offset o data.proof := by
+  simp only [Packed.gateAt,Bind.bind,Option.bind_eq_some_iff] at read
+  obtain ⟨_,_,ok⟩ := read
+  exact Packed.late_printed cut ok
+#print axioms Packed.key_printed
+#print axioms Packed.gate_printed
+end Execution
+end
+end ProjectedTyped

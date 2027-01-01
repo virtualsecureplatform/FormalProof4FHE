@@ -145,8 +145,8 @@ def Packed.Replayed (t : Submission k) (cfg : Suite l r) (pk : Key) (w : World)
   ∃ (f : Form t.api cfg) (front back : Packed.Segments),
     front.covers xs ∧ back.covers ys ∧ f.Played t t.proof e.left.call w rot sw front back ∧
     Gkr.Placed t.proof rot ts us front back ∧
-    ∀ docs, f.read t.proof = some docs →
-      Caller.Messages.OuterWrites cfg h rot ts us (docs (HayatePublicClaim.recorded pk h.x))
+    f.Scheduled (Caller.Messages.beginKey rot ts) ts us front back ∧
+    SessionStarts cfg h rot ts us
 
 /-- Only successful histories of this one return are in scope. Charge the
 concrete operations even when a draw has to be reported as exceptional. -/
@@ -212,7 +212,7 @@ theorem ValuesAt.playback
   have main := left.sent calls.events calls.labels calls.sizes
   have key := right.sent calls.events calls.labels calls.sizes
   have wrong := ProjectedPublic.Ticket.failure sent failed
-  obtain ⟨f,front,back,cut,cut',run,placed,posted⟩ :=
+  obtain ⟨f,front,back,cut,cut',run,placed,plan,headers⟩ :=
     checks (completed ▸ clear) h made
   obtain ⟨docs,read,_⟩ := run.read
   have size := ok.sized init methods.columns methods.adaptation (calls.localCalls pk).verifier claim
@@ -223,8 +223,8 @@ theorem ValuesAt.playback
     init repeated packet matchClaim wrong
   intro one two _
   obtain ⟨rotation,switching⟩ := run.verified read made inputs sizes pk one two
-  have written := run.written read placed (rotation.early_length one)
-    (switching.early_length two) (posted docs read)
+  have written := run.published read placed (rotation.early_length one)
+    (switching.early_length two) plan headers (HayatePublicClaim.recorded pk h.x)
   exact ⟨⟨rotation.computed one cut,switching.computed two cut'⟩,
     written.posts f.byFields seen.1 seen.2⟩
 
