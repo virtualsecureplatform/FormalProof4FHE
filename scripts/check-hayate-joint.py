@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshShieldExit", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTranscriptSwitch", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1111,6 +1111,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.transcript_cell", "Caller.MachineCode.Blocks.Fresh.shield_effect", "Caller.MachineCode.Blocks.Fresh.shield_effects",
     "Caller.MachineCode.Blocks.Fresh.shield_loans", "Caller.MachineCode.Blocks.Fresh.shield_local", "Caller.MachineCode.Blocks.Fresh.no_loans",
     "Caller.MachineCode.Blocks.Fresh.shield_called", "Caller.MachineCode.Blocks.Fresh.shield_exit", "Caller.MachineCode.Blocks.Fresh.shield_transition",
+    "Caller.MachineCode.Blocks.Fresh.Storage.protects", "Caller.MachineCode.Blocks.Fresh.Storage.step", "Caller.MachineCode.Blocks.Fresh.Storage.walk",
+    "Caller.MachineCode.Blocks.Fresh.Storage.transfer", "Caller.MachineCode.Blocks.Fresh.Storage.between_calls", "Caller.MachineCode.Blocks.Fresh.sent_loan",
+    "Caller.MachineCode.Blocks.Fresh.immediate_loan", "Caller.MachineCode.Blocks.Fresh.earlier_loan", "Caller.MachineCode.Blocks.Fresh.direct_loan",
+    "Caller.MachineCode.Blocks.Fresh.transcript_unique", "Caller.MachineCode.Blocks.Fresh.certified_segment", "Caller.MachineCode.Blocks.Fresh.direct_loans",
+    "Caller.MachineCode.Blocks.Fresh.closure_loan", "Caller.MachineCode.Blocks.Fresh.visit_loans", "Caller.MachineCode.Blocks.Fresh.single_loans",
+    "Caller.MachineCode.Blocks.Fresh.batch_loans",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
