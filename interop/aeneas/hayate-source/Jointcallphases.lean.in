@@ -1,0 +1,89 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open HayateStack (roundOuter)
+open Caller.Messages (piece_append switch_intro switch_end fused_end prefix_end)
+variable {p : Object s} {c : C α} {f : Form s cfg}
+    {leftOps rightOps : Streams} {ds₁ ds₂ : List Bytes}
+open Caller.Capped (Known quota)
+open Caller.Accounting (spent)
+open Caller.Messages (Before Counted FusedOrder PrefixOrder KeyOrder joint_bill
+  fused_lengths prefix_lengths key_lengths one_fused_lengths one_prefix_lengths
+  one_key_lengths batch_trials)
+variable {mh kh : Bytes} {hdr : Session cfg.version k}
+open Caller.MachineCode.Blocks.Fresh (RoleTokens)
+open Caller.Messages (marks packetMarks Turns turnList)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+variable {main key : RoleTokens} {ver : Version} {data : Bytes} {bits : Nat}
+    {lead turn digits pad : Fin k → List Token}
+/-- Only the two subdivisions of the lookup body are chosen here. The
+shared product is taken directly from the call in its role frame. -/
+structure LookupCalls where
+  requests : List Token
+  top : List Token
+  layers : List Token
+
+def LookupCalls.streams (g : LookupCalls) (parts : RoleTokens) : Streams :=
+  ⟨parts.shared,g.requests,g.top,g.layers⟩
+
+structure RoleChecks (main key : RoleTokens) (v : Version) (k : Nat) (s : Surface)
+    (proof : Object s) (mh kh : Bytes) (left right : LookupCalls) : Prop where
+  rotation : main.Check (HayateParentBytes.name v k) (secondary v k) k 17 mh
+    (Gkr.countBytes (Gkr.lookups s proof).1) (left.streams main).lookup
+  switching : key.Check (secondary v k) (secondary v k) k 7 kh
+    (Gkr.countBytes (Gkr.lookups s proof).2) (right.streams key).lookup
+
+structure FusedFinish (main : RoleTokens) (k : Nat) (lead turn : Fin k → List Token) : Prop where
+  finalCalls : main.lead ++ main.turn = turnList lead turn
+  marksAt : Turns (secondary .fused k) lead turn 18 17
+  tail : marks (secondary .fused k) main.tail = []
+
+structure PrefixFinish (main : RoleTokens) (k bits : Nat) (product : List Token) : Prop where
+  finalCall : main.turn = product
+  packet : marks (secondary .prefixed k) main.turn = packetMarks (17+bits)
+  points : marks (secondary .prefixed k) main.tail = List.replicate 8 .draw
+
+structure KeyFinish (key : RoleTokens) (v : Version) (k : Nat)
+    (digits lead turn : Fin k → List Token) : Prop where
+  knownCalls : key.digits = flatten digits
+  inputs : ∀ i, marks (secondary v k) (digits i) = List.replicate 8 .draw
+  finalCalls : key.turn = turnList lead turn
+  marksAt : Turns (secondary v k) lead turn 0 7
+  tail : marks (secondary v k) key.tail = []
+
+structure RoleFields (s : Surface) (main key : RoleTokens) : Prop where
+  digits : main.digits = []
+  accumulator : key.lead = []
+  batch : s ≠ .direct16 → main.lead = []
+
+end Execution
+end
+end ProjectedTyped
