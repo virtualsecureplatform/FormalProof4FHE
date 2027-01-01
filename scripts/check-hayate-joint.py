@@ -766,6 +766,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.leaf", "Caller.MachineCode.Blocks.Fresh.external_call",
     "Caller.MachineCode.Blocks.Fresh.Fields.list", "Caller.MachineCode.Blocks.Fresh.Probes.tests", "Caller.MachineCode.Blocks.Fresh.dispatch", "Caller.MachineCode.Blocks.Fresh.Facts.primitive",
     "Caller.MachineCode.Blocks.Fresh.checks", "Caller.MachineCode.Blocks.Fresh.service_checks",
+    "Caller.Draws.segment", "Caller.Opening.Verified.indexed_of_segment", "Caller.Opening.Verified.checked_of_segment", "Caller.Both.checked_of_segments",
+    "Caller.CallLog.addresses_of_trace",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

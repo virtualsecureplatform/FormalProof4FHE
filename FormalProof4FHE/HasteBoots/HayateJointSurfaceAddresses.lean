@@ -67,6 +67,19 @@ variable {X : Type} {enc : X ↪ Bytes} {log : Log X}
 
 namespace Draws
 
+/-- Transcript facts needed for the circuit reader. They can be obtained from
+a Rust execution or from a replay tied to the same recorded arguments. -/
+structure Segment (w : World) (start : HayateFlow.Cursor) (ts : List Token)
+    (stop : HayateFlow.Cursor) (xs : List Bytes) : Prop where
+  trace : HayateRustTokens.Trace w start ts stop xs
+  clear : ∀ t ∈ ts, HayateRustFrames.misses NativeBatch.parentLabel t
+  ordinary : ∀ t ∈ ts, Draws.ordinary t
+
+theorem segment (ops : History m fx out u z ts xs)
+    (sem : Interprets m fx out view w) (labels : Released m fx out) :
+    Segment w (view u) ts (view z) xs :=
+  ⟨(ops.trace sem).1,(ops.trace sem).2,clean ops labels⟩
+
 theorem select (eq : xs.length = n)
     (all : ∀ x ∈ xs, ∃ i, ByteOracle.outer L i = x) :
     xs = (List.ofFn (addresses L n xs)).map (ByteOracle.outer L) := by
@@ -109,6 +122,22 @@ theorem length (small : k ≤ 1024) (num : (effective xs).length = before task) 
   rw [len,Execution.challenges,List.length_append,List.length_map]
   exact congrArg₂ Nat.add num ((pass.execution doc ts xs).path.length (pass.valid small))
 
+theorem indexed_of_segment (small : k ≤ 1024)
+    (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS)))
+    (ops : Draws.Segment w (view u) ts (view f.beforePCS) xs)
+    (init : Range.current enc log (view u)) (seen : CircuitFlow.Logged enc log w xs)
+    (num : (view f.beforePCS).draws = (view u).draws + before task)
+    (limit : 2^27+L < lengthLimit) (room : Side.Bounds (pass.execution doc ts xs) L) :
+    let e := pass.execution doc ts xs
+    e.challenges = (List.ofFn (addresses L task.schedule.length e.challenges)).map (ByteOracle.outer L) := by
+  obtain ⟨count,domain⟩ := Draws.circuit ops.trace init seen ops.ordinary
+    (driver.returned pass)
+  dsimp only
+  apply Draws.select (pass.length small (Nat.add_left_cancel (count.symm.trans num)))
+  intro key mem
+  exact (List.mem_append.mp mem).elim (domain _)
+    (Growth.labels _ limit room.fork room.close _)
+
 theorem indexed (small : k ≤ 1024)
     (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS))) (ops : History m fx out u f.beforePCS ts xs)
     (sem : Interprets m fx out view w) (labels : Draws.Released m fx out)
@@ -116,14 +145,8 @@ theorem indexed (small : k ≤ 1024)
     (num : (view f.beforePCS).draws = (view u).draws + before task)
     (limit : 2^27+L < lengthLimit) (room : Side.Bounds (pass.execution doc ts xs) L) :
     let e := pass.execution doc ts xs
-    e.challenges = (List.ofFn (addresses L task.schedule.length e.challenges)).map (ByteOracle.outer L) := by
-  obtain ⟨count,domain⟩ := Draws.circuit (ops.trace sem).1 init seen (Draws.clean ops labels)
-    (driver.returned pass)
-  dsimp only
-  apply Draws.select (pass.length small (Nat.add_left_cancel (count.symm.trans num)))
-  intro key mem
-  exact (List.mem_append.mp mem).elim (domain _)
-    (Growth.labels _ limit room.fork room.close _)
+    e.challenges = (List.ofFn (addresses L task.schedule.length e.challenges)).map (ByteOracle.outer L) :=
+  pass.indexed_of_segment small driver (Draws.segment ops sem labels) init seen num limit room
 
 end Opening.Verified
 

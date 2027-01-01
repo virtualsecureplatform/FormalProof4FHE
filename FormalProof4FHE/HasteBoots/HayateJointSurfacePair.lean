@@ -51,9 +51,11 @@ variable (ok : Both cfg obj a w view m fx s c u z e rot sw)
     (start : ok.Started p pk doc ts xs ys)
     (room : ok.Fits L doc doc' ts xs us ys)
     (read : ok.RegisteredCalls claim pk header page doc doc' ts xs us ys)
-include methods init cursor limit first second start room read
+include methods init cursor limit start room read
 
-theorem checked :
+theorem checked_of_segments
+    (front : Draws.Segment w (view u) ts (view e.left.beforePCS) xs)
+    (back : Draws.Segment w (view e.left.stop) us (view e.right.beforePCS) ys) :
     let call := ok.pair header app profile doc doc' ts xs us ys
     call.Checked pk (shown L call []) claim page rot.bytes sw.bytes := by
   let left := ok.first.execution (b := true) (task := l) doc ts xs
@@ -70,7 +72,7 @@ theorem checked :
   have profileOk := init.registered.profile
   obtain ⟨n,t⟩ := ok.run.counts init.publicData methods.adaptation init.registered
   obtain ⟨main,key⟩ := ok.run.fields profileOk read.key read.packet
-  have rotOk := ok.first.checked ok.run.rotation start.first first methods.events methods.labels
+  have rotOk := ok.first.checked_of_segment ok.run.rotation start.first front
     origin seen read.rotation methods.roots profileOk n main limit room.left
   have mid : current idBytes log left.finish :=
     Side.continued left rotOk limit room.left origin seen
@@ -78,7 +80,7 @@ theorem checked :
       (entry (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   have returned : left.finish = view e.left.stop := ok.first.closed (b := true) (task := l)
   rw [returned] at mid
-  have swOk := ok.second.checked ok.run.switching start.second second methods.events methods.labels
+  have swOk := ok.second.checked_of_segment ok.run.switching start.second back
     mid later read.switching methods.roots profileOk t key limit room.right
   refine ⟨cursor.fit,cursor.main,read.statement,read.key.repeated ok.run,
     read.key.honest ok.run init.key,?_,?_⟩
@@ -86,6 +88,15 @@ theorem checked :
     exact rotOk
   rw [←returned] at swOk
   exact swOk
+
+include first second
+
+theorem checked :
+    let call := ok.pair header app profile doc doc' ts xs us ys
+    call.Checked pk (shown L call []) claim page rot.bytes sw.bytes :=
+  ok.checked_of_segments methods init cursor limit start room read
+    (Draws.segment first methods.events methods.labels)
+    (Draws.segment second methods.events methods.labels)
 
 theorem accepts : (p.submit cfg obj a).accepts cfg pk a w claim := by
   have both := ok.checked methods init cursor limit first second start room read

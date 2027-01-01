@@ -58,16 +58,21 @@ open HayateRustCausal (current Admits)
 /-- These readers are witnesses for address coverage at a fixed world.
 The byte program that produces the report is audit. It sees only the
 query addresses and the two pre-call argument records. -/
-theorem addresses {args : ArgumentsAt α} (ops : History m fx out u z ts xs)
-    (sem : Interprets m fx out view w) (room : Slices m fx out) :
+theorem addresses_of_trace {args : ArgumentsAt α} {start stop : Cursor}
+    (tr : HayateRustTokens.Trace w start ts stop xs) (sized : ∀ x ∈ xs, fits full x) :
     ∃ reader : Reader full α (Observations.Record α), reader.Arrives w xs args := by
-  obtain ⟨past,cap⟩ := Observations.exists_log (α := α) (ops.trace sem).1
+  obtain ⟨past,cap⟩ := Observations.exists_log (α := α) tr
   let data := past ++ closing args
   let next := fun prior : Observations.Record α => current (data.drop prior.length)
   have path : Admits next data := by
     intro pre suffix eq
     exact congrArg current ((congrArg (List.drop pre.length) eq).trans List.drop_left)
-  exact ⟨_,Observations.arrives cap.read (ops.slices room) path⟩
+  exact ⟨_,Observations.arrives cap.read sized path⟩
+
+theorem addresses {args : ArgumentsAt α} (ops : History m fx out u z ts xs)
+    (sem : Interprets m fx out view w) (room : Slices m fx out) :
+    ∃ reader : Reader full α (Observations.Record α), reader.Arrives w xs args :=
+  addresses_of_trace (ops.trace sem).1 (ops.slices room)
 
 theorem Tracked.exposes
     (track : Tracked watch env.view (vms w).model (vms w).effects (env.emit w))
