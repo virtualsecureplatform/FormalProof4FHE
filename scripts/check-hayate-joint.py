@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWrapperProof", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWrapperParent", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1055,6 +1055,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PreparedAt.slice", "Caller.MachineCode.Blocks.Fresh.wrapper_roots", "Caller.MachineCode.Blocks.Fresh.wrapper_stages",
     "Caller.MachineCode.Blocks.Fresh.wrapper_preserved", "Caller.MachineCode.Blocks.Fresh.lift_source", "Caller.MachineCode.Blocks.Fresh.wrapper_option",
     "Caller.MachineCode.Blocks.Fresh.wrapper_proof", "Caller.MachineCode.Blocks.Fresh.port_fields", "Caller.MachineCode.Blocks.Fresh.wrapper_tag",
+    "Caller.MachineCode.Blocks.Fresh.wrapper_mirror", "Caller.MachineCode.Blocks.Fresh.borrow_one_push", "Caller.MachineCode.Blocks.Fresh.borrow_slice_push",
+    "Caller.MachineCode.Blocks.Fresh.borrow_list_push", "Caller.MachineCode.Blocks.Fresh.borrow_roots_push", "Caller.MachineCode.Blocks.Fresh.frame_arg",
+    "Caller.MachineCode.Blocks.Fresh.wrapper_reads", "Caller.MachineCode.Blocks.Fresh.port_catalog", "Caller.MachineCode.Blocks.Fresh.parent_port",
+    "Caller.MachineCode.Blocks.Fresh.caller_read", "Caller.MachineCode.Blocks.Fresh.PortAt.caller",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
