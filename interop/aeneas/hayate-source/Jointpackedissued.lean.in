@@ -1,0 +1,182 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+open HayateEquality (Track)
+open RustMachine (coordinate_spent encoded_coins encodes)
+variable {label : Slice U8} {width vars : Usize}
+    {gateCount : Nat} {J : Type} {track : J → Track n}
+    {tbl : ∀ j, HayateMatrix.Source r dim (track j).vars}
+open HayateLocations (keyCount Version)
+open HayateDesign (Setup)
+open HayateRustCalls (Value)
+open Notice.Headers (Session)
+open Caller.Physical (extractAt registered)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction)
+open curves.endpoints (Config View PackedTable)
+variable {α : Type} {v : Version} {setup : Setup}
+    {obj : Setup → Bool → Value α} {hdr : Session v gateCount} {start : Cursor}
+    {regs : Caller.ArgumentsAt α} {xs : List Bytes}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+open RustMachine (GivenGate submittedGate)
+open HayateRustSchedule (branch)
+open HayateStatementWords (Key)
+open wiring (Goldilocks)
+open wiring.Concrete (cipher)
+variable {call : RustKernels.C α} {submission : Submission gateCount}
+    {pk : Key} {ver : branch submission.api.kind = v}
+    {data₀ : HayateSetupBytes.Setup} {left right : NativeRootMessage.Digest}
+
+open Caller.Physical (Recorded questionsAt columnsAt gateSlot ByteRows)
+open HayateDeferredLayout (item sub empty)
+open curves (CmxClaim CmxClaims MonoClaim MonoClaims MonoProof MVec ArrayOfQueries PackRows)
+open AccumulatorPackedQueries (whole)
+open HayateRustCyclic (Half edge)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open Caller.Records (VirtualCmuxDeferredProof VirtualCmuxProof FusedPrefixMonomialProof)
+variable {pt₇ : HayateMatrix.Point 7} {pt₁₀ : HayateMatrix.Point 10}
+    {half : Half} {st : GoldPbsInstance} {queries : ArrayOfQueries}
+    {issue : CmxClaim} {pts : List (HayateMatrix.Point n)} {vs : List Row}
+    {atSlot col : Nat} {column : PackRows} {mono : VirtualCmuxDeferredProof types}
+    {rot : Packed.Gate} {body : ProductData 17 1} {cmx : VirtualCmuxProof types}
+
+/-- The two arrays at a particular stage must be the arrays returned by
+the helper, including all entries in each column. -/
+def Packed.columnWords (c : PackRows) :=
+  support.vecMap (fun v => support.words v.deref) c.deref
+
+structure Packed.Issued (op : Opening r) (s : Nat) (p : CmxClaim) : Prop where
+  questions : questionsAt op s = p.1.val.map Packed.question
+  columns : columnsAt op s = p.2.val.map Packed.columnWords
+
+theorem Packed.asked_point
+    (copied : questionsAt op atSlot = queries.val.map Packed.question)
+    (seen : curves.PointsAt queries pts) (hit : pts[i]? = some pt) :
+    HayateDeferredWeights.point (atQuery op atSlot i) n 0 = pt := by
+  obtain ⟨lt,rfl⟩ := List.getElem?_eq_some_iff.mp hit
+  have lim := lt.trans_eq seen.length_eq.symm
+  change HayateDeferredWeights.point ((questionsAt op atSlot)[i]?.getD empty) n 0 = _
+  rw [copied,List.getElem?_map,List.getElem?_eq_getElem lim]
+  exact Packed.point (seen.get lim lt)
+
+theorem Packed.asked_single
+    (copied : questionsAt op atSlot = queries.val.map Packed.question)
+    (seen : ∃ q, queries.val = [q] ∧ curves.Matches q.val pt) :
+    HayateDeferredWeights.point (atQuery op atSlot 0) n 0 = pt := by
+  obtain ⟨q,eq,matchAt⟩ := seen
+  change HayateDeferredWeights.point ((questionsAt op atSlot)[0]?.getD empty) n 0 = _
+  rw [copied,eq]
+  exact Packed.point matchAt
+
+theorem Packed.Issued.columnAt (copy : Packed.Issued op atSlot issue)
+    (hit : issue.2.val[col]? = some column) :
+    sub (sub op.request.stages.claim.2.2 atSlot) col = Packed.columnWords column := by
+  change (columnsAt op atSlot)[col]?.getD empty = _
+  rw [copy.columns,List.getElem?_map,hit]
+  rfl
+
+theorem Packed.Issued.value {v : Vec Raw} (copy : Packed.Issued op atSlot issue)
+    (hit : issue.2.val[col]? = some column) (got : column.val[i]? = some v) :
+    lanes (atVector op atSlot col i) 0 = curves.readCell v.val 0 := by
+  rw [atVector,copy.columnAt hit]
+  apply Packed.lane_read
+  change support.words v.deref =
+    ((column.val.map (fun v => support.words v.deref))[i]?).getD empty
+  rw [List.getElem?_map,got]
+  rfl
+
+theorem Packed.Issued.recorded (copy : Packed.Issued op atSlot issue)
+    (dim : Caller.Physical.Dimensions op atSlot 1 d) (seen : curves.PointsAt issue.1 pts)
+    (answers : curves.SingleAnswers issue.2 vs) :
+    Recorded op atSlot 0 d pts vs := by
+  obtain ⟨c,eq,read⟩ := answers
+  have hit : issue.2.val[0]? = some c := by rw [eq]; rfl
+  have count := dim.height 0
+  change (sub (sub op.request.stages.claim.2.2 atSlot) 0).val.length = d at count
+  rw [copy.columnAt hit,Packed.columnWords,support.vecMap,List.length_map] at count
+  refine ⟨?_,read.length_eq.symm.trans count,fun _ _ h => Packed.asked_point copy.questions seen h,?_⟩
+  · have sz := dim.questions
+    rw [copy.questions,List.length_map] at sz
+    exact seen.length_eq.symm.trans sz
+  intro j v h
+  obtain ⟨lt,rfl⟩ := List.getElem?_eq_some_iff.mp h
+  have lim := lt.trans_eq read.length_eq.symm
+  exact (copy.value hit (List.getElem?_eq_getElem lim)).trans (curves.cell_map (read.get lim lt))
+
+#print axioms Packed.asked_point
+
+#print axioms Packed.asked_single
+
+#print axioms Packed.Issued.columnAt
+#print axioms Packed.Issued.value
+#print axioms Packed.Issued.recorded
+end Execution
+end
+end ProjectedTyped
