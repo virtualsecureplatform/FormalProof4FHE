@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfacePortRootChecks", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRootOutcome", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1023,6 +1023,11 @@ THEOREMS = [
     "Caller.rotation_capacity", "Caller.rotation_count_unique", "Caller.switch_count_overlap",
     "Caller.ArgumentsAt.Opens.root_count", "Caller.PortReply.switching_bound", "Caller.RootChecks.registers",
     "Caller.Balanced.registers",
+    "Caller.MachineCode.Blocks.Fresh.Occurs.valid", "Caller.MachineCode.Blocks.Fresh.Occurs.move", "Caller.MachineCode.Blocks.Fresh.Occurs.previous",
+    "Caller.MachineCode.Blocks.Fresh.required_visit", "Caller.MachineCode.Blocks.Fresh.Occurs.cross", "Caller.MachineCode.Blocks.Fresh.direct_path",
+    "Caller.MachineCode.Blocks.Fresh.batch_path", "Caller.MachineCode.Blocks.Fresh.batch_stages", "Caller.MachineCode.Blocks.Fresh.mapped_unit",
+    "Caller.MachineCode.Blocks.Fresh.map_call", "Caller.MachineCode.Blocks.Fresh.map_error_step", "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.rejected",
+    "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.accepted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
