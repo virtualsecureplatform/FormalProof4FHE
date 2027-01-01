@@ -1,0 +1,75 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+
+def scheduleRoots (rs : Slice (Commitment Digest)) :=
+  Datum.array ((rs.val.map Commitment.root).map PublicMemory.commitment)
+
+def scheduleStages (reg : Registry) :=
+  Datum.array (Fresh.putFields Fresh.claimCell (stageList (α := Unit) reg))
+
+def scheduleLayouts (ls : Layouts) :=
+  Datum.array (Fresh.putFields Fresh.layoutCell (layouts (α := Unit) ls))
+
+theorem schedule_roots_inj : Function.Injective scheduleRoots := by
+  have get : Function.Injective (@Commitment.root Digest) := by
+    rintro ⟨x⟩ ⟨y⟩ h
+    exact congrArg Commitment.mk h
+  intro xs ys eq
+  exact Subtype.ext (List.map_injective_iff.mpr get
+    (List.map_injective_iff.mpr PublicMemory.commit_inj (Datum.array.inj eq)))
+
+theorem schedule_stages_inj : Function.Injective scheduleStages := by
+  intro xs ys eq
+  have same := Datum.array.inj eq
+  have fields : Fresh.claimCell.sequence.put (stageList (α := Unit) xs) =
+      Fresh.claimCell.sequence.put (stageList (α := Unit) ys) := congrArg Datum.vector same
+  have lhs := stored_vector (α := Unit) stored_claim xs
+  have rhs := stored_vector (α := Unit) stored_claim ys
+  apply RustPack.stageList_inj (α := Unit)
+  exact Option.some.inj (lhs.symm.trans
+    ((congrArg (Fresh.claimCell (α := Item Unit)).sequence.get fields).trans rhs))
+
+theorem schedule_layouts_inj : Function.Injective scheduleLayouts := by
+  intro xs ys eq
+  have same := Datum.array.inj eq
+  have fields : Fresh.layoutCell.sequence.put (layouts (α := Unit) xs) =
+      Fresh.layoutCell.sequence.put (layouts (α := Unit) ys) := congrArg Datum.vector same
+  have lhs := stored_vector (α := Unit) stored_layout xs
+  have rhs := stored_vector (α := Unit) stored_layout ys
+  apply RustPack.layouts_inj (α := Unit)
+  exact Option.some.inj (lhs.symm.trans
+    ((congrArg (Fresh.layoutCell (α := Item Unit)).sequence.get fields).trans rhs))
+
+theorem schedule_inputs (rs : Slice (Commitment Digest)) (reg : Registry) (ls : Layouts) :
+    typedValue scheduleRoots (scheduleRoots rs) = some rs ∧
+    typedValue scheduleStages (scheduleStages reg) = some reg ∧
+    typedValue scheduleLayouts (scheduleLayouts ls) = some ls :=
+  ⟨unmarshal schedule_roots_inj _,unmarshal schedule_stages_inj _,unmarshal schedule_layouts_inj _⟩
+#print axioms schedule_roots_inj
+#print axioms schedule_stages_inj
+#print axioms schedule_layouts_inj
+#print axioms schedule_inputs
+end Execution
+end
+end ProjectedTyped

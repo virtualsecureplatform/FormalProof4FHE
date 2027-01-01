@@ -1,0 +1,77 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+
+theorem stored_vector {codec : FieldCodec (Item α)} {f : X → V α}
+    (ok : ∀ x, codec.Valid (f x)) (xs : Vec X) : codec.sequence.Valid (arrayVec f xs) := by
+  apply FieldCodec.Valid.sequence
+  intro v h
+  obtain ⟨x,_,rfl⟩ := List.mem_map.mp h
+  exact ok x
+
+theorem stored_index (x : Usize) :
+    (Fresh.indexCell (α := Item α)).Valid (sizes x) := rfl
+
+theorem stored_residue (x : Raw) :
+    (Fresh.primeCell (α := Item α)).Valid (residue x) := rfl
+
+theorem stored_optional (x : Option Usize) :
+    (Fresh.optionalCell (α := Item α)).Valid (RustPack.optional x) := by cases x <;> rfl
+
+theorem stored_matrix (x : support.Matrix Raw) :
+    (Fresh.matrixCell (α := Item α)).Valid (RustPack.matrix x) :=
+  pair_valid 268 (stored_index x.width) (stored_vector stored_residue x.values)
+
+theorem stored_pair (x : support.MatrixPair Raw) :
+    (Fresh.matrixPairCell (α := Item α)).Valid (RustPack.pair x) :=
+  pair_valid 150 (stored_matrix x.zero) (stored_matrix x.one)
+
+theorem stored_claim (x : support.DeferredStageClaim Raw) :
+    (Fresh.claimCell (α := Item α)).Valid (claims x) := by
+  have ids : (Fresh.tablesCell (α := Item α)).Valid (arrayVec sizes x.table_indices) :=
+    stored_vector stored_index _
+  have qs : (Fresh.queriesCell (α := Item α)).Valid
+      (arrayVec (arrayVec RustPack.pair) x.queries) := stored_vector (stored_vector stored_pair) _
+  have ans : (Fresh.responsesCell (α := Item α)).Valid
+      (arrayVec (arrayVec (arrayVec residue)) x.values_per_table) :=
+    stored_vector (stored_vector (stored_vector stored_residue)) _
+  have nt := stored_optional (α := α) x.ntt_poly_size
+  unfold FieldCodec.Valid at ids qs ans nt
+  simp only [FieldCodec.Valid,Fresh.claimCell,claims,ids,qs,ans,nt,Option.bind_eq_bind,
+    Option.bind_some]
+  rfl
+
+theorem stored_layout (x : support.LiftRowLayout) :
+    (Fresh.layoutCell (α := Item α)).Valid (layout x) :=
+  pair_valid 176 (stored_index x.phys_rows) (stored_vector stored_optional x.row_map)
+#print axioms stored_vector
+#print axioms stored_index
+#print axioms stored_residue
+#print axioms stored_optional
+#print axioms stored_matrix
+#print axioms stored_pair
+#print axioms stored_claim
+#print axioms stored_layout
+end Execution
+end
+end ProjectedTyped

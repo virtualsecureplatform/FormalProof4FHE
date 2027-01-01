@@ -1,0 +1,44 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks
+open Fresh (FieldCodec pair_valid borrowRoots borrowSlice)
+open RustKernels (Item V)
+open RustPack (arrayVec arrayOf sizes residue claims stageList layout layouts)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw)
+open support (Registry Layouts Commitment)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α X : Type} {mem : Heap} {args : List Datum} {raw : Datum}
+    {rs : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+
+/-- Success preserves all three arguments even outside the dimensions
+where the Rust code runs the shape check. -/
+theorem schedule_same {n lwe digits degree gates rows : Usize} {lifted direct prefixed : Bool}
+    {out : Slice (Commitment Digest) × Registry × Layouts}
+    (run : support.checked support.gold.PrimeFieldInst group.digestEq n lwe digits degree gates
+      lifted direct prefixed rows rs reg ls = ok (Ok out)) :
+    out = (rs,reg,ls) := by
+  unfold support.checked at run
+  repeat' first
+    | split at run
+    | exact (_root_.Aeneas.Std.core.result.Result.Ok.inj (Result.ok.inj run)).symm
+  all_goals
+    obtain ⟨r,_,next⟩ := HayateExtract.advance run
+    cases r
+    case Err => cases Result.ok.inj next
+    exact (_root_.Aeneas.Std.core.result.Result.Ok.inj (Result.ok.inj next)).symm
+#print axioms schedule_same
+end Execution
+end
+end ProjectedTyped
