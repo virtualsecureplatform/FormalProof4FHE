@@ -86,12 +86,43 @@ and serialization order. The heap model uses a width and a value vector.
 [`submitted_collections`](../interop/aeneas/hayate-source/Jointrootcapture.lean.in)
 locates the calls that collect commitment references for both roles.
 The [translated helpers](../interop/aeneas/hayate-source/Jointrootframes.lean.in)
-establish the returned vectors in their own frames. Connecting these
-vectors to the submitted header and the two downstream reads still
-requires proof. [`physical_checks_iff`](../interop/aeneas/hayate-source/Jointportobligations.lean.in)
+establish the returned vectors in their own frames.
+[`physical_checks_iff`](../interop/aeneas/hayate-source/Jointportobligations.lean.in)
 shows that the remaining cell and helper checks are equivalent to the
 register conditions below on successful runs with the reader installed.
 The bound remains conditional on these checks and the device profile.
+
+### From each collector to its opening
+
+[`checkedLayouts`](../interop/aeneas/hayate-source/Jointrotationlisted.lean.in)
+specializes `physicalInputs` with the vector, schedule and layout handlers.
+[`ReadAt.rotation_list`](../interop/aeneas/hayate-source/Jointrotationlisted.lean.in)
+and [`ReadAt.switch_list`](../interop/aeneas/hayate-source/Jointswitchlisted.lean.in)
+identify the first and second calls by their log indices. Each proof traces
+the actual wrapper argument to the collector in that frame. The commitment
+addresses remain in [the order returned by the translated collector](../interop/aeneas/hayate-source/Jointrootorder.lean.in),
+including duplicates. [`loads_iff`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshRootLoads.lean)
+relates the recorded words to individual digest loads.
+
+The [geometry reader](../interop/aeneas/hayate-source/Jointliftquery.lean.in)
+reads the inner parameters of the receiver. Its result determines the
+[actual Lift branch](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGeometryRead.lean).
+The service table requires silent layout operations and limits writes
+to [the range and layout vector receivers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLayoutScope.lean).
+The [loop proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshInterval.lean)
+works for any number of iterations.
+
+At each of the five scheduled sites,
+[`ReadAt.scheduled`](../interop/aeneas/hayate-source/Jointschedulelog.lean.in)
+recovers the twelve typed arguments and a successful checker result.
+The caller proves the mode flags, the literal gate or row counts and
+extension degree 6. The Rust checker returns the original slices even
+when its dimension guard skips validation. Applying the stronger
+[`accepted_schedule`](../interop/aeneas/hayate-source/Support.lean.in)
+therefore also requires the remaining dimension and gate-count facts.
+The collector inputs still need to be matched to the submitted header.
+The layout and table-index checks below and the operation-list proof
+also remain open.
 
 ### Public checks on the two recorded calls
 
