@@ -1,0 +1,55 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+def vectorServices (services : Setup → Labels → Services (Item α) T) :=
+  fun a y => Fresh.withMethods (Fresh.sliceServices scheduleAt) (services a y)
+
+def checkedSchedules (ad : StatementAdapters) (services : Setup → Labels → Services (Item α) T) :=
+  physicalInputs ad (vectorServices services)
+
+theorem schedule_handlers
+    (imports : (sourceTables stock (checkedSchedules ad services) a y).Handles
+      obj a w (d.imports y w)) :
+    let tables := sourceTables stock (checkedSchedules ad services)
+    let lib := (instrumented d tables obj a y).imports w
+    Fresh.Scheduling lib scheduleAt ∧ ReadOnly lib := by
+  let note := observer (sourceTables stock (checkedSchedules ad services)) obj a y w
+  refine ⟨Fresh.schedule_installed (radix := radixCode) (other := stock a y)
+    (svc := services a y) (ad := ad) (r := translatedRosters) (read := portReader openingCell)
+    (note := note) imports,?_⟩
+  let svc := checkedSchedules ad services a y
+  exact ((Loop.Wiring.Prelude.realizes (radix := radixCode) (other := stock a y)
+    (table := Parents.withParents svc.parents svc.router) imports).instrumented note).safe
+#print axioms schedule_handlers
+
+end Execution
+end
+end ProjectedTyped
