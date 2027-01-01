@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionServices", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionDescent", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1289,6 +1289,16 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ActionServices.port_reader", "Caller.MachineCode.Blocks.Fresh.ActionServices.checked", "Caller.MachineCode.Blocks.Fresh.std_action",
     "Caller.MachineCode.Blocks.Fresh.ActionServices.installed", "Caller.MachineCode.Blocks.Fresh.ActionBody.approved", "Caller.MachineCode.Blocks.Fresh.ServiceAction.legal",
     "Caller.MachineCode.Blocks.Fresh.SiteServices.compliant",
+    "Caller.MachineCode.Blocks.Fresh.action_control", "Caller.MachineCode.Blocks.Fresh.approved_response", "Caller.MachineCode.Blocks.Fresh.ActionRouter.selected",
+    "Caller.MachineCode.Blocks.Fresh.ActionRouter.foreign", "Caller.MachineCode.Blocks.Fresh.ActionEvents.restrict", "Caller.MachineCode.Blocks.Fresh.ActionTree.at_foreign",
+    "Caller.MachineCode.Blocks.Fresh.ActionTree.at_body", "Caller.MachineCode.Blocks.Fresh.ActionSource.actions", "Caller.MachineCode.Blocks.Fresh.ActionSource.reached",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.tape", "Caller.MachineCode.Blocks.Fresh.plan_letters", "Caller.MachineCode.Blocks.Fresh.Extent.valid",
+    "Caller.MachineCode.Blocks.Fresh.Extent.nil", "Caller.MachineCode.Blocks.Fresh.Extent.Effect.join", "Caller.MachineCode.Blocks.Fresh.Extent.collect",
+    "Caller.MachineCode.Blocks.Fresh.ordinary_secondary", "Caller.MachineCode.Blocks.Fresh.Extent.allowed", "Caller.MachineCode.Blocks.Fresh.ActionTree.effect",
+    "Caller.MachineCode.Blocks.Fresh.ActionEvents.effect", "Caller.MachineCode.Blocks.Fresh.before_letters", "Caller.MachineCode.Blocks.Fresh.cut_gap",
+    "Caller.MachineCode.Blocks.Fresh.ActionPath.before", "Caller.MachineCode.Blocks.Fresh.ActionPath.more", "Caller.MachineCode.Blocks.Fresh.ActionPath.full",
+    "Caller.MachineCode.Blocks.Fresh.ActionPath.after", "Caller.MachineCode.Blocks.Fresh.Focus.Read.actions", "Caller.MachineCode.Blocks.Fresh.Focus.Read.before",
+    "Caller.MachineCode.Blocks.Fresh.Focus.Read.after", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.before", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.after",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

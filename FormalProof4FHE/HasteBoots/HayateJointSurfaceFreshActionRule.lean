@@ -84,10 +84,14 @@ def bindingAt : List (List Expr) → ActionRule
     | none => .general
   | _ => .general
 
+def transcriptTarget (name : String) :=
+  let path := utf8 "helper::transcript::"
+  (utf8 name).take path.length == path
+
 def foreignRule (name : String) (args : List (List Expr)) : ActionRule :=
   if name == "helper::transcript::impl::append_message" then bindingAt args
   else if name == "helper::transcript::impl::is_classical" then .idle
-  else if name.startsWith "helper::transcript::" || name == "sumcheck::packed::challenge_pair"
+  else if transcriptTarget name || name == "sumcheck::packed::challenge_pair"
     then .general
   else if name == "pcs::utils::hash::impl::output_reset" ||
       name == "pcs::utils::hash::impl::output_reset<Blake3Hash>" ||

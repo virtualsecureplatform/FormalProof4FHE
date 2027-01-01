@@ -41,10 +41,12 @@ open HayateRustVerifiers (role)
 open HayateRustEntry (Entry)
 variable {v : Entry} {b : Bool} {packet : Datum} {radix : Radix} {other : Other}
     {pin : Nat} {parts : RoleTokens} {sites : RoleSites}
-theorem frame_control (boundary : Cells.Boundary machine)
-    (visit : VisitedFrame machine point input fuel depth i start mem xs post ans stop a path) :
+theorem action_control (boundary : Cells.Boundary machine)
+    (frame : Frame machine fuel depth i start mem xs post ans stop)
+    (ret : passed i post)
+    (trace : Execution (handler machine fuel depth) machine.cleanup i post stop
+      (some 0) (enter i mem xs) start path) (point : Decode α (State α T)) (a : Call α) :
     HayateRustFlow.Accepts (library i).code (frameEvents point i a path) := by
-  obtain ⟨_,frame,ret,trace⟩ := visit
   have steps := frame.walk boundary.cleanup.safe ret trace (by
     intro p member
     obtain ⟨before,rest,eq⟩ := List.append_of_mem member
@@ -54,6 +56,11 @@ theorem frame_control (boundary : Cells.Boundary machine)
   unfold HayateRustSimulation.active at seen
   rw [(compiled_methods i).control] at seen
   exact HayateRustCalls.accepts_widen (fun _ mem => (List.mem_filter.mp mem).1) seen
+
+theorem frame_control (boundary : Cells.Boundary machine)
+    (visit : VisitedFrame machine point input fuel depth i start mem xs post ans stop a path) :
+    HayateRustFlow.Accepts (library i).code (frameEvents point i a path) := by
+  exact action_control boundary visit.2.1 visit.2.2.1 visit.2.2.2 point a
 
 def afterLabel (l : Nat) : HayateRustFlow.Plan → Option HayateRustFlow.Plan
   | [] => none
