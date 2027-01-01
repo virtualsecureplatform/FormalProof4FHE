@@ -96,7 +96,7 @@ variable {claim : Circuit.Statement k} {keyState : Buffer}
 theorem Form.Played.products
     (run : f.Played t p c w op keyOp front back)
     (load : f.read p = some docs)
-    (plan : f.Scheduled keyState ts us front back) (claim : Circuit.Statement k) :
+    (plan : f.Scheduled keyState ts us front.shared back.shared) (claim : Circuit.Statement k) :
     ProductsAt cfg.left.parser (docs claim).front ((Buffer.top []).samples ts) ∧
       ProductsAt cfg.right.parser (docs claim).back (keyState.samples us) := by
   cases f with
@@ -155,7 +155,7 @@ theorem Form.Played.published
     (load : f.read p = some docs)
     (cut : Gkr.Placed p op ts us front back)
     (len : front.early.length = l.xs.length) (len' : back.early.length = r.xs.length)
-    (plan : f.Scheduled (beginKey op ts) ts us front back)
+    (plan : f.Scheduled (beginKey op ts) ts us front.shared back.shared)
     (hdrs : SessionStarts cfg hdr op ts us) (claim : Circuit.Statement k) :
     Written cfg hdr op ts us (docs claim) := by
   obtain ⟨first,second⟩ := run.products load plan claim

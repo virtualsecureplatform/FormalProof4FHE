@@ -145,7 +145,7 @@ def Packed.Replayed (t : Submission k) (cfg : Suite l r) (pk : Key) (w : World)
   ∃ (f : Form t.api cfg) (front back : Packed.Segments),
     front.covers xs ∧ back.covers ys ∧ f.Played t t.proof e.left.call w rot sw front back ∧
     Gkr.Placed t.proof rot ts us front back ∧
-    f.Scheduled (Caller.Messages.beginKey rot ts) ts us front back ∧
+    f.Scheduled (Caller.Messages.beginKey rot ts) ts us front.shared back.shared ∧
     SessionStarts cfg h rot ts us
 
 /-- Only one pair of operation lists for the recorded keys and the
@@ -183,6 +183,8 @@ theorem Playback.of_history {domain : Domain t cfg}
                   spent ts + spent us ≤ 2^38 ∧
                   (Caller.Audit.Clear w (watch stop).checkedDraws →
                     ∀ h, Derived rt t domain a pk w e.left.call h →
+                      Caller.Messages.Recorded w ts (HayateCallList.effective xs) →
+                      Caller.Messages.Recorded w us (HayateCallList.effective ys) →
                       Packed.Replayed t cfg pk w e rot sw xs ys ts us h)) :
     Playback rt obj rep t a pk w stop domain := by
   intro e rot sw ok xs ys completed
@@ -192,7 +194,7 @@ theorem Playback.of_history {domain : Domain t cfg}
   obtain ⟨_,rfl,_,rfl⟩ := CallLog.pair_injective (completed.symm.trans done)
   have calls := rep.foreign (rt := rt) (obj := obj) (a := a) (w := w)
   exact ⟨ts,us,left.sent calls.events calls.labels calls.sizes,
-    right.sent calls.events calls.labels calls.sizes,paid,fun clear h made _ _ => run clear h made⟩
+    right.sent calls.events calls.labels calls.sizes,paid,run⟩
 
 theorem ValuesAt.playback
     (inventory : d.source.Checked) (domain : Domain t cfg)

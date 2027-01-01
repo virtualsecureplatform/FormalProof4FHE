@@ -1,0 +1,101 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open HayateStack (roundOuter)
+open Caller.Messages (piece_append switch_intro switch_end fused_end prefix_end)
+variable {p : Object s} {c : C α} {f : Form s cfg}
+    {leftOps rightOps : Streams} {ds₁ ds₂ : List Bytes}
+/-- Partition the recorded requests only after the helper calls have been
+identified. The cuts and the returned operation lists determine all reads. -/
+theorem Form.Methods.played
+    (calls : f.Methods t p c op keyOp ts us leftOps rightOps)
+    (cuts : f.Positions p op ts us leftOps rightOps)
+    (one : Recorded w ts ds₁) (two : Recorded w us ds₂) :
+    f.Played t p c w op keyOp (leftOps.divide l ds₁) (rightOps.divide r ds₂) := by
+  cases f with
+  | one16 rot sw =>
+    obtain ⟨look,main,last,key,tail⟩ := calls
+    obtain ⟨early,early',late,late'⟩ := cuts.scheduled
+    have left := look.main.stage RustMachine.ordinary_main
+      (HayateLookupSources.rotation .fused 1 0) (by decide) cuts.first one
+    have right := look.key.stage RustMachine.ordinary_key
+      (HayateLookupSources.switched .fused 1 0) (by decide) cuts.second two
+    exact ⟨⟨left,right⟩,main.replay (by decide) early one,last.replay late one,
+      _,_,piece_append ds₂ 0 8 9,key.replay (by decide) early' two,
+      tail.replay late' two⟩
+  | one17 src rot sw count =>
+    obtain ⟨look,main,last,key,tail⟩ := calls
+    obtain ⟨early,early',late,late'⟩ := cuts.scheduled
+    have left := look.main.stage RustMachine.ordinary_main
+      (HayateLookupSources.rotation .prefixed 1 0) (by decide) cuts.first one
+    have right := look.key.stage RustMachine.ordinary_key
+      (HayateLookupSources.switched .prefixed 1 0) (by decide) cuts.second two
+    exact ⟨⟨left,right⟩,main.single (by decide) early one,last.replay (by decide) late one,
+      _,_,piece_append ds₂ 0 8 9,key.single (by decide) early' two,
+      tail.replay late' two⟩
+  | many16 batch rot sw =>
+    obtain ⟨look,main,last,key,tail⟩ := calls
+    obtain ⟨early,early',late,late'⟩ := cuts.scheduled
+    have left := look.main.stage RustMachine.ordinary_main
+      (HayateLookupSources.rotation .fused batch.gates batch.bits) (by decide) cuts.first one
+    have right := look.key.stage RustMachine.ordinary_key
+      (HayateLookupSources.switched .fused batch.gates batch.bits) (by decide) cuts.second two
+    let start₂ := lateStart (Spec.switching batch (batch.gates*25) .fused)
+    have swStart := switch_intro (g := batch.gates*25) (v := .fused) batch ds₂
+    have swEnd := switch_end (g := batch.gates*25) (v := .fused) batch ds₂ start₂
+    have front₀ := main.six batch.multiple (by decide) early one
+    have key₀ := key.six batch.multiple (by decide) early' two
+    have mainEnd := fused_end (g := batch.gates*54) batch ds₁
+      (lateStart (Spec.fused batch (batch.gates*54)))
+    refine ⟨⟨left,right⟩,front₀,_,_,_,_,mainEnd,swStart,swEnd,key₀,?_,
+      fun i => (tail i).replay (late' i) two⟩
+    intro i
+    exact (last i).replay (by rw [Nat.add_assoc];exact late i) one
+  | many17 batch src rot sw count =>
+    obtain ⟨look,main,last,key,tail⟩ := calls
+    obtain ⟨early,early',late,late'⟩ := cuts.scheduled
+    have left := look.main.stage RustMachine.ordinary_main
+      (HayateLookupSources.rotation .prefixed batch.gates batch.bits) (by decide) cuts.first one
+    have right := look.key.stage RustMachine.ordinary_key
+      (HayateLookupSources.switched .prefixed batch.gates batch.bits) (by decide) cuts.second two
+    let start₂ := lateStart (Spec.switching batch (batch.gates*25) .prefixed)
+    have swStart := switch_intro (g := batch.gates*25) (v := .prefixed) batch ds₂
+    have swEnd := switch_end (g := batch.gates*25) (v := .prefixed) batch ds₂ start₂
+    have front₀ := main.six batch.multiple (by decide) early one
+    have key₀ := key.six batch.multiple (by decide) early' two
+    have finish := last.replay batch.limits.1 late one
+    rw [piece_append ds₁ _ (17+batch.bits+2) 8,←prefix_end (g := batch.gates*54)] at finish
+    exact ⟨⟨left,right⟩,front₀,finish,_,_,_,swStart,swEnd,key₀,
+      fun i => (tail i).replay (late' i) two⟩
+#print axioms Form.Methods.played
+
+end Execution
+end
+end ProjectedTyped

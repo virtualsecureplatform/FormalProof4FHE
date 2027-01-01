@@ -97,22 +97,22 @@ variable {claim : Circuit.Statement k} {keyState : Buffer}
 uses the very stream passed to the translated method. -/
 def Form.Scheduled {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
     {s : Surface} {cfg : Suite l r} :
-    Form s cfg → Buffer → List Token → List Token → Segments → Segments → Prop
+    Form s cfg → Buffer → List Token → List Token → List Token → List Token → Prop
   | .one16 rot sw, key, ts, us, a, b =>
-    AtRun (.top []) ts a.shared 0 origin ∧
-    AtRun key us b.shared 8 (afterMain false 1 0) ∧
+    AtRun (.top []) ts a 0 origin ∧
+    AtRun key us b 8 (afterMain false 1 0) ∧
     AtRun (.top []) ts rot.turn.stream (lateStart (Spec.single16 54)+18) (origin.shift 17 1) ∧
     AtRun key us sw.turn.stream (lateStart (Spec.singleSwitch 25 .fused))
       ((afterMain false 1 0).shift 7 1)
   | .one17 _ rot sw _, key, ts, us, a, b =>
-    AtRun (.top []) ts a.shared 0 origin ∧
-    AtRun key us b.shared 8 (afterMain true 1 0) ∧
+    AtRun (.top []) ts a 0 origin ∧
+    AtRun key us b 8 (afterMain true 1 0) ∧
     AtRun (.top []) ts rot.turn.stream (lateStart (Spec.single17 54)) (origin.shift 17 1) ∧
     AtRun key us sw.turn.stream (lateStart (Spec.singleSwitch 25 .prefixed))
       ((afterMain true 1 0).shift 7 1)
   | .many16 batch rot sw, key, ts, us, a, b =>
-    AtRun (.top []) ts a.shared 0 origin ∧
-    AtRun key us b.shared (digitDraws batch.gates) (afterMain false batch.gates batch.bits) ∧
+    AtRun (.top []) ts a 0 origin ∧
+    AtRun key us b (digitDraws batch.gates) (afterMain false batch.gates batch.bits) ∧
     (∀ i, AtRun (.top []) ts (rot i).turn.stream
       (lateStart (Spec.fused batch (batch.gates*54))+(i.val*37+18))
       ((origin.shift 17 6).shift 17 i.val)) ∧
@@ -120,8 +120,8 @@ def Form.Scheduled {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay
       (lateStart (Spec.switching batch (batch.gates*25) .fused)+i.val*9)
       (((afterMain false batch.gates batch.bits).shift 7 6).shift 7 i.val)
   | .many17 batch _ rot sw _, key, ts, us, a, b =>
-    AtRun (.top []) ts a.shared 0 origin ∧
-    AtRun key us b.shared (digitDraws batch.gates) (afterMain true batch.gates batch.bits) ∧
+    AtRun (.top []) ts a 0 origin ∧
+    AtRun key us b (digitDraws batch.gates) (afterMain true batch.gates batch.bits) ∧
     AtRun (.top []) ts rot.turn.stream (lateStart (Spec.prefixed batch (batch.gates*54)))
       (origin.shift 17 6) ∧
     ∀ i, AtRun key us (sw i).turn.stream

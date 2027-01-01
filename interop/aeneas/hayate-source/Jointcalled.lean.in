@@ -1,0 +1,97 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {obj : Setup → Bool → V α} {pk : Key} {a : Setup}
+    {hdr : Session cfg.version k} {xs ys : List Bytes}
+open Caller.Inventory (Labels)
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode.Erasure (watch)
+variable {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {stop : Reported α T}
+
+open Caller.Accounting (spent)
+variable {rt : Runtime (Reported α T)} {rep : Representation α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+/-- Evidence about operations and operands only. There is no independent
+oracle key, cursor or feedback relation for a helper. -/
+def Packed.Called (t : Submission k) (cfg : Suite l r) (c : C α)
+    (rot : Opening l.r) (sw : Opening r.r) (ts us : List Token) (h : Session cfg.version k) :=
+  SessionStarts cfg h rot ts us ∧ ∃ (f : Form t.api cfg) (a b : Streams),
+    f.Methods t t.proof c rot sw ts us a b ∧ f.Positions t.proof rot ts us a b
+
+theorem Packed.Called.replayed
+    (calls : Packed.Called t cfg trace.left.call op keyOp ts us hdr)
+    (one : Recorded w ts (effective xs)) (two : Recorded w us (effective ys)) (pk : Key) :
+    Packed.Replayed t cfg pk w trace op keyOp xs ys ts us hdr := by
+  obtain ⟨headers,f,a,b,run,cuts⟩ := calls
+  exact ⟨f,a.divide l (effective xs),b.divide r (effective ys),
+    Streams.covers one cuts.left,Streams.covers two cuts.right,run.played cuts one two,
+    cuts.placed one two,cuts.scheduled,headers⟩
+
+/-- The log and its key ranges can be reconstructed from a successful
+pair of histories with positioned helper calls. The cost condition also
+applies to histories that encounter an exceptional challenge. -/
+def MethodPlayback (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
+    (rep : Representation α T) (t : Submission k) (a : Setup) (pk : Key)
+    (w : World) (stop : Reported α T) (domain : Domain t cfg) :=
+  let sem := rep.semantics obj a
+  let model := (rt.verifier (obj a) sem).semantics w
+  ∀ e rot sw, Caller.Both cfg obj a w Prod.fst model (sem.effects w) t.api
+      (rt.call (obj a) t a pk w) (rt.start w) stop e rot sw →
+    ∃ ts xs us ys,
+      Caller.History model (sem.effects w) (rep.emissions w)
+        (rt.start w) e.left.beforePCS ts xs ∧
+      Caller.History model (sem.effects w) (rep.emissions w)
+        e.left.stop e.right.beforePCS us ys ∧
+      spent ts + spent us ≤ 2^38 ∧
+      (Caller.Audit.Clear w (watch stop).checkedDraws →
+        ∀ h, Derived rt t domain a pk w e.left.call h →
+          Packed.Called t cfg e.left.call rot sw ts us h)
+
+theorem MethodPlayback.playback
+    (checked : MethodPlayback rt obj rep t a pk w stop domain)
+    (initial : watch (rt.start w) = CallLog.empty) :
+    Playback rt obj rep t a pk w stop domain := by
+  apply Playback.of_history initial
+  intro sem model e rot sw ok
+  obtain ⟨as,ws,bs,zs,left,right,paid,calls⟩ := checked e rot sw ok
+  exact ⟨as,ws,bs,zs,left,right,paid,fun clear h made one two =>
+    Packed.Called.replayed (trace := e) (calls clear h made) one two pk⟩
+#print axioms Packed.Called.replayed
+
+#print axioms MethodPlayback.playback
+
+end Execution
+end
+end ProjectedTyped
