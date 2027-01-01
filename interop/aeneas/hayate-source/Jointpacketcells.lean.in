@@ -1,0 +1,195 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+open HayateRustUllbcRelocate (address)
+open HayateRustRoles (keySlot)
+open Caller.MachineCode (Passage)
+open HayateRustVerifiers (role packet gates)
+open HayateRustCalls (Call)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (RotationData SwitchData)
+variable {ℓ : Nat} {ac : Call (Item α)} {ps : List (Passage (Reported α T))}
+/-- The embedded key-switch proof lives in field 9 or field 8 of the
+same rotation packet, depending on protocol version. -/
+def switchPacket (s : Surface) (p : Object s) (many : s ≠ .direct16) :
+    BatchedVirtualFusedBackendProof types :=
+  match s with
+  | .direct16 => False.elim (many rfl)
+  | .batch16 => p.payload.key_switches
+  | .nand17 => p.payload.key_switches
+  | .wired17 => p.v17_proof.payload.key_switches
+
+theorem switch_emitted (s : Surface) (p : Object s) (many : s ≠ .direct16) :
+    part s ((encoder (α := α) s).emit p) false =
+      (BatchedVirtualFusedBackendProof.encode fields).emit (switchPacket s p many) := by
+  cases s <;> first | contradiction | rfl
+
+theorem PacketCell.switch (cell : PacketCell α s p mem ℓ) (many : s ≠ .direct16) :
+    (packetAddress s false ℓ).load mem =
+      some ((BatchedVirtualFusedBackendProof.memory (writers (α := α))).value
+        (switchPacket s p many)) := by
+  cases s with
+  | direct16 => contradiction
+  | batch16 =>
+    change (Addr.field (packetAddress .batch16 true ℓ) (.adt 45 none) 9).load mem = _
+    rw [Addr.load,cell.batch]
+    rfl
+  | nand17 =>
+    change (Addr.field (packetAddress .nand17 true ℓ) (.adt 46 none) 8).load mem = _
+    rw [Addr.load,cell.nand]
+    rfl
+  | wired17 =>
+    change (Addr.field (packetAddress .wired17 true ℓ) (.adt 46 none) 8).load mem = _
+    rw [Addr.load,cell.wired]
+    rfl
+
+theorem PacketCell.switch_fields (cell : PacketCell α s p mem ℓ)
+    (which : role left s.kind = Caller.keyBatch.id)
+    (payload : packet left ac = part s ((encoder s).emit p) left) :
+    let ptr := packetAddress s left ℓ
+    Matrix mem (.field ptr (.adt 189 none) 0) ((ac.arg 6).get 0) ∧
+    Matrix mem (borrowAddress 189 3 ptr) (((ac.arg 6).get 3).get 0) := by
+  have key : left = false := by cases s <;> cases left <;> first | rfl | contradiction
+  subst left
+  have many : s ≠ .direct16 := by rintro rfl;contradiction
+  have eq : ac.arg 6 = _ := payload.trans (switch_emitted s p many)
+  dsimp only
+  rw [eq]
+  exact switch_matrices _ (packet_outer _ _ _) (cell.switch many)
+
+theorem PacketCell.rotation_fields (cell : PacketCell α s p mem ℓ)
+    (which : role left s.kind = Caller.fused.id)
+    (payload : packet left ac = part s ((encoder s).emit p) left) :
+    let ptr := packetAddress s left ℓ
+    Matrix mem (.field ptr (.adt 45 none) 1) ((ac.arg 3).get 1) ∧
+    Matrix mem (.field ptr (.adt 45 none) 3) ((ac.arg 3).get 3) ∧
+    Matrix mem (borrowAddress 45 5 ptr) (((ac.arg 3).get 5).get 0) := by
+  have yes : left = true := by cases s <;> cases left <;> first | rfl | contradiction
+  subst left
+  change ac.arg 3 = _ at payload
+  dsimp only
+  rw [payload]
+  cases s <;> first | contradiction | exact batch_matrices _ (packet_outer _ _ _) (cell.batch p)
+
+theorem PacketCell.prefix_fields (cell : PacketCell α s p mem ℓ)
+    (which : role left s.kind = Caller.prefixed.id)
+    (payload : packet left ac = part s ((encoder s).emit p) left) :
+    let ptr := packetAddress s left ℓ
+    Matrix mem (Wiring.columns ptr) ((ac.arg 3).get 2) ∧
+    Matrix mem (Wiring.finalAcc ptr) ((ac.arg 3).get 3) ∧
+    Matrix mem (prefixBorrow ptr) (((ac.arg 3).get 5).get 0) := by
+  have yes : left = true := by cases s <;> cases left <;> first | rfl | contradiction
+  subst left
+  change ac.arg 3 = _ at payload
+  dsimp only
+  rw [payload]
+  cases s with
+  | direct16 | batch16 => contradiction
+  | nand17 => exact prefix_matrices _ (packet_outer _ _ _) (cell.nand p)
+  | wired17 => exact prefix_matrices _ (packet_outer _ _ _) (cell.wired p)
+
+#print axioms switch_emitted
+#print axioms PacketCell.switch
+#print axioms PacketCell.switch_fields
+#print axioms PacketCell.rotation_fields
+#print axioms PacketCell.prefix_fields
+end Execution
+end
+end ProjectedTyped

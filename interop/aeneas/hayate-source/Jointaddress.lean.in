@@ -1,0 +1,188 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+open HayateRustUllbcRelocate (address)
+open HayateRustRoles (keySlot)
+open Caller.MachineCode (Passage)
+open HayateRustVerifiers (role packet gates)
+open HayateRustCalls (Call)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (RotationData SwitchData)
+variable {ℓ : Nat} {ac : Call (Item α)} {ps : List (Passage (Reported α T))}
+/-- The root is the original allocation. The wired entry keeps its
+v17 proof in field 1 of a separate record. -/
+def PacketCell (α : Type) (s : Surface) (p : Object s) (mem : Heap) (ℓ : Nat) :=
+  mem (.allocation ℓ) = stored α s p
+
+def payloadAddress (s : Surface) (addr : Addr) :=
+  match s with
+  | .direct16 => addr.field (.adt 6 none) 1
+  | .batch16 => addr.field (.adt 12 none) 1
+  | .nand17 => addr.field (.adt 13 none) 1
+  | .wired17 => (addr.field (.adt 15 none) 1).field (.adt 13 none) 1
+
+def packetAddress (s : Surface) (left : Bool) (ℓ : Nat) : Addr :=
+  let main := payloadAddress s (.root (.allocation ℓ))
+  let decl := match s with
+    | .direct16 => 30
+    | .batch16 => 45
+    | .nand17 | .wired17 => 46
+  if left then main else main.field (.adt decl none) (keySlot s.kind)
+
+theorem PacketCell.initial (m : Material) (id : Digest) (data : HayateSetupBytes.Setup)
+    (s : Surface) (x : RustKernels.Public s) (p : Object s) :
+    PacketCell α s p (PublicMemory.memory α m id data s x p) 3 := rfl
+
+theorem PacketCell.enter (cell : PacketCell α s p mem ℓ) (i : Nat) (xs : List Datum) :
+    PacketCell α s p (Caller.MachineCode.enter i mem xs) (2*ℓ+1) :=
+  (mirror i mem xs (.allocation ℓ)).trans
+    ((congrArg (value push) cell).trans (proof_relocated α s p push))
+
+theorem PacketCell.kept {slots : List Nat} (cell : PacketCell α s p mem ℓ)
+    (held : Wiring.Kept slots mem after) : PacketCell α s p after ℓ :=
+  (held.allocations ℓ).trans cell
+
+theorem PacketCell.verifier (m : Material) (id : Digest) (data : HayateSetupBytes.Setup)
+    (s : Surface) (x : RustKernels.Public s) (p : Object s) :
+    PacketCell α s p (PublicMemory.verifier α m id data s x p) 15 :=
+  ((PacketCell.initial m id data s x p).enter _ _).enter _ _
+
+theorem packet_outer (s : Surface) (left : Bool) (ℓ : Nat) :
+    Outer (packetAddress s left ℓ) := by
+  intro d
+  cases s <;> cases left <;> simp [packetAddress,payloadAddress,HayateRustUllbcEffects.base]
+
+theorem packet_rebased (s : Surface) (left : Bool) (ℓ : Nat) :
+    address push (packetAddress s left ℓ) = packetAddress s left (2*ℓ+1) := by
+  cases s <;> cases left <;> rfl
+
+theorem PacketCell.batch (p : Object .batch16) (cell : PacketCell α .batch16 p mem ℓ) :
+    (packetAddress .batch16 true ℓ).load mem =
+      some ((BatchedVirtualGkrPayload.memory (writers (α := α))).value p.payload) := by
+  unfold PacketCell at cell
+  rw [packetAddress,ite_eq_left rfl,payloadAddress,Addr.load,Addr.load,cell]
+  rfl
+
+theorem PacketCell.nand (p : Object .nand17) (cell : PacketCell α .nand17 p mem ℓ) :
+    (packetAddress .nand17 true ℓ).load mem =
+      some ((PrefixVirtualGkrPayload.memory (writers (α := α))).value p.payload) := by
+  unfold PacketCell at cell
+  rw [packetAddress,ite_eq_left rfl,payloadAddress,Addr.load,Addr.load,cell]
+  rfl
+
+theorem PacketCell.wired (p : Object .wired17) (cell : PacketCell α .wired17 p mem ℓ) :
+    (packetAddress .wired17 true ℓ).load mem =
+      some ((PrefixVirtualGkrPayload.memory (writers (α := α))).value p.v17_proof.payload) := by
+  unfold PacketCell at cell
+  rw [packetAddress,ite_eq_left rfl,payloadAddress,Addr.load,Addr.load,Addr.load,cell]
+  rfl
+
+#print axioms PacketCell.initial
+#print axioms PacketCell.enter
+#print axioms PacketCell.kept
+#print axioms PacketCell.verifier
+#print axioms packet_outer
+#print axioms packet_rebased
+#print axioms PacketCell.batch
+#print axioms PacketCell.nand
+#print axioms PacketCell.wired
+end Execution
+end
+end ProjectedTyped
