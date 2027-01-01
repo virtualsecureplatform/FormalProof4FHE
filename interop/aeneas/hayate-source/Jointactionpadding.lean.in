@@ -1,0 +1,120 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+
+/-- The existential log records exactly the reached bodies. Choosing the
+actual cuts also proves absence of extra transcript operations around them. -/
+theorem ReaderLog.obtain_clean (inventory : d.source.Checked)
+    (small : k ≤ 1024)
+    (imports : (sourceTables stock (checkedActions ad scripts) a y).Handles
+      obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (checkedActions ad scripts)) obj a y).returns
+      α t a pk w stop)
+    (one : RoleAt d (sourceTables stock (checkedActions ad scripts)) obj t a y pk w stop true main)
+    (two : RoleAt d (sourceTables stock (checkedActions ad scripts)) obj t a y pk w stop false key)
+    (ver : Version) :
+    ∃ log, ReaderLog.At d (sourceTables stock (checkedActions ad scripts)) obj t a y pk w stop
+      main key log ∧ log.Padding ver main key := by
+  let table := sourceTables stock (checkedActions ad scripts)
+  let rt := instrumented d table obj a y
+  let point := Fresh.decode (table a y) (fun _ c _ => c)
+  let input := rt.input obj a pk w t stop
+  have init : Started input := ⟨rfl,rfl⟩
+  have source := action_source (stock := stock) (ad := ad) (scripts := scripts) (d := d) imports
+  have route : PrefixRoute (rt.imports w) point input := by
+    intro fuel depth x mem xs post ans z call path visit
+    exact submitted_route (stock := stock) (ad := ad) (scripts := scripts) inventory imports visit
+  obtain ⟨history,reach⟩ := GateLog.obtain_at (stock := stock) (ad := ad)
+    (services := actionServices scripts) small imports raw one two
+  choose rotation observed clean using fun h => RotationFrames.clean source one
+    (reach.rotation h) .fused
+  obtain ⟨sw,switch,quiet⟩ := SwitchFrames.clean source two reach.switching ver
+  choose finals seen tail pad using fun h : t.api.kind = .general17 =>
+    SessionRole.clean_finals source init route one h k
+  refine ⟨⟨⟨rotation,sw⟩,finals⟩,⟨⟨observed,switch⟩,fun h => ⟨seen h,tail h⟩⟩,?_⟩
+  exact ⟨fun h i => ⟨(clean h i).1,(clean h i).2⟩,
+    fun i => ⟨(quiet i).1,(quiet i).2⟩,
+    fun h => SessionRole.tail_clean source init one (fun _ => h) .fused k,
+    pad,SessionRole.tail_clean source init two (fun h => nomatch h) ver k⟩
+#print axioms ReaderLog.obtain_clean
+end Execution
+end
+end ProjectedTyped
