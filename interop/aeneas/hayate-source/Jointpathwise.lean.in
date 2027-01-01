@@ -1,0 +1,146 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+/-- The domain, local imports, reachable operand slots and published
+circuit for one successfully decoded submission. -/
+structure CheckedReturn (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) (pk : Key) (t : Submission k)
+    (rep : Representation α T) (cfg : Suite l r) : Prop where
+  domain : Domain t cfg
+  cleanup : DropSafe (tables a y).cleanup
+  imports : ∀ w, d.passed y t a pk w → (tables a y).Handles obj a w (d.imports y w)
+  inspected : ∀ w, d.passed y t a pk w → ∀ z,
+    (instrumented d tables obj a y).returns α t a pk w z →
+    Inspected (instrumented d tables obj a y) obj rep t a pk w z
+  circuit : ∀ w, d.passed y t a pk w →
+    Published (instrumented d tables obj a y) obj (rep.forwarded.semantics obj a) t a pk
+      (journal rep.emissions) w domain
+
+theorem CheckedReturn.local (ok : CheckedReturn d tables obj a y pk t rep cfg) :
+    Local (d.logging (observer tables obj a)) y obj (rep.forwarded.semantics obj a) t a pk
+      rep.emissions (monitor tables obj a y) cfg := by
+  have unlog := d.matched (observer tables obj a) y t a pk
+  refine ⟨ok.domain,rfl,fun w pass => (ok.imports w ((unlog w).mp pass)).realizes.implements,
+    fun _ _ => rep.forwarded.tracked,?_,fun _ _ => rep.forwarded.foreign,
+    fun w pass => ok.circuit w ((unlog w).mp pass)⟩
+  intro w pass z raw
+  have original := (unlog w).mp pass
+  have clean : DropSafe (d.imports y w).cleanup := by
+    rw [(ok.imports w original).cleanup]
+    exact ok.cleanup
+  exact (ok.inspected w original z raw).simulated clean raw
+
+structure Experiment.Pathwise (g : Experiment k T R) (cfg : Suite l r)
+    (obj : Setup → Bool → V α) (tables : Tables α T) : Prop where
+  inventory : ∀ a, (g.device a).source.Checked
+  simulation : ∀ a y z t, g.decode a y z = some t →
+    (∃ w, (g.device a).passed y t a (g.key a) w) →
+      ∃ rep, CheckedReturn (g.device a) tables obj a y (g.key a) t rep cfg
+
+variable (valid : g.Pathwise cfg obj tables)
+include valid
+
+theorem Experiment.Pathwise.instrumented :
+    (g.logging (observer tables obj)).Instrumented cfg obj := by
+  refine ⟨valid.inventory,?_⟩
+  rintro a y z t decoded ⟨w,pass⟩
+  have result := ((g.device a).matched (observer tables obj a) y t a (g.key a) w).mp pass
+  obtain ⟨rep,step⟩ := valid.simulation a y z t decoded ⟨w,result⟩
+  exact ⟨_,_,_,step.local⟩
+
+theorem Experiment.Pathwise.observed : Caller.Game.Observed cfg g.key obj g.failure := by
+  rw [← g.unchanged (observer tables obj)]
+  exact valid.instrumented.observed
+
+variable [Fintype R] [DecidableEq R] (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64)
+include hq
+
+theorem Experiment.Pathwise.envelope :
+    ∃ u : Setup → World → ℝ, (∀ a, Integrable (u a) law) ∧
+    (∀ a w, mass (cut (g.failure a w)
+      (HayateWide.Reversible.run (adv a) (oracle full n w) q)) ≤ u a w) ∧
+    (mean fun a => ∫ w, u a w ∂law) ≤ 1 / (2:ℝ)^128 :=
+  valid.observed.envelope adv q hq
+
+theorem Experiment.Pathwise.pq128 : risk adv q g.failure ≤ 1 / (2:ℝ)^128 :=
+  valid.observed.sound adv q hq
+
+#print axioms CheckedReturn.local
+#print axioms Experiment.Pathwise.instrumented
+#print axioms Experiment.Pathwise.observed
+#print axioms Experiment.Pathwise.envelope
+#print axioms Experiment.Pathwise.pq128
+end Execution
+end
+end ProjectedTyped
