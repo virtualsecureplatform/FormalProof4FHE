@@ -130,17 +130,23 @@ def Switch (data : HayateRustCalls.Value α) (n : Nat) :=
   let borrows := (data.get 3).get 0
   ∀ j < n, ((data.get 0).get j).len = 14 ∧ (borrows.get j).len = (borrows.get 0).len
 
+def Outer (a : Call α) :=
+  ((a.arg 3).get 2).len = (a.arg 2).len ∧ ((a.arg 3).get 3).len = (a.arg 2).len ∧
+    (((a.arg 3).get 5).get 0).len = (a.arg 2).len
+
 def Rows (i : Nat) (a : Call α) :=
   (i = fused.id → Fused (a.arg 3) false (a.arg 2).len) ∧
-  (i = prefixed.id → Fused (a.arg 3) true (a.arg 2).len) ∧
+  (i = prefixed.id → Outer a → Fused (a.arg 3) true (a.arg 2).len) ∧
   (i = keyBatch.id → Switch (a.arg 6) (a.arg 3).len)
 
-theorem Rows.main (many : singleGate kind = false) (sizes : Rows (role true kind) a) :
-    Fused (packet true a) (prefixed kind) (gates true kind a) := by
+theorem Rows.main {f : Span α S} (valid : f.Valid m fx true kind)
+    (many : singleGate kind = false) (sizes : Rows (role true kind) f.call) :
+    Fused (packet true f.call) (prefixed kind) (gates true kind f.call) := by
   cases kind
   · contradiction
   · exact sizes.1 rfl
-  exact sizes.2.1 rfl
+  have cm := valid.commitments many
+  exact sizes.2.1 rfl ⟨cm.1,valid.accumulators many,cm.2⟩
 
 theorem Rows.key (many : singleGate kind = false) (sizes : Rows (role false kind) a) :
     Switch (packet false a) (gates false kind a) := by
@@ -156,7 +162,7 @@ theorem Checks.inside (ok : Checks lib pick entry m fx) (clean : DropSafe lib.cl
   obtain ⟨e,run,rot,_,key⟩ := ok.callees clean primitive pass pub.lift
   obtain ⟨first,last⟩ := run.counts pub adapt reg
   intro many j hj
-  have one := Rows.main many (rows _ _ _ _ rot)
+  have one := Rows.main run.rotation many (rows _ _ _ _ rot)
   have two := Rows.key many (rows _ _ _ _ key)
   rw [run.packets.1,first] at one
   rw [run.packets.2,last] at two
