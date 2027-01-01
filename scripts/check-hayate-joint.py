@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCollectInputs", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCollectorPacket", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1152,6 +1152,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.full_outer", "Caller.MachineCode.Blocks.Fresh.full_local", "Caller.MachineCode.Blocks.Fresh.direct_inputs",
     "Caller.MachineCode.Blocks.Fresh.singleKey_inputs", "Caller.MachineCode.Blocks.Fresh.fused_inputs", "Caller.MachineCode.Blocks.Fresh.prefixed_inputs",
     "Caller.MachineCode.Blocks.Fresh.batchKey_inputs", "Caller.MachineCode.Blocks.Fresh.VectorLoans.inputs", "Caller.MachineCode.Blocks.Fresh.VectorLoans.request",
+    "Caller.MachineCode.Blocks.Fresh.rotation_saved", "Caller.MachineCode.Blocks.Fresh.frame_inside", "Caller.MachineCode.Blocks.Fresh.Storage.key_live",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.packet_live", "Caller.MachineCode.Blocks.Fresh.collector_method", "Caller.MachineCode.Blocks.Fresh.packet_outer",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.rotation_live", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.collected", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.inputs",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

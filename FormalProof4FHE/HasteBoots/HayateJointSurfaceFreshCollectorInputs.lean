@@ -54,10 +54,6 @@ open Loop (indexAt countWith)
 open Parents (Main rotation switching Front)
 variable {solo : Bool} {packet : Datum} {radix : Radix} {other : Other}
 open Loop.Wiring.Prelude renaming Methods → PreludeMethods
-def ScheduleSite.isDirect : ScheduleSite → Bool
-  | .direct | .singleKey => true
-  | _ => false
-
 def ScheduleSite.payloadSlot : ScheduleSite → Nat
   | .singleKey | .batchKey => 7
   | _ => 4
@@ -84,7 +80,7 @@ def ScheduleSite.digitRef (s : ScheduleSite) (p : Addr) :=
 
 def ScheduleSite.carryRef (s : ScheduleSite) (p : Addr) :=
   (p.field (.adt s.packetTag none) (if s.payloadSlot = 4 then 5 else 3)).field
-    (.adt (if s.isDirect then 79 else 186) none) 0
+    (.adt (if s.single then 79 else 186) none) 0
 
 def ScheduleSite.columnRef (s : ScheduleSite) := Addr.root (.localSlot s.columnsSlot)
 
@@ -102,10 +98,10 @@ def InitialView : ScheduleSite → Heap → Addr → Option Datum → Prop
 
 structure CollectorInputs (s : ScheduleSite) (ptr : Addr) (mem : Heap) (args : List Datum) :
     Prop where
-  digits : FullView mem (s.digitRef ptr) args[if s.isDirect then 0 else 2]?
-  initial : InitialView s mem ptr args[if s.isDirect then 1 else 3]?
-  carries : FullView mem (s.carryRef ptr) args[if s.isDirect then 3 else 4]?
-  columns : FullView mem s.columnRef args[if s.isDirect then 2 else 5]?
+  digits : FullView mem (s.digitRef ptr) args[if s.single then 0 else 2]?
+  initial : InitialView s mem ptr args[if s.single then 1 else 3]?
+  carries : FullView mem (s.carryRef ptr) args[if s.single then 3 else 4]?
+  columns : FullView mem s.columnRef args[if s.single then 2 else 5]?
 
 theorem vector_argument (read : derefVec mem xs = some raw)
     (arg : xs[0]? = some (.pointer ptr none)) :

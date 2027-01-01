@@ -71,15 +71,15 @@ theorem Occurs.prefix_run (seen : Occurs ps j p)
   obtain ⟨pre,tail,path⟩ := List.mem_iff_append.mp seen.member
   exact ⟨_,_,_,_,_,_,indexAt (countWith i) pre,run,pre,p,tail,path,seen.pc,rfl,rfl⟩
 
-theorem frame_interval
-    (seen : Before lib i dst origin after)
+theorem frame_inside
+    (seen : Before lib i j origin after) (point : inInterval pcs dst j = true)
     (cert : tracedInterval i src dst pcs = true) (top : i < count)
     (start : inInterval pcs dst 0 = false)
     (initial : ∀ m m', Before lib i src origin m → Transition lib i src m m' → P m')
     (step : ∀ n m m', n ∈ pcs → Before lib i n origin m →
       Transition lib i n m m' → P m → P m') : P after := by
   obtain ⟨fuel,depth,post,y,x,ps,_,run,init,p,tail,eq,pc,idx,rfl⟩ := seen
-  have stop : inInterval pcs dst p.number = true := by simp [inInterval,pc]
+  have stop : inInterval pcs dst p.number = true := by rwa [pc]
   clear pc idx
   induction init using List.reverseRecOn generalizing p tail with
   | nil =>
@@ -107,6 +107,15 @@ theorem frame_interval
       simpa [nextPC,intervalEdge,stop] using older
     have earlier : inInterval pcs dst q.number = true := by simp [inInterval,yes]
     exact step _ _ _ yes here tr (ih (p := q) (tail := p::tail) eq earlier)
+
+theorem frame_interval
+    (seen : Before lib i dst origin after)
+    (cert : tracedInterval i src dst pcs = true) (top : i < count)
+    (start : inInterval pcs dst 0 = false)
+    (initial : ∀ m m', Before lib i src origin m → Transition lib i src m m' → P m')
+    (step : ∀ n m m', n ∈ pcs → Before lib i n origin m →
+      Transition lib i n m m' → P m → P m') : P after :=
+  frame_inside seen (by simp [inInterval]) cert top start initial step
 
 end MachineCode.Blocks.Fresh
 end
