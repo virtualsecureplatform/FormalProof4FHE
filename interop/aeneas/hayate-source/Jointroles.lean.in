@@ -122,15 +122,24 @@ structure Audited (d : Device T) (tables : Tables α T) (obj : Setup → Bool �
   imports : ∀ w, d.passed y t a pk w → (tables a y).Handles obj a w (d.imports y w)
   inspected : ∀ w, d.passed y t a pk w → ∀ z,
     (instrumented d tables obj a y).returns α t a pk w z →
-    Inspected (instrumented d tables obj a y) obj rep t a pk w z
-  inner : Inside α t
+    Inspected (instrumented d tables obj a y) obj rep t a pk w z ∧
+    Measured (instrumented d tables obj a y) obj rep t a pk w z
   roles : ∀ w, d.passed y t a pk w →
     Roles (instrumented d tables obj a y) obj rep.forwarded t a pk w domain
 
 theorem Audited.checked (audit : Audited d tables obj a y pk t rep cfg)
-    (inventory : d.source.Checked) : CheckedReturn d tables obj a y pk t rep cfg :=
-  ⟨audit.domain,audit.cleanup,audit.imports,audit.inspected,
-    fun w pass => (audit.roles w pass).published inventory audit.inner⟩
+    (inventory : d.source.Checked) : CheckedReturn d tables obj a y pk t rep cfg := by
+  refine ⟨audit.domain,audit.cleanup,audit.imports,fun w pass z raw =>
+    (audit.inspected w pass z raw).1,?_⟩
+  intro w pass
+  have logged := (d.matched (observer tables obj a) y t a pk w).mpr pass
+  obtain ⟨z,raw⟩ := (fixed α _ _ _ _ _).mpr logged.2
+  obtain ⟨seen,reads⟩ := audit.inspected w pass z raw
+  have clean : DropSafe (d.imports y w).cleanup := by
+    rw [(audit.imports w pass).cleanup]
+    exact audit.cleanup
+  have inner := reads.inside inventory audit.domain seen clean raw
+  exact (audit.roles w pass).published inventory inner
 
 #print axioms Roles.published
 #print axioms Audited.checked
