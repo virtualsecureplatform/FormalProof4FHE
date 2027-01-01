@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBundleReach", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshParameterMethod", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1141,6 +1141,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.geometry_push", "Caller.MachineCode.Blocks.Fresh.RoleRows.enter", "Caller.MachineCode.Blocks.Fresh.RoleRows.existing",
     "Caller.MachineCode.Blocks.Fresh.RoleRows.query", "Caller.MachineCode.Blocks.Fresh.bundle_input", "Caller.MachineCode.Blocks.Fresh.BundleRows.wired",
     "Caller.MachineCode.Blocks.Fresh.BundleRows.v17", "Caller.MachineCode.Blocks.Fresh.BundlePrefix.next", "Caller.MachineCode.Blocks.Fresh.bundle_reach",
+    "Caller.MachineCode.Blocks.Fresh.ParameterRows.existing", "Caller.MachineCode.Blocks.Fresh.parameter_frame", "Caller.MachineCode.Blocks.Fresh.ParameterMethods.stored",
+    "Caller.MachineCode.Blocks.Fresh.ParameterMethods.inner", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.frame", "Caller.MachineCode.Blocks.Fresh.rotation_existing",
+    "Caller.MachineCode.Blocks.Fresh.RotationOrigin.at_query", "Caller.MachineCode.Blocks.Fresh.copied_borrow", "Caller.MachineCode.Blocks.Fresh.read_coefficient",
+    "Caller.MachineCode.Blocks.Fresh.query_receiver", "Caller.MachineCode.Blocks.Fresh.ParameterRows.response", "Caller.MachineCode.Blocks.Fresh.rows_reply_inj",
+    "Caller.MachineCode.Blocks.Fresh.RotationOrigin.logical_rows", "Caller.MachineCode.Blocks.Fresh.installed_parameters",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
