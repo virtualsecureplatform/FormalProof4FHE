@@ -148,21 +148,49 @@ def Packed.Replayed (t : Submission k) (cfg : Suite l r) (pk : Key) (w : World)
     f.Scheduled (Caller.Messages.beginKey rot ts) ts us front back ∧
     SessionStarts cfg h rot ts us
 
-/-- Only successful histories of this one return are in scope. Charge the
-concrete operations even when a draw has to be reported as exceptional. -/
+/-- Only one pair of operation lists for the recorded keys and the
+observed cursors is needed. Charge it also on the exceptional branch. -/
 def Playback (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
     (rep : Representation α T) (t : Submission k) (a : Setup) (pk : Key)
     (w : World) (stop : Reported α T) (domain : Domain t cfg) :=
   let sem := rep.semantics obj a
   let model := (rt.verifier (obj a) sem).semantics w
   ∀ e rot sw, Caller.Both cfg obj a w Prod.fst model (sem.effects w) t.api
-      (rt.call (obj a) t a pk w) (rt.start w) stop e rot sw → ∀ ts xs us ys,
-    Caller.History model (sem.effects w) (rep.emissions w) (rt.start w) e.left.beforePCS ts xs →
-    Caller.History model (sem.effects w) (rep.emissions w) e.left.stop e.right.beforePCS us ys →
-    spent ts + spent us ≤ 2^38 ∧
-      (Caller.Audit.Clear w (CallLog.capture Prod.fst e xs ys).checkedDraws →
+      (rt.call (obj a) t a pk w) (rt.start w) stop e rot sw → ∀ xs ys,
+    watch stop = CallLog.capture Prod.fst e xs ys →
+    ∃ ts us, Caller.Logged.Sent w (rt.start w).1 ts e.left.beforePCS.1 xs ∧
+      Caller.Logged.Sent w e.left.stop.1 us e.right.beforePCS.1 ys ∧
+      spent ts + spent us ≤ 2^38 ∧
+      (Caller.Audit.Clear w (watch stop).checkedDraws →
         ∀ h, Derived rt t domain a pk w e.left.call h →
           Packed.Replayed t cfg pk w e rot sw xs ys ts us h)
+
+/-- The machine histories need not be unique. A single successful pair
+fixes the recorded key lists, and the method contracts supply both traces. -/
+theorem Playback.of_history {domain : Domain t cfg}
+    (initial : watch (rt.start w) = CallLog.empty)
+    (chosen : let sem := rep.semantics obj a
+              let model := (rt.verifier (obj a) sem).semantics w
+              ∀ e rot sw, Caller.Both cfg obj a w Prod.fst model (sem.effects w) t.api
+                  (rt.call (obj a) t a pk w) (rt.start w) stop e rot sw →
+                ∃ ts xs us ys,
+                  Caller.History model (sem.effects w) (rep.emissions w)
+                    (rt.start w) e.left.beforePCS ts xs ∧
+                  Caller.History model (sem.effects w) (rep.emissions w)
+                    e.left.stop e.right.beforePCS us ys ∧
+                  spent ts + spent us ≤ 2^38 ∧
+                  (Caller.Audit.Clear w (watch stop).checkedDraws →
+                    ∀ h, Derived rt t domain a pk w e.left.call h →
+                      Packed.Replayed t cfg pk w e rot sw xs ys ts us h)) :
+    Playback rt obj rep t a pk w stop domain := by
+  intro e rot sw ok xs ys completed
+  obtain ⟨ts,as,us,bs,left,right,paid,run⟩ := chosen e rot sw ok
+  have tracked := rep.tracked (rt := rt) (obj := obj) (a := a) (w := w)
+  have done := tracked.complete ok.run initial left right
+  obtain ⟨_,rfl,_,rfl⟩ := CallLog.pair_injective (completed.symm.trans done)
+  have calls := rep.foreign (rt := rt) (obj := obj) (a := a) (w := w)
+  exact ⟨ts,us,left.sent calls.events calls.labels calls.sizes,
+    right.sent calls.events calls.labels calls.sizes,paid,run⟩
 
 theorem ValuesAt.playback
     (inventory : d.source.Checked) (domain : Domain t cfg)
@@ -192,12 +220,11 @@ theorem ValuesAt.playback
   have init := prof.ready.initial (arguments args (empty pk k))
   obtain ⟨e,rot,sw,ok⟩ := Caller.openings cfg (empty pk k) methods.columns methods.adaptation
     init.publicData init.registered methods.verifier run
-  obtain ⟨ts,xs,us,ys,left,right⟩ := ok.run.record calls.events
+  obtain ⟨_,xs,_,ys,left,right⟩ := ok.run.record calls.events
   have tracked := meaning.tracked (rt := rt) (obj := obj) (a := a) (w := w)
   have completed := tracked.complete ok.run rfl left right
-  obtain ⟨count,checks⟩ := played e rot sw ok ts xs us ys left right
-  have charge := CallLog.within_of_spent completed (left.trace calls.events).1
-    (right.trace calls.events).1 count
+  obtain ⟨ts,us,main,key,count,checks⟩ := played e rot sw ok xs ys completed
+  have charge := CallLog.within_of_spent completed main.trace key.trace count
   by_cases clear : Caller.Audit.Clear w (watch stop).checkedDraws
   case neg => exact CallLog.flagged charge clear
   have inside := facts.inside inventory domain imports raw
@@ -209,11 +236,9 @@ theorem ValuesAt.playback
   have failed := Submission.failure (profile (rt := rt) inventory) accepted bad
   have cursor := began (d.logging (observer (sourceTables stock services) obj a)) y
     meaning.emissions w
-  have main := left.sent calls.events calls.labels calls.sizes
-  have key := right.sent calls.events calls.labels calls.sizes
   have wrong := ProjectedPublic.Ticket.failure sent failed
   obtain ⟨f,front,back,cut,cut',run,placed,plan,headers⟩ :=
-    checks (completed ▸ clear) h made
+    checks clear h made
   obtain ⟨docs,read,_⟩ := run.read
   have size := ok.sized init methods.columns methods.adaptation (calls.localCalls pk).verifier claim
   have seen := Caller.Messages.both (view := Prod.fst) (u := rt.start w) ok main key cursor
@@ -229,6 +254,7 @@ theorem ValuesAt.playback
     written.posts f.byFields seen.1 seen.2⟩
 
 #print axioms Form.byFields
+#print axioms Playback.of_history
 #print axioms ValuesAt.playback
 
 end Execution
