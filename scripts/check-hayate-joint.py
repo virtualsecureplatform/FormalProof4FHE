@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBankPrefix", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshVariantCall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1162,6 +1162,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RelayBank.forward", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.switch_bank",
     "Caller.MachineCode.Blocks.Fresh.success_plan", "Caller.MachineCode.Blocks.Fresh.occurs_of_order", "Caller.MachineCode.Blocks.Fresh.columns_called",
     "Caller.MachineCode.Blocks.Fresh.key_prefix_guard", "Caller.MachineCode.Blocks.Fresh.Storage.key_prefix", "Caller.MachineCode.Blocks.Fresh.SwitchBank.saved",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.before_oracle", "Caller.MachineCode.Blocks.Fresh.oracle_export", "Caller.MachineCode.Blocks.Fresh.BorrowedBank.saved",
+    "Caller.MachineCode.Blocks.Fresh.oracle_guard", "Caller.MachineCode.Blocks.Fresh.Storage.oracle_head", "Caller.MachineCode.Blocks.Fresh.OracleMethods.full_slice",
+    "Caller.MachineCode.Blocks.Fresh.OracleMethods.returned_vector", "Caller.MachineCode.Blocks.Fresh.next_block", "Caller.MachineCode.Blocks.Fresh.oracle_return",
+    "Caller.MachineCode.Blocks.Fresh.OracleMethods.oracle_result", "Caller.MachineCode.Blocks.Fresh.Transfers.trans", "Caller.MachineCode.Blocks.Fresh.transfer_ok",
+    "Caller.MachineCode.Blocks.Fresh.transferred_call", "Caller.MachineCode.Blocks.Fresh.transfer_step",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
