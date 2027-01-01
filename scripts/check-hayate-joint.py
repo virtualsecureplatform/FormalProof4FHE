@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopFirstBlocks"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopDigitCounts"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -683,6 +683,18 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.single", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.first_visit", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.backward", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotPath_ok",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotPath_walk", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.prePath_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.prePath_walk", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyPath_ok",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyPath_walk",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.clean_call", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.safe_leave", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotEntry_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotCell_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotGates_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotCfg_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rotDigits_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.preEntry_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.preCell_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.preCfg_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.preDigits_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyEntry_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyCell_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyGates_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.keyDigits_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.observed", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.initial", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotConfig",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preConfig", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotControl", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotMove", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotMapped",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotBranch", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotRead", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preControl", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preMove",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preMapped", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preBranch", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preRead", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.keyBranch",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.keyRead", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.foreign", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.receiver", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.rot_request",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotLength", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.key_request", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.keyLength", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotDecomposition",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotDigits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preDecomposition", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preDigits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.keyDigits",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.retained", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.rot_digits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.pre_digits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.key_digits",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
