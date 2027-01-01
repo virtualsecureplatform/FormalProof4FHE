@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceMessagesTurns"]
+MODULES = ["JointPackedReadPQ", "JointSurfacePrefixObserved"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -889,6 +889,13 @@ THEOREMS = [
     "Caller.Messages.Line.chain", "Caller.Messages.advance_more", "Caller.Messages.Position.series",
     "Caller.Messages.Located.sub", "Caller.Messages.Position.point", "Caller.Messages.advance_shift",
     "Caller.Messages.Turns.line", "Caller.Messages.Position.turns", "Caller.Messages.Position.digits",
+    "Caller.Capped.Path.done", "Caller.Capped.Path.gives", "Caller.Capped.Path.bind",
+    "Caller.Capped.Path.map", "Caller.Capped.Path.next", "Caller.Capped.Path.fetch",
+    "Caller.Capped.Path.get", "Caller.Capped.Path.complete", "Caller.Capped.execute_path",
+    "Caller.Capped.script_path", "Caller.Capped.issued", "Caller.Capped.entered",
+    "Caller.Capped.listed_pair", "Caller.Capped.requests_map", "Caller.Capped.extend_method",
+    "Caller.Capped.traced_method", "Caller.Capped.traced", "Caller.Capped.observed",
+    "Caller.Capped.Observed.gives",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
