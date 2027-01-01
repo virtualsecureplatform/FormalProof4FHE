@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGeometryRead", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRootTransfer", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1093,6 +1093,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.layout_kept", "Caller.MachineCode.Blocks.Fresh.retained_interval",
     "Caller.MachineCode.Blocks.Fresh.rotation_unique", "Caller.MachineCode.Blocks.Fresh.layout_interval", "Caller.MachineCode.Blocks.Fresh.layout_retains",
     "Caller.MachineCode.Blocks.Fresh.examined_rows", "Caller.MachineCode.Blocks.Fresh.matched_branch", "Caller.MachineCode.Blocks.Fresh.geometry_read",
+    "Caller.MachineCode.Blocks.Fresh.root_fixed", "Caller.MachineCode.Blocks.Fresh.root_unmoved", "Caller.MachineCode.Blocks.Fresh.roots_unmoved",
+    "Caller.MachineCode.Blocks.Fresh.loads_forward", "Caller.MachineCode.Blocks.Fresh.loads_backward", "Caller.MachineCode.Blocks.Fresh.loads_iff",
+    "Caller.MachineCode.Blocks.Fresh.LoadsRoots.retained", "Caller.MachineCode.Blocks.Fresh.LoadsRoots.append", "Caller.MachineCode.Blocks.Fresh.LoadsRoots.singleton",
+    "Caller.MachineCode.Blocks.Fresh.LoadsRoots.entered", "Caller.MachineCode.Blocks.Fresh.roots_outer", "Caller.MachineCode.Blocks.Fresh.LoadsRoots.check",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
