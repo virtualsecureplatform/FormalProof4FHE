@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshVariantCall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshOracleVector", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1167,6 +1167,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.OracleMethods.returned_vector", "Caller.MachineCode.Blocks.Fresh.next_block", "Caller.MachineCode.Blocks.Fresh.oracle_return",
     "Caller.MachineCode.Blocks.Fresh.OracleMethods.oracle_result", "Caller.MachineCode.Blocks.Fresh.Transfers.trans", "Caller.MachineCode.Blocks.Fresh.transfer_ok",
     "Caller.MachineCode.Blocks.Fresh.transferred_call", "Caller.MachineCode.Blocks.Fresh.transfer_step",
+    "Caller.MachineCode.Blocks.Fresh.oracle_prior", "Caller.MachineCode.Blocks.Fresh.oracle_path", "Caller.MachineCode.Blocks.Fresh.oracle_transfer",
+    "Caller.MachineCode.Blocks.Fresh.oracle_success", "Caller.MachineCode.Blocks.Fresh.child_invocation", "Caller.MachineCode.Blocks.Fresh.child_frame",
+    "Caller.MachineCode.Blocks.Fresh.forward_bank", "Caller.MachineCode.Blocks.Fresh.OracleMethods.extracted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

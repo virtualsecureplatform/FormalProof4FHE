@@ -72,8 +72,10 @@ def ScheduleSite.keySlot (site : ScheduleSite) := if site.rotation then 2 else 3
 def ScheduleSite.oracleKey (site : ScheduleSite) (a : Addr) :=
   if site.rotation then mainBank a else a
 
-def BankAt (site : ScheduleSite) (mem : Heap) (ds : List Digest) :=
+def BankAt (site : ScheduleSite) (origin mem : Heap) (ds : List Digest) :=
   ∃ a, mem (.localSlot site.keySlot) = .pointer a none ∧ Loop.Wiring.Outer a ∧
+    (site.rotation = false → SecureRef true a) ∧
+    Stored origin (bankField site.rotation (site.oracleKey a)) ds ∧
     Stored mem (bankField site.rotation (site.oracleKey a)) ds
 
 theorem KeyOrigin.before_oracle (init : KeyOrigin lib entry packet k) (data : BankStart entry bank)
@@ -81,16 +83,19 @@ theorem KeyOrigin.before_oracle (init : KeyOrigin lib entry packet k) (data : Ba
     (reach : Reach lib pick entry (collectorSite b v).path.method x mem xs ans y a)
     (prior : Before lib (collectorSite b v).path.method (collectorSite b v).oraclePc
       (enter (collectorSite b v).path.method mem xs) after) :
-    BankAt (collectorSite b v) after (bank b) := by
+    BankAt (collectorSite b v) (enter (collectorSite b v).path.method mem xs) after (bank b) := by
   cases b with
   | true =>
     rw [collector_method] at reach prior
     have input := init.main_bank data reach (by cases v <;> decide) (by cases v <;> decide)
     have saved := rotation_saved init.storage init.host prior (by cases v <;> rfl)
-    obtain ⟨addr,ref,key⟩ := input.kept saved
-    refine ⟨addr,?_,key.out,?_⟩
-    · cases v <;> exact ref
-    cases v <;> exact key.main
+    obtain ⟨addr,ref,key⟩ := input
+    rw [collector_method]
+    refine ⟨addr,?_,key.out,?_,?_,?_⟩
+    · cases v <;> exact saved.setup.trans ref
+    · cases v <;> intro h <;> contradiction
+    · cases v <;> exact key.main
+    cases v <;> exact (key.preserved saved).main
   | false =>
     let solo := HayateRustRoles.singleGate v
     have site : collectorSite false v = keySite solo := by cases v <;> rfl
@@ -100,10 +105,15 @@ theorem KeyOrigin.before_oracle (init : KeyOrigin lib entry packet k) (data : Ba
       (by cases v <;> first | rfl | contradiction))).1
     have point : (keySite solo).oraclePc ∈ keyPrefix solo := by cases v <;> decide
     have saved := init.storage.key_prefix frame.transcript prior point
-    obtain ⟨addr,ref,out,load⟩ := input.saved saved
-    refine ⟨addr,?_,out.outer,?_⟩
-    · cases v <;> exact ref
-    cases v <;> exact load
+    obtain ⟨addr,ref,out,load⟩ := input
+    refine ⟨addr,?_,out.outer,fun _ => out,?_,?_⟩
+    · cases v <;> exact (saved.slot (by decide)).trans ref
+    · cases v <;> exact load
+    have here : Stored after (bankField false addr) (bank false) := by
+      unfold Stored
+      rw [saved.load (ptr := bankField false addr) out]
+      exact load
+    cases v <;> exact here
 
 end MachineCode.Blocks.Fresh
 end
