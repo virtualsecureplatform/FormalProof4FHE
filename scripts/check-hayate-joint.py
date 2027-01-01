@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceExceptionOrdinary"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFeedbackPair"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -787,6 +787,11 @@ THEOREMS = [
     "Caller.Game.Screened.compile", "Caller.Game.Screened.estimates", "Caller.Game.Screened.envelope", "Caller.Game.Screened.sound",
     "Caller.Logged.Sent.covered", "Caller.CallLog.all_draws", "Caller.CallLog.Publication.reviewed", "Caller.Documents.Pair.checked",
     "Caller.Documents.Pair.publication", "Caller.CallLog.Publication.indexed",
+    "Caller.Feedback.secure", "Caller.Feedback.Secure.split", "Caller.Feedback.trace_split", "Caller.Feedback.replay",
+    "Caller.Feedback.Replay.ready", "Caller.Feedback.Replay.actual", "Caller.Feedback.Replay.split", "Caller.Feedback.Replay.read",
+    "Caller.Feedback.Read.used", "Caller.Feedback.Read.nil", "Caller.Feedback.Read.split", "Caller.Feedback.Replay.post",
+    "Caller.Feedback.Read.post", "Caller.Feedback.Replay.field", "Caller.Feedback.scalars_append", "Caller.Feedback.Replay.coin_data",
+    "Caller.Feedback.Read.coin_value", "Caller.Feedback.Read.prime_value", "Caller.Feedback.Read.initial_pair",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
