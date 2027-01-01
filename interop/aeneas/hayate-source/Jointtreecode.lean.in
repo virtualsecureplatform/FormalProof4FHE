@@ -1,0 +1,94 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+open Caller.Messages (Buffer Emits Prints TreeAt prior)
+open HayateRustFrames (CleanLabel)
+open HayateRustMessages (Note publish)
+open RustMachine (cubicLog parsed_coin cubic_sent evaluations_sent asked top_sent)
+open NativeTranscript (utf8)
+variable {tag : String} {fit : j < 2^64} {state : Buffer}
+
+theorem Gkr.print_tree {root : transitions.Entries (j+1)} {path : TreePath (j+1) n}
+    {pt : HayateCubic.Point (n+1)} {cur : HayateProductLayer.Claims (j+1)}
+    {history : List (List K)}
+    (run : transitions.Tree treeReader ts root us path pt cur history) (fit : j+1 < 2^64) :
+    ∃ notes, Encoded fit path notes ∧ Prints CleanLabel ts us notes := by
+  induction run with
+  | first top =>
+    obtain ⟨_,post,_⟩ := top_sent top fit
+    exact ⟨_,.first root,Gkr.print_post post (by decide +kernel)⟩
+  | @more k s t _ _ _ _ msg child c prev sent check ih =>
+    obtain ⟨notes,code,done⟩ := ih
+    exact ⟨_,.next child (coefs ∘ msg) code,done.join (Gkr.print_layer sent fit)⟩
+
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {width : j+1 < 2^64} {path : TreePath (j+1) n}
+
+theorem Gkr.Methods.printed (methods : Gkr.Methods lk spec n ts us vs coins trials point claims)
+    (read : Gkr.path lk (j+1) n = some path) (fit : j+1 < 2^64) :
+    ∃ notes, Encoded fit path notes ∧ Emits CleanLabel (us ++ vs) notes := by
+  obtain ⟨ys,ws,start,check⟩ := methods.layers
+  obtain ⟨ev,p,v,top,tree,atEnd⟩ :=
+    Gkr.forced methods.jobs methods.depth (RustMachine.begin_suffix start vs) check read
+  obtain ⟨notes,code,printed⟩ := Gkr.print_tree tree fit
+  exact ⟨notes,code,printed.done⟩
+
+theorem Gkr.Methods.tree {pre post : List Token}
+    (methods : Gkr.Methods lk spec n ts us vs coins trials point claims)
+    (read : Gkr.path lk (j+1) n = some path)
+    (live : (state.final pre).inChild = true)
+    (fresh : HayateRustTreeBytes.Empty (prior (state.final pre).inner)) :
+    TreeAt state (pre ++ (us ++ vs) ++ post) (Caller.Draws.count pre) width path := by
+  obtain ⟨notes,code,printed⟩ := methods.printed read width
+  exact printed.tree code rfl live fresh
+
+#print axioms Gkr.print_tree
+#print axioms Gkr.Methods.printed
+#print axioms Gkr.Methods.tree
+end Execution
+end
+end ProjectedTyped

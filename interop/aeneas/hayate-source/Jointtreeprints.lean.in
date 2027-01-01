@@ -1,0 +1,111 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+open Caller.Messages (Buffer Emits Prints TreeAt prior)
+open HayateRustFrames (CleanLabel)
+open HayateRustMessages (Note publish)
+open RustMachine (cubicLog parsed_coin cubic_sent evaluations_sent asked top_sent)
+open NativeTranscript (utf8)
+variable {tag : String} {fit : j < 2^64} {state : Buffer}
+
+theorem Gkr.print_coin (call : tuples.Draw play ts (utf8 name) u us)
+    (regular : utf8 name ≠ HayateFlow.identity) :
+    Prints CleanLabel ts us [none] := by
+  obtain ⟨xs,eq,_⟩ := parsed_coin call
+  exact ⟨_,eq,Emits.coin regular xs⟩
+
+theorem Gkr.print_post (run : PostCoin ts (utf8 tag) out name u us)
+    (regular : utf8 name ≠ HayateFlow.identity) :
+    Prints CleanLabel ts us [publish tag out] := by
+  obtain ⟨mid,rfl,h⟩ := run
+  obtain ⟨pre,rfl,done⟩ := Gkr.print_coin h regular
+  exact ⟨.append (utf8 tag) out :: pre,rfl,done.tell _ _⟩
+
+theorem Gkr.print_cubics {msg : Fin n → Cubic} {rs : List Sextic} {l r : K}
+    (run : Recurrence treeReader k off ts us (List.ofFn msg) rs l r) :
+    Prints CleanLabel ts us (cubicLog k off msg) := by
+  induction n generalizing off rs ts l with
+  | zero =>
+    rw [List.ofFn_zero] at run
+    cases run with
+    | halt => simpa only [cubicLog,HayateRustTreeBytes.array,List.ofFn_zero] using
+        (Prints.nil CleanLabel _)
+  | succ n ih =>
+    rw [List.ofFn_succ] at run
+    cases run with
+    | @step _ _ z u _ q _ rho xs _ _ tell ask _ rest =>
+      have log : cubicLog k off msg =
+          HayateRustMessages.publish HayateRustTreeBytes.cubic
+            ((HayateGkrMessages.poly k off).encode (coefs (msg 0))) ::
+            cubicLog k (off+1) (Fin.tail msg) := by
+        simp only [cubicLog,HayateRustTreeBytes.array,List.ofFn_succ,Fin.val_zero,Nat.add_zero,
+          Fin.val_succ,Fin.tail]
+        congr 2
+        funext j
+        rw [show off+(j.val+1) = off+1+j.val by omega]
+      rw [log]
+      exact (Gkr.print_post (cubic_sent tell ask) (by decide +kernel)).join (ih rest)
+
+theorem Gkr.print_layer {msg : Fin k → Cubic} {c : HayateProductLayer.Coins k}
+    (run : transitions.Posted treeReader ts us msg ev c) (fit : j < 2^64) :
+    Prints CleanLabel ts us (HayateRustTreeBytes.level fit (coefs ∘ msg) ev) := by
+  obtain ⟨a,z,t,v,rhos,m,l,r,alpha,rec',sent,draw,_⟩ := run
+  have ini := Gkr.print_coin (asked alpha) (by decide +kernel)
+  have terms := Gkr.print_cubics rec'
+  have endAt := Gkr.print_post (evaluations_sent sent draw fit) (by decide +kernel)
+  have eq : cubicLog k 0 msg = HayateRustTreeBytes.polys (coefs ∘ msg) := by
+    simp [cubicLog,HayateRustTreeBytes.polys]
+  rw [eq] at terms
+  exact ini.join (terms.join endAt)
+
+#print axioms Gkr.print_coin
+#print axioms Gkr.print_post
+#print axioms Gkr.print_cubics
+#print axioms Gkr.print_layer
+end Execution
+end
+end ProjectedTyped
