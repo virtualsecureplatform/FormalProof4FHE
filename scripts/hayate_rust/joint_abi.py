@@ -54,6 +54,7 @@ SETUP = {
         ("num_vars", "Usize"), ("width", "Usize"), ("queries", "Usize"),
         ("left_vars", 169), ("block_width", 169))),
     243: abi.SETUP[265],
+    144: ("core::ops::range::Range", (("start", "Usize"), ("end", "Usize"))),
 }
 ENUMS = {
     61: (abi.WHIR + "InnerParams", (("Plain", 237), ("Lifted", 238))),
@@ -66,7 +67,85 @@ ENUMS = {
 SURFACES = [(4, 6), (("slice", 4), 12), (("slice", 4), 13), (14, 15)]
 
 
+PREFIX_SCAN = "snarks::packed_pbs::canonical::verify_prefix_virtual_gkr_inner::"
+KEY_SCAN = "snarks::packed_key_switch::canonical::protocol::verify_batch_virtual_fused_gkr_inner::"
+# any, call_mut, closure identity, iterator, Vec row, captured type, label
+PREDICATES = (
+    (569, 1105, 388, 387, 77, "Usize", "coMismatch"),
+    (570, 1107, 389, 198, 26, 47, "accMismatch"),
+    (571, 1109, 390, 387, 77, "Usize", "borrowMismatch"),
+    (1086, 1746, 642, 198, 26, "Usize", "digitMismatch"),
+)
+PREFLIGHT = {
+    74: ("validateValues", "pcs::matrix_weighted::backend::CanonicalPcs::validate_values"),
+    **{callback: (name, (KEY_SCAN if tag == 642 else PREFIX_SCAN) + "impl::call_mut")
+       for _, callback, tag, _, _, _, name in PREDICATES},
+}
+
+
+def borrowed(c, ty, mode):
+    ref = c.resolve(ty).get("Ref")
+    require(ref is not None and ref[2] == mode, "preflight reference", ty, mode)
+    return ref[1]
+
+
+def check_callback(c, scan, callback, tag, it, row, capture, label):
+    any_fn, call = c.functions[scan], c.functions[callback]
+    require(path(any_fn) == "core::slice::iter::impl::any" and
+            path(call) == PREFLIGHT[callback][1], "slice callback", label)
+    for i, d in [(scan, any_fn), (callback, call)]:
+        require(d["def_id"] == i and not d["signature"]["is_unsafe"] and
+                c.resolve(d["signature"]["output"]) == {"Literal": "Bool"},
+                "predicate declaration", label)
+    iterator, closure = any_fn["signature"]["inputs"]
+    receiver, arguments = call["signature"]["inputs"]
+    require(abi.declaration(c, borrowed(c, iterator, "Mut")) == it and
+            abi.declaration(c, closure) == tag == abi.declaration(c, borrowed(c, receiver, "Mut")),
+            "predicate receiver", label)
+    fields = c.types[tag]["kind"]["Struct"]
+    require(len(fields) == 1 and
+            abi.setup_kind(c, borrowed(c, fields[0]["ty"], "Shared")) == capture,
+            "predicate capture", label)
+    args = c.resolve(arguments)["Adt"]
+    require(args["id"] == "Tuple" and len(args["generics"]["types"]) == 1 and
+            abi.reference(c, args["generics"]["types"][0]) == row,
+            "predicate row", label)
+
+
+def check_preflight(c):
+    for spec in PREDICATES:
+        check_callback(c, *spec)
+    d = c.functions[74]
+    require(d["def_id"] == 74 and path(d) == PREFLIGHT[74][1], "projected value check")
+    abi.check_signature(c, d, path(d), (1, ("slice", 5)), result=120)
+    abi.check_result(c, record=120, error=121)
+    for i, receiver, result in [(158, 144, 169), (177, 198, 199)]:
+        method = c.functions[i]
+        sig = method["signature"]
+        require(method["def_id"] == i and not sig["is_unsafe"] and len(sig["inputs"]) == 1 and
+                abi.declaration(c, borrowed(c, sig["inputs"][0], "Mut")) == receiver and
+                abi.declaration(c, sig["output"]) == result, "iterator step", i)
+    for i, record in [(86, 77), (87, 26)]:
+        sig = c.functions[i]["signature"]
+        require(len(sig["inputs"]) == 1 and abi.reference(c, sig["inputs"][0]) == record and
+                abi.setup_kind(c, sig["output"]) == "Usize", "row length", i)
+    for i, record, it in [(568, 77, 387), (401, 26, 198)]:
+        sig = c.functions[i]["signature"]
+        require(len(sig["inputs"]) == 1 and abi.reference(c, sig["inputs"][0]) == ("slice", record)
+                and abi.declaration(c, sig["output"]) == it, "slice iterator", i)
+    option = c.types[199]
+    require(path(option) == "core::option::Option", "row option")
+    empty, present = option["kind"]["Enum"]
+    for i, v in enumerate((empty, present)):
+        require(v["id"] == i == int(next(iter(v["discriminant"]["Scalar"].values()))[1]),
+                "row option tag", i)
+    require(empty["name"] == "None" and not empty["fields"] and present["name"] == "Some"
+            and len(present["fields"]) == 1 and abi.reference(c, present["fields"][0]["ty"]) == 26,
+            "row option payload")
+
+
 def check(c):
+    check_preflight(c)
     abi.check_records(c, RECORDS)
     abi.check_setup(c, records=SETUP, enums=ENUMS, owned=32)
     abi.check_statements(c, statement=4, program=14, gold=5, wire=54)

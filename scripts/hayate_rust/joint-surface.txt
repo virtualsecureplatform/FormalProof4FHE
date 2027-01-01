@@ -36,6 +36,7 @@ link tableWidth pcs 695 vfhe 2978
 29 snarks::packed_pbs::canonical::classical::verify_v17_general_with_hash 52f27a26b10bd4229b3fad2ce134745efdb1c8f0abe9d4530829f7972ccce03d
 71 snarks::packed_pbs::canonical::validate 05d509d45088435a4744dff918d979b05e428146a414cca5d4da928116c7e29f
 72 snarks::packed_pbs::canonical::check_uniform_role0_context 280d7da4769d362726a032654ce2a38bb3e124efb3d96bcb3c6c26f3d00b61e2
+74 pcs::matrix_weighted::backend::CanonicalPcs::validate_values 8d9cedcb310bfe47782a36598ec779c481c9779f23d9405a5a410664ded0dde8
 77 pcs::matrix_weighted::whir::batchfold::projected::impl::width 49a546bd8be90cbe3544715fcda36ec6fdb2c71c299697ac00cba3c0342284ed
 94 snarks::packed_pbs::canonical::contexts 073046d19906400503098c3cdc633beccca91291260c0ad973d8bcf10a872698
 99 snarks::packed_bootstrap_key::canonical::public_oracles 458834f6d9c22e1b935ed33b56670a32a979318a3c22cd3ec934cfd46f3f930b
@@ -92,6 +93,9 @@ link tableWidth pcs 695 vfhe 2978
 1081 snarks::virtual_queries::visit_gates 1dc5db419935d0589767fbf3ebabc3c574ff6c7a1b402a4f1ca274f863307e92
 1091 snarks::packed_decomposition::canonical::gkr::verify_batch_single_virtual_fused_deferred a7819dbfea84f624aed1c74a2f27aed20ced2c003514ac4deb98e4e7438a0135
 1093 snarks::virtual_queries::visit_gates e340f753a9d93bb8447bedbc46e4b4d9e420c387b86b0f2e349a761d1a1acc3a
+1105 snarks::packed_pbs::canonical::verify_prefix_virtual_gkr_inner::impl::call_mut ebcd6e98ac96c73d0887bf9a920c0f035e564efbbc54aaf40d70ae4c0736456a
+1107 snarks::packed_pbs::canonical::verify_prefix_virtual_gkr_inner::impl::call_mut d0ef8d3156a223227d4d3cb694e3179441088b02b38684d92290aa7983968b7a
+1109 snarks::packed_pbs::canonical::verify_prefix_virtual_gkr_inner::impl::call_mut 44c719ce3b6efb0cebc2852b969414e62e4a8d6e068179f6cc65260074c4146c
 1334 snarks::packed_extension_lookup::canonical::mult_gkr::preflight d6ac5d33e2039e617dd0a682c6cd1d55cfa374bcc1a01ef9ad8e1ba9eec652a2
 1351 snarks::packed_extension_lookup::canonical::mult_gkr::child_mult 78d8e58e66bbc293c6c47102ce0e47a9f013a7c5aa3014658ff400b3fe16ef28
 1352 snarks::packed_extension_lookup::canonical::mult_gkr::verifier::top_products bcf2c9e312f35018ffa6ab9f0a42e9cc1a13a96038d1e9056a17d39a6c3fac89
@@ -105,6 +109,7 @@ link tableWidth pcs 695 vfhe 2978
 1445 sumcheck::packed::verify_with_rounds 24c3c094e65aa269b9206b25309ddecf55eff42bce3a99c937de299b94d94b8e
 1712 snarks::packed_extension_lookup::canonical::mult_gkr::preflight c06e617c1176bd5acc6c1e9c0975d14a93f683adf1f3e76ba4b1a65192a4aacb
 1726 snarks::packed_extension_lookup::canonical::mult_gkr::unique_used_sources f90947fd2b83c9b8d726be64ab15d366ac58f16d6d38cfab2870bf137e5c2a41
+1746 snarks::packed_key_switch::canonical::protocol::verify_batch_virtual_fused_gkr_inner::impl::call_mut b34d2c0af6c8a2c02d9dd3777575bd27b97b01ee7864b88ecf7e32ac67630fee
 1748 snarks::packed_key_switch::canonical::protocol::verify_batch_virtual_fused_gkr_inner::impl::call_mut 196824f7d29fe08f9d048ee0fcc52760aef575284434c629998b110c518578e8
 1754 snarks::packed_key_switch::canonical::protocol::verify_batch_virtual_fused_gkr_inner::impl::call_mut 243991e48a5d6cf4ef7bd72f4b58bb025db2ed2d049037483fadf1bce9a334c4
 1950 snarks::packed_extension_lookup::canonical::mult_gkr::issue_requests d6ac5d33e2039e617dd0a682c6cd1d55cfa374bcc1a01ef9ad8e1ba9eec652a2

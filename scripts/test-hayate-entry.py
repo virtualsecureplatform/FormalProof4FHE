@@ -93,6 +93,34 @@ class ProjectedEntryTest(unittest.TestCase):
         for f, i in zip(self.types[14]["kind"]["Struct"], (52, 53, 55, 52), strict=True):
             f["ty"] = record(i)
         self.functions = {}
+
+        def method(i, name, args, result):
+            self.functions[i] = dict(declaration(i, name, {}), signature={
+                "is_unsafe": False, "inputs": args, "output": result})
+
+        def mutable(i):
+            return {"Ref": ["Erased", record(i), "Mut"]}
+
+        for scan, callback, tag, it, row, capture, _ in joint_abi.PREDICATES:
+            cap = borrow(usize if capture == "Usize" else record(capture))
+            self.types[tag] = declaration(tag, "closure", {"Struct": [{"ty": cap}]})
+            method(scan, "core::slice::iter::impl::any", [mutable(it), record(tag)],
+                   {"Literal": "Bool"})
+            arg = {"Adt": {"id": "Tuple", "generics": {"types": [borrow(record(row))]}}}
+            method(callback, joint_abi.PREFLIGHT[callback][1], [mutable(tag), arg],
+                   {"Literal": "Bool"})
+        self.types[120] = declaration(120, "core::result::Result", {
+            "Enum": [variant(0, "Ok", unit), variant(1, "Err", record(121))]})
+        self.types[199] = declaration(199, "core::option::Option", {"Enum": [
+            dict(variant(0, "None", None), fields=[]), variant(1, "Some", borrow(record(26)))]})
+        method(74, joint_abi.PREFLIGHT[74][1],
+               [borrow(record(1)), borrow({"Slice": record(5)})], record(120))
+        method(158, "core::iter::range::impl::next", [mutable(144)], record(169))
+        method(177, "core::slice::iter::impl::next", [mutable(198)], record(199))
+        for n, row, it, dest in [(86, 77, 568, 387), (87, 26, 401, 198)]:
+            method(n, "alloc::vec::impl::len", [borrow(record(row))], usize)
+            method(it, "core::slice::impl::iter", [borrow({"Slice": record(row)})], record(dest))
+
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -104,6 +132,42 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_supported(self):
         joint_abi.check(self.c)
+
+    def test_swapped_callback(self):
+        self.functions[569]["signature"]["inputs"][1] = record(390)
+        with self.assertRaisesRegex(ValueError, "predicate receiver"):
+            joint_abi.check(self.c)
+
+    def test_callback_borrow(self):
+        self.functions[1105]["signature"]["inputs"][0]["Ref"][2] = "Shared"
+        with self.assertRaisesRegex(ValueError, "preflight reference"):
+            joint_abi.check(self.c)
+
+    def test_row_type(self):
+        args = self.functions[1107]["signature"]["inputs"][1]["Adt"]["generics"]
+        args["types"][0] = borrow(record(77))
+        with self.assertRaisesRegex(ValueError, "predicate row"):
+            joint_abi.check(self.c)
+
+    def test_capture(self):
+        self.types[389]["kind"]["Struct"][0]["ty"] = borrow(record(243))
+        with self.assertRaisesRegex(ValueError, "predicate capture"):
+            joint_abi.check(self.c)
+
+    def test_next_effect(self):
+        self.functions[177]["signature"]["inputs"][0]["Ref"][2] = "Shared"
+        with self.assertRaisesRegex(ValueError, "preflight reference"):
+            joint_abi.check(self.c)
+
+    def test_iterator_tag(self):
+        self.types[199]["kind"]["Enum"][1]["discriminant"]["Scalar"]["Signed"][1] = "0"
+        with self.assertRaisesRegex(ValueError, "row option tag"):
+            joint_abi.check(self.c)
+
+    def test_validate_values_receiver(self):
+        self.functions[74]["signature"]["inputs"][0] = borrow(record(16))
+        with self.assertRaisesRegex(ValueError, "entry arguments"):
+            joint_abi.check(self.c)
 
     def test_missing_projection(self):
         self.types[20]["kind"]["Struct"].pop()

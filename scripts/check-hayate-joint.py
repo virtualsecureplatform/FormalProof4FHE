@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopStarts"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopCallbacks"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -669,6 +669,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyKnown.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyCarry.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyRow.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RotationEntry.closed",
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.SwitchEntry.closed", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RotationEntry.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.SwitchEntry.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Protected.instrumented",
     "Caller.MachineCode.Blocks.Loop.Wiring.StartData.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.live", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.slots", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.perGate",
+    "Caller.MachineCode.Blocks.Loop.Callbacks.validate", "Caller.MachineCode.Blocks.Loop.Callbacks.co", "Caller.MachineCode.Blocks.Loop.Callbacks.acc", "Caller.MachineCode.Blocks.Loop.Callbacks.borrows",
+    "Caller.MachineCode.Blocks.Loop.Callbacks.digits",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
