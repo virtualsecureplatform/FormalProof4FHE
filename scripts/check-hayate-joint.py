@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopHop"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopAdvance"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -659,6 +659,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotTest_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyTest_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotOpt_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyOpt_ok",
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Path.trace", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.transfer", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.guarded",
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.splitSteps", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.after_two", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.key_counter",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Path.induct_at", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Closed.result", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotationPlan_complete", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.switchPlan_complete",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.plain", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.start_rotation", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.start_key", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.rotation_exit",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.key_exit", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.range_arguments", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.increment", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.continue_rotation",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.continue_key",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
