@@ -1,0 +1,139 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+
+/-- Direct v16 passes interleaved factors and the final target to
+the two requests. Only the submitted matrices are used here. -/
+def Packed.DirectRun (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
+    (n : Nat) (u : BatchedCanonicalRelationProof types) :=
+  ∃ ts us sh sub x y, Geometry sh n (factors b) ∧
+    zeroReader.verify ts sh (Packed.zero u.zero) = ok (.Ok sub,us) ∧
+    Read w x ts us y ds ∧
+    curves.ZeroSubclaim.check curves.gold sub sh (Packed.matrix u.values).deref = ok (.Ok ()) ∧
+    Packed.Asked op b 1 0 sub.query ∧
+    ∀ h, Packed.Copy (Packed.matrix u.values).val[curves.position h]? (cell op b 0 0 (sole h))
+
+def Packed.FoldRun (op : Opening r) (b : Bool) (w : World) (ds : List Bytes)
+    (n g : Nat) (trial : SharedKeyFoldedRelationProof types) :=
+  ∃ out, Packed.Folding w ds n (factors b) (g+1) trial out ∧
+    ∀ i query, out.val[i]? = some query →
+      Packed.Asked op b (g+1) i query ∧
+      ∀ h, Packed.Copy (Packed.source (Packed.shared trial) i h) (cell op b g i h)
+
+theorem Packed.DirectRun.examined (run : Packed.DirectRun op b w ds n u) :
+    Packed.Examined n (factors b) u := by
+  obtain ⟨ts,us,sh,sub,x,y,geo,draw,_,pass,_⟩ := run
+  exact ⟨ts,us,sh,sub,geo,draw,pass⟩
+
+theorem Packed.DirectRun.verified {columns : Data r dim n (factors b) 0}
+    (run : Packed.DirectRun op b w ds n u)
+    (decoded : Packed.direct n (factors b) limit u = some u₀)
+    (support : Supports op b 0 columns ent) (pool : Pool (Tuple r)) :
+    (Circuit.Single.part pool (u₀.single columns)).Verified w ds ent := by
+  obtain ⟨ts,us,sh,sub,x,y,geo,draw,read,pass,ask,copy⟩ := run
+  have ok := Packed.checked_direct geo (by cases b <;> decide) draw read pass decoded
+  apply ok.bound support ask _ pool
+  obtain ⟨pkt,found,rfl⟩ := Option.map_eq_some_iff.mp decoded
+  intro h
+  exact Packed.direct_value (values := (Packed.matrix u.values).deref) (h := h) (copy h)
+
+theorem Packed.FoldRun.single {columns : Data r dim n (factors b) 0}
+    (run : Packed.FoldRun op b w ds n 0 trial)
+    (decoded : Packed.single n (factors b) limit trial = some u₀)
+    (support : Supports op b 0 columns ent) (pool : Pool (Tuple r)) :
+    (Circuit.Single.part pool (u₀.single columns)).Verified w ds ent := by
+  obtain ⟨out,exec,copies⟩ := run
+  obtain ⟨_,body,query,eq,ret,test⟩ := exec.one (by cases b <;> decide) limit
+  cases Option.some.inj (eq.symm.trans decoded)
+  obtain ⟨ask,copy⟩ := copies 0 query (by rw [ret]; rfl)
+  apply test.bound support ask _ pool
+  obtain ⟨packets,found,rfl⟩ := Option.map_eq_some_iff.mp eq
+  intro h
+  exact Packed.shared_value (batch := Packed.shared trial) (i := 0) (h := sole h) (copy _)
+
+theorem Packed.FoldRun.many {columns : Data r dim n (factors b) g}
+    (run : Packed.FoldRun op b w ds n g trial) (many : 0 < g)
+    (decoded : Packed.folded n (factors b) g limit trial = some u₆)
+    (support : Supports op b g columns ent) (pool : Pool (Tuple r)) :
+    (Circuit.Part.products pool (u₆.shared columns)).Verified w ds ent := by
+  obtain ⟨out,exec,copies⟩ := run
+  obtain ⟨query,ret,test⟩ := exec.checked many (by cases b <;> decide) decoded
+  have copy (i : Fin 6) := copies i.val (query i) (by
+    rw [ret,List.getElem?_ofFn]
+    simp only [i.isLt,↓reduceDIte,Fin.eta])
+  apply test.bound many support (fun i => (copy i).1) _ pool
+  obtain ⟨packets,found,rfl⟩ := Option.map_eq_some_iff.mp decoded
+  intro i h
+  exact Packed.shared_value (batch := Packed.shared trial) (i := i.val) (h := h) ((copy i).2 _)
+
+#print axioms Packed.DirectRun.examined
+#print axioms Packed.DirectRun.verified
+#print axioms Packed.FoldRun.single
+#print axioms Packed.FoldRun.many
+end Execution
+end
+end ProjectedTyped

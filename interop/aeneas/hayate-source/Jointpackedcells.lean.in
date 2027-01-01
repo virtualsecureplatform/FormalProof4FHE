@@ -1,0 +1,107 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+
+/-- The verifier passes the submitted vector to the registered column.
+The proof reads exactly the eight lanes used in the arithmetic. -/
+def Packed.Copy (v : Option (Vec Raw)) (dst : WhirProofBytes.Vec Raw) :=
+  ∃ src, v = some src ∧ support.words src.deref = dst
+
+theorem Packed.Copy.value {v : Option (Vec Raw)} {dst : WhirProofBytes.Vec Raw}
+    (h : Packed.Copy v dst) :
+    lanes dst 0 = fun l => baseValue ((v >>= fun z => z.val[l.val]?).getD 0) := by
+  obtain ⟨src,rfl,rfl⟩ := h
+  funext l
+  simp only [lanes,Nat.mul_zero,Nat.zero_add,HayateDeferredLayout.item]
+  rfl
+
+def Packed.source (batch : SharedData) (i : Nat) : Operand d g → Option (Vec Raw)
+  | .inl (t,a) => batch.gate_coeff_ntt_values.val[a.val]? >>= fun table =>
+      table.val[termIndex t]? >>= fun trials => trials.val[i]?
+  | .inr t => batch.key_values.val[t.val]? >>= fun trials => trials.val[i]?
+
+theorem Packed.shared_value {h : Operand d g} {dst : WhirProofBytes.Vec Raw}
+    (copy : Packed.Copy (Packed.source batch i h) dst) :
+    lanes dst 0 = batch.inputs d g i h := by
+  rw [copy.value]
+  rcases h with ⟨t,a⟩ | t
+  · have slot : termIndex t = curves.termSlot t := by cases t <;> rfl
+    simp only [Packed.source,slot,Bind.bind,Option.bind_assoc]
+    rfl
+  simp only [Packed.source,Bind.bind,Option.bind_assoc]
+  rfl
+
+theorem Packed.direct_value {h : Factor d} {dst : WhirProofBytes.Vec Raw}
+    (copy : Packed.Copy values.val[curves.position h]? dst) :
+    lanes dst 0 = curves.factors d values h := copy.value
+
+#print axioms Packed.Copy.value
+#print axioms Packed.shared_value
+#print axioms Packed.direct_value
+end Execution
+end
+end ProjectedTyped
