@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLookupGates", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionServices", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1281,6 +1281,14 @@ THEOREMS = [
     "Caller.Messages.parent_append", "Caller.Messages.parent_final", "Caller.Messages.parent_count",
     "Caller.Messages.Gap.plain", "Caller.Messages.Gap.parent", "Caller.Messages.Gap.draws",
     "Caller.Messages.Position.gap",
+    "Caller.MachineCode.Blocks.Fresh.service_action", "Caller.MachineCode.Blocks.Fresh.idle_nil", "Caller.MachineCode.Blocks.Fresh.binding_tokens",
+    "Caller.MachineCode.Blocks.Fresh.digest_tokens", "Caller.MachineCode.Blocks.Fresh.ActionRule.general_all", "Caller.MachineCode.Blocks.Fresh.ActionRule.Approves.accepts",
+    "Caller.MachineCode.Blocks.Fresh.erase_approved", "Caller.MachineCode.Blocks.Fresh.storage_approved", "Caller.MachineCode.Blocks.Fresh.ActionChoice.method",
+    "Caller.MachineCode.Blocks.Fresh.ActionChoice.protect", "Caller.MachineCode.Blocks.Fresh.ActionChoice.at_port", "Caller.MachineCode.Blocks.Fresh.pure_action",
+    "Caller.MachineCode.Blocks.Fresh.layout_action", "Caller.MachineCode.Blocks.Fresh.ActionServices.methods", "Caller.MachineCode.Blocks.Fresh.ActionServices.protected_inputs",
+    "Caller.MachineCode.Blocks.Fresh.ActionServices.port_reader", "Caller.MachineCode.Blocks.Fresh.ActionServices.checked", "Caller.MachineCode.Blocks.Fresh.std_action",
+    "Caller.MachineCode.Blocks.Fresh.ActionServices.installed", "Caller.MachineCode.Blocks.Fresh.ActionBody.approved", "Caller.MachineCode.Blocks.Fresh.ServiceAction.legal",
+    "Caller.MachineCode.Blocks.Fresh.SiteServices.compliant",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
