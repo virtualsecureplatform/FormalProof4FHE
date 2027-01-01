@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCoverage", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCheckedRun", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -964,6 +964,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Seed.Trace.read", "Caller.MachineCode.Blocks.Fresh.Seed.Trace.head", "Caller.MachineCode.Blocks.Fresh.Seed.Trace.subtree",
     "Caller.MachineCode.Blocks.Fresh.visitors", "Caller.MachineCode.Blocks.Fresh.covers", "Caller.MachineCode.Blocks.Fresh.cover_path",
     "Caller.MachineCode.Blocks.Fresh.onList_iff",
+    "Caller.MachineCode.Blocks.Fresh.test_source", "Caller.MachineCode.Blocks.Fresh.wrapper_unguarded", "Caller.MachineCode.Blocks.Fresh.wrapper_inputs",
+    "Caller.MachineCode.Blocks.Fresh.portInput.fixed", "Caller.MachineCode.Blocks.Fresh.Fits.extend", "Caller.MachineCode.Blocks.Fresh.at_mark",
+    "Caller.MachineCode.Blocks.Fresh.positioned_iff", "Caller.MachineCode.Blocks.Fresh.checkedStep_iff", "Caller.MachineCode.Blocks.Fresh.checkVisits_iff",
+    "Caller.MachineCode.Blocks.Fresh.check_iff", "Caller.MachineCode.Blocks.Fresh.passedAt.trace", "Caller.MachineCode.Blocks.Fresh.passedAt.checked",
+    "Caller.MachineCode.Blocks.Fresh.passedAt.same", "Caller.MachineCode.Blocks.Fresh.checkedRun_iff",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
