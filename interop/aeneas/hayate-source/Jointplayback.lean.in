@@ -1,0 +1,98 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+theorem Gkr.cubics {ms : List Cubic} {rs : List Sextic} {l r : K}
+    (run : Recurrence treeReader k off ts us ms rs l r)
+    (read : Read w x ts us y ds) : scalars w ds = rs.map decode := by
+  induction run generalizing x ds with
+  | halt => rw [read.nil.2]; rfl
+  | step tell ask _ rest ih =>
+    have post := RustMachine.cubic_sent tell ask
+    obtain ⟨mid,one,more,rfl,first,tail⟩ := read.split post.spent (RustMachine.rec_prefix rest)
+    rw [scalars_append,Gkr.announced post first,ih tail]
+    rfl
+
+theorem Gkr.playLayer {msg : Fin k → Cubic} {c : HayateProductLayer.Coins k}
+    (run : transitions.Posted treeReader ts us msg ev c)
+    (fit : j < 2^64) (read : Read w x ts us y ds) :
+    scalars w ds = HayateRustTree.values c := by
+  obtain ⟨a,z,t,v,rhos,m,l,r,alpha,rec',sent,draw,eq,values,mu⟩ := run
+  have top := RustMachine.asked alpha
+  have bottom := RustMachine.evaluations_sent sent draw fit
+  obtain ⟨q,left,rem,rfl,first,later⟩ := read.split (RustMachine.consumed_coin top)
+    ((RustMachine.rec_prefix rec').join bottom.spent)
+  obtain ⟨u,mid,right,rfl,rounds,last⟩ := later.split (RustMachine.rec_prefix rec') bottom.spent
+  rw [scalars_append,scalars_append,Gkr.scalar_draw top first,Gkr.cubics rec' rounds,
+    Gkr.announced bottom last,eq,values,mu]
+  rfl
+
+/-- The values of every recorded sumcheck round determine a successful
+play of the submitted tree and its final point and evaluations. -/
+theorem Gkr.agrees {root : transitions.Entries (j+1)} {path : TreePath (j+1) n}
+    {pt : HayateCubic.Point (n+1)} {cur : HayateProductLayer.Claims (j+1)}
+    {history : List (List K)}
+    (run : transitions.Tree treeReader ts root us path pt cur history)
+    (fit : j+1 < 2^64) (read : Read w x ts us y ds) :
+    Agrees (HayateProductLayer.products (HayateGkrMessages.pairs root))
+      path pt cur (scalars w ds) := by
+  induction run generalizing y ds with
+  | first top =>
+    obtain ⟨mu,post,rfl⟩ := RustMachine.top_sent top fit
+    rw [Gkr.announced post read]
+    exact HayateRustTree.top _ rfl
+  | more prev sent check ih =>
+    obtain ⟨z,ls,rs,rfl,left,right⟩ :=
+      read.split (RustMachine.tree_prefix prev fit) (RustMachine.level_prefix sent fit)
+    rw [scalars_append,Gkr.playLayer sent fit right]
+    exact (ih left).step check
+
+#print axioms Gkr.cubics
+#print axioms Gkr.playLayer
+#print axioms Gkr.agrees
+end Execution
+end
+end ProjectedTyped

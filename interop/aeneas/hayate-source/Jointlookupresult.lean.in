@@ -1,0 +1,95 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+
+theorem Gkr.Methods.played
+    (calls : Gkr.Methods lk spec n ts us vs coins trials point claims)
+    (actual : Replay w x (ts ++ (us ++ vs)) y ds)
+    (legal : Ordinary spec) (sources : Sources d I) (width : j+1 < 2^64)
+    {cs : Counts (j+1)}
+    (mult : Gkr.counts lk (j+1) = some cs)
+    (valid : HayateMultiplicity.Valid (plan spec sources width) (n+1) cs)
+    (tasks : jobs'.tasks = fill (plan spec sources width) (n+1) cs valid)
+    (path : Gkr.path lk (j+1) n = some jobs'.path) :
+    Gkr.Played lk jobs' w ds coins point claims := by
+  obtain ⟨rs,logical,budget,normal,_,_,products⟩ := calls.totals
+  have reg : RegisteredJobs rs lk.multiplicities.deref spec logical (n+1) width sources cs :=
+    ⟨normal,Gkr.counts_iff.mp mult,valid⟩
+  have align : LookupJobs rs lk.multiplicities.deref jobs'.tasks := tasks.symm ▸ reg.aligned legal
+  obtain ⟨mid,ls,rest,rfl,left,right⟩ := actual.split
+  obtain ⟨size,tickets,head,proved⟩ := Gkr.tickets align normal.once products
+    ⟨ts,(List.append_nil ts).symm,left⟩
+  obtain ⟨ys,ws,start,check⟩ := calls.layers
+  obtain ⟨ev,p,v,top,tree,atEnd⟩ :=
+    Gkr.forced calls.jobs calls.depth (RustMachine.begin_suffix start vs) check path
+  have seen : AsPairs (Gkr.top lk) ev := (Gkr.top_pairs lk).trans top
+  have agrees := Gkr.agrees tree width ⟨us ++ vs,(List.append_nil _).symm,right⟩
+  rw [RustMachine.product_target seen proved] at agrees
+  refine ⟨size,?_,?_⟩
+  · have a := (congrArg List.length head).trans (HayateRustTree.listed tickets)
+    have b := agrees.cost
+    simp only [scalars,List.length_map] at a b
+    simp only [HayateGkr.calls,List.length_append,List.length_replicate,a,b]
+  intro pool suffix
+  have sent : ((ls ++ rest).map (page w) ++ suffix).map scalar =
+      (entries tickets ++ scalars w rest) ++ suffix.map scalar := by
+    rw [List.map_append,List.map_map,← head]
+    exact congrArg (· ++ suffix.map scalar) scalars_append
+  obtain ⟨one,success,two,three⟩ := HayateRustTree.data (a := jobs') (p := pool) agrees sent
+  dsimp only
+  rw [one,two,three]
+  exact ⟨success,atEnd,proved⟩
+
+#print axioms Gkr.Methods.played
+end Execution
+end
+end ProjectedTyped

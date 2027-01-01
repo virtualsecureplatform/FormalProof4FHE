@@ -1,0 +1,117 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+theorem Gkr.product
+    (reg : RegistryItem job rq counts)
+    (run : tuples.Proved play ts us rq.config counts.deref a' c')
+    (read : Read w x ts us y ds)
+    {idx : Usize} (e : top.val[idx.val]? = some a') (f : coins.val[idx.val]? = some (idx,c')) :
+    ∃ d, scalars w ds = [d.1,d.2] ∧ BothProducts top coins job idx.val d := by
+  obtain ⟨n,table,l,r,v,col,draw,pair,prod,eq⟩ := run
+  obtain ⟨u,seen,legal,powers,values⟩ :=
+    Gkr.sampled (tuples.width reg.1 col) reg.1 job.columns reg.2.2 draw read
+  exact ⟨(decode u,decode c'.r),seen,a',l,r,idx,c',e,pair,
+    eq.trans (tuples.grand values reg.2.1 prod),f,rfl,powers,rfl,legal⟩
+
+theorem Gkr.products (jobsOk : LookupJobs rs mults jobs)
+    (h : tuples.Sequence play ticketPost rs mults top coins off ts us)
+    (read : Read w x ts us y ds) :
+    ∃ cs, scalars w ds = pairValues cs ∧ cs.length = j-off ∧
+      ∀ i : Fin j, off ≤ i.val → ∃ d, cs[i.val-off]? = some d ∧
+        BothProducts top coins (jobs i) i.val d := by
+  induction h generalizing x ds with
+  | halt =>
+    rw [jobsOk.size,Nat.sub_self,read.nil.2]
+    exact ⟨[],rfl,rfl,fun i le => (Nat.not_le_of_gt i.isLt le).elim⟩
+  | @step s z u t i q m a c send req count layer paid pass tail ih =>
+    have lt : i.val < j := by rw [← jobsOk.size]; exact (List.getElem?_eq_some_iff.mp req).choose
+    have reg := jobsOk.entry ⟨_,lt⟩ q m req count
+    obtain ⟨xs,xsEq⟩ := RustMachine.proved_prefix reg pass
+    obtain ⟨ys,ysEq⟩ := RustMachine.products_prefix jobsOk tail
+    rw [RustMachine.ticket send] at read
+    have rest := read.post ⟨xs ++ ys,by rw [xsEq,ysEq,List.append_assoc]⟩
+    obtain ⟨mid,left,right,rfl,now,later⟩ := rest.split ⟨xs,xsEq⟩ ⟨ys,ysEq⟩
+    obtain ⟨d,seen,done⟩ := Gkr.product reg pass now layer paid
+    obtain ⟨cs,next,size,all⟩ := ih later
+    refine ⟨d::cs,?_,by rw [List.length_cons,size];omega,?_⟩
+    · rw [scalars_append,seen,next]
+      rfl
+    · intro k hle
+      rcases Nat.eq_or_lt_of_le hle with eq | gt
+      · have same : k = ⟨i.val,lt⟩ := Fin.ext eq.symm
+        subst k
+        exact ⟨d,by simp,done⟩
+      obtain ⟨v,e,f⟩ := all k gt
+      exact ⟨v,by rw [show k.val-i.val = k.val-(i.val+1)+1 by omega,List.getElem?_cons_succ,e],f⟩
+
+
+theorem Gkr.tickets (jobsOk : LookupJobs rs mults jobs) (one : tuples.Once rs)
+    (h : tuples.top_products tuples.raw tuples.field tuples.scale play ticketPost ts rs mults top =
+      ok (.Ok coins,us)) (read : Read w x ts us y ds) :
+    coins.val.length = j ∧ ∃ cs : Coins j, scalars w ds = entries cs ∧
+      ∀ i, BothProducts top coins (jobs i) i.val (cs i) := by
+  obtain ⟨size,chain⟩ := tuples.requested one h
+  obtain ⟨xs,r,len,all⟩ := Gkr.products jobsOk chain read
+  let cs : Coins j := fun i => xs[i.val]'(by rw [len,Nat.sub_zero]; exact i.isLt)
+  have value : List.ofFn cs = xs := by
+    apply List.ext_getElem
+    · simp only [List.length_ofFn,len,Nat.sub_zero]
+    · intro k a b
+      rw [List.getElem_ofFn]
+  refine ⟨size.trans jobsOk.size,cs,by rw [entries,value];exact r,?_⟩
+  intro i
+  obtain ⟨d,get,ok⟩ := all i (Nat.zero_le _)
+  rw [Nat.sub_zero,List.getElem?_eq_getElem (by rw [len,Nat.sub_zero];exact i.isLt)] at get
+  cases get
+  exact ok
+
+#print axioms Gkr.product
+#print axioms Gkr.products
+#print axioms Gkr.tickets
+end Execution
+end
+end ProjectedTyped

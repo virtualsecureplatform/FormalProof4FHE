@@ -1,0 +1,93 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+theorem Gkr.scalar_draw (run : tuples.Draw play ts addr u us)
+    (read : Read w x ts us y ds) : scalars w ds = [decode u] := by
+  obtain ⟨xs,eq,rfl⟩ := RustMachine.parsed_coin run
+  exact read.coin_value eq
+
+theorem Gkr.announced (run : PostCoin ts addr out name u us)
+    (read : Read w x ts us y ds) : scalars w ds = [decode u] := by
+  obtain ⟨zs,rfl,coin⟩ := run
+  exact Gkr.scalar_draw coin (read.post (RustMachine.consumed_coin coin))
+
+/-- The first pair emitted by tuple_draw is the pair returned by the Rust
+loop. A retry would trigger the preliminary scan on this very execution. -/
+theorem Gkr.sampled {rows : Slice (Vec Raw)} {v : Sextic}
+    (count : n'.val = d+1)
+    (reg : rows.val.map tuples.line = (List.ofFn T).map List.ofFn)
+    (cols : d ≤ 2) (small : ∀ i j, HayateStops.small (T i j))
+    (h : tuples.tuple_draw tuples.raw tuples.field tuples.scale play ts n' rows =
+      ok ((pw,tbl,v),us))
+    (read : Read w x ts us y ds) :
+    ∃ a, scalars w ds = [decode a,decode v] ∧ ¬ rejected T (decode a) (decode v) ∧
+      pw.val.map decode = claims.powers (decode a) (d+1) ∧
+      tbl.val.map decode = List.ofFn (fun i => WhirAuxLinear.combine (T i) (decode a)) := by
+  obtain ⟨a,b,l,t,one,two,powers,values,⟨rest,eq⟩,retry⟩ :=
+    RustMachine.sampled_prefix count reg h
+  obtain ⟨xs,ea,outA⟩ := RustMachine.parsed_coin one
+  obtain ⟨ys,eb,outB⟩ := RustMachine.parsed_coin two
+  have legal : ¬ rejected T (decode a) (decode b) := by
+    rw [outA,outB]
+    have shape : ts = RustMachine.coinTokens tuples.hashLabel xs ++
+        RustMachine.coinTokens tuples.reciprocal ys ++ rest ++ us := by
+      rw [ea,eb,eq]
+      simp only [List.append_assoc]
+    rw [shape] at read
+    exact Caller.Feedback.Read.initial_pair (rest := rest) (u := xs) (v := ys) read cols small
+  obtain ⟨rfl,rfl⟩ := retry.resolve_left legal
+  obtain ⟨z,ls,rs,rfl,first,second⟩ :=
+    read.split (RustMachine.consumed_coin one) (RustMachine.consumed_coin two)
+  exact ⟨a,by rw [scalars_append,Gkr.scalar_draw one first,Gkr.scalar_draw two second];rfl,
+    legal,powers,values⟩
+
+#print axioms Gkr.scalar_draw
+#print axioms Gkr.announced
+#print axioms Gkr.sampled
+end Execution
+end
+end ProjectedTyped
