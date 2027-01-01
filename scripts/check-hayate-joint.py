@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitVirtualEnter", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitOrdinalBind", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1421,6 +1421,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.virtual_extract", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.built", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.borrow",
     "Caller.MachineCode.Blocks.Fresh.VirtualMethods.reborrow", "Caller.MachineCode.Blocks.Fresh.virtual_back", "Caller.MachineCode.Blocks.Fresh.VirtualMethods.view",
     "Caller.MachineCode.Blocks.Fresh.VirtualMethods.sent", "Caller.MachineCode.Blocks.Fresh.AtEntry.stack", "Caller.MachineCode.Blocks.Fresh.AtEntry.registered",
+    "Caller.MachineCode.Blocks.Fresh.table_stable", "Caller.MachineCode.Blocks.Fresh.RequestMethods.table", "Caller.MachineCode.Blocks.Fresh.request_point",
+    "Caller.MachineCode.Blocks.Fresh.RequestCell.source_count", "Caller.MachineCode.Blocks.Fresh.request_slots", "Caller.MachineCode.Blocks.Fresh.SizeMap.short",
+    "Caller.MachineCode.Blocks.Fresh.SmallVector.view", "Caller.MachineCode.Blocks.Fresh.SliceCount.cross", "Caller.MachineCode.Blocks.Fresh.OrdinalMethods.binding",
+    "Caller.MachineCode.Blocks.Fresh.OrdinalMethods.contexts",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

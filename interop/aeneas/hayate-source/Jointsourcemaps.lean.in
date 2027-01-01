@@ -1,0 +1,65 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open WhirMultiProof (Raw)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum)
+open HayateLookupRequests (Spec)
+open Caller.MachineCode.Blocks.Fresh (slotOrdinals publicOrdinals virtualOutput)
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+
+namespace Execution
+variable {rows : tuples.Requests} {len : Usize} {d n : Nat} {spec : Fin n → Spec d}
+    {encode : tuples.Config Raw → Datum} {forms : tuples.FormsVec}
+    {linear : Option (tuples.VirtualLinear Raw) → Datum}
+open Caller.MachineCode.Blocks.Fresh (mapsSources mapsRequests requestWidths requestWidth)
+open HayateRustUllbcHeap (Address Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+variable {O P : Type} {src : Slice (tuples.Oracle O P)} {slots : Slice Usize}
+    {dest : Vec (tuples.Oracle O P)} {baseP : P} {roots : Slice O}
+    {render : tuples.Oracle O P → Datum} {args : List Datum} {a : Address}
+    {reqs : Slice (tuples.Request Raw)} {m : Heap} {cfg : tuples.Config Raw → Datum}
+
+theorem Gkr.ordinal_size
+    (run : tuples.ordinal_sources (tuples.shared O) (tuples.shared P) src slots = ok dest)
+    (sent : args[1]? = some (.pointer a (some slots.val.length))) :
+    mapsSources args (.vector (dest.val.map render)) = true := by
+  unfold mapsSources
+  rw [sent]
+  change (_ == _) = true
+  rw [beq_iff_eq,List.length_map]
+  exact (tuples.selected run).length_eq.symm
+
+theorem Gkr.stacked_size
+    (run : tuples.stacked_oracles (tuples.shared O) (tuples.shared P) baseP roots = ok dest)
+    (sent : args[1]? = some (.pointer a (some roots.val.length))) :
+    mapsSources args (.vector (dest.val.map render)) = true := by
+  unfold mapsSources
+  rw [sent]
+  change (_ == _) = true
+  rw [beq_iff_eq,List.length_map,tuples.shared_parameters run,List.length_map]
+
+/-- The source slots are retained even if the input and output configurations
+are represented by different encodings. -/
+theorem Gkr.canonical_widths
+    (run : tuples.canonical_requests tuples.raw tuples.canonicalPcs reqs () = ok (.Ok rows))
+    (sent : args[0]? = some (.pointer a (some reqs.val.length)))
+    (read : a.load m = some (.vector (reqs.val.map (Gkr.requestDatum encode)))) :
+    mapsRequests m args (.data 751 (some 0) [.vector (rows.val.map (Gkr.requestDatum cfg))]) =
+      true := by
+  rw [tuples.unchanged run]
+  simp only [mapsRequests,requestWidths,sent,read,Option.bind_eq_bind,Option.bind_some,
+    List.length_map,ite_true,beq_iff_eq,Option.some.injEq,List.map_map]
+  rfl
+
+#print axioms Gkr.ordinal_size
+
+#print axioms Gkr.stacked_size
+
+#print axioms Gkr.canonical_widths
+
+end Execution
+end
+end ProjectedTyped
