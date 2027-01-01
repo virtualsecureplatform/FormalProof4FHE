@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceReviewVisits"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceMessagesSamples"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -830,6 +830,11 @@ THEOREMS = [
     "Caller.Accounting.spent_bound", "Caller.CallLog.within_of_spent", "Caller.CallLog.within_of_tokens",
     "Caller.Documents.Delivered.counted", "Caller.Documents.Computed.of_segments", "Caller.Documents.Computed.leg",
     "Caller.Documents.Pair.on_visits",
+    "Caller.Messages.Mirrors.initial", "Caller.Messages.fields_snoc", "Caller.Messages.Mirrors.append",
+    "Caller.Messages.Mirrors.draw", "Caller.Messages.Mirrors.fork", "Caller.Messages.Mirrors.finish",
+    "Caller.Messages.Mirrors.step", "Caller.Messages.Mirrors.at_key", "Caller.Messages.cost_eq",
+    "Caller.Messages.Mirrors.visible", "Caller.Messages.Buffer.samples_len", "Caller.Messages.Buffer.samples_append",
+    "Caller.Messages.Mirrors.trace", "Caller.Messages.Buffer.later", "Caller.Messages.Mirrors.sample",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
