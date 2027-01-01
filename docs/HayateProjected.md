@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_values`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_receipts`](../interop/aeneas/hayate-source/Jointbyreceipt.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -59,7 +59,7 @@ success on the heap built from these values, while
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
 
-[`Experiment.pq128_of_values`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in)
+[`Experiment.pq128_of_receipts`](../interop/aeneas/hayate-source/Jointbyreceipt.lean.in)
 bounds that event by 2⁻¹²⁸ under the following hypotheses.
 
 * The device starts from a checked parameter inventory. The decoded
@@ -76,12 +76,16 @@ bounds that event by 2⁻¹²⁸ under the following hypotheses.
   in visited frames. The interpretation supplies symbols and ordinary
   call records. The PCS operands come from the method selected before
   its oracle calls.
-* [`Roles`](../interop/aeneas/hayate-source/Jointroles.lean.in) relates
-  each role's circuit messages, draw count, arithmetic and registration
-  to the same computed session. The two roles must use one page and
-  their combined auxiliary tally must fit 2³⁸.
+* The final log has a [receipt](../interop/aeneas/hayate-source/Jointreceipt.lean.in)
+  for each header prepared from the API inputs, public conversion
+  relation, computed labels and submitted proof. A [matching replay](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportLeg.lean)
+  gives the two opening records, ordinary query lists and a common
+  payload. Each role needs a transcript between the recorded cursors,
+  its scheduled draw count, publication at each challenge and its
+  public arithmetic and registration checks. With C ordinary queries,
+  the replay must satisfy 7 + 2³¹ + 3C + 19,304,748 ≤ 2⁴⁰.
 
-[`Experiment.pq128_services`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in)
+[`Experiment.pq128_service_receipts`](../interop/aeneas/hayate-source/Jointbyreceipt.lean.in)
 specializes the event to the evaluator that uses the
 [typed services](../FormalProof4FHE/HasteBoots/HayateJointSurfaceCellsServices.lean)
 directly. Its imports match by construction. It models cleanup without
@@ -90,6 +94,16 @@ as parameters. Both results require the operand and circuit obligations.
 [`Experiment.pq128_of_parents`](../interop/aeneas/hayate-source/Jointbyparents.lean.in)
 also accepts external cleanup and allocation implementations with explicit
 local contracts and a complete frame interpretation.
+
+The [reduction](../interop/aeneas/hayate-source/Jointexposed.lean.in)
+uses a [unique accepted opening](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportOpening.lean)
+for each recorded set of operands in the same oracle world. The
+rotation close fixes the next cursor. [One replay](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportResult.lean)
+suffices even if internal histories differ. The symbols and the replay
+can vary per successful return. The monitor stays fixed across worlds.
+The earlier [history formulation](../interop/aeneas/hayate-source/Jointbyvalues.lean.in)
+uses publication for every pair of histories and bounds the auxiliary
+tally by 2³⁸.
 
 ### How the evaluator establishes the frame checks
 
@@ -200,10 +214,10 @@ of the graph-level proof. A successful deferred call costs at most
 [`Logged.opening_cost`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSinglePort.lean).
 The conservative total adds seven setup queries and 2³¹ for both
 observed calls to the adaptive verification charge above, including
-the second pass that reconstructs the report. The total fits 2⁴⁰.
-[`Experiment.from_values`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in) and
-[`Experiment.Pathwise.envelope`](../interop/aeneas/hayate-source/Jointpathwise.lean.in)
-give the pointwise majorant.
+the second pass that reconstructs the report. The log charge determines
+the bound by [CallLog.bill](../FormalProof4FHE/HasteBoots/HayateJointSurfaceReportOpening.lean).
+[`Experiment.Receipts.envelope`](../interop/aeneas/hayate-source/Jointbyreceipt.lean.in)
+gives the pointwise majorant.
 
 ### Typed Rust caller
 

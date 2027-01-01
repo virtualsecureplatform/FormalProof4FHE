@@ -1,0 +1,201 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+open HayateRustUllbcRelocate (address)
+open HayateRustRoles (keySlot)
+open Caller.MachineCode (Passage)
+open HayateRustVerifiers (role packet gates)
+open HayateRustCalls (Call)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (RotationData SwitchData)
+variable {ℓ : Nat} {ac : Call (Item α)} {ps : List (Passage (Reported α T))}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Cell FieldsAt Enters)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (Protected)
+open Caller.MachineCode.Blocks (Input)
+variable {ptr : Datum} {slots : List Nat}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Radix Other Methods
+  mainConfig keyConfig rotationConfig switchingConfig okValue)
+open Aeneas.Std.core.result.Result (Ok)
+variable {radix : Radix} {ops : Other} {v₀ : Datum} {ty : UScalarTy}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Arguments)
+variable {stock : Setup → Labels → Other}
+open Caller.MachineCode.Blocks.Parents (Seed Front Foreign Named)
+variable {fuel depth : Nat} {start done : Reported α T} {xs : List Datum}
+    {post : Heap} {ans : HayateRustUllbcCall.Reply}
+open Caller.MachineCode.Blocks.Parents (Host PacketData Counted finalRows arguments_of_reach)
+open Caller.MachineCode.Blocks.Parents (ParentMethods withParents all_contracts discard_safe)
+variable {handlers : Setup → Labels → ParentMethods T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode.Blocks.Cells (Services)
+variable {svc : Services (Item α) T} {table : Router (Item α) T}
+    {services : Setup → Labels → Services (Item α) T}
+variable {sym : Symbols α T}
+/-- Check one return of the typed API. The circuit data and the live
+value assignment may depend on this return. Neither is a verifier input. -/
+def CertifiedReturn (d : Device T) (stock : Setup → Labels → Other)
+    (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) (pk : Key) (t : Submission k) (w : World)
+    (stop : Reported α T) (cfg : Suite l r) :=
+  let rt := instrumented d (sourceTables stock services) obj a y
+  ∃ domain : Domain t cfg, Receipt t domain obj a y pk w (watch stop) ∧
+    ∃ sym, ValuesAt rt (sourceTables stock services a y) obj sym t a pk w stop
+
+theorem CertifiedReturn.observed
+    (inventory : d.source.Checked)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop)
+    (cert : CertifiedReturn d stock services obj a y pk t w stop cfg)
+    (bad : ¬ t.correct pk y.id) :
+    let tables := sourceTables stock services
+    let logged := d.logging (observer tables obj a)
+    Caller.Game.Executes cfg obj a pk w y.bank ((monitor tables obj a y).run logged y t) := by
+  obtain ⟨domain,receipt,sym,facts⟩ := cert
+  let o := monitor (sourceTables stock services) obj a y
+  let logged := d.logging (observer (sourceTables stock services) obj a)
+  exact ⟨_,o.replay (d := logged) imports.realizes.implements raw,
+    facts.exposes inventory domain imports raw receipt bad⟩
+
+/-- Check only decoded submissions, at the actual computed labels and
+on successful instrumented returns. No run needs a shared stack assignment
+across different oracle worlds. -/
+def Experiment.Receipts (g : Experiment k T R) (stock : Setup → Labels → Other)
+    (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
+    (cfg : Suite l r) :=
+  ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             g.decode a y z = some t → ∀ stop,
+               (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
+               CertifiedReturn d stock services obj a y (g.key a) t w stop cfg
+
+theorem Experiment.Receipts.observed
+    (checked : g.Receipts stock services obj cfg)
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
+    Caller.Game.Observed cfg g.key obj g.failure := by
+  rintro a z y ⟨w,computed,win⟩
+  have inv := inventory a
+  have first := ((g.device a).computed inv a w).trans computed
+  unfold Experiment.failure at win
+  dsimp only at win
+  rw [first] at win
+  obtain ⟨t,parsed,_⟩ := win
+  let tables := sourceTables stock services
+  let note := observer tables obj a
+  let logged := (g.device a).logging note
+  refine ⟨(monitor tables obj a y).run logged y t,?_⟩
+  intro u again won
+  have labels := ((g.device a).computed inv a u).trans again
+  unfold Experiment.failure at won
+  dsimp only at won
+  rw [labels] at won
+  obtain ⟨t',parsed',pass,bad⟩ := won
+  cases Option.some.inj (parsed.symm.trans parsed')
+  have instrument := ((g.device a).matched note y t a (g.key a) u).mpr ⟨labels,pass⟩
+  obtain ⟨stop,raw⟩ := (fixed α _ _ _ _ _).mpr instrument.2
+  have proof := checked a u z t
+  dsimp only at proof
+  rw [labels] at proof
+  exact (proof parsed stop raw).observed inv (imports a y u) raw bad
+
+#print axioms CertifiedReturn.observed
+#print axioms Experiment.Receipts.observed
+end Execution
+end
+end ProjectedTyped
