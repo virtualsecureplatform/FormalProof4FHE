@@ -1,0 +1,97 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open RustMachine (got consumed shapeBytes columns_first)
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open HayateRustPrime renaming watched → packedLabel
+open HayateRustMessages (Note publish)
+variable {pkt : Packet n} {state : Buffer} {start : Nat} {o₀ : HayatePackedMessages.Offset}
+    {ops : List Token} {ms : List Note} {addr out : Bytes}
+/-- Recover the packet bytes from a successful translated ZeroCheck
+including the ignored shape and claimed-sum frames. -/
+theorem Packed.print_packet (geo : Geometry sh n d) (pos : 0 < d)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us))
+    (decoded : Packed.packet n proof = some pkt) :
+    Prints packedLabel ts us pkt.notes := by
+  obtain ⟨q,rep,eq,accepted,fst,snd,third⟩ := as_zero draw
+  obtain ⟨degree,t₁,t₂,t₃,points,mix,claim,red,initial,checked,sampled,
+    reduced,er,verify,publicEq⟩ := curves.zero_path accepted
+  obtain ⟨degreeEq,l₁,tag₁,post₁⟩ := curves.zero_header initial
+  obtain ⟨firstRows,hfirst,boundary⟩ := curves.first_check geo.width
+    (curves.first_degree geo pos degreeEq) checked
+  obtain ⟨_,_,pointWords,tag₂,len₂,demand₂,pointsEq⟩ := curves.sampled_points geo sampled
+  obtain ⟨l₃,t₄,coin,tag₃,post₃,firstChallenge,firstPair,firstVal⟩ :=
+    curves.reduced_first reduced
+  obtain ⟨_,_,mixWords,tag₄,len₄,demand₄,mixEq⟩ :=
+    curves.first_coins geo.width firstChallenge
+  have redSpec := curves.reduction geo er
+  obtain ⟨t₆,⟨rounds,hrounds⟩,bind,turns⟩ := curves.packed_run redSpec pos verify
+  obtain ⟨l₅,l₆,t₅,tag₅,tag₆,post₅,post₆⟩ := curves.packed_header bind
+  have post₁ := consumed (addr := data l₁) (out := shapeBytes sh) post₁
+  have post₃ := consumed (addr := data l₃) (out := HayateRustPrime.matrix
+    ((Vec.deref proof.first).val.map (fun v : Vec Raw => v.val))) post₃
+  have post₅ := consumed (addr := data l₅) (out := shapeBytes red) post₅
+  have post₆ := consumed (addr := data l₆) (out := HayateRustPrime.line (Vec.deref claim).val) post₆
+  have ask₂ := got tag₂ len₂ demand₂
+  have ask₄ := got tag₄ len₄ demand₄
+  have same : Packed.packet n proof = some ⟨firstRows,rounds⟩ :=
+    Packed.packet_iff.mpr ⟨hfirst,hrounds⟩
+  cases Option.some.inj (same.symm.trans decoded)
+  rw [tag₁] at post₁
+  rw [tag₃] at post₃
+  rw [tag₅] at post₅
+  rw [tag₆] at post₆
+  have lead := Packed.print_prime ask₂ (by decide +kernel)
+  have mixed := Packed.print_prime ask₄ (by decide +kernel)
+  have first : Prints packedLabel t₂ t₃
+      [publish HayateRustPrime.firstTag (HayatePackedMessages.first.encode firstRows)] := by
+    obtain ⟨v,cut,printed⟩ := mixed
+    rw [post₃,cut]
+    change (Vec.deref proof.first).val.map (fun r => r.val) =
+      List.ofFn (fun j => List.ofFn (firstRows j)) at hfirst
+    rw [hfirst]
+    exact ⟨.append (utf8 HayateRustPrime.firstTag)
+      (HayatePackedMessages.first.encode firstRows) :: v,rfl,printed.tell _ _⟩
+  have rest := Packed.print_turns hrounds turns
+  have sum := Packed.print_skip post₆ (by rintro _ (rfl|rfl) <;> decide +kernel) rest
+  have body := Packed.print_skip post₅ (by rintro _ (rfl|rfl) <;> decide +kernel) sum
+  exact Packed.print_skip post₁ (by rintro _ (rfl|rfl) <;> decide +kernel)
+    (lead.join (first.join body))
+#print axioms Packed.print_packet
+end Execution
+end
+end ProjectedTyped
