@@ -1,0 +1,129 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (ZeroProof BatchedCanonicalRelationProof SharedKeyFoldedRelationProof
+  VirtualCmuxDeferredProof FusedPrefixMonomialProof Extraction)
+open Caller.Documents (ProductData FoldData Single Fused Prefixed Folded)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet)
+open transitions (fixedVector)
+open curves (Lines Words2 Geometry)
+variable {j n i m d g : Nat} {zs : curves.ZeroProof Raw} {q : Packet n}
+    {rs : curves.Messages} {xs : List X} {f : X → Option Y} {ys : Fin n → Y}
+    {zz : ZeroProof types} {ls : Words2 n m}
+
+/-- Read exactly n entries, failing on length mismatch or any missing value. -/
+def Packed.sequence (n : Nat) (xs : List (Option X)) : Option (Fin n → X) := do
+  let parts ← fixedVector n xs
+  if h : ∀ i, (parts i).isSome then some fun i => (parts i).get (h i) else none
+
+theorem Packed.sequence_iff {xs : List (Option X)} {ys : Fin n → X} :
+    Packed.sequence n xs = some ys ↔ xs = List.ofFn (fun i => some (ys i)) := by
+  constructor
+  · simp only [Packed.sequence,Bind.bind,Option.bind_eq_some_iff]
+    rintro ⟨parts,read,ok⟩
+    split at ok
+    · cases Option.some.inj ok
+      rw [(transitions.fixedVector_iff _ _).mp read]
+      simp only [Option.some_get]
+    · contradiction
+  · rintro rfl
+    simp only [Packed.sequence,Bind.bind,transitions.fixedVector_eq,Option.bind_some,
+      Option.isSome_some,implies_true,dite_true,Option.get_some]
+
+def Packed.rows (n m : Nat) (rs : curves.Messages) : Option (Words2 n m) :=
+  Packed.sequence n (rs.val.map (fun r => fixedVector m r.val))
+
+theorem Packed.rows_iff : Packed.rows n m rs = some ls ↔ Lines rs ls := by
+  rw [Packed.rows,Packed.sequence_iff,Lines]
+  let vs := rs.val.map (fun r => r.val)
+  rw [show rs.val.map (fun r => fixedVector m r.val) = vs.map (fixedVector m) by
+    unfold vs
+    rw [List.map_map]
+    rfl]
+  change vs.map (fixedVector m) = _ ↔ vs = _
+  constructor
+  · intro eq
+    have size : vs.length = n := by
+      have := congrArg List.length eq
+      simpa only [List.length_map,List.length_ofFn] using this
+    apply List.ext_getElem
+    · rw [size,List.length_ofFn]
+    intro i lt hi
+    have pos : i < (vs.map (fixedVector m)).length := by rw [List.length_map]; exact lt
+    have cell := congrArg (fun xs => xs[i]?) eq
+    rw [List.getElem?_eq_getElem pos,List.getElem_map,
+        List.getElem?_eq_getElem (by rw [List.length_ofFn]; omega),List.getElem_ofFn] at cell
+    rw [List.getElem_ofFn]
+    exact (transitions.fixedVector_iff _ _).mp (Option.some.inj cell)
+  · intro eq
+    rw [eq,List.map_ofFn]
+    simp only [Function.comp_def,transitions.fixedVector_eq]
+
+def Packed.packet (n : Nat) (z : curves.ZeroProof Raw) : Option (Packet n) := do
+  let head ← Packed.rows 8 31 z.first.deref
+  let tail ← Packed.rows n 46 z.rest.rounds.deref
+  some ⟨head,tail⟩
+
+theorem Packed.packet_iff :
+    Packed.packet n zs = some q ↔ Lines zs.first.deref q.head ∧ Lines zs.rest.rounds.deref q.tail := by
+  cases q
+  simp only [Packed.packet,Bind.bind,Option.bind_eq_some_iff,Packed.rows_iff,
+    Option.some.injEq,HayateRustPrime.Packet.mk.injEq]
+  constructor
+  · rintro ⟨a,h,b,k,rfl,rfl⟩
+    exact ⟨h,k⟩
+  · rintro ⟨h,k⟩
+    exact ⟨_,h,_,k,rfl,rfl⟩
+
+#print axioms Packed.sequence_iff
+#print axioms Packed.rows_iff
+#print axioms Packed.packet_iff
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,130 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (ZeroProof BatchedCanonicalRelationProof SharedKeyFoldedRelationProof
+  VirtualCmuxDeferredProof FusedPrefixMonomialProof Extraction)
+open Caller.Documents (ProductData FoldData Single Fused Prefixed Folded)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet)
+open transitions (fixedVector)
+open curves (Lines Words2 Geometry)
+variable {j n i m d g : Nat} {zs : curves.ZeroProof Raw} {q : Packet n}
+    {rs : curves.Messages} {xs : List X} {f : X → Option Y} {ys : Fin n → Y}
+    {zz : ZeroProof types} {ls : Words2 n m}
+open HayateRustTokens (Token)
+open RustMachine (zeroReader packedFeedback as_zero)
+open curves (SharedData SharedPath)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {sh : curves.PackedShape Raw} {ts us : List Token} {count : Usize}
+    {qs : List curves.MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+
+theorem Packed.entry (path : SharedPath zeroReader sh batch weights count i ts us qs)
+    (geo : Geometry sh n d) (pos : 0 < d)
+    (lo : i ≤ j) (hi : j < weights.val.length) :
+    ∃ z q, batch.checks.val[j]? = some z ∧ Packed.packet n z = some q := by
+  induction path with
+  | stop => omega
+  | @step h a b t z row vals sub tail inside get request _ _ _ _ ih =>
+    by_cases eq : h.val = j
+    · obtain ⟨_,_,_,run,_⟩ := as_zero request
+      obtain ⟨q,present⟩ := Packed.recorded geo pos run
+      exact ⟨z,q,eq ▸ get,present⟩
+    · exact ih (by omega)
+
+theorem Packed.all {xs : List (Option X)} (size : xs.length = n)
+    (total : ∀ i : Fin n, ∃ x, xs[i.val]? = some (some x)) :
+    ∃ ys, Packed.sequence n xs = some ys := by
+  choose ys eq using total
+  refine ⟨ys,Packed.sequence_iff.mpr ?_⟩
+  apply List.ext_getElem
+  · rw [size,List.length_ofFn]
+  intro i h _
+  have atIndex := eq ⟨i,by omega⟩
+  rw [List.getElem_ofFn]
+  exact Option.some.inj ((List.getElem?_eq_getElem h).symm.trans atIndex)
+
+def Packed.trials (n m : Nat) (v : curves.SharedData) :=
+  Packed.sequence m (v.checks.val.map (Packed.packet n))
+
+/-- The translated loop visits the entire vector of trials. Shapes are
+checked against the actual weight count before that call. -/
+theorem Packed.visited (geo : Geometry sh n d) (pos : 0 < d)
+    (rows : weights.val.length = m) (size : batch.checks.val.length = m)
+    (run : curves.verify_shared zeroReader curves.gold ts sh batch weights count =
+      ok (.Ok out,us)) :
+    ∃ packets, Packed.trials n m batch = some packets := by
+  apply Packed.all (List.length_map _ |>.trans size)
+  intro a
+  obtain ⟨z,q,get,present⟩ := Packed.entry (curves.shared_path run) geo pos (Nat.zero_le a.val)
+    (by rw [rows]; exact a.isLt)
+  exact ⟨q,by rw [List.getElem?_map,get,Option.map_some,present]⟩
+
+structure Packed.Series (n d m : Nat) (v : SharedKeyFoldedRelationProof types) : Prop where
+  count : v.checks.val.length = m
+  run : ∃ (ts us : List Token) (sh : curves.PackedShape Raw) (weights : curves.Messages)
+      (terms : Usize) (out : curves.Subs), Geometry sh n d ∧ terms.val = d ∧
+    weights.val.length = m ∧
+    curves.verify_shared zeroReader curves.gold ts sh (Packed.shared v) weights terms =
+      ok (.Ok out,us)
+
+theorem Packed.Series.present (h : Packed.Series n d m trial) (pos : 0 < d) :
+    ∃! packets, Packed.trials n m (Packed.shared trial) = some packets := by
+  obtain ⟨ts,us,sh,weights,terms,out,geo,_,rows,run⟩ := h.run
+  have size : (Packed.shared trial).checks.val.length = m :=
+    (List.length_map _).trans h.count
+  obtain ⟨packets,found⟩ := Packed.visited geo pos rows size run
+  exact ⟨packets,found,fun _ x => Option.some.inj (x.symm.trans found)⟩
+
+#print axioms Packed.entry
+#print axioms Packed.all
+#print axioms Packed.visited
+#print axioms Packed.Series.present
+end Execution
+end
+end ProjectedTyped

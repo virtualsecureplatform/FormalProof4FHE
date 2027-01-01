@@ -1,0 +1,129 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (ZeroProof BatchedCanonicalRelationProof SharedKeyFoldedRelationProof
+  VirtualCmuxDeferredProof FusedPrefixMonomialProof Extraction)
+open Caller.Documents (ProductData FoldData Single Fused Prefixed Folded)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet)
+open transitions (fixedVector)
+open curves (Lines Words2 Geometry)
+variable {j n i m d g : Nat} {zs : curves.ZeroProof Raw} {q : Packet n}
+    {rs : curves.Messages} {xs : List X} {f : X → Option Y} {ys : Fin n → Y}
+    {zz : ZeroProof types} {ls : Words2 n m}
+
+open HayateAtomic renaming V → LaneValues
+
+def Packed.matrix (v : Vec (Vec U64)) := Gkr.map (Gkr.map raw) v
+
+def Packed.zero (z : ZeroProof types) : curves.ZeroProof Raw :=
+  ⟨Packed.matrix z.first,⟨Packed.matrix z.rest.rounds⟩⟩
+
+def Packed.shared (v : SharedKeyFoldedRelationProof types) : curves.SharedData :=
+  ⟨Gkr.map Packed.zero v.checks,Gkr.map Packed.matrix v.key_values,
+    Gkr.map (Gkr.map Packed.matrix) v.gate_coeff_ntt_values⟩
+
+theorem Packed.sizes (v : Vec (Vec U64)) :
+    (Packed.matrix v).deref.val.map (fun x => x.val) =
+      v.val.map (fun r => r.val.map raw) := by
+  change (v.val.map (Gkr.map raw)).map (fun x => x.val) = _
+  rw [List.map_map]
+  rfl
+
+/-- Success of the translated packed verifier recovers an exact rectangular
+packet, from both parts of the proof, for any choice of feedback. -/
+theorem Packed.recorded {S : Type} {io : curves.Feedback S Raw} {x y : S}
+    {sh : curves.PackedShape Raw} {r : curves.MatrixPair Raw}
+    {rep : curves.Report} {eq : Vec Raw}
+    (geo : Geometry sh n d) (pos : 0 < d)
+    (run : curves.verify_zero curves.gold io x sh zs = ok (.Ok (r,rep,eq),y)) :
+    ∃ q, Packed.packet n zs = some q := by
+  obtain ⟨degree,_,_,_,_,_,_,_,initial,checked,_,_,er,verify,_⟩ := curves.zero_path run
+  obtain ⟨degreeEq,_⟩ := curves.zero_header initial
+  obtain ⟨head,first,_⟩ := curves.first_check geo.width
+    (curves.first_degree geo pos degreeEq) checked
+  obtain ⟨_,⟨tail,rounds⟩,_⟩ := curves.packed_run (curves.reduction geo er) pos verify
+  exact ⟨⟨head,tail⟩,Packed.packet_iff.mpr ⟨first,rounds⟩⟩
+
+def Packed.Verified (n d : Nat) (zs : curves.ZeroProof Raw) :=
+  ∃ (S : Type) (io : curves.Feedback S Raw) (x y : S) (sh : curves.PackedShape Raw)
+    (r : curves.MatrixPair Raw) (rep : curves.Report) (eq : Vec Raw),
+    Geometry sh n d ∧ curves.verify_zero curves.gold io x sh zs = ok (.Ok (r,rep,eq),y)
+
+theorem Packed.Verified.present (ok : Packed.Verified n d zs) (pos : 0 < d) :
+    ∃! q, Packed.packet n zs = some q := by
+  obtain ⟨_,_,_,_,_,_,_,_,geo,run⟩ := ok
+  obtain ⟨q,found⟩ := Packed.recorded geo pos run
+  exact ⟨_,found,fun _ h => Option.some.inj (h.symm.trans found)⟩
+
+def Packed.product (n d : Nat) (limit : n ≤ 68)
+    (z : ZeroProof types) (f : Factor d → LaneValues) : Option (ProductData n d) :=
+  (Packed.packet n (Packed.zero z)).map fun p => ⟨p.proof d limit,f⟩
+
+theorem Packed.product_iff {data : ProductData n d} {limit : n ≤ 68}
+    {f : Factor d → LaneValues} :
+    Packed.product n d limit zz f = some data ↔
+      ∃ q : Packet n, zz.first.val.map (fun v => v.val.map raw) =
+          List.ofFn (fun i => List.ofFn (q.head i)) ∧
+        zz.rest.rounds.val.map (fun v => v.val.map raw) =
+          List.ofFn (fun i => List.ofFn (q.tail i)) ∧
+        data = ⟨q.proof d limit,f⟩ := by
+  simp only [Packed.product,Option.map_eq_some_iff,Packed.packet_iff,Lines,
+    Packed.zero]
+  refine exists_congr fun _ => ?_
+  erw [Packed.sizes zz.first,Packed.sizes zz.rest.rounds]
+  rw [and_assoc,eq_comm (a := data)]
+  rfl
+
+#print axioms Packed.sizes
+#print axioms Packed.recorded
+#print axioms Packed.Verified.present
+#print axioms Packed.product_iff
+end Execution
+end
+end ProjectedTyped
