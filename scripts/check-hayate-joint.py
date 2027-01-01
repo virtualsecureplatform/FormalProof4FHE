@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopAdvance"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopStarts"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -663,6 +663,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.plain", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.start_rotation", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.start_key", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.rotation_exit",
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.key_exit", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.range_arguments", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.increment", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.continue_rotation",
     "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.continue_key",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RowRef.length", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RowRef.arguments", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.older", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.word_kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RotationData.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RotationData.ring", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.SwitchData.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotFields.kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotKnown.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotCarry.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotRow.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyFields.kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyKnown.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyCarry.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyRow.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RotationEntry.closed",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.SwitchEntry.closed", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.RotationEntry.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.SwitchEntry.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Protected.instrumented",
+    "Caller.MachineCode.Blocks.Loop.Wiring.StartData.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.live", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.slots", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.perGate",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
