@@ -131,7 +131,7 @@ theorem Refinement.local (h : Refinement d tables obj a y pk t rep cfg) :
       rep.emissions (monitor tables obj a y) cfg := by
   have unlog := d.matched (observer tables obj a) y t a pk
   exact ⟨h.domain,rfl,fun w pass => (h.imports w ((unlog w).mp pass)).realizes.implements,
-    fun _ _ => rep.tracked,fun w pass => h.localSteps w ((unlog w).mp pass),
+    fun _ _ => rep.tracked,fun w pass _ raw => simulated (h.localSteps w ((unlog w).mp pass)) raw,
     fun _ _ => rep.foreign,fun w pass => h.circuit w ((unlog w).mp pass)⟩
 
 #print axioms Representation.foreign

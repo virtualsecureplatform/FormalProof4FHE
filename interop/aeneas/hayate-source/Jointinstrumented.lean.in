@@ -69,16 +69,17 @@ theorem Local.observed (inventory : d.source.Checked)
     (valid : Local d y obj sem t a pk emit o cfg) (pass : d.passed y t a pk w)
     (bad : ¬ t.correct pk y.id) :
     Caller.Game.Executes cfg obj a pk w y.bank (o.run d y t) := by
-  have simulation := valid.localSteps w pass
-  have rawPass := (fixed α _ _ _ _ _).mpr pass.2
-  have prof := ready (rt := d.runtime y) inventory simulation valid.domain rawPass
+  obtain ⟨z,raw⟩ := (fixed α _ _ _ _ _).mpr pass.2
+  have run := valid.simulation w pass z raw
+  have args := api (d.runtime y) (obj a) sem t a pk w
+  have accepted : t.accepts ((d.runtime y).verifier (obj a) sem) a pk w := ⟨_,_,args,run⟩
+  have prof : ((d.runtime y).verifier (obj a) sem).Profile t.ticket cfg :=
+    ⟨profile inventory,rfl,valid.domain.version,
+      Submission.positive (profile (rt := d.runtime y) inventory) accepted,valid.domain.batch⟩
   have calls := valid.foreign w pass
   have localCalls := calls.localCalls pk
   have methods := localCalls.methods
-  have args := api (d.runtime y) (obj a) sem t a pk w
   have init := prof.ready.initial (arguments args (empty pk k))
-  obtain ⟨z,raw⟩ := rawPass
-  have run := simulated simulation raw
   obtain ⟨e,rot,sw,ok⟩ := Caller.openings cfg (empty pk k) methods.columns methods.adaptation
     init.publicData init.registered methods.verifier run
   obtain ⟨ts,xs,us,ys,left,right⟩ := ok.run.record calls.events
@@ -88,7 +89,7 @@ theorem Local.observed (inventory : d.source.Checked)
     ProjectedPublic.Ticket.recover fields (ProjectedPublic.inputs prof.width args ok.run) pk
   have read := seen.registered ok init.key calls.events left right matchClaim
   have failed := Submission.failure (profile (rt := d.runtime y) inventory)
-    (accepted simulation ⟨z,raw⟩) bad
+    accepted bad
   refine ⟨_,o.replay (valid.methods w pass) raw,?_⟩
   exact CallLog.Tracked.exposes (vms := ((d.runtime y).verifier (obj a) sem).vm a pk)
     (env := (journal emit).atRuntime (d.runtime y)) (valid.log w pass) valid.initial ok

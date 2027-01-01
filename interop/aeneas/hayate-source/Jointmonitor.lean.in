@@ -104,7 +104,10 @@ structure Local (d : Device T) (y : Labels) (obj : Setup → Bool → V α)
   methods : ∀ w, d.passed y t a pk w → Implements o.charge w o.calls (d.imports y w)
   log : ∀ w, d.passed y t a pk w → CallLog.Tracked o.watch Prod.fst
     (((d.runtime y).verifier (obj a) sem).semantics w) (sem.effects w) (emit w)
-  localSteps : ∀ w, d.passed y t a pk w → (d.runtime y).Local (obj a) sem a pk w
+  simulation : ∀ w, d.passed y t a pk w → ∀ z, (d.runtime y).returns α t a pk w z →
+    HayateRustRun.Run Caller.library (((d.runtime y).verifier (obj a) sem).semantics w)
+      (sem.effects w) (.body (Caller.rootId t.api)) ((d.runtime y).call (obj a) t a pk w)
+      ((d.runtime y).start w) z
   foreign : ∀ w, d.passed y t a pk w → ((d.runtime y).verifier (obj a) sem).Foreign a w
     ((journal emit).atRuntime (d.runtime y)) obj
   circuit : ∀ w, d.passed y t a pk w →
