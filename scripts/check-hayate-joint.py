@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitIterSlices", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitReqArguments", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1393,6 +1393,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.iter_result", "Caller.MachineCode.Blocks.Fresh.IterSetup.slot_seed", "Caller.MachineCode.Blocks.Fresh.slice_iterator",
     "Caller.MachineCode.Blocks.Fresh.used_slice", "Caller.MachineCode.Blocks.Fresh.IterSetup.used_seed", "Caller.MachineCode.Blocks.Fresh.IterSetup.contexts_seed",
     "Caller.MachineCode.Blocks.Fresh.IterSetup.ready", "Caller.MachineCode.Blocks.Fresh.IterSetup.count",
+    "Caller.MachineCode.Blocks.Fresh.issue_edges", "Caller.MachineCode.Blocks.Fresh.LoopEdge.issueCheck", "Caller.MachineCode.Blocks.Fresh.RequestView.base",
+    "Caller.MachineCode.Blocks.Fresh.RequestIndex.held", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.imports", "Caller.MachineCode.Blocks.Fresh.ImportAt.row",
+    "Caller.MachineCode.Blocks.Fresh.ImportAt.exit", "Caller.MachineCode.Blocks.Fresh.RequestMethods.transcript", "Caller.MachineCode.Blocks.Fresh.RequestMethods.loan",
+    "Caller.MachineCode.Blocks.Fresh.RequestMethods.stable", "Caller.MachineCode.Blocks.Fresh.RequestMethods.zero", "Caller.MachineCode.Blocks.Fresh.RequestMethods.copy",
+    "Caller.MachineCode.Blocks.Fresh.RequestMethods.size_read", "Caller.MachineCode.Blocks.Fresh.RequestMethods.test", "Caller.MachineCode.Blocks.Fresh.issue_less",
+    "Caller.MachineCode.Blocks.Fresh.RequestMethods.accept", "Caller.MachineCode.Blocks.Fresh.issue_increment", "Caller.MachineCode.Blocks.Fresh.RequestMethods.back",
+    "Caller.MachineCode.Blocks.Fresh.RequestMethods.verified", "Caller.MachineCode.Blocks.Fresh.RequestMethods.count", "Caller.MachineCode.Blocks.Fresh.LoopInputs.counts",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
