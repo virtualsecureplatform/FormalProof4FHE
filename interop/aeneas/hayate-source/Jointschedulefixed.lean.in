@@ -1,0 +1,71 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+open Fresh (ScheduleRefs ScheduleSite BorrowSite)
+open _root_.Aeneas.Std.core.result.Result (Ok)
+open HayateRustUllbcCall (Request)
+variable {s : ScheduleSite} {q : Passage S} {e ev : Caller.MachineCode.Receipt} {z : Heap}
+    {refs : ScheduleRefs} {rows : List Datum} {bs : BorrowSite} {r₀ : Passage S}
+open HayateRustUllbcCall (Reply)
+variable {pick : Decode α S} {entry : Input α S} {fuel depth : Nat} {x y₀ : S}
+    {mem post : Heap} {xs : List Datum} {ans : Reply} {call : HayateRustCalls.Call α}
+    {cfg : ScheduleArgs}
+structure ScheduleArgs.Fixed (cfg : ScheduleArgs) (s : ScheduleSite) : Prop where
+  mode : cfg.lifted = s.rotation
+  single : cfg.direct = s.single
+  prefixFlag : cfg.prefixed = s.prefixFlag
+  directGate : s.single = true → cfg.gates.val = 1
+  switchRow : s.rotation = false → cfg.rows.val = 1
+  extension : cfg.degree.val = 6
+
+theorem ScheduleArgs.fixed (cert : s.Checked lib scheduleAt ps q e z refs ev)
+    (visit : VisitedFrame lib pick entry fuel depth s.path.method x mem xs post ans y₀ call ps)
+    (bound : Cells.Boundary lib) (init : entry.heap (.global 5) = .bits 6)
+    (args : e.request.values = cfg.encode refs) : cfg.Fixed s := by
+  have run := visit.2.2.2
+  obtain ⟨mode,dir,pre,gates,rows⟩ := cert.flags run
+  have degree := cert.extension run
+  rw [args] at mode dir pre gates rows degree
+  have flag : ∀ {u v : Bool}, some (Datum.bits u.toNat) = some (.bits v.toNat) → u = v := by
+    intro u v h
+    have same := Datum.bits.inj (Option.some.inj h)
+    cases u <;> cases v <;> first | rfl | cases same
+  refine ⟨flag mode,flag dir,flag pre,fun h => Datum.bits.inj (Option.some.inj (gates h)),
+    fun h => Datum.bits.inj (Option.some.inj (rows h)),?_⟩
+  have live : (q.mem (.global 5)).present = some (.bits cfg.degree.val) := degree.symm
+  have base := Fresh.visited_global bound visit cert.seen.member
+    (HayateRustUllbcBranchReads.present live)
+  rw [init] at base
+  exact (Option.some.inj base).symm
+#print axioms ScheduleArgs.fixed
+end Execution
+end
+end ProjectedTyped
