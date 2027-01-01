@@ -163,6 +163,8 @@ def Playback (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
       spent ts + spent us ≤ 2^38 ∧
       (Caller.Audit.Clear w (watch stop).checkedDraws →
         ∀ h, Derived rt t domain a pk w e.left.call h →
+          Caller.Messages.Recorded w ts (HayateCallList.effective xs) →
+          Caller.Messages.Recorded w us (HayateCallList.effective ys) →
           Packed.Replayed t cfg pk w e rot sw xs ys ts us h)
 
 /-- The machine histories need not be unique. A single successful pair
@@ -190,7 +192,7 @@ theorem Playback.of_history {domain : Domain t cfg}
   obtain ⟨_,rfl,_,rfl⟩ := CallLog.pair_injective (completed.symm.trans done)
   have calls := rep.foreign (rt := rt) (obj := obj) (a := a) (w := w)
   exact ⟨ts,us,left.sent calls.events calls.labels calls.sizes,
-    right.sent calls.events calls.labels calls.sizes,paid,run⟩
+    right.sent calls.events calls.labels calls.sizes,paid,fun clear h made _ _ => run clear h made⟩
 
 theorem ValuesAt.playback
     (inventory : d.source.Checked) (domain : Domain t cfg)
@@ -237,10 +239,12 @@ theorem ValuesAt.playback
   have cursor := began (d.logging (observer (sourceTables stock services) obj a)) y
     meaning.emissions w
   have wrong := ProjectedPublic.Ticket.failure sent failed
-  obtain ⟨f,front,back,cut,cut',run,placed,plan,headers⟩ :=
-    checks clear h made
-  obtain ⟨docs,read,_⟩ := run.read
   have size := ok.sized init methods.columns methods.adaptation (calls.localCalls pk).verifier claim
+  obtain ⟨first,second⟩ := Caller.Messages.recordings (view := Prod.fst)
+    (u := rt.start w) ok completed main key cursor size.1 clear
+  obtain ⟨f,front,back,cut,cut',run,placed,plan,headers⟩ :=
+    checks clear h made first second
+  obtain ⟨docs,read,_⟩ := run.read
   have seen := Caller.Messages.both (view := Prod.fst) (u := rt.start w) ok main key cursor
     size.1 (docs (HayatePublicClaim.recorded pk h.x)).front
   refine Caller.Documents.Pair.on_visits (view := Prod.fst) (u := rt.start w) (p := docs _)
