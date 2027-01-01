@@ -1,7 +1,7 @@
 """Monomorphized projected PBS callers down to the projected PCS verifier."""
 from collections import defaultdict
 
-from . import borrow_paths, dispatch, foreign, generate, joint_ranks, literals, mir, static_data, ullbc
+from . import borrow_paths, dataflow, dispatch, foreign, generate, joint_ranks, literals, mir, static_data, ullbc
 from .arguments import Operands
 from .concrete import GOLD, EXT, SHAKE, STACKED, source, instance, regular, visitor
 from .effects import ALT_DIGEST, HASH_OPS, extend, hash_instance, monitor
@@ -246,6 +246,7 @@ def sources(modules, prefix, namespace):
     """Share the ordinary verifier's syntax, projection and control certificates."""
     parts = [item for group in modules.values() for item in group]
     files = {**mir.generate(modules, parts), **ullbc.programs(modules, parts), **modules.support,
+             **dataflow.generate(modules, parts, generate.packed),
              "Ranks": joint_ranks.generate(parts),
              "External": foreign.generate(modules.external, parts, calls=modules.calls)}
     for name, text in files.items():

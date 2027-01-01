@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceMessagesLengths"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceMessagesLengths", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -914,6 +914,30 @@ THEOREMS = [
     "Caller.Messages.batch_trials", "Caller.Messages.batch_front", "Caller.Messages.fused_lengths",
     "Caller.Messages.prefix_lengths", "Caller.Messages.key_lengths", "Caller.Messages.one_fused_lengths",
     "Caller.Messages.one_prefix_lengths", "Caller.Messages.one_key_lengths",
+    "Caller.slots_checked", "Caller.v16.stable", "Caller.batch16.stable", "Caller.wired.stable",
+    "Caller.v17.stable", "Caller.general.stable", "Caller.direct.stable", "Caller.fused.stable",
+    "Caller.prefixed.stable", "Caller.hadamard.stable", "Caller.relation.stable", "Caller.accumulator.stable",
+    "Caller.monomial.stable", "Caller.prefixMono.stable", "Caller.pair.stable", "Caller.batchPair.stable",
+    "Caller.single.stable", "Caller.batchSingle.stable", "Caller.handoff.stable", "Caller.handoffs.stable",
+    "Caller.key.stable", "Caller.keyBatch.stable", "Caller.lookup.stable", "Caller.stacked.stable",
+    "Caller.algebra.stable", "Caller.stackedAlgebra.stable", "Caller.zero.stable", "Caller.packedRounds.stable",
+    "Caller.packedVisits.stable", "Caller.round.stable", "Caller.zeroRounds.stable", "Caller.checks.stable",
+    "Caller.callDirect.stable", "Caller.callBatch.stable", "Caller.callPrefix.stable", "Caller.callWired.stable",
+    "Caller.plainEntry.stable", "Caller.liftEntry.stable", "Caller.profileHash.stable", "Caller.trustedParent.stable",
+    "Caller.helper2.stable", "Caller.helper3.stable", "Caller.parentContexts.stable", "Caller.mainOracles.stable",
+    "Caller.taus.stable", "Caller.rotationLoop.stable", "Caller.helper8.stable", "Caller.paramContexts.stable",
+    "Caller.virtualBind.stable", "Caller.accBind.stable", "Caller.helper12.stable", "Caller.rotationStep.stable",
+    "Caller.matrixPoint.stable", "Caller.helper15.stable", "Caller.helper16.stable", "Caller.helper17.stable",
+    "Caller.helper18.stable", "Caller.helper19.stable", "Caller.helper20.stable", "Caller.inputBind.stable",
+    "Caller.knownPoint.stable", "Caller.switchOracles.stable", "Caller.stackDigest.stable", "Caller.slotDigests.stable",
+    "Caller.helper26.stable", "Caller.knownLoop.stable", "Caller.extractLoop.stable", "Caller.directPreflight.stable",
+    "Caller.multChild.stable", "Caller.topProducts.stable", "Caller.startProducts.stable", "Caller.productLayers.stable",
+    "Caller.lookupFinish.stable", "Caller.directUsed.stable", "Caller.helper36.stable", "Caller.helper37.stable",
+    "Caller.helper38.stable", "Caller.stackedPreflight.stable", "Caller.stackedUsed.stable", "Caller.knownStep.stable",
+    "Caller.extractStep.stable", "Caller.directIssue.stable", "Caller.lookupChild.stable", "Caller.repeatProducts.stable",
+    "Caller.productLayer.stable", "Caller.helper47.stable", "Caller.helper48.stable", "Caller.stackedIssue.stable",
+    "Caller.directBind.stable", "Caller.tupleDraw.stable", "Caller.productCubics.stable", "Caller.stackedBind.stable",
+    "Caller.helper54.stable",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
