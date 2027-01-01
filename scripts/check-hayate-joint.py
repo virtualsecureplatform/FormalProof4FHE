@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshScheduleWitness", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBorrowRole", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1078,6 +1078,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ScheduleSite.last_step", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.trail", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Steps.retained",
     "Caller.MachineCode.Blocks.Fresh.ScheduleSite.call_kept", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Steps.kept", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.reborrow",
     "Caller.MachineCode.Blocks.Fresh.ScheduleSite.forwarded", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.checked", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Checked.vector",
+    "Caller.MachineCode.Blocks.Fresh.BorrowSite.plain", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.witness", "Caller.MachineCode.Blocks.Fresh.BorrowSite.witness",
+    "Caller.MachineCode.Blocks.Fresh.BorrowSite.Witness.contents", "Caller.MachineCode.Blocks.Fresh.BorrowSite.Witness.slice", "Caller.MachineCode.Blocks.Fresh.BorrowSite.Witness.values",
+    "Caller.MachineCode.Blocks.Fresh.root_method", "Caller.MachineCode.Blocks.Fresh.parent_wrapper", "Caller.MachineCode.Blocks.Fresh.FromCaller.borrowed",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
