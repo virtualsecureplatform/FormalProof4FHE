@@ -55,54 +55,53 @@ variable {log : ReaderLog s k} {title headerKey : String} {part : RoleTokens}
 theorem PrefixApi.general (src : PrefixApi s) : s.kind = .general17 := by
   cases src <;> rfl
 
-def Form.Readers {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+def Form.Operands {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
     {s : Surface} {cfg : Suite l r} :
     Form s cfg → Submission k → Object s → C α → Opening l.r → Opening r.r →
-      RoleTokens → RoleTokens → Bytes → Bytes → LookupCalls → LookupCalls → ReaderLog s k → Prop
-  | .one16 rot sw, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+      RoleTokens → RoleTokens → LookupCalls → LookupCalls → ReaderLog s k → Prop
+  | .one16 rot sw, ticket, p, c, op, back, main, key, a, b, history =>
     Gkr.Calls p .fused 1 0 op back (a.streams main) (b.streams key) ∧
     Packed.Relation op true 17 p.payload.hadamard main.shared ∧
     Packed.GateFrame ticket c op 0 (history.rotation (by intro h; cases h)) rot
       p.payload.accumulator p.payload.monomial ∧
     Packed.Relation back false 7 p.payload.key_switch.product key.shared ∧
     Packed.SwitchFrame ticket c back 0 history.switching p.payload.final_accumulator
-      p.payload.key_switch.input_digit_evals sw p.payload.key_switch.extraction ∧
-    Bindings main key .fused 1 _ p mh kh a b ∧
-    history.Padding .fused main key
-  | .one17 src rot sw _, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+      p.payload.key_switch.input_digit_evals sw p.payload.key_switch.extraction
+  | .one17 src rot sw _, ticket, p, c, op, back, main, key, a, b, history =>
     let u := src.payload p
     Gkr.Calls p .prefixed 1 0 op back (a.streams main) (b.streams key) ∧
     Packed.FoldedRelation op true 17 0 u.fused_hadamard main.shared ∧
     Packed.PrefixFrames ticket c op main (history.finals src.general) rot u.fused_monomial ∧
     Packed.FoldedRelation back false 7 0 u.key_switches.fused_product key.shared ∧
-    Packed.SharedFrame ticket c back 0 history.switching (Packed.prefixed u) sw ∧
-    Bindings main key .prefixed 1 _ p mh kh a b ∧
-    history.Padding .prefixed main key
-  | .many16 batch rot sw, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+    Packed.SharedFrame ticket c back 0 history.switching (Packed.prefixed u) sw
+  | .many16 batch rot sw, ticket, p, c, op, back, main, key, a, b, history =>
     let front := history.rotation (by intro h; cases h)
     Gkr.Calls p .fused batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
     Packed.FoldedRelation op true 17 batch.pred p.payload.fused_hadamard main.shared ∧
     (∀ i, Packed.BatchFrame ticket c op i front (rot i) p) ∧
     Packed.FoldedRelation back false 7 batch.pred p.payload.key_switches.fused_product key.shared ∧
-    (∀ i, Packed.SharedFrame ticket c back i history.switching (Packed.fromBatch p.payload) (sw i)) ∧
-    Bindings main key .fused batch.gates _ p mh kh a b ∧
-    history.Padding .fused main key
-  | .many17 batch src rot sw _, ticket, p, c, op, back, main, key, mh, kh, a, b, history =>
+    (∀ i, Packed.SharedFrame ticket c back i history.switching (Packed.fromBatch p.payload) (sw i))
+  | .many17 batch src rot sw _, ticket, p, c, op, back, main, key, a, b, history =>
     let u := src.payload p
     Gkr.Calls p .prefixed batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
     Packed.FoldedRelation op true 17 batch.pred u.fused_hadamard main.shared ∧
     Packed.PrefixFrames ticket c op main (history.finals src.general) rot u.fused_monomial ∧
     Packed.FoldedRelation back false 7 batch.pred u.key_switches.fused_product key.shared ∧
-    (∀ i, Packed.SharedFrame ticket c back i history.switching (Packed.prefixed u) (sw i)) ∧
-    Bindings main key .prefixed batch.gates _ p mh kh a b ∧
-    history.Padding .prefixed main key
+    (∀ i, Packed.SharedFrame ticket c back i history.switching (Packed.prefixed u) (sw i))
+
+def Form.Readers (f : Form s cfg) (ticket : Submission k) (p : Object s)
+    (c : C α) (op : Opening l.r) (keyOp : Opening r.r) (main key : RoleTokens)
+    (mh kh : Bytes) (left right : LookupCalls) (log : ReaderLog s k) :=
+  Bindings main key cfg.version k s p mh kh left right ∧ log.Padding cfg.version main key ∧
+    f.Operands ticket p c op keyOp main key left right log
 
 theorem Form.Readers.indexed (order : log.Order main key)
     (runs : f.Readers t p c op keyOp main key mh kh left right log) :
     f.IndexedCalls t p c op keyOp main key mh kh left right log.toGateLog := by
+  obtain ⟨bound,pad,runs⟩ := runs
   cases f with
   | one16 rot sw =>
-    obtain ⟨gkr,early,late,product,tail,bound,pad⟩ := runs
+    obtain ⟨gkr,early,late,product,tail⟩ := runs
     have h : Surface.direct16.kind ≠ .general17 := by intro e; cases e
     obtain ⟨relation,start⟩ := early.calls .fused
     obtain ⟨extraction,finish⟩ := product.calls .fused
@@ -115,7 +114,7 @@ theorem Form.Readers.indexed (order : log.Order main key)
     · intro i; rw [Subsingleton.elim i 0]; exact rotated
     intro i; rw [Subsingleton.elim i 0]; exact switched
   | one17 src rot sw _ =>
-    obtain ⟨gkr,early,late,product,tail,bound,pad⟩ := runs
+    obtain ⟨gkr,early,late,product,tail⟩ := runs
     obtain ⟨relation,start⟩ := early.calls .prefixed
     obtain ⟨extraction,finish⟩ := product.calls .prefixed
     obtain ⟨x,printed⟩ := late.calls (order.final src.general) (pad.finalPad src.general)
@@ -125,7 +124,7 @@ theorem Form.Readers.indexed (order : log.Order main key)
       pad.switch (sw := fun _ => sw) ?_⟩
     intro i; rw [Subsingleton.elim i 0]; exact switched
   | many16 batch rot sw =>
-    obtain ⟨gkr,early,late,product,tail,bound,pad⟩ := runs
+    obtain ⟨gkr,early,late,product,tail⟩ := runs
     have h : Surface.batch16.kind ≠ .general17 := by intro e; cases e
     obtain ⟨relation,start⟩ := early.calls .fused
     obtain ⟨extraction,finish⟩ := product.calls .fused
@@ -137,7 +136,7 @@ theorem Form.Readers.indexed (order : log.Order main key)
     rw [order.paired h i]
     exact (x i).1
   | many17 batch src rot sw _ =>
-    obtain ⟨gkr,early,late,product,tail,bound,pad⟩ := runs
+    obtain ⟨gkr,early,late,product,tail⟩ := runs
     obtain ⟨relation,start⟩ := early.calls .prefixed
     obtain ⟨extraction,finish⟩ := product.calls .prefixed
     obtain ⟨x,printed⟩ := late.calls (order.final src.general) (pad.finalPad src.general)
