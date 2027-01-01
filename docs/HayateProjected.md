@@ -8,8 +8,12 @@ for the original opening schemes.
 
 ## Joint projected openings in Protocols 16 and 17
 
-The conditional theorem for an arbitrary typed submission with the Rust
-heap reader installed is [`ProjectedTyped.Execution.Experiment.pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in).
+For arbitrary typed submissions, start with
+[`ProjectedTyped.Execution.Experiment.pq128_service_inputs`](../interop/aeneas/hayate-source/Jointbyinputs.lean.in).
+Its bound on the Rust evaluator is conditional on the device inventory
+and the [remaining reader checks](#recovering-the-reader-inputs).
+[`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
+allows more general services with the Rust heap reader installed.
 [`pq128_of_checks`](../interop/aeneas/hayate-source/Jointbychecks.lean.in)
 uses the corresponding register checks for a more general service table.
 The earlier typed graph theorem is
@@ -60,6 +64,50 @@ success on the heap built from these values, while
 [`Correct`](../interop/aeneas/hayate-source/Jointevaluation.lean.in)
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
+
+### Recovering the reader inputs
+
+[`Experiment.pq128_service_inputs`](../interop/aeneas/hayate-source/Jointbyinputs.lean.in)
+uses [`checkedLoans`](../interop/aeneas/hayate-source/Jointloanhandlers.lean.in).
+For each decoded, successful return that violates correctness,
+[`InputsAt`](../interop/aeneas/hayate-source/Jointlookupsat.lean.in) requires a
+protocol form and [`ReaderInputs`](../interop/aeneas/hayate-source/Jointreaderinputs.lean.in)
+for the two openings. The proof recovers the order and the transcript
+intervals from the calls reached in the same execution.
+
+* [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
+  splits the two logs without changing their concatenated bytes or
+  draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
+  keeps the relation and monomial bindings outside each nested zero
+  check. In v17 the [final accumulator](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTracePrefix.lean)
+  uses a seven-coordinate point followed by a separate half challenge.
+* The [gate visits](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateRecorded.lean)
+  recover each callback in gate order. [`GateLog.At.order`](../interop/aeneas/hayate-source/Jointgatehistory.lean.in)
+  accounts for the rotation loop, the input-digit loop and the
+  extraction loop. It also handles the single-gate paths.
+* The [lookup proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLookupRole.lean)
+  follows the direct or stacked decomposition call down to
+  `verify_inner_algebra`. The child interval runs from `child_mult`
+  through `finish_child`. The wrapper's borrow commitments and the
+  batch evaluation message stay on the parent tape. The
+  [reached methods](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLookupMethods.lean)
+  fix the inputs to `top_products` and `begin_tree`. The layer interval
+  extends from there to the terminal source message.
+* [`Packed.packet_marks`](../interop/aeneas/hayate-source/Jointmarkpacket.lean.in)
+  recovers the draw and matrix order and preserves the unconsumed
+  suffix. [`Packed.fold_marks`](../interop/aeneas/hayate-source/Jointmarkfold.lean.in)
+  derives the one- or six-trial pattern from the successful
+  [translated weight loop](../interop/aeneas/hayate-source/Jointfoldsizes.lean.in)
+  and shared product verification.
+
+The remaining premises concern the header and child-link messages,
+the absence of extra draws or reserved labels around the readers, and
+[`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
+The last condition includes successful translated computations at the
+specified positions, terminal checks and the queries and values copied
+to the opening stages. These facts still need a proof from the Rust
+execution and the semantics of the imported methods. The conditional
+bound does not by itself establish that implication.
 
 ### Reading the two calls from Rust memory
 
