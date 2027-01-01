@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceParentsBoxSites"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceParentsRetained"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -719,6 +719,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Parents.new_cell", "Caller.MachineCode.Blocks.Parents.box_created", "Caller.MachineCode.Blocks.Parents.first_box", "Caller.MachineCode.Blocks.Parents.second_box",
     "Caller.MachineCode.Blocks.Parents.box_initialized", "Caller.MachineCode.Blocks.Parents.Fresh.kept", "Caller.MachineCode.Blocks.Parents.first_write", "Caller.MachineCode.Blocks.Parents.second_write",
     "Caller.MachineCode.Blocks.Parents.box_preserves",
+    "Caller.MachineCode.Blocks.Parents.prepared", "Caller.MachineCode.Blocks.Parents.local_loans", "Caller.MachineCode.Blocks.Parents.private_effect", "Caller.MachineCode.Blocks.Parents.private_kept",
+    "Caller.MachineCode.Blocks.Parents.Prepared.direct", "Caller.MachineCode.Blocks.Parents.loan_at", "Caller.MachineCode.Blocks.Parents.Locals.set", "Caller.MachineCode.Blocks.Parents.immediate",
+    "Caller.MachineCode.Blocks.Parents.delayed", "Caller.MachineCode.Blocks.Parents.closure", "Caller.MachineCode.Blocks.Parents.batch_loans", "Caller.MachineCode.Blocks.Parents.nand_loans",
+    "Caller.MachineCode.Blocks.Parents.batch_preserved", "Caller.MachineCode.Blocks.Parents.nand_preserved", "Caller.MachineCode.Blocks.Parents.Nested.batchTail", "Caller.MachineCode.Blocks.Parents.Nested.nandTail",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
