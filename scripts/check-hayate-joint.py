@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceDocumentResult"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceExceptionOrdinary"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -780,6 +780,13 @@ THEOREMS = [
     "Caller.Documents.Tables.secondary", "Caller.Documents.Tables.main_address", "Caller.Documents.Tables.key_address", "Caller.Documents.Fused.registered",
     "Caller.Documents.Prefixed.registered", "Caller.Documents.Folded.registered", "Caller.Documents.Single.fused_registered", "Caller.Documents.Single.prefixed_registered",
     "Caller.Documents.Single.switching_registered", "Caller.Documents.Pair.register", "Caller.Documents.Checked.shown", "Caller.Documents.Pair.displayed",
+    "Caller.Audit.read_ok", "Caller.Audit.member", "Caller.Audit.length", "Caller.Audit.atEntry",
+    "Caller.Audit.Clear.safe", "Caller.Audit.Flag.stopped", "Caller.Audit.Flag.exposed", "Caller.Audit.disjoint",
+    "Caller.CallLog.pair_draws", "Caller.CallLog.Indexed.scan_length", "Caller.CallLog.Indexed.audit_cost", "Caller.CallLog.Indexed.total",
+    "Caller.CallLog.scan_le", "Caller.CallLog.flagged", "Caller.CallLog.Indexed.reviewed", "Caller.Game.Screened.result",
+    "Caller.Game.Screened.compile", "Caller.Game.Screened.estimates", "Caller.Game.Screened.envelope", "Caller.Game.Screened.sound",
+    "Caller.Logged.Sent.covered", "Caller.CallLog.all_draws", "Caller.CallLog.Publication.reviewed", "Caller.Documents.Pair.checked",
+    "Caller.Documents.Pair.publication", "Caller.CallLog.Publication.indexed",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

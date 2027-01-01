@@ -57,9 +57,7 @@ variable {g : Span α S} {o' : Opening n} {op : Opening task.r}
 open ByteOracle.Xof.Deferred.Packed (wrong)
 namespace CallLog
 
-/-- A single matching transcript suffices to charge a false acceptance to the
-adaptive packed game. Only the completed log ties the replay to the machine. -/
-theorem Publication.exposes
+theorem Publication.indexed
     (pub : recpt.Publication cfg obj a pk w header (view u))
     (ok : Both cfg obj a w view m fx s c u z e rot sw)
     (completed : recpt = capture view e xs ys)
@@ -70,8 +68,11 @@ theorem Publication.exposes
     (root : header.x.1 = ctx.data a w pk)
     (repeated : header.y.1 = header.x.1.2.2)
     (packet : Roster.Submitted header s (c.arg 3))
-    (statement : header.represents pk claim) (bad : wrong claim) :
-    recpt.Exposes cfg obj ctx a pk w := by
+    (statement : header.represents pk claim) :
+    ∃ (p : Game.ReaderPair α) (call : Pair cfg a w) (page : Stream), p.ctx = ctx ∧
+      recpt.Indexed obj call rot.bytes sw.bytes ∧
+      call.Checked pk (shown full call []) claim page rot.bytes sw.bytes ∧
+      (p.submit cfg obj a).Ran call rot.bytes sw.bytes := by
   obtain ⟨ts,us,page,doc,doc',one,two⟩ := pub.matching ok completed
   have bound := pub.1
   rw [completed,capture] at bound
@@ -97,8 +98,29 @@ theorem Publication.exposes
       rot.bytes sw.bytes :=
     ⟨argumentsAt e.left.pcs (view e.left.beforePCS),
       argumentsAt e.right.pcs (view e.right.beforePCS),completed,ok.first.decoded,ok.second.decoded⟩
-  refine idx.exposes (p := p) (pk := pk) checked (ok.ran init read.key starts room) bad ?_
-  exact le_trans (Nat.add_le_add_left (Submission.estimate checked) (7+2^31)) price
+  exact ⟨p,_,_,rfl,idx,checked,ok.ran init read.key starts room⟩
+
+/-- A single matching transcript suffices to charge a false acceptance to the
+adaptive packed game. Only the completed log ties the replay to the machine. -/
+theorem Publication.exposes
+    (pub : recpt.Publication cfg obj a pk w header (view u))
+    (ok : Both cfg obj a w view m fx s c u z e rot sw)
+    (completed : recpt = capture view e xs ys)
+    (methods : Methods obj a w view m fx out)
+    (port : SizedPort obj a w view m fx)
+    (init : Initial cfg pk ctx a w m s c)
+    (cursor : Began (view u) app profile)
+    (root : header.x.1 = ctx.data a w pk)
+    (repeated : header.y.1 = header.x.1.2.2)
+    (packet : Roster.Submitted header s (c.arg 3))
+    (statement : header.represents pk claim) (bad : wrong claim) :
+    recpt.Exposes cfg obj ctx a pk w := by
+  obtain ⟨p,call,page,rfl,idx,checked,ran⟩ :=
+    pub.indexed ok completed methods port init cursor root repeated packet statement
+  have bound := pub.1
+  rw [within,idx.charge_eq,Nat.add_sub_cancel] at bound
+  exact idx.exposes checked ran bad
+    (le_trans (Nat.add_le_add_left (Submission.estimate checked) (7+2^31)) bound)
 
 end CallLog
 
