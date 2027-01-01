@@ -1,0 +1,122 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open RustMachine (submittedGate gateCount GivenGate gate16 gate17)
+open HayateRustEntry (Entry)
+open HayateRustSchedule (branch)
+open HayateStatementWords (Gate)
+open NativeRootMessage (Digest)
+variable {s : Surface} {x : RustKernels.Public s} {idx : Entry} {val₀ : V α}
+    {word : Gate (branch idx)}
+
+/-- Total reader for the three gate encodings. On entries outside the
+image the dummy value allows the header to be formed before checking
+the switch calls. Successful calls exclude that case. -/
+def gateValue : (i : Entry) → V α → Gate (branch i)
+  | .direct16, .atom (.statement t) => gate16 t
+  | .batch, .atom (.statement t) => gate16 t
+  | .general17, .atom (.converted t) => gate17 t
+  | .direct16, _ | .batch, _ => ((0,0),0)
+  | .general17, _ => ((0,0),0)
+
+theorem gateValue_eq (given : GivenGate idx val₀ word) :
+    gateValue idx val₀ = word := by
+  cases given <;> rfl
+
+def gateValues (s : Surface) (x : RustKernels.Public s) (call : C α)
+    (i : Fin (gateCount s x)) : Gate (branch s.kind) :=
+  gateValue s.kind (submittedGate s.kind call i.val)
+
+def assemble (t : Submission k) {v : Version} (version : branch t.api.kind = v)
+    (data₀ : HayateSetupBytes.Setup) (left right : Digest) (inner : C α) : Session v k :=
+  cast (congrArg₂ Session version t.count) (Caller.Manifest.session (arrays t.api t.proof) data₀ left right
+    (gateValues t.api t.input inner) (accum t.api t.input t.proof))
+
+theorem Built.assemble_eq {v : Version} {version : branch t.api.kind = v}
+    {data₀ : HayateSetupBytes.Setup} {left right : Digest} {h : Session v k}
+    (built : Built t version data₀ left right inner h) :
+    assemble t version data₀ left right inner = h := by
+  cases t with
+  | mk s x p size =>
+    subst k
+    subst v
+    obtain ⟨gs,read,rfl⟩ := built
+    have same : gateValues s x inner = gs := funext fun i => gateValue_eq (read i)
+    simp only [assemble,same]
+    rfl
+
+def submittedHeader (α : Type) (t : Submission k) (domain : Domain t cfg)
+    (y : Labels) (a : Setup) (pk : Key) (w : World) : Session cfg.version k :=
+  assemble t domain.version (y.bank.data a w pk) (y.contexts 1) (y.contexts 3)
+    (submittedCall (α := α) t)
+
+theorem submittedHeader_built
+    (inputs : RustKernels.Inputs t.api t.input (argument t.api t.proof)
+      (submittedCall (α := α) t)) (domain : Domain t cfg) (y : Labels)
+    (a : Setup) (pk : Key) (w : World) :
+    Built t domain.version (y.bank.data a w pk) (y.contexts 1) (y.contexts 3)
+      (submittedCall (α := α) t) (submittedHeader α t domain y a pk w) := by
+  obtain ⟨h,built⟩ := build t domain.version (y.bank.data a w pk)
+    (y.contexts 1) (y.contexts 3) inputs pk
+  unfold submittedHeader
+  rw [built.assemble_eq]
+  exact built
+#print axioms gateValue_eq
+#print axioms Built.assemble_eq
+#print axioms submittedHeader_built
+
+end Execution
+end
+end ProjectedTyped

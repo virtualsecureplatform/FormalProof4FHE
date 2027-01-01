@@ -1,0 +1,142 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open RustMachine.Typed (types)
+open RustMachine (submittedGate gateCount)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction)
+variable {opened : Opening (keyCount k)} {gate : Fin k}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {start : Nat} {mh kh : Bytes}
+
+theorem Packed.ExtractCalls.width (pass : Packed.ExtractCalls opened gate ac sw ex) :
+    ac.val.length = 2048 := by
+  obtain ⟨ev,⟨_,_,_,_,_,call,_⟩,_⟩ := pass.performed
+  obtain ⟨vs,reply,_⟩ := Option.map_eq_some_iff.mp call
+  have eq := RustMachine.extraction_lengths (vs := Gkr.map raw ac) (m := sw.mask)
+    (cell := Gkr.map raw ex.value) (q := ev) pass.ring pass.lwe (Packed.reply_iff.mp reply)
+  exact (List.length_map raw (as := ac.val)).symm.trans eq.1
+
+def SwitchDataAt (t : Submission k) (inner : C α) (i : Fin k) :=
+  (words t.api t.proof i.val).length = 2048 ∧ inner.arg 2 ≠ .fields []
+
+theorem Packed.SwitchCalls.switchData
+    (pass : Packed.SwitchCalls t inner opened gate ts ac digits sw ex start) :
+    SwitchDataAt t inner gate := by
+  constructor
+  · rw [words,pass.stored]
+    exact (List.length_map _).trans pass.after.width
+  intro eq
+  have output := pass.args
+  rw [submittedGate,eq] at output
+  split at output <;> exact output
+
+theorem Packed.SharedSwitch.switchData
+    (pass : Packed.SharedSwitch t inner opened gate ts share sw start) :
+    SwitchDataAt t inner gate := by
+  obtain ⟨_,_,_,_,_,_,last⟩ := pass
+  exact last.switchData
+
+theorem Form.positive {s : Surface} (f : Form s cfg) : 1 ≤ k := by
+  cases f with
+  | one16 | one17 => exact le_rfl
+  | many16 b | many17 b => exact Nat.le_succ_of_le b.multiple
+
+theorem Form.Ordered.switchData {s : Surface} {form : Form s cfg} {p : Object s}
+    (calls : form.Ordered t p inner op keyOp ts us mh kh left right) :
+    ∀ i, SwitchDataAt t inner i := by
+  cases form with
+  | one16 =>
+    obtain ⟨_,_,_,_,_,_,_,key,_⟩ := calls
+    intro i
+    cases Subsingleton.elim i (0 : Fin 1)
+    exact key.switchData
+  | one17 =>
+    obtain ⟨_,_,_,_,_,_,_,key,_⟩ := calls
+    intro i
+    cases Subsingleton.elim i (0 : Fin 1)
+    exact key.switchData
+  | many16 =>
+    obtain ⟨_,_,_,_,_,_,_,key,_⟩ := calls
+    exact fun i => (key i).switchData
+  | many17 =>
+    obtain ⟨_,_,_,_,_,_,_,key,_⟩ := calls
+    exact fun i => (key i).switchData
+
+theorem Form.Ordered.widths
+    (calls : form.Ordered t t.proof inner op keyOp ts us mh kh left right) :
+    Widths t.api t.input t.proof := by
+  intro i
+  exact (calls.switchData ⟨i.val,i.isLt.trans_eq t.count⟩).1
+
+theorem Form.Ordered.inputs
+    (calls : form.Ordered t t.proof (submittedCall (α := α) t) op keyOp ts us mh kh left right) :
+    RustKernels.Inputs t.api t.input (argument t.api t.proof) (submittedCall (α := α) t) :=
+  prepared_inputs _ _ _ rfl (calls.switchData ⟨0,form.positive⟩).2
+#print axioms Packed.ExtractCalls.width
+#print axioms Packed.SwitchCalls.switchData
+
+#print axioms Packed.SharedSwitch.switchData
+
+#print axioms Form.positive
+#print axioms Form.Ordered.switchData
+#print axioms Form.Ordered.widths
+
+#print axioms Form.Ordered.inputs
+
+end Execution
+end
+end ProjectedTyped

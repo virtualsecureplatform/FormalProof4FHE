@@ -1,0 +1,128 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Aeneas.Std.core.result.Result (Ok)
+open RustMachine (nativeConfig gateCount)
+open wiring wiring.Concrete
+variable {s : Surface} {x : RustKernels.Public s} {p : RustKernels.Proof α s}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+
+theorem converted_data {ss : Slice S}
+    (ok : convertRows (α := α) ss ≠ .fields []) :
+    ∃ ts : Vec G, wiring.Concrete.convert nativeConfig ss = Result.ok (Ok ts) ∧
+      convertRows (α := α) ss = RustKernels.rows .converted ts := by
+  unfold convertRows at ok ⊢
+  split at ok
+  next ts hit => exact ⟨ts,hit,rfl⟩
+  next => contradiction
+
+theorem prepared_inputs (s : Surface) (x : RustKernels.Public s) (p : RustKernels.Proof α s)
+    (eq : inner.arg 2 = adaptedRows s x p)
+    (ok : inner.arg 2 ≠ .fields []) : RustKernels.Inputs s x p inner := by
+  rw [eq] at ok
+  cases s with
+  | direct16 | batch16 => exact eq
+  | nand17 =>
+    obtain ⟨ts,pass,ret⟩ := converted_data (ss := x) ok
+    exact ⟨ts,eq.trans ret,nand nativeConfig x ts rfl pass⟩
+  | wired17 =>
+    simp only [adaptedRows] at eq ok
+    split at ok
+    next ss pass =>
+      rw [pass] at eq
+      obtain ⟨ts,call,ret⟩ := converted_data (ss := ss) ok
+      have ns := (validation goldEq x p.1 goldCopy nativeConfig.lwe ss pass).2.1
+      have nt := (nand nativeConfig ss ts rfl call).1
+      refine ⟨ts,eq.trans ret,nt.trans ns,?_⟩
+      intro key handoff
+      obtain ⟨_,cc,hh,v,ch,valid,all⟩ :=
+        program_nand x p.1 nativeConfig ss ts rfl pass call key handoff
+      refine ⟨cc,hh,v,ch,valid,?_⟩
+      intro g
+      obtain ⟨a,t,_,ht,_,sent⟩ := all g
+      exact ⟨t,ht,sent⟩
+    next => contradiction
+
+theorem present_gate {i : HayateRustEntry.Entry} {v : V α}
+    {z : HayateStatementWords.Gate (HayateRustSchedule.branch i)}
+    (gate : RustMachine.GivenGate i v z) : v ≠ .fields [] := by
+  cases gate <;> intro no <;> contradiction
+
+theorem gates_nonempty {gs : Fin (gateCount s x) → HayateStatementWords.Gate
+      (HayateRustSchedule.branch s.kind)}
+    (positive : 1 ≤ gateCount s x) (gates : ReadGates s x inner gs) :
+    inner.arg 2 ≠ .fields [] := by
+  intro empty
+  have gate := gates ⟨0,positive⟩
+  unfold RustMachine.submittedGate at gate
+  rw [empty] at gate
+  apply present_gate gate
+  split <;> rfl
+
+theorem Built.inputs {version : HayateRustSchedule.branch t.api.kind = cfg.version}
+    {data₀ : HayateSetupBytes.Setup} {left right : NativeRootMessage.Digest}
+    (made : Built t version data₀ left right (submittedCall (α := α) t) hdr)
+    (positive : 1 ≤ gateCount t.api t.input) :
+    RustKernels.Inputs t.api t.input (argument t.api t.proof) (submittedCall (α := α) t) := by
+  obtain ⟨_,read,_⟩ := made
+  exact prepared_inputs _ _ _ rfl (gates_nonempty positive read)
+#print axioms converted_data
+#print axioms prepared_inputs
+#print axioms present_gate
+#print axioms gates_nonempty
+#print axioms Built.inputs
+end Execution
+end
+end ProjectedTyped
