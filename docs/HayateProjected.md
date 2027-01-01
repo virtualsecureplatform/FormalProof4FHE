@@ -65,22 +65,21 @@ NAND and wired entry points of v17.
 
 [`Experiment.pq128_service_traces`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
 gives the bound for [`checkedLoans`](../interop/aeneas/hayate-source/Jointloanhandlers.lean.in)
-under a checked source inventory and three conditions on each decoded,
+under a checked source inventory and two conditions on each decoded,
 successful, incorrect submission.
 
 1. [`SizedCommitments`](../interop/aeneas/hayate-source/Jointheaderdigests.lean.in)
    requires one row per gate with 17 rotation and 14 switching digits,
    two rotation and twelve switching carry entries. It also checks the
    number of initial accumulator commitments for the protocol.
-2. [`SubmittedColumns`](../interop/aeneas/hayate-source/Jointlisteddigests.lean.in)
-   requires the local key columns at each collector to reference the
-   corresponding setup commitments in order and outside the current frame.
-3. [`OrderedReads`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
+2. [`OrderedReads`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
    requires a protocol form and the operation order for the openings
    matching the two recorded proof cells.
 
 [`ReadAt.roots`](../interop/aeneas/hayate-source/Jointreadroots.lean.in)
-derives both commitment lists from the first two conditions.
+derives both commitment lists under the dimension condition.
+[`submitted_columns`](../interop/aeneas/hayate-source/Jointoraclecells.lean.in)
+supplies its key-column hypothesis from the checked methods.
 The result supplies the root equalities used by
 [`Experiment.pq128_service_header_order`](../interop/aeneas/hayate-source/Jointbyheaderorder.lean.in).
 Lean already derives the Lift flag and single-gate table index.
@@ -160,8 +159,31 @@ words. Under the dimension condition,
 [`submitted_digests`](../interop/aeneas/hayate-source/Jointheaderdigests.lean.in)
 agrees with the public header in both roles. It handles the single-gate
 carry tail separately and uses the protocol domain to exclude a
-single-gate batch at the v16 batch entry point. The local key columns,
-the dimensions and the operation trace remain proof obligations.
+single-gate batch at the v16 batch entry point.
+
+### Recovering the public key columns
+
+The [setup proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshBankFront.lean)
+tracks both vectors through the rotation wrappers. The
+[switching proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshBankSwitch.lean)
+follows the reference across both handoffs, including relocation of
+the allocation that contains the key. The
+[installed methods](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshOracleServices.lean)
+read the entire vector inside each `public_oracles` helper. The
+[translated column code](../interop/aeneas/hayate-source/Jointoraclecells.lean.in)
+maps each position to its original commitment address.
+
+[`OracleMethods.extracted`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshOracleVector.lean)
+uses the caller's successful extraction to identify the returned vector.
+The error mapper can change a diagnostic but cannot supply a successful
+vector from a failed call. The
+[lifetime proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshOracleLifetime.lean)
+checks all paths to collection, including mutable transcript receivers,
+a closure and the two indirect box writes in the prefixed code.
+[`KeyOrigin.collector_columns`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshOracleReceipt.lean)
+locates the original setup digests at the time of the collector borrow.
+This argument uses the checked write restrictions on imported methods
+and the installed vector readers.
 
 ### Recovering the single-gate table index
 
