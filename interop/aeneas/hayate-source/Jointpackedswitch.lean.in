@@ -79,9 +79,9 @@ open Protocol13NoPowSecurity (GoldPbsOutput)
 open wiring.Concrete (raw)
 open Caller.Records (Extraction)
 open curves.endpoints (Config View PackedTable)
-variable {α : Type} {v : Version} {setup : Setup}
-    {obj : Setup → Bool → Value α} {hdr : Session v gateCount} {start : Cursor}
-    {regs : Caller.ArgumentsAt α} {xs : List Bytes}
+variable {α β : Type} {v : Version} {setup : Setup}
+    {obj : Setup → Bool → Value β} {hdr : Session v gateCount} {start : Cursor}
+    {regs : Caller.ArgumentsAt β} {xs : List Bytes}
     {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
     {acc : HayateTransform.Pair} {output : GoldPbsOutput}
     {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}

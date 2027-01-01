@@ -1,0 +1,147 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 260000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+
+open Caller (Opening)
+open HayateLocations (keyCount)
+open HayateCallList (effective)
+open HayateRustSeries (flatten)
+open Caller.Documents renaming Tables → LookupTables
+open HayateStack (roundOuter)
+open HayateSwitch.Wire (Bytes)
+open HayateFlow (Cursor)
+open HayateRustTokens (Token)
+variable {f : Form s cfg} {docs : DocumentsFor cfg}
+    {op : Opening l.r} {keyOp : Opening r.r} {i : Nat} {side : Bool}
+    {ds ls : List Bytes} {x' : Cursor} {name : String}
+
+open Packed (Segments)
+variable {front back : Segments} {ys xs : List Bytes}
+    {first second : Caller.ArgumentsAt (Item α)} {hdr : Session cfg.version k}
+    {start middle : Cursor} {data₀ : HayateSetupBytes.Setup} {left right : Digest}
+    {ver : branch t.api.kind = cfg.version}
+
+/-- A checked pair of product segments around the lookup of the same
+body. The registry is independent of the early result in these layouts. -/
+structure Packed.Complete (p : Object s) (w : World) (v : Version) (k : Nat)
+    (side : Bool) {goal : Circuit.Statement k → Prop}
+    (task : Circuit.Replay.Spec (Vectors.index side) k goal)
+    (body : task.P) (o : Opening task.r) (parts : Segments) : Prop where
+  products : Packed.Parts side task body o w parts.early parts.late
+  lookup : ∀ x, Gkr.Segment p w v k parts.lookup side o ((task.role body).registry x)
+
+theorem Form.Played.verified
+    (run : f.Played t p c w op keyOp front back)
+    (load : f.read p = some docs)
+    (made : Built t ver data₀ left right c hdr)
+    (inputs : RustKernels.Inputs t.api t.input (argument t.api t.proof) c)
+    (sizes : Dimensions t) (pk : Key)
+    (one : Caller.Documents.Delivered obj true hdr a w op start first xs)
+    (two : Caller.Documents.Delivered obj false hdr a w keyOp middle second ys) :
+    let pair := docs (HayatePublicClaim.recorded pk hdr.x)
+    Packed.Complete p w cfg.version k true l pair.front op front ∧
+    Packed.Complete p w cfg.version k false r pair.back keyOp back := by
+  cases f with
+  | one16 rot sw =>
+    simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
+    obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
+    obtain ⟨look,main,endAt,_,_,cut,key,gate⟩ := run
+    obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq (by decide)
+    refine ⟨⟨Packed.direct_rotation made inputs sizes pk tab eq main endAt one,
+      fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
+    rw [cut]
+    obtain ⟨_,_,early,late⟩ := Packed.one16_fields eq
+    exact Packed.direct_switch (single := body) (sw := sw)
+      made pk tab early late gate key two
+  | one17 src rot sw count =>
+    simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
+    obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
+    obtain ⟨look,main,endAt,_,_,cut,key,gate⟩ := run
+    obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq (by decide)
+    refine ⟨⟨Packed.single_prefix made inputs sizes pk tab eq count main endAt one,
+      fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
+    rw [cut]
+    obtain ⟨_,_,early,late⟩ := Packed.one17_fields eq
+    exact Packed.single_switch (single := body) (share := Packed.prefixed (src.payload p))
+      (sw := sw) made pk tab early late gate key two
+  | many16 batch rot sw =>
+    simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
+    obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
+    obtain ⟨look,main,_,_,_,_,cut,init,stop,key,gates,keys⟩ := run
+    obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq batch.fits
+    refine ⟨⟨?_,fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
+    · rw [cut]
+      exact Packed.batch_rotation made inputs sizes pk tab eq main gates one
+    rw [init,stop]
+    exact Packed.batch_switch (batch₀ := batch) (switches := sw) (folded := body.shared)
+      (share := Packed.fromBatch p.payload) made pk tab (Packed.many16_fields eq).1 keys key two
+  | many17 batch src rot sw count =>
+    simp only [Form.read,Bind.bind,Option.bind_eq_some_iff,Option.some.injEq] at load
+    obtain ⟨tab,tabEq,body,eq,rfl⟩ := load
+    obtain ⟨look,main,endAt,_,_,_,init,stop,key,keys⟩ := run
+    obtain ⟨leftSeg,rightSeg⟩ := look.segments tabEq batch.fits
+    refine ⟨⟨Packed.batch_prefix made inputs sizes pk tab eq count main endAt one,
+      fun _ => leftSeg⟩,⟨?_,fun _ => rightSeg⟩⟩
+    rw [init,stop]
+    exact Packed.batch_switch (batch₀ := batch) (switches := sw) (folded := body.shared)
+      (share := Packed.prefixed (src.payload p)) made pk tab (Packed.many17_fields eq).1 keys key two
+
+#print axioms Form.Played.verified
+
+end Execution
+end
+end ProjectedTyped
