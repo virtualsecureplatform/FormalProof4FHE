@@ -1,0 +1,73 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open WhirMultiProof (Raw)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap (Datum)
+open HayateLookupRequests (Spec)
+open Caller.MachineCode.Blocks.Fresh (slotOrdinals publicOrdinals virtualOutput)
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+
+namespace Execution
+variable {rows : tuples.Requests} {len : Usize} {d n : Nat} {spec : Fin n → Spec d}
+    {encode : tuples.Config Raw → Datum} {forms : tuples.FormsVec}
+    {linear : Option (tuples.VirtualLinear Raw) → Datum}
+
+/-- Project only the source indices. The same check works for every
+serialization of the request config and the linear forms. -/
+def Gkr.requestDatum (encode : tuples.Config Raw → Datum) (q : tuples.Request Raw) : Datum :=
+  .data 310 none [encode q.config,.vector (q.source_slots.val.map (fun i => .bits i.val))]
+
+def Gkr.virtualDatum (encode : tuples.Config Raw → Datum)
+    (linear : Option (tuples.VirtualLinear Raw) → Datum)
+    (rows : tuples.Requests) (forms : tuples.FormsVec) : Datum :=
+  .data 315 (some 0) [.tuple [.vector (rows.val.map (Gkr.requestDatum encode)),
+    .vector (forms.val.map linear)]]
+
+theorem Gkr.ordinal_request (q : tuples.Request Raw) :
+    slotOrdinals (Gkr.requestDatum encode q) = some (q.source_slots.val.map UScalar.val) := by
+  change (q.source_slots.val.map (fun i => Datum.bits i.val)).mapM Datum.bits? = _
+  induction q.source_slots.val with
+  | nil => rfl
+  | cons i is ih =>
+    rw [List.map_cons,List.mapM_cons,ih]
+    rfl
+
+theorem Gkr.ordinal_listing {fs : tuples.LinearTerms}
+    (seen : tuples.Listed len spec n rows fs) :
+    (rows.val.map (Gkr.requestDatum encode)).map slotOrdinals = publicOrdinals spec := by
+  apply List.ext_getElem?
+  intro i
+  rw [List.getElem?_map,List.getElem?_map,publicOrdinals,List.getElem?_ofFn]
+  by_cases h : i < n
+  · obtain ⟨q,f,atQ,_,cfg⟩ := seen.aligned ⟨i,h⟩ h
+    change rows.val[i]? = some q at atQ
+    rw [atQ,Option.map_some,Option.map_some,Gkr.ordinal_request,cfg.slots,
+      dite_eq_left h]
+  rw [List.getElem?_eq_none (by rw [seen.count];omega),Option.map_none,Option.map_none,
+    dite_eq_right h]
+
+theorem Gkr.rotation_output
+    (run : tuples.rotation_requests tuples.preset len 1#usize = ok (.Ok (rows,forms))) :
+    virtualOutput true (Gkr.virtualDatum encode linear rows forms) = true := by
+  rw [Gkr.virtualDatum,virtualOutput,beq_iff_eq]
+  exact Gkr.ordinal_listing (tuples.rotation_catalog run)
+
+theorem Gkr.switching_output
+    (run : tuples.interior tuples.preset 13#usize 32#usize group.goldTop len 1#usize =
+      ok (.Ok rows)) :
+    virtualOutput false (Gkr.virtualDatum encode linear rows forms) = true := by
+  rw [Gkr.virtualDatum,virtualOutput,beq_iff_eq]
+  exact Gkr.ordinal_listing (tuples.switch_catalog run)
+
+#print axioms Gkr.ordinal_request
+#print axioms Gkr.ordinal_listing
+#print axioms Gkr.rotation_output
+
+#print axioms Gkr.switching_output
+
+end Execution
+end
+end ProjectedTyped
