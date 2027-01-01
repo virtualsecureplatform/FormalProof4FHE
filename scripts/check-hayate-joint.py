@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCollectorCounters", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRotationPositions", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1182,6 +1182,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.columns_step", "Caller.MachineCode.Blocks.Fresh.column_lifetime", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.columns",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.collector_columns", "Caller.MachineCode.Blocks.Fresh.installed_oracles",
     "Caller.MachineCode.Blocks.Fresh.copied_counter", "Caller.MachineCode.Blocks.Fresh.collector_counter", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.switch_count",
+    "Caller.MachineCode.Blocks.Fresh.RotationReady.slots", "Caller.MachineCode.Blocks.Fresh.RotationReady.existing", "Caller.MachineCode.Blocks.Fresh.RotationReady.kept",
+    "Caller.MachineCode.Blocks.Fresh.fused_ready", "Caller.MachineCode.Blocks.Fresh.prefix_gate_slot", "Caller.MachineCode.Blocks.Fresh.prefix_ready",
+    "Caller.MachineCode.Blocks.Fresh.rotation_intervals", "Caller.MachineCode.Blocks.Fresh.rotation_clear", "Caller.MachineCode.Blocks.Fresh.prefix_boxes_away",
+    "Caller.MachineCode.Blocks.Fresh.RotationReady.step", "Caller.MachineCode.Blocks.Fresh.rotation_preserved", "Caller.MachineCode.Blocks.Fresh.fused_begin",
+    "Caller.MachineCode.Blocks.Fresh.prefix_begin", "Caller.MachineCode.Blocks.Fresh.directDecomposition", "Caller.MachineCode.Blocks.Fresh.directDigits",
+    "Caller.MachineCode.Blocks.Fresh.directControl", "Caller.MachineCode.Blocks.Fresh.directMove", "Caller.MachineCode.Blocks.Fresh.directMapped",
+    "Caller.MachineCode.Blocks.Fresh.directBranch", "Caller.MachineCode.Blocks.Fresh.directRead", "Caller.MachineCode.Blocks.Fresh.direct_digit_path",
+    "Caller.MachineCode.Blocks.Fresh.direct_digits_ready", "Caller.MachineCode.Blocks.Fresh.direct_begin", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.rotation_numbers",
+    "Caller.MachineCode.Blocks.Fresh.RotationNumbers.collect", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.query",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
