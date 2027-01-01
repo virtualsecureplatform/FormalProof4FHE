@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_arguments`](../interop/aeneas/hayate-source/Jointbyargument.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_values`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -59,7 +59,7 @@ success on the heap built from these values, while
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
 
-[`Experiment.pq128_of_host`](../interop/aeneas/hayate-source/Jointbyhost.lean.in)
+[`Experiment.pq128_of_values`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in)
 bounds that event by 2⁻¹²⁸ under the following hypotheses.
 
 * The device starts from a checked parameter inventory. The decoded
@@ -70,27 +70,48 @@ bounds that event by 2⁻¹²⁸ under the following hypotheses.
   A method can return a pure result, run an adaptive transcript script
   or invoke the projected port. A successful port needs the registered
   shape, a verified deferred call, matching operands and bounded slices.
-* The live operands and successful returns of the frames actually
-  visited satisfy [`Inspected`](../interop/aeneas/hayate-source/Jointinspected.lean.in).
-  This covers reference updates, argument and branch values, foreign
-  leaves and the [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in).
-  The stack traversal, control path and sequence of calls follow from
-  evaluator success.
+* [`ValuesAt`](../interop/aeneas/hayate-source/Jointservices.lean.in)
+  checks branch expressions, recorded operands, mandatory equalities
+  and [translated helper returns](../interop/aeneas/hayate-source/Jointhelpers.lean.in)
+  in visited frames. The interpretation supplies symbols and ordinary
+  call records. The PCS operands come from the method selected before
+  its oracle calls.
 * [`Roles`](../interop/aeneas/hayate-source/Jointroles.lean.in) relates
   each role's circuit messages, draw count, arithmetic and registration
   to the same computed session. The two roles must use one page and
   their combined auxiliary tally must fit 2³⁸.
 
-[`Experiment.pq128_host_table`](../interop/aeneas/hayate-source/Jointbyhost.lean.in)
-specializes the event to an unlogged evaluator that uses the assembled
-methods directly. Its imports match by construction. It models cleanup
-without observable writes. It takes the remaining pure setup helpers,
-[local scripts](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsDelivery.lean)
-and the other methods as parameters. Both results still require the
-operand and circuit obligations. An external runtime with different
-allocation or cleanup behavior can instead use
+[`Experiment.pq128_services`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in)
+specializes the event to the evaluator that uses the
+[typed services](../FormalProof4FHE/HasteBoots/HayateJointSurfaceCellsServices.lean)
+directly. Its imports match by construction. It models cleanup without
+observable writes and takes the remaining setup helpers and methods
+as parameters. Both results require the operand and circuit obligations.
 [`Experiment.pq128_of_parents`](../interop/aeneas/hayate-source/Jointbyparents.lean.in)
-with explicit proofs of the local import contracts and cleanup safety.
+also accepts external cleanup and allocation implementations with explicit
+local contracts and a complete frame interpretation.
+
+### How the evaluator establishes the frame checks
+
+The [control-flow certificate](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshCertificate.lean)
+checks all 5,009 normal blocks of 92 Rust methods. Each saved result
+has a fixed rank. Each edge preserves or increases the rank, and
+leaving a block that saves a result strictly increases it. Therefore
+[`Fresh.available`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshVisits.lean)
+derives both the operand form and the freshness of the result slot,
+including on paths with loops.
+
+The [stack proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceCellsStack.lean)
+follows updates through moves, aliases, captures and nested calls.
+A writeback may clear a whole cell or restore its original branch value.
+Subobject updates preserve the enclosing discriminant. Silent calls
+preserve the cursor and log. The [foreign call proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshEffects.lean)
+recovers transcript actions and deferred openings. Only block 0 of
+methods 35 and 36 can invoke the projected verifier. The
+[private method inventory](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshPrivate.lean)
+is disjoint from all 15 public and helper contracts. Together these
+facts derive [`Inspected`](../interop/aeneas/hayate-source/Jointinspected.lean.in)
+from the remaining live data checks.
 
 ### What acceptance establishes about the submitted proof
 
@@ -180,7 +201,7 @@ of the graph-level proof. A successful deferred call costs at most
 The conservative total adds seven setup queries and 2³¹ for both
 observed calls to the adaptive verification charge above, including
 the second pass that reconstructs the report. The total fits 2⁴⁰.
-[`Experiment.from_roles`](../interop/aeneas/hayate-source/Jointbyroles.lean.in) and
+[`Experiment.from_values`](../interop/aeneas/hayate-source/Jointbyvalues.lean.in) and
 [`Experiment.Pathwise.envelope`](../interop/aeneas/hayate-source/Jointpathwise.lean.in)
 give the pointwise majorant.
 
