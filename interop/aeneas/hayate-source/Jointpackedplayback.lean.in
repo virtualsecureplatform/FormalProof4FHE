@@ -138,7 +138,7 @@ theorem Form.byFields (f : Form s cfg) : Caller.Messages.ByFields cfg := by
 /-- The four arithmetic paths at the arguments and receivers extracted
 from this particular execution. Publication is recovered from the
 primitive operation lists for the documents decoded from this proof. -/
-def Packed.Replayed (t : Submission k) (cfg : Suite l r) (pk : Key) (w : World)
+def Packed.Replayed (t : Submission k) (cfg : Suite l r) (w : World)
     (e : Caller.Trace (Item α) (Reported α T))
     (rot : Caller.Opening l.r) (sw : Caller.Opening r.r) (xs ys : List HayateSwitch.Wire.Bytes)
     (ts us : List HayateRustTokens.Token) (h : Session cfg.version k) :=
@@ -165,7 +165,7 @@ def Playback (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
         ∀ h, Derived rt t domain a pk w e.left.call h →
           Caller.Messages.Recorded w ts (HayateCallList.effective xs) →
           Caller.Messages.Recorded w us (HayateCallList.effective ys) →
-          Packed.Replayed t cfg pk w e rot sw xs ys ts us h)
+          Packed.Replayed t cfg w e rot sw xs ys ts us h)
 
 /-- The machine histories need not be unique. A single successful pair
 fixes the recorded key lists, and the method contracts supply both traces. -/
@@ -185,7 +185,7 @@ theorem Playback.of_history {domain : Domain t cfg}
                     ∀ h, Derived rt t domain a pk w e.left.call h →
                       Caller.Messages.Recorded w ts (HayateCallList.effective xs) →
                       Caller.Messages.Recorded w us (HayateCallList.effective ys) →
-                      Packed.Replayed t cfg pk w e rot sw xs ys ts us h)) :
+                      Packed.Replayed t cfg w e rot sw xs ys ts us h)) :
     Playback rt obj rep t a pk w stop domain := by
   intro e rot sw ok xs ys completed
   obtain ⟨ts,as,us,bs,left,right,paid,run⟩ := chosen e rot sw ok

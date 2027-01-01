@@ -52,8 +52,8 @@ def Packed.Called (t : Submission k) (cfg : Suite l r) (c : C α)
 
 theorem Packed.Called.replayed
     (calls : Packed.Called t cfg trace.left.call op keyOp ts us hdr)
-    (one : Recorded w ts (effective xs)) (two : Recorded w us (effective ys)) (pk : Key) :
-    Packed.Replayed t cfg pk w trace op keyOp xs ys ts us hdr := by
+    (one : Recorded w ts (effective xs)) (two : Recorded w us (effective ys)) :
+    Packed.Replayed t cfg w trace op keyOp xs ys ts us hdr := by
   obtain ⟨headers,f,a,b,run,cuts⟩ := calls
   exact ⟨f,a.divide l (effective xs),b.divide r (effective ys),
     Streams.covers one cuts.left,Streams.covers two cuts.right,run.played cuts one two,
@@ -87,7 +87,7 @@ theorem MethodPlayback.playback
   intro sem model e rot sw ok
   obtain ⟨as,ws,bs,zs,left,right,paid,calls⟩ := checked e rot sw ok
   exact ⟨as,ws,bs,zs,left,right,paid,fun clear h made one two =>
-    Packed.Called.replayed (trace := e) (calls clear h made) one two pk⟩
+    Packed.Called.replayed (trace := e) (calls clear h made) one two⟩
 #print axioms Packed.Called.replayed
 
 #print axioms MethodPlayback.playback
