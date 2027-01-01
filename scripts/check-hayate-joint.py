@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRowSwitch", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRowRecorded", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1363,6 +1363,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.row_allowed", "Caller.MachineCode.Blocks.Fresh.role_decomposition", "Caller.MachineCode.Blocks.Fresh.role_forward",
     "Caller.MachineCode.Blocks.Fresh.row_rotation_loan", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.rotation_rows", "Caller.MachineCode.Blocks.Fresh.row_key_loan",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.switch_rows",
+    "Caller.MachineCode.Blocks.Fresh.row_outer_arc", "Caller.MachineCode.Blocks.Fresh.row_inner_arc", "Caller.MachineCode.Blocks.Fresh.row_algebra_arc",
+    "Caller.MachineCode.Blocks.Fresh.row_child_arc", "Caller.MachineCode.Blocks.Fresh.RowFlow.initial", "Caller.MachineCode.Blocks.Fresh.row_label",
+    "Caller.MachineCode.Blocks.Fresh.row_quiet", "Caller.MachineCode.Blocks.Fresh.RowFlow.descend", "Caller.MachineCode.Blocks.Fresh.ActionSource.row_flow",
+    "Caller.MachineCode.Blocks.Fresh.mult_entry", "Caller.MachineCode.Blocks.Fresh.ReadMatrix.submitted", "Caller.MachineCode.Blocks.Fresh.CurrentLookup.submitted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
