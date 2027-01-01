@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshKeyReach", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBundleReach", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1138,6 +1138,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Storage.direct_relay", "Caller.MachineCode.Blocks.Fresh.batch_relay", "Caller.MachineCode.Blocks.Fresh.relay_catalog",
     "Caller.MachineCode.Blocks.Fresh.relay_allowed", "Caller.MachineCode.Blocks.Fresh.parent_frame", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.relay",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.frame",
+    "Caller.MachineCode.Blocks.Fresh.geometry_push", "Caller.MachineCode.Blocks.Fresh.RoleRows.enter", "Caller.MachineCode.Blocks.Fresh.RoleRows.existing",
+    "Caller.MachineCode.Blocks.Fresh.RoleRows.query", "Caller.MachineCode.Blocks.Fresh.bundle_input", "Caller.MachineCode.Blocks.Fresh.BundleRows.wired",
+    "Caller.MachineCode.Blocks.Fresh.BundleRows.v17", "Caller.MachineCode.Blocks.Fresh.BundlePrefix.next", "Caller.MachineCode.Blocks.Fresh.bundle_reach",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
