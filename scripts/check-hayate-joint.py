@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitOrdinalBind", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitVectorTransfer", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1425,6 +1425,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RequestCell.source_count", "Caller.MachineCode.Blocks.Fresh.request_slots", "Caller.MachineCode.Blocks.Fresh.SizeMap.short",
     "Caller.MachineCode.Blocks.Fresh.SmallVector.view", "Caller.MachineCode.Blocks.Fresh.SliceCount.cross", "Caller.MachineCode.Blocks.Fresh.OrdinalMethods.binding",
     "Caller.MachineCode.Blocks.Fresh.OrdinalMethods.contexts",
+    "Caller.MachineCode.Blocks.Fresh.vector_edges", "Caller.MachineCode.Blocks.Fresh.vector_return", "Caller.MachineCode.Blocks.Fresh.push_admissible",
+    "Caller.MachineCode.Blocks.Fresh.vector_growth", "Caller.MachineCode.Blocks.Fresh.VectorMethods.extended", "Caller.MachineCode.Blocks.Fresh.VectorMethods.loan",
+    "Caller.MachineCode.Blocks.Fresh.VectorMethods.next", "Caller.MachineCode.Blocks.Fresh.vector_moved", "Caller.MachineCode.Blocks.Fresh.VectorMethods.finish",
+    "Caller.MachineCode.Blocks.Fresh.VectorMethods.result", "Caller.MachineCode.Blocks.Fresh.StackedVectors.commitments", "Caller.MachineCode.Blocks.Fresh.StackedVectors.algebra",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
