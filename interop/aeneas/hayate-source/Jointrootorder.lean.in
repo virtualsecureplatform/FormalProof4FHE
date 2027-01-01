@@ -1,0 +1,99 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+
+/-- The relation includes the actual borrow sites and all four raw
+operands. Equal commitments need not have the same address. -/
+def DirectBorrow (mem : Heap) (xs : List Datum) (os : List Addr) :=
+  ∃ p n input q m b t, ∃ (acc : Option Addr) (keys : Slice (CanonicalVerifierOracle Addr Addr)),
+    xs = [.pointer p (some n),input,.pointer q (some m),.pointer b (some t)] ∧
+    (∃ ds, (p.slice n).load mem = some (.array ds)) ∧
+    initialRef input = some acc ∧
+    (q.slice m).load mem = some (.array (keys.val.map rootColumn)) ∧
+    (∃ bs, (b.slice t).load mem = some (.array bs)) ∧
+    os = rootSpan p n ++ acc.toList ++ keys.val.map (·.commitment) ++ rootSpan b t
+
+theorem directRootsAt_exact (read : directRootsAt mem xs = some out) :
+    ∃ os, DirectBorrow mem xs os ∧ out = .vector (os.map rootRef) := by
+  unfold directRootsAt at read
+  split at read
+  · obtain ⟨ds,main,next⟩ := Option.bind_eq_some_iff.mp read
+    obtain ⟨init,first,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨ks,key,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨bs,extra,last⟩ := Option.bind_eq_some_iff.mp next
+    split at last <;> try contradiction
+    rename_i run
+    obtain ⟨eq,loaded⟩ := rootSlice_exact main
+    obtain ⟨eq',loaded'⟩ := rootSlice_exact extra
+    cases last
+    refine ⟨_,⟨_,_,_,_,_,_,_,_,_,rfl,loaded,first,keySlice_exact key,loaded',?_⟩,rfl⟩
+    rw [support.direct_list run,eq,eq']
+  contradiction
+
+def BatchRefs.Sourced (z : BatchRefs) (mem : Heap) (xs : List Datum) :=
+  ∃ p n input b t q m,
+    xs = [.bits z.gates.val,.bits z.stride.val,.pointer p (some n),input,
+      .pointer b (some t),.pointer q (some m)] ∧
+    (rootSpan p n).mapM (rootRow mem) = some z.coefficients.val ∧
+    initialRefs mem input = some z.accumulators ∧
+    (rootSpan b t).mapM (rootRow mem) = some z.borrows.val ∧
+    (q.slice m).load mem = some (.array (z.keys.val.map rootColumn))
+
+theorem batchRefsAt_exact {z : BatchRefs} (read : batchRefsAt mem xs = some z) :
+    z.Sourced mem xs := by
+  unfold batchRefsAt at read
+  split at read
+  · obtain ⟨gates,count,next⟩ := Option.bind_eq_some_iff.mp read
+    obtain ⟨stride,step,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨ds,main,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨init,first,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨bs,extra,next⟩ := Option.bind_eq_some_iff.mp next
+    obtain ⟨ks,key,last⟩ := Option.bind_eq_some_iff.mp next
+    cases last
+    refine ⟨_,_,_,_,_,_,_,?_,(rootGrid_exact main).1,first,(rootGrid_exact extra).1,
+      keySlice_exact key⟩
+    simp only [bits_exact count,bits_exact step]
+  contradiction
+
+def BatchRefs.order (z : BatchRefs) :=
+  (List.range z.gates.val).flatMap (support.atGate z.coefficients z.accumulators z.borrows) ++
+    z.keys.val.map (·.commitment)
+
+theorem batchRootsAt_exact (read : batchRootsAt mem xs = some out) :
+    ∃ z : BatchRefs, z.Sourced mem xs ∧
+      (out = .data 217 (some 1) [.tuple []] ∨
+        support.RootShape z.gates.val z.keys.val.length z.coefficients z.accumulators z.borrows ∧
+          out = .data 217 (some 0) [.vector (z.order.map rootRef)]) := by
+  obtain ⟨z,got,result⟩ := Option.bind_eq_some_iff.mp read
+  refine ⟨z,batchRefsAt_exact got,?_⟩
+  split at result <;> try contradiction
+  · rename_i run
+    obtain ⟨shape,order⟩ := support.batch_list run
+    cases result
+    exact Or.inr ⟨shape,by rw [rootVector,order]; rfl⟩
+  · exact Or.inl (Option.some.inj result).symm
+#print axioms directRootsAt_exact
+#print axioms batchRefsAt_exact
+#print axioms batchRootsAt_exact
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,123 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+
+/-- Each address records both the base and the length of the Rust borrow. -/
+def rootSpan (p : Addr) (n : Nat) : List Addr :=
+  (List.range n).map (fun i => (p.slice n).element i)
+
+def smallSlice {X : Type} (xs : List X) : Option (Slice X) :=
+  if h : xs.length ≤ Usize.max then some ⟨xs,h⟩ else none
+
+theorem smallSlice_exact {X : Type} {vs : List X} {s : Slice X}
+    (made : smallSlice vs = some s) : s.val = vs := by
+  unfold smallSlice at made
+  split at made <;> cases made
+  rfl
+
+def rootSlice (mem : Heap) (p : Addr) (n : Nat) : Option (Slice Addr) := do
+  let .array _ ← (p.slice n).load mem | none
+  smallSlice (rootSpan p n)
+
+def rootRow (mem : Heap) (p : Addr) : Option (Vec Addr) := do
+  let .vector row ← p.load mem | none
+  smallSlice (rootSpan p row.length)
+
+def rootGrid (mem : Heap) (p : Addr) (n : Nat) : Option (Slice (Vec Addr)) := do
+  let span ← rootSlice mem p n
+  smallSlice (← span.val.mapM (rootRow mem))
+
+def rootColumn (x : CanonicalVerifierOracle Addr Addr) :=
+  Datum.data 136 none [.pointer x.parameters none,.pointer x.commitment none]
+
+def parseColumn : Datum → Option (CanonicalVerifierOracle Addr Addr)
+  | .data 136 none [.pointer p none,.pointer t none] => some ⟨p,t⟩
+  | _ => none
+
+def keySlice (mem : Heap) (p : Addr) (n : Nat) :
+    Option (Slice (CanonicalVerifierOracle Addr Addr)) := do
+  let .array xs ← (p.slice n).load mem | none
+  smallSlice (← xs.mapM parseColumn)
+
+theorem rootSlice_exact (read : rootSlice mem ptr size = some refs) :
+    refs.val = rootSpan ptr size ∧ ∃ xs, (ptr.slice size).load mem = some (.array xs) := by
+  unfold rootSlice at read
+  obtain ⟨_,stored,done⟩ := Option.bind_eq_some_iff.mp read
+  split at done
+  · exact ⟨smallSlice_exact done,_,stored⟩
+  contradiction
+
+theorem rootSpan_length (p : Addr) (n : Nat) : (rootSpan p n).length = n := by
+  simp [rootSpan]
+
+theorem rootRow_exact {row : Vec Addr} (read : rootRow mem ptr = some row) :
+    ∃ xs, ptr.load mem = some (.vector xs) ∧ row.val = rootSpan ptr xs.length := by
+  unfold rootRow at read
+  obtain ⟨raw,stored,done⟩ := Option.bind_eq_some_iff.mp read
+  cases raw <;> try contradiction
+  exact ⟨_,stored,smallSlice_exact done⟩
+
+theorem rootGrid_exact (read : rootGrid mem ptr size = some cs) :
+    (rootSpan ptr size).mapM (rootRow mem) = some cs.val ∧
+      ∃ xs, (ptr.slice size).load mem = some (.array xs) := by
+  obtain ⟨refs,got,next⟩ := Option.bind_eq_some_iff.mp read
+  obtain ⟨vs,mapped,made⟩ := Option.bind_eq_some_iff.mp next
+  obtain ⟨eq,loaded⟩ := rootSlice_exact got
+  rw [smallSlice_exact made,← eq]
+  exact ⟨mapped,loaded⟩
+
+theorem parseColumn_exact {x : CanonicalVerifierOracle Addr Addr}
+    (read : parseColumn out = some x) : rootColumn x = out := by
+  unfold parseColumn at read
+  split at read <;> cases read
+  rfl
+
+theorem parsedColumns {xs : List Datum} {os : List (CanonicalVerifierOracle Addr Addr)}
+    (read : xs.mapM parseColumn = some os) : xs = os.map rootColumn := by
+  induction xs generalizing os with
+  | nil => cases read; rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons] at read
+    obtain ⟨o,first,next⟩ := Option.bind_eq_some_iff.mp read
+    obtain ⟨vs,more,done⟩ := Option.bind_eq_some_iff.mp next
+    cases done
+    rw [List.map_cons,parseColumn_exact first,ih more]
+
+theorem keySlice_exact (read : keySlice mem ptr size = some cols) :
+    (ptr.slice size).load mem = some (.array (cols.val.map rootColumn)) := by
+  unfold keySlice at read
+  obtain ⟨raw,stored,step⟩ := Option.bind_eq_some_iff.mp read
+  cases raw <;> try contradiction
+  obtain ⟨vs,mapped,made⟩ := Option.bind_eq_some_iff.mp step
+  rw [smallSlice_exact made,← parsedColumns mapped]
+  exact stored
+#print axioms smallSlice_exact
+#print axioms rootSlice_exact
+#print axioms rootSpan_length
+#print axioms rootRow_exact
+#print axioms rootGrid_exact
+#print axioms parseColumn_exact
+#print axioms parsedColumns
+#print axioms keySlice_exact
+end Execution
+end
+end ProjectedTyped

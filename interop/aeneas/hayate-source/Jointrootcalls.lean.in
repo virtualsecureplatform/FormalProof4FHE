@@ -1,0 +1,106 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+
+def rootRef (p : Addr) := Datum.pointer p none
+def rootVector (r : Vec Addr) := Datum.vector (r.val.map rootRef)
+
+def keyColumnsAt : PureFn := fun mem xs =>
+  match xs with
+  | [.pointer param none,.pointer ptr (some n)] => do
+    let ds ← rootSlice mem ptr n
+    match support.key_columns (plainCopy _) (plainCopy _) param ds with
+    | .ok ks => some (.vector (ks.val.map rootColumn))
+    | _ => none
+  | _ => none
+
+def initialRef : Datum → Option (Option Addr)
+  | .data 175 (some 0) [] => some none
+  | .data 175 (some 1) [.pointer t none] => some (some t)
+  | _ => none
+
+def initialRefs (mem : Heap) : Datum → Option (Option (Slice Addr))
+  | .data 218 (some 0) [] => some none
+  | .data 218 (some 1) [.pointer t (some n)] => some <$> rootSlice mem t n
+  | _ => none
+
+def directRootsAt : PureFn := fun mem xs =>
+  match xs with
+  | [.pointer p (some n),input,.pointer q (some m),.pointer b (some t)] => do
+    let ds ← rootSlice mem p n
+    let initial ← initialRef input
+    let keys ← keySlice mem q m
+    let bs ← rootSlice mem b t
+    match support.direct_roots (plainCopy _) ds initial keys bs with
+    | .ok os => some (rootVector os)
+    | _ => none
+  | _ => none
+
+structure BatchRefs where
+  gates : Usize
+  stride : Usize
+  coefficients : Slice (Vec Addr)
+  accumulators : Option (Slice Addr)
+  borrows : Slice (Vec Addr)
+  keys : Slice (CanonicalVerifierOracle Addr Addr)
+
+def batchRefsAt (mem : Heap) : List Datum → Option BatchRefs
+  | [.bits g,.bits step,.pointer p (some n),input,.pointer b (some t),.pointer q (some m)] => do
+    let gates ← fromBits .Usize g
+    let stride ← fromBits .Usize step
+    let ds ← rootGrid mem p n
+    let initial ← initialRefs mem input
+    let bs ← rootGrid mem b t
+    let keys ← keySlice mem q m
+    return ⟨gates,stride,ds,initial,bs,keys⟩
+  | _ => none
+
+def BatchRefs.collect (z : BatchRefs) :=
+  support.batch_roots (plainCopy _) z.gates z.stride z.coefficients
+    z.accumulators z.borrows z.keys
+
+def batchRootsAt : PureFn := fun mem xs => do
+  let z ← batchRefsAt mem xs
+  match z.collect with
+  | .ok (.Ok os) => some (.data 217 (some 0) [rootVector os])
+  | .ok (.Err _) => some (.data 217 (some 1) [.tuple []])
+  | _ => none
+
+theorem keyColumnsAt_exact (read : keyColumnsAt mem xs = some out) :
+    ∃ param ptr n, xs = [.pointer param none,.pointer ptr (some n)] ∧
+      (∃ ds, (ptr.slice n).load mem = some (.array ds)) ∧
+      out = .vector ((rootSpan ptr n).map (fun t => rootColumn ⟨param,t⟩)) := by
+  unfold keyColumnsAt at read
+  split at read
+  · obtain ⟨refs,got,step⟩ := Option.bind_eq_some_iff.mp read
+    obtain ⟨eq,loaded⟩ := rootSlice_exact got
+    split at step <;> try contradiction
+    rename_i ran
+    cases step
+    refine ⟨_,_,_,rfl,loaded,?_⟩
+    rw [support.columns_list ran,eq,List.map_map]
+    rfl
+  contradiction
+#print axioms keyColumnsAt_exact
+end Execution
+end
+end ProjectedTyped
