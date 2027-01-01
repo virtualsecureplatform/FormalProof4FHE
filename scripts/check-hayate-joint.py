@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopDigitCounts"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopEarlyRouter"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -695,6 +695,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotLength", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.key_request", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.keyLength", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotDecomposition",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.rotDigits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preDecomposition", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.preDigits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.keyDigits",
     "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Transition.retained", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.rot_digits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.pre_digits", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.key_digits",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Stable.retains", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.main_dimension", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.rot_count", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.key_count",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.rot_entered", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.pre_entered", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Walk.key_entered", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Arguments.enters",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.separate_paths", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.no_overlap", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.responds", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.realizes",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.Methods.instrumented", "Caller.MachineCode.Blocks.Loop.Wiring.Prelude.all_imports",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
