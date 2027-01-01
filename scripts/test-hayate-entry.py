@@ -129,6 +129,14 @@ class ProjectedEntryTest(unittest.TestCase):
         layouts = borrow({"Slice": record(176)})
         self.types[353] = declaration(353, "core::option::Option", {"Enum": [
             dict(variant(0, "None", None), fields=[]), variant(1, "Some", layouts)]})
+        slices = [borrow({"Slice": borrow(record(70))}), borrow({"Slice": record(171)}), layouts]
+        triple = {"Adt": {"id": "Tuple", "generics": {"types": list(slices)}}}
+        self.types[180] = declaration(180, "core::result::Result", {"Enum": [
+            variant(0, "Ok", triple), variant(1, "Err", unit)]})
+        scalars = [usize] * 5 + [{"Literal": "Bool"}] * 3 + [usize]
+        method(142, "snarks::virtual_schedule::checked", scalars + slices, record(180))
+        method(129, entry_abi.WHIR + "batchfold::projected::impl::lift_logical_rows",
+               [borrow(record(1))], record(169))
         base = entry_abi.WHIR + "batchfold::projected::impl::verify_deferred"
         for i, suffix, extra in [(140, "_multi_root", []),
                                  (148, "_multi_root_with_layouts", [layouts]),
@@ -215,6 +223,29 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_deferred_layout_fields(self):
         self.types[176]["kind"]["Struct"].reverse()
         with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_schedule_scalars(self):
+        args = self.functions[142]["signature"]["inputs"]
+        args[4], args[5] = args[5], args[4]
+        with self.assertRaisesRegex(ValueError, "schedule signature"):
+            joint_abi.check(self.c)
+
+    def test_schedule_slices(self):
+        args = self.functions[142]["signature"]["inputs"]
+        args[9], args[10] = args[10], args[9]
+        with self.assertRaisesRegex(ValueError, "schedule signature"):
+            joint_abi.check(self.c)
+
+    def test_schedule_tuple(self):
+        result = self.types[180]["kind"]["Enum"][0]["fields"][0]["ty"]
+        result["Adt"]["generics"]["types"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_schedule_lift_receiver(self):
+        self.functions[129]["signature"]["inputs"][0] = borrow(record(16))
+        with self.assertRaisesRegex(ValueError, "schedule signature"):
             joint_abi.check(self.c)
 
     def test_roster_borrow(self):

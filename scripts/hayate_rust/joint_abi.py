@@ -167,6 +167,8 @@ def roster_kind(c, ty):
         return "slice", roster_kind(c, raw["Slice"])
     if "Literal" in raw:
         return abi.setup_kind(c, ty)
+    if raw.get("Adt", {}).get("id") == "Tuple":
+        return tuple(roster_kind(c, item) for item in raw["Adt"]["generics"]["types"])
     return abi.declaration(c, ty)
 
 
@@ -214,12 +216,24 @@ def check_deferred(c):
     transcript = c.types[39]
     require(transcript["def_id"] == 39 and path(transcript) == "helper::transcript::Transcript",
             "deferred transcript")
-    layouts = ("shared", ("slice", 176))
-    abi.check_layout(c, {}, {
-        353: ("core::option::Option", (("None", None), ("Some", layouts))),
-    }, roster_kind)
     roots = ("shared", ("slice", ("shared", 70)))
     stages = ("shared", ("slice", 171))
+    layouts = ("shared", ("slice", 176))
+    payload = (roots, stages, layouts)
+    abi.check_layout(c, {}, {
+        180: ("core::result::Result", (("Ok", payload), ("Err", ()))),
+        353: ("core::option::Option", (("None", None), ("Some", layouts))),
+    }, roster_kind)
+    scalar = ("Usize",) * 5 + ("Bool",) * 3 + ("Usize",)
+    for i, name, inputs, output in [
+        (142, "snarks::virtual_schedule::checked", scalar + payload, 180),
+        (129, abi.WHIR + "batchfold::projected::impl::lift_logical_rows", (("shared", 1),), 169),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(roster_kind(c, x) for x in sig["inputs"]) == inputs and
+                abi.declaration(c, sig["output"]) == output, "schedule signature", name)
     base = abi.WHIR + "batchfold::projected::impl::verify_deferred"
     for i, suffix, extra in [(140, "_multi_root", ()),
                              (148, "_multi_root_with_layouts", (layouts,)),
