@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshKeySend", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshShieldExit", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1105,6 +1105,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.copied_word", "Caller.MachineCode.Blocks.Fresh.copied_slot", "Caller.MachineCode.Blocks.Fresh.copied_size",
     "Caller.MachineCode.Blocks.Fresh.KeyWords.kept", "Caller.MachineCode.Blocks.Fresh.KeyReady.copied", "Caller.MachineCode.Blocks.Fresh.KeyReady.borrowed",
     "Caller.MachineCode.Blocks.Fresh.KeyWords.sent", "Caller.MachineCode.Blocks.Fresh.key_input",
+    "Caller.MachineCode.Blocks.Fresh.Shielded.refl", "Caller.MachineCode.Blocks.Fresh.Shielded.trans", "Caller.MachineCode.Blocks.Fresh.Shielded.slot",
+    "Caller.MachineCode.Blocks.Fresh.Shielded.thin", "Caller.MachineCode.Blocks.Fresh.shielded_of_kept", "Caller.MachineCode.Blocks.Fresh.Shielded.load",
+    "Caller.MachineCode.Blocks.Fresh.Shielded.kept", "Caller.MachineCode.Blocks.Fresh.SecureRef.outer", "Caller.MachineCode.Blocks.Fresh.secure_input",
+    "Caller.MachineCode.Blocks.Fresh.transcript_cell", "Caller.MachineCode.Blocks.Fresh.shield_effect", "Caller.MachineCode.Blocks.Fresh.shield_effects",
+    "Caller.MachineCode.Blocks.Fresh.shield_loans", "Caller.MachineCode.Blocks.Fresh.shield_local", "Caller.MachineCode.Blocks.Fresh.no_loans",
+    "Caller.MachineCode.Blocks.Fresh.shield_called", "Caller.MachineCode.Blocks.Fresh.shield_exit", "Caller.MachineCode.Blocks.Fresh.shield_transition",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
