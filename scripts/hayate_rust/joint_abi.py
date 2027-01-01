@@ -175,6 +175,34 @@ def roster_kind(c, ty):
     return abi.declaration(c, ty)
 
 
+def check_single_reads(c):
+    roots = ("shared", ("slice", 70))
+    for i, name, receiver, result in [
+        (77, abi.WHIR + "batchfold::projected::impl::width", ("shared", 1), "Usize"),
+        (78, "snarks::packed_pbs::impl::decomposition", ("shared", 47), 124),
+        (80, "snarks::packed_decomposition::impl::num_digits", ("shared", 122), 127),
+        (86, "alloc::vec::impl::len", ("shared", 77), "Usize"),
+        (97, "alloc::vec::impl::deref", ("shared", 77), roots),
+        (291, "core::slice::impl::len", roots, "Usize"),
+        (947, "snarks::packed_key_switch::impl::digits", ("shared", 243), 587),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                [roster_kind(c, x) for x in sig["inputs"]] == [receiver] and
+                roster_kind(c, sig["output"]) == result, "single-gate read", name)
+
+    f = c.functions[946]
+    sig = f["signature"]
+    fields = ("shared", ("slice", 5))
+    require(f["def_id"] == 946 and not sig["is_unsafe"] and
+            path(f) == "snarks::packed_key_switch::canonical::protocol::bind_virtual_input_ntt" and
+            len(sig["inputs"]) == 7 and abi.declaration(c, borrowed(c, sig["inputs"][0], "Mut")) == 39
+            and [roster_kind(c, x) for x in sig["inputs"][1:]] ==
+            [("shared", 91), ("shared", 68), fields, fields, 5, roots] and
+            roster_kind(c, sig["output"]) == 182, "key-switch input binder")
+
+
 def check_parameters(c):
     role = ("shared", 1)
     abi.check_layout(c, {
@@ -276,6 +304,7 @@ def check(c):
     check_rosters(c)
     check_deferred(c)
     check_preflight(c)
+    check_single_reads(c)
     abi.check_records(c, RECORDS)
     abi.check_setup(c, records=SETUP, enums=ENUMS, owned=32)
     abi.check_statements(c, statement=4, program=14, gold=5, wire=54)

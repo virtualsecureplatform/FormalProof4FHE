@@ -88,12 +88,20 @@ variable {back : Incoming} {pcs rest pre : List Nat} {origin : Heap}
 
 open Scratch (direct allowed writable operation prepared_kept write_kept locals_kept take_kept)
 
+/-- Direct rotation, the key-switch coefficient loan and the two size
+calls inside the input binder. Each call has shared inputs. -/
+def singleReads : Nat → List Nat
+  | 5 => [33,36,42,65]
+  | 19 => [28]
+  | 58 => [8,17]
+  | _ => []
+
 def early (i j : Nat) :=
   match i with
   | 6 => rotPath.contains j
   | 7 => prePath.contains j
   | 20 => keyPath.contains j
-  | _ => false
+  | _ => (singleReads i).contains j
 
 def ReadOnly (lib : Imports S) :=
   ∀ i j x mem req ans y, early i j = true →

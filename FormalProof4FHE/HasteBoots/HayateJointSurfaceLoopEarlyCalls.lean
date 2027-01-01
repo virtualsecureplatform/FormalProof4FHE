@@ -109,7 +109,8 @@ def readReceiver (mem : Heap) : List Datum → Option Datum
 
 def primitive (radix : Radix) (other : Other) (fn : Nat) (mem : Heap) (xs : List Datum) :=
   match fn with
-  | 151 | 236 | 567 | 1073 => sliceLength xs
+  | 151 | 236 | 291 | 567 | 1073 => sliceLength xs
+  | 97 => (StdLib.sliceView mem xs).map Reply.value
   | 86 | 152 | 153 | 154 | 155 | 164 | 1074 =>
     (StdLib.length mem xs).map Reply.value
   | 78 | 80 | 947 => (readReceiver mem xs).bind (radix.apply fn)

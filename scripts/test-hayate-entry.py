@@ -129,6 +129,16 @@ class ProjectedEntryTest(unittest.TestCase):
         roots = borrow({"Slice": record(70)})
         grid = borrow({"Slice": record(77)})
         columns = borrow({"Slice": record(136)})
+        method(77, entry_abi.WHIR + "batchfold::projected::impl::width", [borrow(record(1))], usize)
+        method(78, "snarks::packed_pbs::impl::decomposition", [borrow(record(47))], record(124))
+        method(80, "snarks::packed_decomposition::impl::num_digits", [borrow(record(122))], record(127))
+        method(97, "alloc::vec::impl::deref", [borrow(record(77))], roots)
+        method(291, "core::slice::impl::len", [roots], usize)
+        method(947, "snarks::packed_key_switch::impl::digits", [borrow(record(243))], record(587))
+        fields = borrow({"Slice": record(5)})
+        method(946, "snarks::packed_key_switch::canonical::protocol::bind_virtual_input_ntt",
+               [mutable(39), borrow(record(91)), borrow(record(68)), fields, fields, record(5), roots],
+               record(182))
         method(353, "snarks::packed_oracle::key_columns", [borrow(record(1)), roots], record(135))
         method(135, "snarks::virtual_schedule::direct_roots",
                [roots, record(175), columns, roots], record(174))
@@ -190,6 +200,24 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_supported(self):
         joint_abi.check(self.c)
+
+    def test_single_read_identity(self):
+        for i in (77, 78, 80, 86, 97, 291, 947):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "single-gate read"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_single_coefficient_slice(self):
+        self.functions[97]["signature"]["output"] = borrow({"Slice": record(77)})
+        with self.assertRaisesRegex(ValueError, "single-gate read"):
+            joint_abi.check(self.c)
+
+    def test_single_input_binder(self):
+        self.functions[946]["signature"]["inputs"][-1] = borrow({"Slice": record(5)})
+        with self.assertRaisesRegex(ValueError, "key-switch input binder"):
+            joint_abi.check(self.c)
 
     def test_parameter_receiver(self):
         self.functions[22]["signature"]["inputs"][0] = borrow(record(1))

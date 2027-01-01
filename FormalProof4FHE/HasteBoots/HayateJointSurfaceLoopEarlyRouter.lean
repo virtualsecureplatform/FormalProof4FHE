@@ -102,6 +102,11 @@ theorem separate_paths :
     rotPath.all (separate fused.id) = true ∧ prePath.all (separate prefixed.id) = true ∧
     keyPath.all (separate keyBatch.id) = true := by decide +kernel
 
+theorem separate_single (i : Nat) :
+    (singleReads i).all (separate i) = true := by
+  unfold singleReads
+  split <;> rfl
+
 theorem no_overlap (hit : early i j = true) :
     Scratch.middle i j ≠ true ∧ StdLib.site i j = none := by
   have h : separate i j = true := by
@@ -110,7 +115,7 @@ theorem no_overlap (hit : early i j = true) :
     · exact List.all_eq_true.mp separate_paths.1 j (by simpa using hit)
     · exact List.all_eq_true.mp separate_paths.2.1 j (by simpa using hit)
     · exact List.all_eq_true.mp separate_paths.2.2 j (by simpa using hit)
-    contradiction
+    exact List.all_eq_true.mp (separate_single i) j (by simpa using hit)
   simpa [separate] using h
 
 def response (radix : Radix) (other : Other) (mem : Heap) (req : Request) :=
