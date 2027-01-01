@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitInstallMethods", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitInstallContract", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1452,6 +1452,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.CostContract.inputs", "Caller.MachineCode.Blocks.Fresh.iter_cost_frame", "Caller.MachineCode.Blocks.Fresh.CostContract.iter",
     "Caller.MachineCode.Blocks.Fresh.CostContract.vectors", "Caller.MachineCode.Blocks.Fresh.CostContract.ordinal", "Caller.MachineCode.Blocks.Fresh.CostContract.used",
     "Caller.MachineCode.Blocks.Fresh.CostContract.services",
+    "Caller.MachineCode.Blocks.Fresh.RepliesMeet.result", "Caller.MachineCode.Blocks.Fresh.ServiceAction.meets.result", "Caller.MachineCode.Blocks.Fresh.row_checked",
+    "Caller.MachineCode.Blocks.Fresh.RepliesMeet.rows", "Caller.MachineCode.Blocks.Fresh.ServiceAction.meets.rows", "Caller.MachineCode.Blocks.Fresh.cost_output",
+    "Caller.MachineCode.Blocks.Fresh.cost_program", "Caller.MachineCode.Blocks.Fresh.cost_body", "Caller.MachineCode.Blocks.Fresh.cost_filter",
+    "Caller.MachineCode.Blocks.Fresh.cost_preserved", "Caller.MachineCode.Blocks.Fresh.cost_original", "Caller.MachineCode.Blocks.Fresh.retain_reject",
+    "Caller.MachineCode.Blocks.Fresh.retain_silent", "Caller.MachineCode.Blocks.Fresh.install_read", "Caller.MachineCode.Blocks.Fresh.install_projection",
+    "Caller.MachineCode.Blocks.Fresh.install_edit", "Caller.MachineCode.Blocks.Fresh.pass_good", "Caller.MachineCode.Blocks.Fresh.install_pass",
+    "Caller.MachineCode.Blocks.Fresh.CostMethod.installed", "Caller.MachineCode.Blocks.Fresh.write_meets", "Caller.MachineCode.Blocks.Fresh.cost_terminal",
+    "Caller.MachineCode.Blocks.Fresh.cost_service_base", "Caller.MachineCode.Blocks.Fresh.cost_slice", "Caller.MachineCode.Blocks.Fresh.cost_deref",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.cost_method", "Caller.MachineCode.Blocks.Fresh.LinkServices.cost_contract",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
