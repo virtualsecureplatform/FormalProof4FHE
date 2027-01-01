@@ -1,0 +1,127 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+
+open Caller (Opening)
+open HayateLocations (keyCount)
+open HayateCallList (effective)
+open HayateRustSeries (flatten)
+open Caller.Documents renaming Tables → LookupTables
+open HayateStack (roundOuter)
+open HayateSwitch.Wire (Bytes)
+open HayateFlow (Cursor)
+open HayateRustTokens (Token)
+variable {f : Form s cfg} {docs : DocumentsFor cfg}
+    {op : Opening l.r} {keyOp : Opening r.r} {i : Nat} {side : Bool}
+    {ds ls : List Bytes} {x' : Cursor} {name : String}
+
+
+structure Packed.Segments where
+  early : List Bytes
+  lookup : List Bytes
+  late : List Bytes
+
+def Packed.Segments.covers (parts : Packed.Segments) (xs : List Bytes) :=
+  effective xs = parts.early ++ parts.lookup ++ parts.late
+
+/-- Both lookup loops are run on the table and gate data of this
+submission. The two roles keep separate cursors and directories. -/
+structure Gkr.Both (p : Object s) (w : World) (v : Version) (k n : Nat)
+    (rot : Opening (HayateLocations.count v k)) (sw : Opening (keyCount k))
+    (main key : List Bytes) : Prop where
+  main : ∃ x y ts us vs, Gkr.Stage (Gkr.lookups s p).1 HayateLookupRequests.main (20+n)
+    (roundOuter n) k (Gkr.gates s p true) v true rot w x y ts us vs main
+  key : ∃ x y ts us vs, Gkr.Stage (Gkr.lookups s p).2 HayateLookupRequests.key (10+n)
+    (HayateStack.switching n) k (Gkr.gates s p false) v false sw w x y ts us vs key
+
+variable {rot : Opening (HayateLocations.count v k)} {sw : Opening (keyCount k)}
+    {tab : LookupTables v k n}
+theorem Gkr.Both.ready (run : Gkr.Both p w v k n rot sw ds ls) :
+    Gkr.Ready s p n := by
+  obtain ⟨_,_,_,_,_,main⟩ := run.main
+  obtain ⟨_,_,_,_,_,key⟩ := run.key
+  exact ⟨main.executed.accepted,key.executed.accepted⟩
+
+theorem Gkr.Both.segments (run : Gkr.Both p w v k n rot sw ds ls)
+    (parsed : Gkr.read v k n s p = some tab) (fit : k ≤ 2^n) :
+    Gkr.Segment p w v k ds true rot tab.rotationRows ∧
+      Gkr.Segment p w v k ls false sw tab.switchingRows := by
+  obtain ⟨_,_,_,_,_,main⟩ := run.main
+  obtain ⟨_,_,_,_,_,key⟩ := run.key
+  exact ⟨.rotation parsed fit main,.switching parsed fit key⟩
+
+open Caller.Physical (factors)
+variable {trial : Caller.Records.SharedKeyFoldedRelationProof types} {o : Opening i}
+    {g : Nat}
+
+theorem Packed.FoldRun.once (run : Packed.FoldRun o side w ds n 0 trial) (le : n ≤ 68) :
+    Packed.Series n (factors side) 1 trial := by
+  obtain ⟨_,exec,_⟩ := run
+  exact (exec.one (by cases side <;> decide) le).1
+
+theorem Packed.FoldRun.six (run : Packed.FoldRun o side w ds n g trial) (several : 0 < g)
+    (le : n ≤ 68) : Packed.Series n (factors side) 6 trial := by
+  obtain ⟨_,exec,_⟩ := run
+  exact (exec.six several (by cases side <;> decide) le).1
+
+#print axioms Gkr.Both.ready
+#print axioms Gkr.Both.segments
+#print axioms Packed.FoldRun.once
+#print axioms Packed.FoldRun.six
+end Execution
+end
+end ProjectedTyped

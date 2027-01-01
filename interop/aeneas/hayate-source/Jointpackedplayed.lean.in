@@ -1,0 +1,140 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (PrefixVirtualGkrPayload)
+open Caller.Documents (Single Fused Prefixed Folded)
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+open HayateRustSchedule (branch)
+open Notice.Headers (Session)
+variable {b : Batch} {v : Version} {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α} {t : Submission k}
+
+open Caller (Opening)
+open HayateLocations (keyCount)
+open HayateCallList (effective)
+open HayateRustSeries (flatten)
+open Caller.Documents renaming Tables → LookupTables
+open HayateStack (roundOuter)
+open HayateSwitch.Wire (Bytes)
+open HayateFlow (Cursor)
+open HayateRustTokens (Token)
+variable {f : Form s cfg} {docs : DocumentsFor cfg}
+    {op : Opening l.r} {keyOp : Opening r.r} {i : Nat} {side : Bool}
+    {ds ls : List Bytes} {x' : Cursor} {name : String}
+
+open Packed (Segments)
+variable {front back : Segments} {ys xs : List Bytes}
+    {first second : Caller.ArgumentsAt (Item α)} {hdr : Session cfg.version k}
+    {start middle : Cursor} {data₀ : HayateSetupBytes.Setup} {left right : Digest}
+    {ver : branch t.api.kind = cfg.version}
+
+/-- The early products, lookup and late products for both roles on
+one pair of openings. The cuts identify each exact group of draws. -/
+def Form.Played {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {s : Surface} {cfg : Suite l r} :
+    Form s cfg → Submission k → Object s → C α → World → Opening l.r → Opening r.r →
+      Segments → Segments → Prop
+  | .one16 rot sw, ticket, p, c, w, main, key, a, b =>
+    Gkr.Both p w .fused 1 0 main key a.lookup b.lookup ∧
+    Packed.DirectRun main true w a.early 17 p.payload.hadamard ∧
+    Packed.GateRun ticket c main 0 w a.late rot p.payload.accumulator p.payload.monomial ∧
+    ∃ digits trial, b.early = digits ++ trial ∧
+    Packed.DirectRun key false w trial 7 p.payload.key_switch.product ∧
+    Packed.KeyAt ticket c key 0 w digits b.late p.payload.final_accumulator
+      p.payload.key_switch.input_digit_evals sw p.payload.key_switch.extraction
+  | .one17 src rot sw _, ticket, p, c, w, main, key, a, b =>
+    let u := src.payload p
+    Gkr.Both p w .prefixed 1 0 main key a.lookup b.lookup ∧
+    Packed.FoldRun main true w a.early 17 0 u.fused_hadamard ∧
+    Packed.PrefixRun ticket c main w a.late rot u.fused_monomial ∧
+    ∃ digits trial, b.early = digits ++ trial ∧
+    Packed.FoldRun key false w trial 7 0 u.key_switches.fused_product ∧
+    Packed.KeyCall ticket c key 0 w digits b.late (Packed.prefixed u) sw
+  | .many16 batch rot sw, ticket, p, c, w, main, key, a, b =>
+    Gkr.Both p w .fused batch.gates batch.bits main key a.lookup b.lookup ∧
+    Packed.FoldRun main true w a.early 17 batch.pred p.payload.fused_hadamard ∧
+    ∃ blocks digits trial post, a.late = flatten blocks ∧ b.early = flatten digits ++ trial ∧
+    b.late = flatten post ∧ Packed.FoldRun key false w trial 7 batch.pred p.payload.key_switches.fused_product ∧
+    (∀ i, Packed.GateCall ticket c main i w (blocks i) (rot i) p) ∧
+    ∀ i, Packed.KeyCall ticket c key i w (digits i) (post i) (Packed.fromBatch p.payload) (sw i)
+  | .many17 batch src rot sw _, ticket, p, c, w, main, key, a, b =>
+    let u := src.payload p
+    Gkr.Both p w .prefixed batch.gates batch.bits main key a.lookup b.lookup ∧
+    Packed.FoldRun main true w a.early 17 batch.pred u.fused_hadamard ∧
+    Packed.PrefixRun ticket c main w a.late rot u.fused_monomial ∧
+    ∃ digits trial post, b.early = flatten digits ++ trial ∧ b.late = flatten post ∧
+    Packed.FoldRun key false w trial 7 batch.pred u.key_switches.fused_product ∧
+    ∀ i, Packed.KeyCall ticket c key i w (digits i) (post i) (Packed.prefixed u) (sw i)
+
+theorem Form.Played.calls (run : f.Played t p c w op keyOp front back) : f.Calls p := by
+  cases f with
+  | one16 =>
+    obtain ⟨lookup,main,endAt,_,_,_,key,gate⟩ := run
+    exact ⟨lookup.ready,main.examined,key.examined,endAt.present,gate.after.present⟩
+  | one17 =>
+    obtain ⟨lookup,main,endAt,_,_,_,key,gate⟩ := run
+    exact ⟨lookup.ready,main.once (by decide),key.once (by decide),endAt.present _,gate.present⟩
+  | many16 b =>
+    obtain ⟨lookup,main,_,_,_,_,_,_,_,key,gates,keys⟩ := run
+    exact ⟨lookup.ready,main.six b.multiple (by decide),key.six b.multiple (by decide),
+      fun i => (gates i).present,fun i => (keys i).present⟩
+  | many17 b =>
+    obtain ⟨lookup,main,endAt,_,_,_,_,_,key,keys⟩ := run
+    exact ⟨lookup.ready,main.six b.multiple (by decide),key.six b.multiple (by decide),
+      endAt.present _,fun i => (keys i).present⟩
+
+theorem Form.Played.read (run : f.Played t p c w op keyOp front back) :
+    ∃! docs, f.read p = some docs := run.calls.read
+
+#print axioms Form.Played.calls
+#print axioms Form.Played.read
+end Execution
+end
+end ProjectedTyped
