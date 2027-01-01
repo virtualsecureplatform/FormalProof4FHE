@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopPrefixProof"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopHop"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -651,6 +651,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.PrefixData.kept", "Caller.MachineCode.Blocks.Loop.Wiring.PrefixEntry.first", "Caller.MachineCode.Blocks.Loop.Wiring.PrefixData.coBound", "Caller.MachineCode.Blocks.Loop.Wiring.PrefixEntry.second",
     "Caller.MachineCode.Blocks.Loop.Wiring.PrefixData.accBound", "Caller.MachineCode.Blocks.Loop.Wiring.PrefixEntry.borrowStart", "Caller.MachineCode.Blocks.Loop.Wiring.PrefixEntry.third", "Caller.MachineCode.Blocks.Loop.Wiring.borrowBound",
     "Caller.MachineCode.Blocks.Loop.Wiring.Trace.valid", "Caller.MachineCode.Blocks.Loop.Wiring.PrefixEntry.inputs",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.unchanged", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.write_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.take_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.args_kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.borrow_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.binary_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.eval_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.step_kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.locals_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.unchanged_io", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.effects_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.writes_safe",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.prepared_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.call_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.local_leave", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.finish_kept",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.block_kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotMore_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyMore_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyGap_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotTest_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyTest_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.rotOpt_ok", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.keyOpt_ok",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Path.trace", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.transfer", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.kept", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.guarded",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.splitSteps", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.after_two", "Caller.MachineCode.Blocks.Loop.Wiring.Scratch.Hop.key_counter",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
