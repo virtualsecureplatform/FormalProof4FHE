@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionDescent", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshActionGates", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1299,6 +1299,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ActionPath.before", "Caller.MachineCode.Blocks.Fresh.ActionPath.more", "Caller.MachineCode.Blocks.Fresh.ActionPath.full",
     "Caller.MachineCode.Blocks.Fresh.ActionPath.after", "Caller.MachineCode.Blocks.Fresh.Focus.Read.actions", "Caller.MachineCode.Blocks.Fresh.Focus.Read.before",
     "Caller.MachineCode.Blocks.Fresh.Focus.Read.after", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.before", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.after",
+    "Caller.MachineCode.Blocks.Fresh.ActionPath.step", "Caller.MachineCode.Blocks.Fresh.ActionPath.sections_clean", "Caller.MachineCode.Blocks.Fresh.parent_sections",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.parent", "Caller.MachineCode.Blocks.Fresh.Sections.Clean.quiet", "Caller.MachineCode.Blocks.Fresh.RecordedRole.quiet",
+    "Caller.MachineCode.Blocks.Fresh.Descent.Reached.clean", "Caller.MachineCode.Blocks.Fresh.reader_tracks", "Caller.MachineCode.Blocks.Fresh.shared_tracks",
+    "Caller.MachineCode.Blocks.Fresh.callback_tracks", "Caller.MachineCode.Blocks.Fresh.lookup_tracks", "Caller.MachineCode.Blocks.Fresh.ReaderRole.quiet",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.known_frame", "Caller.MachineCode.Blocks.Fresh.RecordedRole.acc_frame", "Caller.MachineCode.Blocks.Fresh.clean_point",
+    "Caller.MachineCode.Blocks.Fresh.rotation_prefix", "Caller.MachineCode.Blocks.Fresh.Focus.Read.accumulator", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.clean_query",
+    "Caller.MachineCode.Blocks.Fresh.SessionRole.clean_rotation", "Caller.MachineCode.Blocks.Fresh.SessionRole.clean_known", "Caller.MachineCode.Blocks.Fresh.RotationFrames.clean",
+    "Caller.MachineCode.Blocks.Fresh.SwitchFrames.clean",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
