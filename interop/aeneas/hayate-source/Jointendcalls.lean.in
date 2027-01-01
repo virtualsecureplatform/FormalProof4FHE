@@ -1,0 +1,97 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : curves.Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open Caller.Physical (factors)
+open Caller (Opening)
+open HayateRustPrime renaming watched → packedLabel
+open HayatePackedMessages (Offset)
+variable {state : Buffer} {start : Nat} {base : Offset} {ops : List Token}
+    {op : Opening r} {unit : ProductData n (factors b)}
+    {manyData : FoldData n (factors b) g}
+open Caller.Messages (piece piece_append Recorded Located)
+open Caller.Physical (cell)
+variable {keys : List Bytes} {logs : List Token} {k₀ : Nat}
+open RustMachine (coordinate_spent)
+variable {label : Slice U8} {width vars : Usize} {ev : MVec}
+theorem Packed.point_read
+    (tag : data label = utf8 name) (ne : utf8 name ≠ HayateFlow.identity)
+    (lanes : width.val = 8) (size : vars.val = n)
+    (draw : curves.point curves.gold packedFeedback ts vars width label = ok (.Ok ev,us))
+    (cut : Located ops ts start) (record : Recorded w ops keys) :
+    ∃ x y, Read w x ts us y (piece keys start n) := by
+  obtain ⟨x,y,ds,read,eq⟩ := cut.read record (coordinate_spent (curves.point_drawn draw))
+  rw [(Packed.sample tag ne lanes size draw read).size] at eq
+  exact ⟨x,y,eq ▸ read⟩
+
+def Packed.EndCalls (t : Packed.Turn n) (z : ZeroProof types)
+    (term : Packed.Terminal X) (ev : MVec) (e : X) :=
+  ∃ us sub rows, zeroReader.verify t.stream t.sh (Packed.zero z) = ok (.Ok sub,us) ∧
+    sub.query = ev ∧ term ev = some (rows,e) ∧
+    curves.ZeroSubclaim.check curves.gold sub t.sh rows.deref = ok (.Ok ())
+
+theorem Packed.EndCalls.replay {val : X} (run : Packed.EndCalls t zz term ev val)
+    (small : n ≤ 68) (cut : AtRun state ops t.stream start base) (record : Recorded w ops keys) :
+    Packed.EndRun w (piece keys start (n+2)) t zz term ev val := by
+  obtain ⟨us,sub,rows,draw,checked⟩ := run
+  obtain ⟨x,y,ds,read,eq⟩ := cut.located.read record (zero_spent t.geo (by decide) draw)
+  rw [(Packed.accepted t.geo (by decide) small draw read).1] at eq
+  exact ⟨us,sub,x,y,rows,draw,eq ▸ read,checked⟩
+#print axioms Packed.point_read
+
+#print axioms Packed.EndCalls.replay
+end Execution
+end
+end ProjectedTyped

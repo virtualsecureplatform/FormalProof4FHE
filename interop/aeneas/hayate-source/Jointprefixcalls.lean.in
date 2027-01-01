@@ -1,0 +1,154 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : curves.Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open Caller.Physical (factors)
+open Caller (Opening)
+open HayateRustPrime renaming watched → packedLabel
+open HayatePackedMessages (Offset)
+variable {state : Buffer} {start : Nat} {base : Offset} {ops : List Token}
+    {op : Opening r} {unit : ProductData n (factors b)}
+    {manyData : FoldData n (factors b) g}
+open Caller.Messages (piece piece_append Recorded Located)
+open Caller.Physical (cell)
+variable {keys : List Bytes} {logs : List Token} {k₀ : Nat}
+open RustMachine (coordinate_spent)
+variable {label : Slice U8} {width vars : Usize} {ev : MVec}
+open HayateLocations (keyCount)
+open Caller.Physical (atQuery atVector extractAt gateSlot)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction VirtualCmuxDeferredProof VirtualCmuxProof FusedPrefixMonomialProof)
+open curves.endpoints (Config View PackedTable)
+open RustMachine (submittedGate spectrum)
+open curves (CmxClaims MonoClaim MonoClaims PrefixQueries ByteMessages)
+open NativeNTTRoots (goldilocksMain)
+variable {α : Type} {gateCount : Nat} {call : RustKernels.C α} {submission : Submission gateCount}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {lead stop : Nat}
+    {op₁ : Opening (HayateLocations.count .fused gateCount)}
+    {op₂ : Opening (HayateLocations.count .prefixed gateCount)}
+    {rot : Packed.Gate} {mono : VirtualCmuxDeferredProof types} {cmx : VirtualCmuxProof types}
+    {pre : Packed.Last n} {fins : ByteMessages} {pf : FusedPrefixMonomialProof types}
+structure Packed.PrefixCheck (pre : Packed.Last n)
+    (p : FusedPrefixMonomialProof types) (qs : PrefixQueries) : Prop where
+  root : baseValue pre.root = goldilocksMain
+  radix : baseValue pre.radix = 256
+  transform : ∃ service : support.Loaded, pre.spectrum = spectrum service
+  counted : ∃ rounds, curves.mono.checked_groups (Packed.prefixValues p)
+    pre.gates 8#usize rounds 8#usize = ok (.Ok ())
+  performed : ∃ ev, Packed.EndCalls pre.turn p.product (pre.terminal p) ev qs
+
+theorem Packed.PrefixCheck.replay {qs : PrefixQueries}
+    (run : Packed.PrefixCheck pre pf qs) (le : n ≤ 10)
+    (cut : AtRun state ops pre.turn.stream start base) (record : Recorded w ops keys) :
+    Packed.PrefixMono w (piece keys start (17+n+2)) pre pf qs := by
+  obtain ⟨ev,performed⟩ := run.performed
+  exact ⟨run.root,run.radix,run.transform,run.counted,ev,performed.replay (by omega) cut record⟩
+
+/-- The seven polynomial coordinates and the half selector are consecutive.
+The second call starts at the exact cursor returned by the first. -/
+def Packed.FinishCalls (ops : List Token) (start : Nat) (pre : Packed.Last n)
+    (finals : ByteMessages) (out : MonoClaim) :=
+  ∃ (label₀ label₁ : Slice U8) (ts us ls : List Token)
+      (poly : MVec) (pair : MatrixPair Raw),
+    data label₀ = utf8 "HasteBoots v17 final_acc poly q" ∧
+    data label₁ = utf8 "HasteBoots v17 final_acc half q" ∧
+    curves.point curves.gold packedFeedback ts 7#usize 8#usize label₀ = ok (.Ok poly,us) ∧
+    Located ops ts start ∧
+    curves.Coordinates packedFeedback label₁ 8#usize 1 us ls [pair] ∧
+    curves.mono.final_answers curves.gold 1024#usize 1024#usize 8#usize
+      pre.initials finals poly pair = ok (.Ok out)
+
+theorem Packed.FinishCalls.replay {issue : MonoClaim}
+    (run : Packed.FinishCalls ops start pre fins issue) (record : Recorded w ops keys) :
+    Packed.FinishRun w (piece keys start 8) pre fins issue := by
+  obtain ⟨label,other,ts,us,ls,poly,pair,tag,next,draw,here,half,checked⟩ := run
+  have left : Consumes ts us := coordinate_spent (curves.point_drawn draw)
+  have right : Consumes us ls := coordinate_spent half
+  obtain ⟨x,z,ds,read,eq⟩ := here.read record (left.join right)
+  obtain ⟨y,first,last,group,one,two⟩ := read.split left right
+  have len := (Packed.sample tag (by decide +kernel) rfl
+    (show (7#usize).val = 7 from rfl) draw one).size
+  have endLen := (Packed.coordinates next (by decide +kernel) rfl half two).1
+  have size : ds.length = 8 := by rw [group,List.length_append,len,endLen]
+  rw [size] at eq
+  exact ⟨label,other,x,y,z,ts,us,us,ls,poly,pair,first,last,tag,next,draw,one,
+    half,two,eq.symm.trans group,checked⟩
+
+def Packed.PrefixCalls (ticket : Submission gateCount) (call : RustKernels.C α)
+    (op : Opening (HayateLocations.count .prefixed gateCount))
+    (ops : List Token) (start : Nat) (pre : Packed.Last n) (p : FusedPrefixMonomialProof types) :=
+  Packed.PrefixFront ticket call pre ∧
+  ∃ (qs : PrefixQueries) (out : MonoClaim) (finals : ByteMessages),
+    finals.val = (accumulators ticket.api ticket.proof).map (Gkr.map raw) ∧
+    Packed.PrefixCheck pre p qs ∧
+    Packed.FinishCalls ops (start+(17+n+2)) pre finals out ∧
+    Packed.PrefixStages op (Packed.prefixValues p) qs out
+
+theorem Packed.PrefixCalls.replay
+    (run : Packed.PrefixCalls submission call op₂ ops start pre pf) (le : n ≤ 10)
+    (cut : AtRun state ops pre.turn.stream start base) (record : Recorded w ops keys) :
+    Packed.PrefixRun submission call op₂ w (piece keys start (17+n+2+8)) pre pf := by
+  obtain ⟨plan,qs,issue,finals,words,first,last,submitted⟩ := run
+  exact ⟨plan,_,_,qs,issue,finals,words,piece_append keys start (17+n+2) 8,
+    first.replay le cut record,last.replay record,submitted⟩
+#print axioms Packed.PrefixCheck.replay
+#print axioms Packed.FinishCalls.replay
+#print axioms Packed.PrefixCalls.replay
+
+end Execution
+end
+end ProjectedTyped
