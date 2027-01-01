@@ -2,7 +2,7 @@
 
 from . import entry_abi as abi
 from .project import path, require
-from .proofs import args
+from .proofs import args, constant
 
 # Check the field types as well as their positions. Monomorphization changes
 # most IDs and adds the two projection digests to the profile descriptor.
@@ -165,11 +165,32 @@ def roster_kind(c, ty):
         return "shared", roster_kind(c, inner)
     if "Slice" in raw:
         return "slice", roster_kind(c, raw["Slice"])
+    if "Array" in raw:
+        item, length = raw["Array"]
+        return "array", roster_kind(c, item), constant(length)
     if "Literal" in raw:
         return abi.setup_kind(c, ty)
     if raw.get("Adt", {}).get("id") == "Tuple":
         return tuple(roster_kind(c, item) for item in raw["Adt"]["generics"]["types"])
     return abi.declaration(c, ty)
+
+
+def check_parameters(c):
+    role = ("shared", 1)
+    abi.check_layout(c, {
+        43: ("snarks::packed_pbs::canonical::Parameters", (
+            ("coefficients", role), ("evaluations", role), ("key", role),
+            ("inputs", role), ("borrows", role), ("helper", role),
+            ("accumulators", ("array", role, 4)), ("monomial", role), ("final_stage", 91))),
+        91: ("snarks::packed_key_switch::canonical::protocol::Parameters", (
+            ("coefficients", role), ("evaluations", role), ("key", role),
+            ("input", role), ("borrows", role), ("helper", role))),
+    }, {}, roster_kind)
+    f = c.functions[22]
+    sig = f["signature"]
+    require(f["def_id"] == 22 and path(f) == abi.PUBLIC + "parameters" and not sig["is_unsafe"]
+            and [roster_kind(c, ty) for ty in sig["inputs"]] == [("shared", 0)]
+            and roster_kind(c, sig["output"]) == 43, "parameters signature")
 
 
 def check_rosters(c):
@@ -251,6 +272,7 @@ def check_deferred(c):
 
 
 def check(c):
+    check_parameters(c)
     check_rosters(c)
     check_deferred(c)
     check_preflight(c)

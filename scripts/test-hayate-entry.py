@@ -102,6 +102,19 @@ class ProjectedEntryTest(unittest.TestCase):
         def mutable(i):
             return {"Ref": ["Erased", record(i), "Mut"]}
 
+        def refs(names):
+            return [{"name": name, "ty": borrow(record(1))} for name in names.split()]
+
+        four = {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", "4"]}}}}
+        fields = refs("coefficients evaluations key inputs borrows helper")
+        fields.append({"name": "accumulators", "ty": {"Array": [borrow(record(1)), four]}})
+        fields.extend(refs("monomial"))
+        fields.append({"name": "final_stage", "ty": record(91)})
+        self.types[43] = declaration(43, "snarks::packed_pbs::canonical::Parameters",
+                                     {"Struct": fields})
+        self.types[91] = declaration(91, "snarks::packed_key_switch::canonical::protocol::Parameters",
+                                     {"Struct": refs("coefficients evaluations key input borrows helper")})
+        method(22, entry_abi.PUBLIC + "parameters", [borrow(record(0))], record(43))
         self.types[77] = vector(77, record(70))
         self.types[135] = vector(135, record(136))
         self.types[174] = vector(174, borrow(record(70)))
@@ -177,6 +190,33 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_supported(self):
         joint_abi.check(self.c)
+
+    def test_parameter_receiver(self):
+        self.functions[22]["signature"]["inputs"][0] = borrow(record(1))
+        with self.assertRaisesRegex(ValueError, "parameters signature"):
+            joint_abi.check(self.c)
+
+    def test_parameter_order(self):
+        fields = self.types[43]["kind"]["Struct"]
+        fields[0], fields[1] = fields[1], fields[0]
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_parameter_array_size(self):
+        size = self.types[43]["kind"]["Struct"][6]["ty"]["Array"][1]
+        size["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "3"
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_parameter_array_borrow(self):
+        self.types[43]["kind"]["Struct"][6]["ty"]["Array"][0]["Ref"][2] = "Mut"
+        with self.assertRaisesRegex(ValueError, "expected a shared reference"):
+            joint_abi.check(self.c)
+
+    def test_final_parameters(self):
+        self.types[91]["kind"]["Struct"][2]["ty"] = record(1)
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
 
     def test_roster_column_order(self):
         self.types[136]["kind"]["Struct"].reverse()
