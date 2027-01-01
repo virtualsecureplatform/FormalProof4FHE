@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_budget`](../interop/aeneas/hayate-source/Jointbybudget.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,14 +67,13 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
-uses [`checkedLinks`](../interop/aeneas/hayate-source/Jointrowhandlers.lean.in).
+[`Experiment.pq128_service_budget`](../interop/aeneas/hayate-source/Jointbybudget.lean.in)
+uses the [installed verifier methods](../interop/aeneas/hayate-source/Jointbudgetmethods.lean.in).
 For each decoded, successful return that violates correctness,
-[`LinksAt`](../interop/aeneas/hayate-source/Jointlinkreads.lean.in) requires a
-protocol form, two role headers, an upper bound on the stacked hash
-costs and the translated reader operands. These checks refer to the
-executed openings and gate visits. The proof derives the following
-facts about that same execution.
+[`BudgetAt`](../interop/aeneas/hayate-source/Jointbudgetreads.lean.in) requires a
+protocol form, the two role headers and the translated reader operands.
+The checks refer to the executed openings and gate visits. The proof
+derives the following facts about that same execution.
 
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
@@ -113,6 +112,16 @@ facts about that same execution.
   field of the submitted proof. [`RoleAt.published`](../interop/aeneas/hayate-source/Jointrowpublished.lean.in)
   derives both transcript links and the direct path's zero query cost
   in the parent gaps.
+* On the stacked paths, [`LookupAt.budget`](../interop/aeneas/hayate-source/Jointbudgetmethods.lean.in)
+  bounds independent digest queries on the parent tape for both roles.
+  The [decomposition records](../interop/aeneas/hayate-source/Jointbasisplan.lean.in),
+  [registry ordinals](../interop/aeneas/hayate-source/Jointvirtualordinals.lean.in)
+  and [source maps](../interop/aeneas/hayate-source/Jointsourcemaps.lean.in)
+  determine the loop inputs. The [execution proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitStackedCharge.lean)
+  bounds slots, used sources, requests and contexts per request by 32
+  each. The [cost calculation](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshCostRoles.lean)
+  allows up to 33 + 1,088 queries in the middle gap and 32 in the final
+  gap. Each fits the 2¹⁶ allowance.
 * [`ReaderLog.obtain_clean`](../interop/aeneas/hayate-source/Jointactionpadding.lean.in)
   derives padding from the recorded calls and both v17 option tests.
   The [interval proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshAlgebraBoundary.lean)
@@ -124,9 +133,18 @@ facts about that same execution.
   [translated weight loop](../interop/aeneas/hayate-source/Jointfoldsizes.lean.in)
   and shared product verification.
 
-The stacked path still needs a bound of 2¹⁶ oracle queries in each of
-the middle and final parent gaps. Independent digest queries contribute
-to this cost. Both paths still require the header bytes and
+The [installed table](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallContract.lean)
+executes the iterator and vector transitions and validates the shapes of
+the returned registry data. At the five projection sites it accepts silent
+replies without writes. The [write guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallWatches.lean)
+also preserve live locals and allocations across other calls. For example,
+the rotation configurations in slots 60 and 40 and the switch decomposition
+in slot 55 must survive foreign calls. The [script filter](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallFilter.lean)
+preserves the transcript and result of every permitted script. For a
+more general table, [`pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
+takes the two stacked cost checks as hypotheses.
+
+Both paths still require the header bytes and
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
 The latter relates the translated computations at the specified positions
 to terminal checks and the queries and values copied to the openings.
