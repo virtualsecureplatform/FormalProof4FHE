@@ -1,0 +1,79 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode (Imports Passage Receipt)
+open Caller.MachineCode.Blocks
+open Fresh (RosterMethods Collects ReadMethod Occurs BatchSite columnMethod columnSlot
+  directMethod directPc directSlot)
+open HayateRustCalls (Call)
+open HayateRustUllbcCall (Reply)
+variable {α S : Type} {lib : Imports S} {pick : Decode α S} {entry : Input α S}
+    {fuel depth : Nat} {x y : S} {mem post : Heap} {xs : List Datum} {ans : Reply}
+    {call : Call α} {ps : List (Passage S)} {b : Bool} {site : BatchSite}
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Fresh (Entered)
+variable {v : Entry}
+
+def InFrame (lib : Imports S) (pick : Decode α S) (entry : Input α S)
+    (i : Nat) (condition : List (Passage S) → Prop) :=
+  ∃ fuel depth x mem xs post ans y a ps,
+    VisitedFrame lib pick entry fuel depth i x mem xs post ans y a ps ∧ condition ps
+
+def Collected (lib : Imports S) (b : Bool) :
+    Entry → List (Passage S) → Prop
+  | .direct16 => DirectFrame lib b
+  | .batch => BatchFrame lib (if b then .fused else .switching)
+  | .general17 => BatchFrame lib (if b then .prefixed else .switching)
+
+theorem role_collection (boundary : Cells.Boundary lib) (methods : Collects lib translatedRosters)
+    (visit : VisitedFrame lib pick entry fuel depth (role b v) x mem xs post ans y call ps) :
+    Collected lib b v ps := by
+  cases v with
+  | direct16 =>
+    cases b
+    · exact direct_frame (b := false) boundary methods visit
+    exact direct_frame (b := true) boundary methods visit
+  | batch =>
+    cases b
+    · exact batch_frame (site := .switching) boundary methods visit
+    exact batch_frame (site := .fused) boundary methods visit
+  | general17 =>
+    cases b
+    · exact batch_frame (site := .switching) boundary methods visit
+    exact batch_frame (site := .prefixed) boundary methods visit
+
+def RootFrames (lib : Imports S) (pick : Decode α S) (entry : Input α S) :=
+  ∀ b, InFrame lib pick entry (columnMethod b) (ColumnFrame lib b) ∧
+    InFrame lib pick entry (role b entry.api.kind) (Collected lib b entry.api.kind)
+
+theorem root_frames (boundary : Cells.Boundary lib) (methods : Collects lib translatedRosters)
+    (reached : ∀ b, Entered lib pick entry (role b entry.api.kind)) :
+    RootFrames lib pick entry := by
+  intro b
+  have roleSeen := reached b
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,columns⟩ :=
+    Fresh.entered_columns (b := b) (v := entry.api.kind) boundary roleSeen
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,visit⟩ := roleSeen
+  exact ⟨⟨_,_,_,_,_,_,_,_,_,_,columns,column_frame boundary methods columns⟩,
+    ⟨_,_,_,_,_,_,_,_,_,_,visit,role_collection boundary methods visit⟩⟩
+#print axioms role_collection
+#print axioms root_frames
+end Execution
+end
+end ProjectedTyped

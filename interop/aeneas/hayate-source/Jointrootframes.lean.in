@@ -1,0 +1,78 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode (Imports Passage Receipt)
+open Caller.MachineCode.Blocks
+open Fresh (RosterMethods Collects ReadMethod Occurs BatchSite columnMethod columnSlot
+  directMethod directPc directSlot)
+open HayateRustCalls (Call)
+open HayateRustUllbcCall (Reply)
+variable {α S : Type} {lib : Imports S} {pick : Decode α S} {entry : Input α S}
+    {fuel depth : Nat} {x y : S} {mem post : Heap} {xs : List Datum} {ans : Reply}
+    {call : Call α} {ps : List (Passage S)} {b : Bool} {site : BatchSite}
+
+def translatedRosters : RosterMethods := ⟨keyColumnsAt,directRootsAt,batchRootsAt⟩
+
+def ColumnFrame (lib : Imports S) (b : Bool) (ps : List (Passage S)) :=
+  ∃ p ev, Occurs ps 21 p ∧ ReadMethod lib p ev (columnMethod b) 21 (columnSlot b) 353 keyColumnsAt ∧
+    ∃ param ptr n, ev.request.values = [.pointer param none,.pointer ptr (some n)] ∧
+      (∃ ds, (ptr.slice n).load ev.taken = some (.array ds)) ∧
+      p.after (.localSlot (columnSlot b)) =
+        .vector ((rootSpan ptr n).map (fun t => rootColumn ⟨param,t⟩))
+
+theorem column_frame (boundary : Cells.Boundary lib) (services : Collects lib translatedRosters)
+    (visit : VisitedFrame lib pick entry fuel depth (columnMethod b) x mem xs post ans y call ps) :
+    ColumnFrame lib b ps := by
+  obtain ⟨p,ev,marked,read⟩ := Fresh.column_read (b := b) boundary services visit
+  obtain ⟨a,d,n,params,loaded,same⟩ := keyColumnsAt_exact read.value
+  exact ⟨p,ev,marked,read,a,d,n,params,loaded,read.stored.trans same⟩
+
+def DirectFrame (lib : Imports S) (b : Bool) (ps : List (Passage S)) :=
+  ∃ p ev os, Occurs ps (directPc b) p ∧
+    ReadMethod lib p ev (directMethod b) (directPc b) (directSlot b) 135 directRootsAt ∧
+    DirectBorrow ev.taken ev.request.values os ∧
+    p.after (.localSlot (directSlot b)) = .vector (os.map rootRef)
+
+theorem direct_frame (boundary : Cells.Boundary lib) (services : Collects lib translatedRosters)
+    (visit : VisitedFrame lib pick entry fuel depth (directMethod b) x mem xs post ans y call ps) :
+    DirectFrame lib b ps := by
+  obtain ⟨p,ev,marked,read⟩ := Fresh.direct_read (b := b) boundary services visit
+  obtain ⟨os,borrow,same⟩ := directRootsAt_exact read.value
+  exact ⟨p,ev,os,marked,read,borrow,read.stored.trans same⟩
+
+def BatchFrame (lib : Imports S) (site : BatchSite) (ps : List (Passage S)) :=
+  ∃ p q ev, ∃ (z : BatchRefs), Occurs ps site.path.collect p ∧ Occurs ps site.path.extract q ∧
+    ReadMethod lib p ev site.path.method site.path.collect site.path.slot 195 batchRootsAt ∧
+    z.Sourced ev.taken ev.request.values ∧
+    support.RootShape z.gates.val z.keys.val.length z.coefficients z.accumulators z.borrows ∧
+    ev.answer.value = .data 217 (some 0) [.vector (z.order.map rootRef)] ∧
+    q.after (.localSlot (site.path.slot - 3)) = .vector (z.order.map rootRef)
+
+theorem batch_frame (boundary : Cells.Boundary lib) (services : Collects lib translatedRosters)
+    (visit : VisitedFrame lib pick entry fuel depth site.path.method x mem xs post ans y call ps) :
+    BatchFrame lib site ps := by
+  obtain ⟨p,q,ev,first,last,read,_,_,path⟩ := Fresh.batch_read (site := site) boundary services visit
+  obtain ⟨z,source,bad | ⟨shape,ok⟩⟩ := batchRootsAt_exact read.value
+  · exact False.elim (path.rejected (read.stored.trans bad))
+  exact ⟨p,q,ev,z,first,last,read,source,shape,ok,path.accepted (read.stored.trans ok)⟩
+#print axioms column_frame
+#print axioms direct_frame
+#print axioms batch_frame
+end Execution
+end
+end ProjectedTyped
