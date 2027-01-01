@@ -169,6 +169,14 @@ def sections(c, groups, bodies, keys, trace, entry, rust):
             plan, selected, names = pick(f, c, spec)
             events = trace.get(key, {})
             monitor(f, events, plan, selected, names)
+            # The two opening boundaries must be adjacent to the handoff and
+            # return, respectively. Ask the control certificate to prove this
+            # over the full graph, including every extra monitored helper.
+            if key in {"direct", "fused", "prefixed", "key", "keyBatch"}:
+                require(plan[-1][1] == [names["+return"]], key, "missing role return")
+                plan[-1][0].clear()
+                if key in {"direct", "fused", "prefixed"}:
+                    plan[-2][0].clear()
             for i, (j, target) in events.items():
                 if i in selected and c.ty_name(c.functions[j]["signature"]["output"]) == "core::result::Result":
                     _, label, name, line = selected[i]
