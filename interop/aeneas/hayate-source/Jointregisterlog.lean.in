@@ -97,6 +97,7 @@ theorem PublicLog.registers (checked : PublicLog cfg obj t a y pk w book) :
 theorem RegisterLog.publicLog
     (checked : RegisterLog cfg obj t a y pk w stop.2.2)
     (path : Caller.Balanced obj a w (HayateFlow.start app y.id) stop)
+    (protocol : (version t.api t.proof).val = RustKernels.protocol t.api)
     (pair : ∃ first second us vs, watch stop = CallLog.pair first second us vs) :
     PublicLog cfg obj t a y pk w stop.2.2 := by
   obtain ⟨metaOk,form,ports⟩ := checked
@@ -112,7 +113,7 @@ theorem RegisterLog.publicLog
   let info : Readback cfg := ⟨rot,sw,submittedHeader α t form.domain y a pk w⟩
   have hit : readback y obj t form.domain a pk w (watch stop) = some info :=
     readback_iff.mpr ⟨built,first,second,xs,ys,receipt,main,key⟩
-  exact ⟨⟨metaOk.header form.positive ordered.widths,ordered.widths,ordered.inputs⟩,⟨form,info,hit,left,right,ordered⟩,
+  exact ⟨⟨metaOk.header protocol form.positive ordered.widths,ordered.widths,ordered.inputs⟩,⟨form,info,hit,left,right,ordered⟩,
     info,hit,one,two,order⟩
 
 theorem registers_iff
@@ -121,6 +122,7 @@ theorem registers_iff
     RegisterLog cfg obj t a y pk w stop.2.2 ↔ PublicLog cfg obj t a y pk w stop.2.2 :=
   ⟨fun ok => ok.publicLog
     (balanced (d := d) (tables := sourceTables stock services) imports raw)
+    (protocol_word (d := d) (stock := stock) (services := services) imports raw)
     (paired_ports (d := d) (stock := stock) (services := services) imports raw),PublicLog.registers⟩
 #print axioms PublicLog.registers
 #print axioms RegisterLog.publicLog

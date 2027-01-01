@@ -85,17 +85,17 @@ theorem Widths.enough {s : Surface} {x : RustKernels.Public s} {p : Object s}
 has already used a stored row for its gate. -/
 structure Markers (t : Submission k) (y : Labels) : Prop where
   profile : profileBytes (identifier t.api t.proof) = y.id
-  protocol : (version t.api t.proof).val = RustKernels.protocol t.api
   noExtra : t.api ≠ .direct16 → (accumulators t.api t.proof).length ≤ k
   declaredCount : t.api.kind = .general17 → declared t.api t.proof = k
 
 theorem markers_of_header (hdr : Header t.api t.input t.proof y.id) : Markers t y :=
-  ⟨hdr.field,hdr.protocol,fun _ => (hdr.rows.trans t.count).le,
+  ⟨hdr.field,fun _ => (hdr.rows.trans t.count).le,
     fun eq => (hdr.prefixLength eq).trans t.count⟩
 
-theorem Markers.header (info : Markers t y) (positive : 1 ≤ k)
-    (widths : Widths t.api t.input t.proof) : Header t.api t.input t.proof y.id := by
-  refine ⟨info.profile,info.protocol,positive.trans_eq t.count.symm,
+theorem Markers.header (info : Markers t y)
+    (protocol : (version t.api t.proof).val = RustKernels.protocol t.api)
+    (positive : 1 ≤ k) (widths : Widths t.api t.input t.proof) : Header t.api t.input t.proof y.id := by
+  refine ⟨info.profile,protocol,positive.trans_eq t.count.symm,
     Nat.le_antisymm ?_ widths.enough,fun eq => (info.declaredCount eq).trans t.count.symm⟩
   rw [t.count]
   by_cases direct : t.api = .direct16
