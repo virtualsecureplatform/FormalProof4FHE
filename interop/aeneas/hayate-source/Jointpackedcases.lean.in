@@ -1,0 +1,161 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (ZeroProof BatchedCanonicalRelationProof SharedKeyFoldedRelationProof
+  VirtualCmuxDeferredProof FusedPrefixMonomialProof Extraction)
+open Caller.Documents (ProductData FoldData Single Fused Prefixed Folded)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet)
+open transitions (fixedVector)
+open curves (Lines Words2 Geometry)
+variable {j n i m d g : Nat} {zs : curves.ZeroProof Raw} {q : Packet n}
+    {rs : curves.Messages} {xs : List X} {f : X → Option Y} {ys : Fin n → Y}
+    {zz : ZeroProof types} {ls : Words2 n m}
+open HayateRustTokens (Token)
+open RustMachine (zeroReader packedFeedback as_zero)
+open curves (SharedData SharedPath)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {sh : curves.PackedShape Raw} {ts us : List Token} {count : Usize}
+    {qs : List curves.MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+open curves (ProductCheck WordsList MVec ShapeError MonoProof MonoClaims PrefixProof PrefixQueries)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.core.result renaming Result → RustResult
+variable {sub : ProductCheck} {values : WordsList} {data : ProductData n 1}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.Documents renaming Tables → LookupTables
+open Packed (Switch Gate Last)
+open HayateLocations (Version)
+variable {b : Batch} {v : Version}
+
+def Packed.one16 (p : Object .direct16) (rot : Gate) (sw : Switch) : Option Single := do
+  let main ← Packed.direct 17 16 (by decide) p.payload.hadamard
+  let mono ← rot.read p.payload.monomial
+  let key ← Packed.direct 7 13 (by decide) p.payload.key_switch.product
+  let ext ← sw.read p.payload.final_accumulator p.payload.key_switch.extraction
+  some ⟨main,mono,key,ext⟩
+
+def Packed.one17 (p : PrefixVirtualGkrPayload types) (rot : Last 0) (sw : Switch) :
+    Option Single := do
+  let main ← Packed.single 17 16 (by decide) p.fused_hadamard
+  let mono ← rot.read (by decide) p.fused_monomial
+  let key ← Packed.single 7 13 (by decide) p.key_switches.fused_product
+  let ext ← (Packed.prefixed p).atGate 0 sw
+  some ⟨main,mono,key,ext⟩
+
+def Packed.gateAt (p : Object .batch16) (j : Nat) (rot : Gate) : Option (ProductData 17 1) := do
+  let proof ← p.payload.monomials_per_gate.val[j]?
+  rot.read proof
+
+def Packed.many16 (b : Batch) (p : Object .batch16) (rot : Fin b.gates → Gate)
+    (sw : Fin b.gates → Switch) : Option (Fused b) := do
+  let folded ← (Packed.fromBatch p.payload).folded b sw
+  let monomials ← Packed.gather fun j => Packed.gateAt p j.val (rot j)
+  some ⟨folded,monomials⟩
+
+def Packed.many17 (b : Batch) (p : PrefixVirtualGkrPayload types) (rot : Last b.bits)
+    (sw : Fin b.gates → Switch) : Option (Prefixed b) := do
+  let folded ← (Packed.prefixed p).folded b sw
+  let mono ← rot.read b.limits.1 p.fused_monomial
+  some ⟨folded,mono⟩
+
+theorem Packed.one16_present {p : Object .direct16} {rot : Gate} {sw : Switch}
+    (main : Packed.Examined 17 16 p.payload.hadamard)
+    (key : Packed.Examined 7 13 p.payload.key_switch.product)
+    (mono : ∃ data, rot.read p.payload.monomial = some data)
+    (ext : ∃ data, sw.read p.payload.final_accumulator p.payload.key_switch.extraction = some data) :
+    ∃ data, Packed.one16 p rot sw = some data := by
+  obtain ⟨a,x⟩ := main.present (by decide) (by decide)
+  obtain ⟨b,y⟩ := key.present (by decide) (by decide)
+  obtain ⟨c,z⟩ := mono
+  obtain ⟨d,w⟩ := ext
+  exact ⟨⟨a,c,b,d⟩,by rw [Packed.one16,x,y,z,w]; rfl⟩
+
+theorem Packed.one17_present {p : PrefixVirtualGkrPayload types} {rot : Last 0} {sw : Switch}
+    (main : Packed.Series 17 16 1 p.fused_hadamard)
+    (key : Packed.Series 7 13 1 p.key_switches.fused_product)
+    (mono : ∃ data, rot.read (by decide) p.fused_monomial = some data)
+    (ext : ∃ data, (Packed.prefixed p).atGate 0 sw = some data) :
+    ∃ data, Packed.one17 p rot sw = some data := by
+  obtain ⟨a,x⟩ := main.single (by decide) (by decide)
+  obtain ⟨b,y⟩ := key.single (by decide) (by decide)
+  obtain ⟨c,z⟩ := mono
+  obtain ⟨d,w⟩ := ext
+  exact ⟨⟨a,c,b,d⟩,by rw [Packed.one17,x,y,z,w]; rfl⟩
+
+theorem Packed.many16_present {p : Object .batch16} {rot : Fin b.gates → Gate}
+    {sw : Fin b.gates → Switch}
+    (main : Packed.Series 17 16 6 p.payload.fused_hadamard)
+    (key : Packed.Series 7 13 6 p.payload.key_switches.fused_product)
+    (mono : ∀ i : Fin b.gates, ∃ data, Packed.gateAt p i.val (rot i) = some data)
+    (ext : ∀ i : Fin b.gates, ∃ data,
+      (Packed.fromBatch p.payload).atGate i.val (sw i) = some data) :
+    ∃ data, Packed.many16 b p rot sw = some data := by
+  obtain ⟨a,x⟩ := Packed.Shared.present main key ext
+  obtain ⟨c,y⟩ := Packed.gather_some (cells := fun i : Fin b.gates =>
+    Packed.gateAt p i.val (rot i)) mono
+  exact ⟨⟨a,c⟩,by rw [Packed.many16,x,y]; rfl⟩
+
+theorem Packed.many17_present {p : PrefixVirtualGkrPayload types} {rot : Last b.bits}
+    {sw : Fin b.gates → Switch}
+    (main : Packed.Series 17 16 6 p.fused_hadamard)
+    (key : Packed.Series 7 13 6 p.key_switches.fused_product)
+    (mono : ∃ data, rot.read b.limits.1 p.fused_monomial = some data)
+    (ext : ∀ i : Fin b.gates, ∃ data, (Packed.prefixed p).atGate i.val (sw i) = some data) :
+    ∃ data, Packed.many17 b p rot sw = some data := by
+  obtain ⟨a,x⟩ := Packed.Shared.present main key ext
+  obtain ⟨c,y⟩ := mono
+  exact ⟨⟨a,c⟩,by rw [Packed.many17,x,y]; rfl⟩
+
+#print axioms Packed.one16_present
+#print axioms Packed.one17_present
+#print axioms Packed.many16_present
+#print axioms Packed.many17_present
+end Execution
+end
+end ProjectedTyped
