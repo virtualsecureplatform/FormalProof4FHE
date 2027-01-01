@@ -72,13 +72,14 @@ open HayateRustUllbcRelocate (push)
 open HayateRustUllbcWriteback (Updates)
 variable {loans : List Path}
 
-/-- Only a borrowed argument that actually points at a whole local
+/-- A writeback may preserve an existing word or discriminant.
+Only a borrowed argument that actually points at a whole local
 slot needs to be inspected. Check the value at that relocated address
 in the child frame, before exporting any writes. -/
 def clear (mem : Heap) (xs : List Datum) (post : Heap) (loans : List Path) :=
   ∀ path ∈ loans, ∀ d, (follow mem xs path).bind Datum.target = some (.root (.localSlot d)) →
     ∀ v, (HayateRustUllbcRelocate.address push (.root (.localSlot d))).load post = some v →
-      tagOrBits v = none
+      ∀ n, tagOrBits v = some n → tagOrBits (mem (.localSlot d)) = some n
 
 theorem clear_nil : clear mem xs post [] := by
   intro path h

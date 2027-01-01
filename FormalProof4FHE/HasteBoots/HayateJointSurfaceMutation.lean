@@ -53,7 +53,7 @@ def writes : Change → Datum
 
 def Plain (before : Heap) (xs : List Datum) (cs : List Change) :=
   ∀ c ∈ cs, ∀ d, destination before xs c = some (.root (.localSlot d)) →
-    tagOrBits (writes c) = none
+    ∀ n, tagOrBits (writes c) = some n → tagOrBits (before (.localSlot d)) = some n
 
 theorem no_writes (before : Heap) (xs : List Datum) : Plain before xs [] := by
   intro c h
@@ -77,22 +77,35 @@ theorem changed (ok : HayateRustUllbcEffects.apply before xs mem c = some after)
     split at ok <;> first | contradiction | exact ok
   | update => exact ok
 
-theorem changes (safe : Plain before xs cs)
+/-- All destinations are resolved against the same call entrance.
+Multiple writes to an alias may temporarily clear and restore a tag. -/
+def Restores (loc : Root) (before : Heap) (xs : List Datum) (cs : List Change) :=
+  ∀ c ∈ cs, destination before xs c = some (.root loc) →
+    ∀ n, tagOrBits (writes c) = some n → tagOrBits (before loc) = some n
+
+theorem cell_changes (loc : Root) (safe : Restores loc before xs cs)
+    (prev : ∀ n, tagOrBits (mem loc) = some n → tagOrBits (before loc) = some n)
     (ok : cs.foldlM (HayateRustUllbcEffects.apply before xs) mem = some after) :
-    Stable mem after := by
+    ∀ n, tagOrBits (after loc) = some n → tagOrBits (before loc) = some n := by
   induction cs generalizing mem with
   | nil =>
     cases ok
-    exact .refl _
+    exact prev
   | cons c cs ih =>
     rw [List.foldlM_cons] at ok
     obtain ⟨mid,first,tail⟩ := Option.bind_eq_some_iff.mp ok
-    have rest := ih (fun c h => safe c (List.mem_cons_of_mem _ h)) tail
+    refine ih (fun c h => safe c (List.mem_cons_of_mem _ h)) ?_ tail
     obtain ⟨ptr,addr,wrote⟩ := changed first
-    refine Stable.trans (stable_store wrote ?_) rest
-    rintro d rfl n h
-    rw [safe c List.mem_cons_self d addr] at h
-    contradiction
+    by_cases atRoot : ptr = .root loc
+    · subst ptr
+      have fixed := safe c List.mem_cons_self addr
+      cases loc <;> simp only [store,Option.some.injEq] at wrote <;> try contradiction
+      all_goals rw [←wrote,root_eq];exact fixed
+    exact fun n h => prev n (cell_store loc wrote (fun eq => (atRoot eq).elim) n h)
+
+theorem changes (safe : Plain before xs cs) (ok : effects before xs cs = some after) :
+    Stable before after :=
+  fun d => cell_changes (.localSlot d) (fun c h => safe c h d) (fun _ h => h) ok
 
 def DropSafe (cleanup : Dispose) :=
   ∀ id mem v cs, cleanup id mem v = some cs → Plain mem [v] cs

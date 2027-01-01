@@ -91,22 +91,22 @@ theorem rebuilt {form : HayateRustUllbc.Field} (fields : v.fields form = some xs
       cases variant <;> rfl
     contradiction
 
-/-- A change to a subobject cannot change a local's discriminant.
-Only replacement of an entire local needs a condition on its new tag. -/
-theorem stable_store (ok : store mem ptr v = some after)
-    (direct : ∀ d, ptr = .root (.localSlot d) → ∀ n,
-      tagOrBits v = some n → tagOrBits (mem (.localSlot d)) = some n) :
-    Stable mem after := by
+/-- A change to a subobject cannot change an object's discriminant.
+Only replacement of an entire root needs a condition on its new tag. -/
+theorem cell_store (loc : Root) (ok : store mem ptr v = some after)
+    (direct : ptr = .root loc → ∀ n,
+      tagOrBits v = some n → tagOrBits (mem loc) = some n) :
+    ∀ n, tagOrBits (after loc) = some n → tagOrBits (mem loc) = some n := by
   induction ptr generalizing v with
   | root q =>
     cases q <;> simp only [store,Option.some.injEq] at ok <;> try contradiction
     all_goals
       cases ok
-      intro d n h
+      intro n h
       unfold replace at h
       split at h
       · rename_i eq
-        exact direct d (congrArg HayateRustUllbcHeap.Address.root eq.symm) n h
+        exact direct (congrArg HayateRustUllbcHeap.Address.root eq.symm) n h
       exact h
   | field a form k ih =>
     rw [store] at ok
@@ -114,7 +114,7 @@ theorem stable_store (ok : store mem ptr v = some after)
     obtain ⟨ys,fields,step⟩ := Option.bind_eq_some_iff.mp run
     split at step
     · apply ih step
-      rintro d rfl n h
+      rintro rfl n h
       rw [rebuilt fields] at h
       rw [HayateRustUllbcHeap.Address.load] at got
       rwa [present got]
@@ -137,6 +137,12 @@ theorem stable_store (ok : store mem ptr v = some after)
       simp only at step
       split at step <;> first | contradiction | exact ih step (by intros;contradiction)
   | staticText | metadata => contradiction
+
+theorem stable_store (ok : store mem ptr v = some after)
+    (direct : ∀ d, ptr = .root (.localSlot d) → ∀ n,
+      tagOrBits v = some n → tagOrBits (mem (.localSlot d)) = some n) :
+    Stable mem after :=
+  fun d => cell_store (.localSlot d) ok (direct d)
 
 theorem clear (mem : Heap) (d : Nat) : Stable mem (replace mem (.localSlot d) .vacant) := by
   apply stable_store (ptr := .root (.localSlot d)) (v := .vacant) rfl

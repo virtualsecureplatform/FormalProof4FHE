@@ -526,6 +526,7 @@ THEOREMS = [
     "Caller.MachineCode.no_fallback", "Caller.MachineCode.mirror", "Caller.MachineCode.arg", "Caller.MachineCode.loans",
     "Caller.MachineCode.footprint", "Caller.MachineCode.reply_iff", "Caller.MachineCode.preserved_tag", "Caller.MachineCode.no_changes",
     "Caller.MachineCode.Stable.refl", "Caller.MachineCode.Stable.trans", "Caller.MachineCode.Tracks.keep", "Caller.MachineCode.start",
+    "Caller.MachineCode.cell_store", "Caller.MachineCode.cell_changes",
     "Caller.MachineCode.Tracks.update", "Caller.MachineCode.Tracks.reset", "Caller.MachineCode.rebuilt", "Caller.MachineCode.stable_store",
     "Caller.MachineCode.clear", "Caller.MachineCode.moved", "Caller.MachineCode.movedAll", "Caller.MachineCode.prepared",
     "Caller.MachineCode.direct_copy", "Caller.MachineCode.binary_preserves", "Caller.MachineCode.borrowed", "Caller.MachineCode.evaluated",
