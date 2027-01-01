@@ -75,11 +75,11 @@ For each decoded successful return that violates correctness,
 [`PortChecks`](../interop/aeneas/hayate-source/Jointregisterlog.lean.in)
 uses the submitted proof and the two recorded token lists.
 
-1. The [register checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRegisters.lean)
-   compare both vectors of commitments with the [computed header](../interop/aeneas/hayate-source/Jointportheader.lean.in).
-   They inspect the rotation height at table index 17, the plain
-   switching layout tag and, for one gate, the first table of switching
-   stage 2. Its index is 14 for v16 and 26 for v17.
+1. The [root checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRootChecks.lean)
+   compare both commitment vectors with the [computed header](../interop/aeneas/hayate-source/Jointportheader.lean.in).
+   For a single gate, the first table at switching stage 2 must have
+   index 14 for v16 or 26 for v17. Only for 19 gates in v17 must the
+   first call also carry the rotation layout tag.
 2. [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
    must hold for the matching openings. It checks the order of the
    operations, the helper calls, their operands and the copied cells on
@@ -130,6 +130,17 @@ from the evaluator and [checks the call counts](../FormalProof4FHE/HasteBoots/Ha
 against the plans for all 92 methods. The control certificates rule
 out additional helper calls between the first opening and the handoff
 and between the second opening and return.
+
+The [count proof](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortCounts.lean)
+uses the 1,024 physical rows available to each opening. A rotation fits
+at most 15 gates and a switch at most 38. A v17 rotation and a switch
+can have the same commitment count only when the rotation has 19 gates
+modulo 26. The second call therefore fixes the switching role and bounds
+the submitted count by 38. This leaves one ambiguity at the first call,
+where 19 v17 gates and 14 switching gates both give 377 commitments.
+The extra tag check rules out the latter. The row bound then excludes
+such a rotation. On every other positive count the vectors alone fix the
+two roles and the rotation version.
 
 The proof [tracks the two logs together](../FormalProof4FHE/HasteBoots/HayateJointSurfaceBalancedStack.lean)
 through nested evaluator calls. A successful service reply supplies

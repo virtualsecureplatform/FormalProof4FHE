@@ -61,7 +61,7 @@ def PortChecks (cfg : Suite l r) (obj : Setup → Bool → V α) (t : Submission
     (a : Setup) (y : Labels) (pk : Key) (w : World) (book : Book (Item α)) :=
   ∃ form : Form t.api cfg, let h := submittedHeader α t form.domain y a pk w
     ∀ first second, book.queries.openings.map Prod.fst = [first,second] →
-      Caller.Registers h first second ∧
+      Caller.RootChecks h first second ∧
       ∀ (rot : Opening l.r) (sw : Opening r.r),
         first.Opens obj a w true cfg.version k rot →
         second.Opens obj a w false cfg.version k sw →
@@ -89,8 +89,9 @@ theorem PublicLog.registers (checked : PublicLog cfg obj t a y pk w book) :
   obtain ⟨rfl,rfl⟩ := matchPorts
   constructor
   · rw [eq]
-    exact Caller.Registers.of_openings (cfg := cfg) form.positive main key
+    have link := Caller.Registers.of_openings (cfg := cfg) form.positive main key
       ready.main ready.key ready.order
+    exact ⟨link.main,link.key,fun _ _ => main.layout,link.offset⟩
   intro rot sw first' second'
   cases main.unique first'
   cases key.unique second'
@@ -105,10 +106,11 @@ theorem RegisterLog.publicLog
     PublicLog cfg obj t a y pk w stop.2.2 := by
   obtain ⟨metaOk,form,ports⟩ := checked
   obtain ⟨first,second,xs,ys,receipt⟩ := pair
-  obtain ⟨link,calls⟩ := ports first second (by
+  obtain ⟨roots,calls⟩ := ports first second (by
     change (watch stop).openings.map Prod.fst = [first,second]
     rw [receipt]
     rfl)
+  have link := path.registers receipt roots form.positive
   obtain ⟨rot,sw,main,key,one,two,order⟩ :=
     path.selected (cfg := cfg) receipt link form.positive (empty pk k)
   obtain ⟨left,right,ordered⟩ := calls rot sw main key
