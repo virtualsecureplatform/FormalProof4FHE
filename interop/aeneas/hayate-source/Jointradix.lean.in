@@ -1,0 +1,221 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+open HayateRustUllbcRelocate (address)
+open HayateRustRoles (keySlot)
+open Caller.MachineCode (Passage)
+open HayateRustVerifiers (role packet gates)
+open HayateRustCalls (Call)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (RotationData SwitchData)
+variable {ℓ : Nat} {ac : Call (Item α)} {ps : List (Passage (Reported α T))}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Cell FieldsAt Enters)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (Protected)
+open Caller.MachineCode.Blocks (Input)
+variable {ptr : Datum} {slots : List Nat}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Radix Other Methods
+  mainConfig keyConfig rotationConfig switchingConfig okValue)
+open Aeneas.Std.core.result.Result (Ok)
+variable {radix : Radix} {ops : Other} {v₀ : Datum} {ty : UScalarTy}
+def fromBits (ty : UScalarTy) (n : Nat) : Option (UScalar ty) :=
+  if h : n < 2^ty.numBits then some (UScalar.ofNatCore n h) else none
+
+theorem bits_exact {x : UScalar ty} (read : fromBits ty n = some x) : x.val = n := by
+  rw [fromBits] at read
+  split at read <;> try contradiction
+  cases read
+  exact UScalar.ofNatCore_val_eq _
+
+def typedResponse (id : Nat) (write : X → Datum) :
+    Result (Aeneas.Std.core.result.Result X Unit) → Option Datum
+  | .ok (.Ok x) => some (okValue id (write x))
+  | _ => none
+
+theorem response_exact {d : Nat} {write : X → Datum}
+    {call : Result (Aeneas.Std.core.result.Result X Unit)}
+    (yes : typedResponse d write call = some v₀) :
+    ∃ x, call = ok (Ok x) ∧ v₀ = okValue d (write x) := by
+  unfold typedResponse at yes
+  split at yes <;> try contradiction
+  exact ⟨_,rfl,(Option.some.inj yes).symm⟩
+
+def putDecomp (q : radices.Config) : Datum :=
+  .data 122 none [.bits q.basis_bits.val,.bits q.logical_len.val,.bits q.repetitions.val]
+
+def putCount (d : Usize) : Datum := .bits d.val
+
+/-- Decode the actual profile words and execute the Aeneas translations.
+Only Result::Ok supplies a value to the successful-path interpreter. -/
+def radixMethod : Nat → Datum → Option Datum
+  | 78, .data 47 none [.bits n,.bits lwe,.bits b,.bits t,.bits step,.bits copies] => do
+    let n ← fromBits .Usize n
+    let lwe ← fromBits .Usize lwe
+    let b ← fromBits .U32 b
+    let t ← fromBits .U32 t
+    let step ← fromBits .Usize step
+    let copies ← fromBits .Usize copies
+    typedResponse 124 putDecomp (radices.Rotation.mk n lwe b t step copies).decomposition
+  | 80, .data 122 none [.bits b,.bits size,.bits copies] => do
+    let b ← fromBits .U32 b
+    let size ← fromBits .Usize size
+    let copies ← fromBits .Usize copies
+    typedResponse 127 putCount (radices.Config.mk b size copies).num_digits
+  | 947, .data 243 none [.bits n,.bits lwe,.bits b,.bits copies] => do
+    let n ← fromBits .Usize n
+    let lwe ← fromBits .Usize lwe
+    let b ← fromBits .U32 b
+    let copies ← fromBits .Usize copies
+    typedResponse 587 putCount (radices.Switching.mk n lwe b copies).digits
+  | _,_ => none
+
+theorem rotation_config (passed : radixMethod 78 mainConfig = some v₀) :
+    ∃ n u, v₀ = okValue 124 (Wiring.Prelude.decomp n u) := by
+  rw [mainConfig,radixMethod] at passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨b,bits,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨q,step,result⟩ := response_exact passed
+  have bit : q.basis_bits = b := (radices.rotation step).1
+  refine ⟨q.logical_len.val,q.repetitions.val,?_⟩
+  rw [result,putDecomp,bit,bits_exact bits]
+  rfl
+
+theorem rotation_digits (n u : Nat)
+    (passed : radixMethod 80 (Wiring.Prelude.decomp n u) = some v₀) :
+    v₀ = okValue 127 (.bits 8) := by
+  rw [Wiring.Prelude.decomp,radixMethod] at passed
+  obtain ⟨b,bits,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨size,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨copies,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨d,step,result⟩ := response_exact passed
+  have val := group.byte_digits (radices.digits (b := true) (q := ⟨b,size,copies⟩)
+    (bits_exact (n := 8) (x := b) bits) step)
+  rw [result,putCount,val]
+
+theorem switching_digits (passed : radixMethod 947 keyConfig = some v₀) :
+    v₀ = okValue 587 (.bits 13) := by
+  rw [keyConfig,radixMethod] at passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨b,bits,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨_,_,passed⟩ := Option.bind_eq_some_iff.mp passed
+  obtain ⟨d,step,result⟩ := response_exact passed
+  have val := group.key_digits (radices.switch_count step (bits_exact bits))
+  rw [result,putCount,val]
+
+def radixCode : Radix :=
+  ⟨radixMethod,fun _ => rotation_config,fun n u _ => rotation_digits n u,
+    fun _ => switching_digits⟩
+
+theorem profile_records : PublicMemory.config = mainConfig ∧
+    PublicMemory.switching = keyConfig := ⟨rfl,rfl⟩
+
+#print axioms bits_exact
+#print axioms response_exact
+#print axioms rotation_config
+#print axioms rotation_digits
+#print axioms switching_digits
+#print axioms profile_records
+end Execution
+end
+end ProjectedTyped
