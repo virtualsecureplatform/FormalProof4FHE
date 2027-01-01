@@ -1,0 +1,146 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+open HayateEquality (Track)
+open RustMachine (coordinate_spent encoded_coins encodes)
+variable {label : Slice U8} {width vars : Usize}
+    {gateCount : Nat} {J : Type} {track : J → Track n}
+    {tbl : ∀ j, HayateMatrix.Source r dim (track j).vars}
+open HayateLocations (keyCount Version)
+open HayateDesign (Setup)
+open HayateRustCalls (Value)
+open Notice.Headers (Session)
+open Caller.Physical (extractAt registered)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction)
+open curves.endpoints (Config View PackedTable)
+variable {α : Type} {v : Version} {setup : Setup}
+    {obj : Setup → Bool → Value α} {hdr : Session v gateCount} {start : Cursor}
+    {regs : Caller.ArgumentsAt α} {xs : List Bytes}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+open RustMachine (GivenGate submittedGate)
+open HayateRustSchedule (branch)
+open HayateStatementWords (Key)
+open wiring (Goldilocks)
+open wiring.Concrete (cipher)
+variable {call : RustKernels.C α} {submission : Submission gateCount}
+    {pk : Key} {ver : branch submission.api.kind = v}
+    {data₀ : HayateSetupBytes.Setup} {left right : NativeRootMessage.Digest}
+
+open Caller.Documents (Folded Single Tables Products)
+open Caller.Physical (key_factors)
+open HayateNative (Batch)
+open HayateCallList (effective)
+open Caller.Records (PrefixVirtualGkrPayload)
+variable {inSeg outSeg sharedSeg middle : List Bytes} {share : Packed.Shared}
+    {batch₀ : Batch} {keyBody : ProductData 7 1}
+open Circuit.Replay (Spec)
+open HayatePayload (Stream)
+variable {s : Surface} {p : Object s} {goal : Circuit.Statement gateCount → Prop}
+    {task : Spec (Vectors.index b) gateCount goal} {rdr : Notice.RoleReader v b task}
+    {small : gateCount ≤ 1024} {book : Stream} {body : task.P}
+    {opening : Opening task.r} {stop : Cursor}
+
+/-- The non-lookup segments are independent of the lookup's output.
+The verification includes links to the particular opening on this route. -/
+structure Packed.Parts (b : Bool) {k : Nat} {goal : Circuit.Statement k → Prop}
+    (task : Spec (Vectors.index b) k goal) (body : task.P) (op : Opening task.r)
+    (w : World) (front tail : List Bytes) : Prop where
+  early : ∀ valid pool, ((task.role body).early pool).Verified w front (registered op valid)
+  late : ∀ valid pool x o, ((task.role body).late pool x o).Verified w tail (registered op valid)
+
+def Packed.Posted {k : Nat} {goal : Circuit.Statement k → Prop}
+    {task : Spec (Vectors.index b) k goal} (small : k ≤ 1024)
+    (rdr : Notice.RoleReader v b task) (header : Session v k) (a : Setup) (w : World)
+    (ready stop : Cursor) (xs : List Bytes) (body : task.P) (book : Stream) :=
+  ∀ j key, (effective xs)[j]? = some key → ∀ z ∈ Caller.Pages.candidates ready stop key,
+    header.frame small b z ∧ rdr.parser.transmitted a body (Caller.Draws.tapes w xs) book z j
+
+theorem Packed.Parts.roleChecks
+    (parts : Packed.Parts b task body opening w inSeg outSeg)
+    (sent : Caller.Documents.Delivered obj b hdr setup w opening start regs xs)
+    (cut : effective xs = inSeg ++ middle ++ outSeg)
+    (seg : let x := (Notice.execute task setup body (Caller.Draws.tapes w xs)).x
+           Gkr.Segment p w v gateCount middle b opening ((task.role body).registry x))
+    (posts : Packed.Posted small rdr hdr setup w start stop xs body book) :
+    Gkr.RoleChecks p small rdr hdr setup w opening start stop xs body book := by
+  have pool : Pool (Tuple task.r) := Circuit.pool setup (Vectors.index b) 0
+  let z := Notice.execute task setup body (Caller.Draws.tapes w xs)
+  refine ⟨⟨inSeg,middle,outSeg,cut,(parts.early sent.valid pool).size,
+    (parts.late sent.valid pool z.x z.out).size,seg⟩,posts,.inr ?_⟩
+  intro valid
+  exact Products.of_segments (b := b) task body _ _ _ _ cut (seg.verified sent).1
+    (parts.early valid _) (parts.late valid _ _ _)
+
+#print axioms Packed.Parts.roleChecks
+
+end Execution
+end
+end ProjectedTyped
