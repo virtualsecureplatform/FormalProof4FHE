@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPureTable", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBorrowEdges", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1069,6 +1069,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Steps.rejected", "Caller.MachineCode.Blocks.Fresh.ScheduleSite.Steps.accepted",
     "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.provides", "Caller.MachineCode.Blocks.Fresh.read_only_method", "Caller.MachineCode.Blocks.Fresh.read_only_call",
     "Caller.MachineCode.Blocks.Fresh.port_pure", "Caller.MachineCode.Blocks.Fresh.method_visible", "Caller.MachineCode.Blocks.Fresh.method_installed",
+    "Caller.MachineCode.Blocks.Fresh.schedule_installed", "Caller.MachineCode.Blocks.Fresh.pure_step", "Caller.MachineCode.Blocks.Fresh.PureStep.kept",
+    "Caller.MachineCode.Blocks.Fresh.deref_local", "Caller.MachineCode.Blocks.Fresh.BorrowSite.receiver", "Caller.MachineCode.Blocks.Fresh.BorrowSite.viewed",
+    "Caller.MachineCode.Blocks.Fresh.schedule_previous", "Caller.MachineCode.Blocks.Fresh.borrow_previous",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
