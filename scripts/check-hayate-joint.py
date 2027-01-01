@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitProof", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitIterBody", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1384,6 +1384,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.OnEdge.transition", "Caller.MachineCode.Blocks.Fresh.OnEdge.allowed", "Caller.MachineCode.Blocks.Fresh.rank_edges",
     "Caller.MachineCode.Blocks.Fresh.DigestLoop.valid", "Caller.MachineCode.Blocks.Fresh.LoopBound.Proved.edge", "Caller.MachineCode.Blocks.Fresh.LoopBound.Proved.ranked",
     "Caller.MachineCode.Blocks.Fresh.LoopBound.Proved.count",
+    "Caller.MachineCode.Blocks.Fresh.DigestIter.certified", "Caller.MachineCode.Blocks.Fresh.DigestIter.slots_next", "Caller.MachineCode.Blocks.Fresh.DigestIter.advance_eq",
+    "Caller.MachineCode.Blocks.Fresh.DigestIter.reply_admissible", "Caller.MachineCode.Blocks.Fresh.DigestIter.admissible", "Caller.MachineCode.Blocks.Fresh.DigestIter.wired",
+    "Caller.MachineCode.Blocks.Fresh.IterMethods.writes", "Caller.MachineCode.Blocks.Fresh.IterMethods.step", "Caller.MachineCode.Blocks.Fresh.OnEdge.plain",
+    "Caller.MachineCode.Blocks.Fresh.IterMethods.test_pass", "Caller.MachineCode.Blocks.Fresh.LoopEdge.iterCheck", "Caller.MachineCode.Blocks.Fresh.IterMethods.preserved",
+    "Caller.MachineCode.Blocks.Fresh.IterMethods.proof",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
