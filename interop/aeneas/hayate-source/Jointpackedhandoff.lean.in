@@ -1,0 +1,166 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+open HayateEquality (Track)
+open RustMachine (coordinate_spent encoded_coins encodes)
+variable {label : Slice U8} {width vars : Usize}
+    {gateCount : Nat} {J : Type} {track : J → Track n}
+    {tbl : ∀ j, HayateMatrix.Source r dim (track j).vars}
+open HayateLocations (keyCount Version)
+open HayateDesign (Setup)
+open HayateRustCalls (Value)
+open Notice.Headers (Session)
+open Caller.Physical (extractAt registered)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction)
+open curves.endpoints (Config View PackedTable)
+variable {α : Type} {v : Version} {setup : Setup}
+    {obj : Setup → Bool → Value α} {hdr : Session v gateCount} {start : Cursor}
+    {regs : Caller.ArgumentsAt α} {xs : List Bytes}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+open RustMachine (GivenGate submittedGate)
+open HayateRustSchedule (branch)
+open HayateStatementWords (Key)
+open wiring (Goldilocks)
+open wiring.Concrete (cipher)
+variable {call : RustKernels.C α} {submission : Submission gateCount}
+    {pk : Key} {ver : branch submission.api.kind = v}
+    {data₀ : HayateSetupBytes.Setup} {left right : NativeRootMessage.Digest}
+
+/-- The source gate determines both output operands of the extraction
+helper. The successful helper establishes the length used below. -/
+def Packed.OutputAt (sw : Packed.Switch) : RustKernels.V α → Prop
+  | .atom (.statement s) => sw.mask.val = s.output_a.val.map raw ∧ sw.body = raw s.output_b
+  | .atom (.converted s) => sw.mask.val = s.output_a.val.map raw ∧ sw.body = raw s.output_b
+  | _ => False
+
+theorem Packed.ExtractRun.widths (run : Packed.ExtractRun opened gate w ds ac sw ex) :
+    ac.val.length = 2048 ∧ sw.mask.val.length = 728 := by
+  obtain ⟨ev,⟨_,_,_,_,rows,_,_,_,pass,_⟩,_⟩ := run.performed
+  obtain ⟨vs,reply,_⟩ := Option.map_eq_some_iff.mp pass
+  have eq := RustMachine.extraction_lengths (vs := Gkr.map raw ac) (m := sw.mask)
+    (cell := Gkr.map raw ex.value) (q := ev) run.ring run.lwe (Packed.reply_iff.mp reply)
+  exact ⟨(List.length_map raw (as := ac.val)).symm.trans eq.1,eq.2⟩
+
+theorem Packed.output_words {xs : List Goldilocks} {bdy : Goldilocks}
+    (size : sw.mask.val.length = 728)
+    (args : sw.mask.val = xs.map raw ∧ sw.body = raw bdy) :
+    curves.OutputWords sw.mask.val sw.body (HayateStatementWords.value (cipher xs bdy)) := by
+  obtain ⟨mask,body⟩ := args
+  rw [mask,List.length_map] at size
+  refine ⟨?_,by rw [body]; rfl⟩
+  intro j
+  have lt := j.isLt.trans_eq size.symm
+  rw [mask,curves.wordAt,List.getElem?_map,List.getElem?_eq_getElem lt]
+  change baseValue (raw xs[j.val]) = baseValue (raw (xs[j.val]?.getD bdy))
+  rw [List.getElem?_eq_getElem lt]
+  rfl
+
+theorem Packed.OutputAt.words {k : HayateRustEntry.Entry} {inner : RustKernels.V α}
+    {g : HayateStatementWords.Gate (branch k)}
+    (args : Packed.OutputAt sw inner) (size : sw.mask.val.length = 728)
+    (given : GivenGate k inner g) :
+    curves.OutputWords sw.mask.val sw.body (HayateStatementWords.value g.2) := by
+  cases given <;> exact Packed.output_words size args
+
+theorem Built.switch_words (made : Built submission ver data₀ left right call hdr)
+    (pk : Key) (run : Packed.ExtractRun opened gate w ds ac sw ex)
+    (stored : (accumulators submission.api submission.proof)[gate.val]? = some ac)
+    (args : Packed.OutputAt sw (submittedGate submission.api.kind call gate.val)) :
+    let c := HayatePublicClaim.recorded pk hdr.x
+    curves.AccWords (Gkr.map raw ac).val (c.handoff gate) ∧
+      curves.OutputWords sw.mask.val sw.body (c.outputs gate) := by
+  cases submission with
+  | mk api input proof size =>
+    subst gateCount
+    subst v
+    obtain ⟨gs,read,rfl⟩ := made
+    obtain ⟨len,width⟩ := run.widths
+    refine ⟨?_,args.words width (read gate)⟩
+    intro b i
+    let pos : Fin 2048 := HayateLocations.coordinate b i
+    have lt : pos.val < (ac.val.map raw).length := by rw [List.length_map,len]; exact pos.isLt
+    change baseValue ((ac.val.map raw)[pos.val]?.getD 0) =
+      HayateStatementWords.handoff (accum api input proof gate) b i
+    rw [List.getElem?_eq_getElem lt,accum,words,stored]
+    have same : Caller.Manifest.vector 2048 (ac.val.map raw) pos =
+        (ac.val.map raw)[pos.val] := by
+      rw [Caller.Manifest.vector,List.getElem?_eq_getElem lt]
+      rfl
+    rw [←same]
+    cases b <;> rfl
+
+#print axioms Packed.ExtractRun.widths
+#print axioms Packed.output_words
+#print axioms Packed.OutputAt.words
+#print axioms Built.switch_words
+end Execution
+end
+end ProjectedTyped
