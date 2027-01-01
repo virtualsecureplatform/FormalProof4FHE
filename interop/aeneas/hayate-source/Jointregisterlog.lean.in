@@ -1,0 +1,120 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+
+/-- The only invocation evidence is the ordered helper condition at the
+two actual logged calls. The evaluator supplies existence of the two
+openings, even though the condition below tests only matching reads. -/
+def RegisterLog (cfg : Suite l r) (obj : Setup → Bool → V α) (t : Submission k)
+    (a : Setup) (y : Labels) (pk : Key) (w : World) (book : Book (Item α)) :=
+  Header t.api t.input t.proof y.id ∧
+  ∃ form : Form t.api cfg, let h := submittedHeader α t form.domain y a pk w
+    ∃ first second xs ys,
+      book.queries = CallLog.pair first second xs ys ∧
+      Caller.Registers h first second ∧
+      ∀ (rot : Opening l.r) (sw : Opening r.r),
+        first.Opens obj a w true cfg.version k rot →
+        second.Opens obj a w false cfg.version k sw →
+        ∃ left right : Streams,
+          form.Ordered t t.proof (submittedCall (α := α) t) rot sw
+            (book.tape.closed[0]?.getD []) (book.tape.closed[1]?.getD [])
+            ((HayateParentBytes.rotation cfg.version k cfg.small).encode h.x)
+            ((HayateParentBytes.key cfg.version k cfg.small).encode h.y) left right
+
+theorem PublicLog.registers (checked : PublicLog cfg obj t a y pk w book) :
+    RegisterLog cfg obj t a y pk w book := by
+  obtain ⟨info,read,ready⟩ := checked.profiles
+  obtain ⟨form,info',found,left,right,ordered⟩ := checked.calls
+  cases Option.some.inj (read.symm.trans found)
+  obtain ⟨made,first,second,xs,ys,receipt,main,key⟩ := readback_iff.mp read
+  have eq : submittedHeader α t form.domain y a pk w = info.header := made.assemble_eq
+  refine ⟨checked.data.header,form,first,second,xs,ys,receipt,?_,?_⟩
+  · rw [eq]
+    exact Caller.Registers.of_openings (cfg := cfg) form.positive main key
+      ready.main ready.key ready.order
+  intro rot sw first' second'
+  cases main.unique first'
+  cases key.unique second'
+  rw [eq]
+  exact ⟨left,right,ordered⟩
+
+theorem RegisterLog.publicLog
+    (checked : RegisterLog cfg obj t a y pk w stop.2.2)
+    (path : Caller.Balanced obj a w (HayateFlow.start app y.id) stop) :
+    PublicLog cfg obj t a y pk w stop.2.2 := by
+  obtain ⟨metaOk,form,first,second,xs,ys,receipt,link,calls⟩ := checked
+  obtain ⟨rot,sw,main,key,one,two,order⟩ :=
+    path.selected (cfg := cfg) receipt link form.positive (empty pk k)
+  obtain ⟨left,right,ordered⟩ := calls rot sw main key
+  have built := submittedHeader_built ordered.inputs form.domain y a pk w
+  let info : Readback cfg := ⟨rot,sw,submittedHeader α t form.domain y a pk w⟩
+  have hit : readback y obj t form.domain a pk w (watch stop) = some info :=
+    readback_iff.mpr ⟨built,first,second,xs,ys,receipt,main,key⟩
+  exact ⟨⟨metaOk,ordered.widths,ordered.inputs⟩,⟨form,info,hit,left,right,ordered⟩,
+    info,hit,one,two,order⟩
+
+theorem registers_iff
+    (imports : (tables a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d tables obj a y).returns α t a pk w stop) :
+    RegisterLog cfg obj t a y pk w stop.2.2 ↔ PublicLog cfg obj t a y pk w stop.2.2 :=
+  ⟨fun ok => ok.publicLog (balanced (d := d) (tables := tables) imports raw),PublicLog.registers⟩
+#print axioms PublicLog.registers
+#print axioms RegisterLog.publicLog
+
+#print axioms registers_iff
+
+end Execution
+end
+end ProjectedTyped
