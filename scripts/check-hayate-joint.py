@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFrameChecks", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPrevious", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -942,6 +942,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.from_walk", "Caller.MachineCode.Blocks.Fresh.frame_walk", "Caller.MachineCode.Blocks.Fresh.Initialized.here",
     "Caller.MachineCode.Blocks.Fresh.listed", "Caller.MachineCode.Blocks.Fresh.Values.inputs", "Caller.MachineCode.Blocks.Fresh.Comparisons.probes",
     "Caller.MachineCode.Blocks.Fresh.FrameValues.admitted", "Caller.MachineCode.Blocks.Fresh.FrameValues.facts", "Caller.MachineCode.Blocks.Fresh.FrameChecks.local",
+    "Caller.MachineCode.Blocks.Fresh.at_index", "Caller.MachineCode.Blocks.Fresh.as_total", "Caller.MachineCode.Blocks.Fresh.materialized",
+    "Caller.MachineCode.Blocks.Fresh.serviceName.named", "Caller.MachineCode.Blocks.Fresh.Projection.saved", "Caller.MachineCode.Blocks.Fresh.Projection.named",
+    "Caller.MachineCode.Blocks.Fresh.Projection.ordinary", "Caller.MachineCode.Blocks.Fresh.Allowed.extend", "Caller.MachineCode.Blocks.Fresh.scan_preserves",
+    "Caller.MachineCode.Blocks.Fresh.Projection.prior_results",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
