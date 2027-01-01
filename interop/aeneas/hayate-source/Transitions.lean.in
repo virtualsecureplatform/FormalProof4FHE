@@ -567,14 +567,15 @@ theorem begun {ev : Entries j} (seen : ps.val.map separate = List.ofFn ev)
 variable {old : Point k} {cur : Claims (j+1)} {lp : LayerProof Sextic}
     {outPoint outClaims outRhos : Vec Sextic}
 
-theorem moved (pos : i.val+1 = k)
+theorem moved_inputs (pos : i.val+1 = k)
     (prev : At old cur ys ws)
     (h : transition field fb s i lp ys.deref ws.deref none =
       ok (.Ok (outPoint,outClaims,outRhos),t)) :
     ∃ (msg : Fin k → Cubic) (ev : Entries (j+1)) (c : Coins k),
       Posted fb s t msg ev c ∧ (layerOf msg ev).verify old cur c ∧
       At c.point (mix (pairs ev) c.mu) outPoint outClaims ∧
-      outRhos.val.map decode = List.ofFn c.rho := by
+      outRhos.val.map decode = List.ofFn c.rho ∧
+      lp.sumcheck.val = List.ofFn msg ∧ lp.child_evals.val.map separate = List.ofFn ev := by
   obtain ⟨point,vals⟩ := prev
   rw [transition] at h
   obtain ⟨layer,inc,h⟩ := advance h
@@ -647,7 +648,7 @@ theorem moved (pos : i.val+1 = k)
             ⟨alpha,z,b,u,outRhos.val,mu,decode c,decode last,⟨label,?_,ask⟩,rec',
               ⟨tag,idx,lp.child_evals,?_,?_,seen,post⟩,⟨key,?_,draw⟩,rfl,proj,rfl⟩,
             ?_,⟨cons (xs := outRhos.deref) proj next,interpolation
-              (ps := lp.child_evals.deref) seen fold⟩,proj⟩
+              (ps := lp.child_evals.deref) seen fold⟩,proj,given,seen⟩
           · cases code; rfl
           · cases child; rfl
           · rw [← Result.ok.inj cast,stream.cast64,lvl]
@@ -655,6 +656,17 @@ theorem moved (pos : i.val+1 = k)
           · have check := rec'.checks (msgs := poly ∘ msg) List.map_ofFn proj
             rw [data.2,← matched ne,mul prod,scale,pairs] at check
             exact check
+
+theorem moved (pos : i.val+1 = k)
+    (prev : At old cur ys ws)
+    (h : transition field fb s i lp ys.deref ws.deref none =
+      ok (.Ok (outPoint,outClaims,outRhos),t)) :
+    ∃ (msg : Fin k → Cubic) (ev : Entries (j+1)) (c : Coins k),
+      Posted fb s t msg ev c ∧ (layerOf msg ev).verify old cur c ∧
+      At c.point (mix (pairs ev) c.mu) outPoint outClaims ∧
+      outRhos.val.map decode = List.ofFn c.rho := by
+  obtain ⟨msg,child,c,posted,checked,atPoint,rhos,_⟩ := moved_inputs pos prev h
+  exact ⟨msg,child,c,posted,checked,atPoint,rhos⟩
 end
 end transitions
 namespace transitions
@@ -702,12 +714,56 @@ def Ended (fb : Feedback S Sextic) (start t : S) (ev : Entries (j+1))
     (d : Nat) (result : Vec (Vec Sextic)) (point claims : Vec Sextic) :=
   ∃ (path : HayateProductTree.Path (j+1) d) (r : Point (d+1)) (v : Claims (j+1)),
     Tree fb start ev t path r v (coordinates result) ∧ At r v point claims
-theorem checked_loop (le : i.val ≤ layers.val.length) (stage : i.val = n)
+/-- Exact vector lengths matter even when all later indices are in range. -/
+def fixedVector {A : Type} (n : Nat) (xs : List A) : Option (Fin n → A) :=
+  if size : xs.length = n then some fun i => xs[i.val]'(size.symm ▸ i.isLt) else none
+
+theorem fixedVector_eq {A : Type} (v : Fin n → A) :
+    fixedVector n (List.ofFn v) = some v := by
+  rw [fixedVector,dite_eq_left List.length_ofFn]
+  congr 1
+  funext i
+  exact List.getElem_ofFn ..
+
+theorem fixedVector_iff {A : Type} (xs : List A) (v : Fin n → A) :
+    fixedVector n xs = some v ↔ xs = List.ofFn v := by
+  refine ⟨?_,fun eq => eq.symm ▸ fixedVector_eq v⟩
+  unfold fixedVector
+  split
+  next size =>
+    subst n
+    intro ok
+    cases Option.some.inj ok
+    exact (List.ofFn_get xs).symm
+  next => simp
+
+/-- Read the top and exactly the first n Rust layers. Transition k has
+k+1 cubic messages and one evaluation pair per job. -/
+def readPath (ev : Entries j) (layers : Slice (LayerProof Sextic)) :
+    (n : Nat) → Option (HayateProductTree.Path j n)
+  | 0 => some (.top (pairs ev))
+  | n+1 => do
+    let prev ← readPath ev layers n
+    let layer ← layers.val[n]?
+    let msg ← fixedVector (n+1) layer.sumcheck.val
+    let child ← fixedVector j (layer.child_evals.val.map separate)
+    return .step prev (layerOf msg child)
+
+theorem readPath_step {lp : LayerProof Sextic} {msg : Fin (n+1) → Cubic} {child : Entries (j+1)}
+    (prev : readPath ev layers n = some path) (seen : layers.val[n]? = some lp)
+    (given : lp.sumcheck.val = List.ofFn msg)
+    (children : lp.child_evals.val.map separate = List.ofFn child) :
+    readPath ev layers (n+1) = some (.step path (layerOf msg child)) := by
+  simp [readPath,prev,seen,given,children,fixedVector_eq,-List.ofFn_succ]
+
+theorem checked_inputs (le : i.val ≤ layers.val.length) (stage : i.val = n)
     (state : At pt claims ys ws)
     (history : Tree fb start ev s path pt claims (coordinates all))
     (h : verify_layers_loop field fb s layers none ys ws all i =
       ok (.Ok (result,outPoint,outClaims),t)) :
-    Ended fb start t ev layers.val.length result outPoint outClaims := by
+    ∃ (p : HayateProductTree.Path (j+1) layers.val.length) (r : Point (layers.val.length+1))
+        (v : Claims (j+1)), Tree fb start ev t p r v (coordinates result) ∧ At r v outPoint outClaims ∧
+      (readPath ev layers n = some path → readPath ev layers layers.val.length = some p) := by
   induction dist : layers.val.length - i.val using Nat.strong_induction_on
       generalizing i n path pt claims s ys ws all with
   | ind d ih =>
@@ -721,7 +777,7 @@ theorem checked_loop (le : i.val ≤ layers.val.length) (stage : i.val = n)
       split at e
       next lt =>
         change i.val < layers.val.length at lt
-        obtain ⟨lp,_,e⟩ := advance e
+        obtain ⟨lp,found,e⟩ := advance e
         obtain ⟨⟨res,z⟩,run,e⟩ := advance e
         cases res with
         | Err err =>
@@ -741,30 +797,52 @@ theorem checked_loop (le : i.val ≤ layers.val.length) (stage : i.val = n)
           obtain ⟨k,inc,e⟩ := advance e
           have step := increment inc
           rw [← Result.ok.inj e] at h
-          obtain ⟨msg,child,coins,sent,pass,st,r⟩ :=
-            moved (congrArg Nat.succ stage) state run
+          obtain ⟨msg,child,coins,sent,pass,st,r,given,children⟩ :=
+            moved_inputs (congrArg Nat.succ stage) state run
           have more := history.more sent pass
           have eq : coordinates next = coordinates all ++ [List.ofFn coins.rho] := by
             rw [coordinates,pushed push,List.map_append,List.map_cons,List.map_nil,r]
             rfl
           rw [← eq] at more
-          exact ih (layers.val.length-k.val) (by omega) (by omega) (step.trans (congrArg Nat.succ stage))
-            st more h rfl
+          obtain ⟨p,u,vs,done,last,link⟩ := ih (layers.val.length-k.val) (by omega) (by omega)
+            (step.trans (congrArg Nat.succ stage)) st more h rfl
+          have src := indexed found
+          rw [stage] at src
+          exact ⟨p,u,vs,done,last,fun prior => link (readPath_step prior src given children)⟩
       next stop =>
         change ¬ i.val < layers.val.length at stop
         rw [← Result.ok.inj e] at h
         cases h
         rw [show layers.val.length = n by omega]
-        exact ⟨path,pt,claims,history,state⟩
+        exact ⟨path,pt,claims,history,state,id⟩
+
+theorem checked_loop (le : i.val ≤ layers.val.length) (stage : i.val = n)
+    (state : At pt claims ys ws)
+    (history : Tree fb start ev s path pt claims (coordinates all))
+    (h : verify_layers_loop field fb s layers none ys ws all i =
+      ok (.Ok (result,outPoint,outClaims),t)) :
+    Ended fb start t ev layers.val.length result outPoint outClaims := by
+  obtain ⟨p,r,v,done,last,_⟩ := checked_inputs le stage state history h
+  exact ⟨p,r,v,done,last⟩
+
+theorem recorded_tree (seen : ps.val.map separate = List.ofFn ev)
+    (initial : begin_tree field fb start ps = ok ((ys,ws),s))
+    (h : verify_layers field fb s layers (ys,ws) none = ok (.Ok (result,outPoint,outClaims),t)) :
+    ∃ (p : HayateProductTree.Path (j+1) layers.val.length) (r : Point (layers.val.length+1))
+        (v : Claims (j+1)), readPath ev layers layers.val.length = some p ∧
+      Tree fb start ev t p r v (coordinates result) ∧ At r v outPoint outClaims := by
+  obtain ⟨mu,begin',state⟩ := begun seen initial
+  obtain ⟨p,r,v,done,last,link⟩ := checked_inputs (n := 0) (i := 0#usize)
+      (all := Vec.with_capacity (Vec Sextic) layers.len) (layers := layers)
+      (Nat.zero_le _) rfl state (.first begin') h
+  exact ⟨p,r,v,link rfl,done,last⟩
 
 theorem tree (seen : ps.val.map separate = List.ofFn ev)
     (initial : begin_tree field fb start ps = ok ((ys,ws),s))
     (h : verify_layers field fb s layers (ys,ws) none = ok (.Ok (result,outPoint,outClaims),t)) :
     Ended fb start t ev layers.val.length result outPoint outClaims := by
-  obtain ⟨mu,begin',state⟩ := begun seen initial
-  exact checked_loop (n := 0) (i := 0#usize)
-    (all := Vec.with_capacity (Vec Sextic) layers.len) (layers := layers)
-    (Nat.zero_le _) rfl state (.first begin') h
+  obtain ⟨p,r,v,_,done,last⟩ := recorded_tree seen initial h
+  exact ⟨p,r,v,done,last⟩
 end
 end transitions
 #print axioms transitions.add
@@ -798,6 +876,12 @@ end transitions
 #print axioms transitions.vector
 #print axioms transitions.cons
 #print axioms transitions.begun
+#print axioms transitions.moved_inputs
+#print axioms transitions.fixedVector_eq
+#print axioms transitions.fixedVector_iff
+#print axioms transitions.readPath_step
+#print axioms transitions.checked_inputs
+#print axioms transitions.recorded_tree
 #print axioms transitions.moved
 #print axioms transitions.checked_loop
 #print axioms transitions.tree

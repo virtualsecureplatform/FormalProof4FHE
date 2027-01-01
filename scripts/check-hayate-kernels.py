@@ -7892,6 +7892,8 @@ THEOREMS = [
     "transitions.equal_loop", "transitions.equal_value", "transitions.Recurrence.length",
     "transitions.Recurrence.checks", "transitions.recurrence_loop", "transitions.recurrence",
     "transitions.vector", "transitions.cons", "transitions.begun", "transitions.moved",
+    "transitions.moved_inputs", "transitions.fixedVector_eq", "transitions.fixedVector_iff",
+    "transitions.readPath_step", "transitions.checked_inputs", "transitions.recorded_tree",
     "transitions.checked_loop", "transitions.tree",
     "tuples.totals_loop", "tuples.totals",
     "RustMachine.proved_prefix", "RustMachine.products_prefix", "RustMachine.one_product",
