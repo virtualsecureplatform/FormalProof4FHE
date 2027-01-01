@@ -1,0 +1,103 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+/-- Rotation uses the pair decomposition, switching the single
+decomposition. The schedule calls to the digit getter on a switch key
+have their own method name. -/
+def rotationFrame (i : Nat) :=
+  i == Caller.direct.id || i == Caller.fused.id || i == Caller.prefixed.id ||
+    i == Caller.pair.id || i == Caller.batchPair.id
+
+def fixedStep (i : Nat) (name : String) : Option StaticStep :=
+  if name = getter then some .profile
+  else if name = param then some .parameters
+  else if name = decomp true then some (.decompose true)
+  else if name = decomp false then some (.decompose false)
+  else if name = digits then some (.digits (rotationFrame i))
+  else if name = keyDigits then some .switchDigits
+  else if name = special then some (.mode (rotationFrame i))
+  else none
+
+theorem fixedStep_label {step : StaticStep} {i : Nat}
+    (h : fixedStep i name = some step) : step.label = name := by
+  unfold fixedStep at h
+  repeat' first | split at h | contradiction
+  all_goals
+    cases h
+    symm
+    assumption
+
+def applyStep (bundle : Bundle α) (i : Nat) (name : String) (info : Item α)
+    (args : List (V α)) : Option (C α) :=
+  match fixedStep i name with
+  | some step =>
+    let call := step.call bundle info
+    if args = [call.arg 0] then some call else none
+  | none => (Offer.read name args).bind (Offer.run info)
+
+theorem applyStep_ok {args : List (V α)} {i : Nat}
+    (h : applyStep bundle i name info args = some c) :
+    (frameModel bundle named).primitive name c ∧
+    ∀ j v, args[j]? = some v → c.arg j = v := by
+  rw [applyStep] at h
+  cases eq : fixedStep i name with
+  | some step =>
+    rw [eq] at h
+    change (if args = [(step.call bundle info).arg 0] then some (step.call bundle info)
+      else none) = some c at h
+    split at h <;> try contradiction
+    next useArgs =>
+      cases h
+      refine ⟨?_,?_⟩
+      · rw [← fixedStep_label eq]
+        exact step.valid _ _ _
+      intro j v hj
+      rw [useArgs] at hj
+      cases j
+      · exact Option.some.inj hj
+      contradiction
+  | none =>
+    simp only [eq,Option.bind_eq_some_iff] at h
+    obtain ⟨o,key,run⟩ := h
+    obtain ⟨label,argsEq⟩ := Offer.read_iff.mp key
+    rw [← label,← argsEq]
+    refine ⟨o.valid run,?_⟩
+    intro j v hj
+    rw [o.fields run j,hj]
+    rfl
+#print axioms fixedStep_label
+#print axioms applyStep_ok
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,88 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+open HayateLocations (Version)
+open HayateRustEntry (Entry)
+open HayateRustSchedule (branch)
+open HayateRustVerifiers (gates role)
+
+/-- The unique list accepted by an active rotation schedule. -/
+def liftedLayouts (v : Version) (k : Nat) : V α :=
+  .fields ((List.range (HayateGeometry.tables v k)).map
+    (fun i => Caller.Values.row (HayateGeometryLayout.native v k i)))
+
+theorem lifted_exact {v : Version} {k : Nat} {xs : List (V α)} {rs reg : V α}
+    (order : Caller.Census true v k rs reg (.fields xs)) :
+    Value.fields xs = liftedLayouts v k := by
+  have n : xs.length = rs.len := order.length rfl
+  have size : rs.len = HayateGeometry.tables v k := order.count
+  rw [liftedLayouts]
+  congr 1
+  apply List.ext_getElem
+  · simp only [n,size,List.length_map,List.length_range]
+  intro i hi hj
+  have row := order.slots rfl i (by omega)
+  simpa only [Value.get,List.getElem?_eq_getElem hi,Option.getD_some,
+    List.getElem_map,List.getElem_range] using row
+
+theorem translated_layout {v : Version} {k : Nat}
+    (run : ProjectedSchedule.CallResult c) (active : Caller.Active true v k c) :
+    c.arg 11 = liftedLayouts v k := by
+  have census := (ProjectedSchedule.returns run active).2
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,ls,_,_,_,_,_,_,_,_,_,_,_,_,_,_,input,_⟩ := run
+  rw [input] at census ⊢
+  exact lifted_exact census
+
+/-- The sole erased primitive operand is the layout slice. Switching
+passes the empty slice. Rotation uses the version and public gate count. -/
+def missingLayout (i : Nat) (a : C α) : V α :=
+  if i = Caller.direct.id then liftedLayouts .fused 1
+  else if i = Caller.fused.id then liftedLayouts .fused (a.arg 2).len
+  else if i = Caller.prefixed.id then liftedLayouts .prefixed (a.arg 2).len
+  else .fields []
+
+theorem layout_on_rotation (k : Entry) (a : C α) :
+    missingLayout (role true k) a = liftedLayouts (branch k) (gates true k a) := by
+  cases k <;> rfl
+
+theorem layout_on_switch (k : Entry) (a : C α) :
+    missingLayout (role false k) a = .fields [] := by
+  cases k <;> rfl
+#print axioms lifted_exact
+#print axioms translated_layout
+#print axioms layout_on_rotation
+#print axioms layout_on_switch
+end Execution
+end
+end ProjectedTyped
