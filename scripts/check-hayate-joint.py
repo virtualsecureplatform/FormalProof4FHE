@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshReconstructed", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshExecuted", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -950,6 +950,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.wrapper_ordinary", "Caller.MachineCode.Blocks.Fresh.SameCalls.saved", "Caller.MachineCode.Blocks.Fresh.SameCalls.probe",
     "Caller.MachineCode.Blocks.Fresh.SameCalls.service", "Caller.MachineCode.Blocks.Fresh.decode_same", "Caller.MachineCode.Blocks.Fresh.Reconstructed.initialized",
     "Caller.MachineCode.Blocks.Fresh.Matches.comparisons", "Caller.MachineCode.Blocks.Fresh.Reconstructed.checks",
+    "Caller.MachineCode.Blocks.Fresh.ordered_blocks", "Caller.MachineCode.Blocks.Fresh.ordered_block", "Caller.MachineCode.Blocks.Fresh.earlier_eval",
+    "Caller.MachineCode.Blocks.Fresh.earlier_value", "Caller.MachineCode.Blocks.Fresh.earlier_operand", "Caller.MachineCode.Blocks.Fresh.arguments_stable",
+    "Caller.MachineCode.Blocks.Fresh.arguments_kept", "Caller.MachineCode.Blocks.Fresh.Assembly.made", "Caller.MachineCode.Blocks.Fresh.first_form",
+    "Caller.MachineCode.Blocks.Fresh.Assembly.executed",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
