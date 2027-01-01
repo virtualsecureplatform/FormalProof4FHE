@@ -1893,10 +1893,15 @@ def certifyEuclideanProvableUnbounded (params : SISParams) (model : RedCostModel
 
 /-! #### Kernel-Certified Unbounded `ℓ_∞`-SIS Lower-Bound Checker -/
 
+/-- Conservative sieve-pool exponent `c_pool = max(0.2076, model.memExponent)` (matching
+`log₂(4/3)/2 < 0.2076` and properly crediting larger-memory sieves such as `.GDD26`'s `0.3138 β`). -/
+def sievePoolExp (model : RedCostModel) : Rat :=
+  max (2076 / 10000) model.memExponent
+
 /-- Certified lower bound on `log2InfCostReal` over the 2D box `[bLo, bHi] × [dLo, dHi]`
 (`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`).
-Uses certified `Interval.erf` upper bounds + sieve pool `N ≤ 2^{0.2075 β}` + exact Bernoulli
-repetition lower bound `max(0, log₂(targetProb) - log2ExpSol)`! -/
+Uses certified `Interval.erf` upper bounds + sieve pool `N ≤ 2^{sievePoolExp(model) · β}` + exact
+Bernoulli repetition lower bound `max(0, log₂(targetProb) - log2ExpSol)`! -/
 def sisInfBoxCostLower (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
     (model : RedCostModel) (bLo bHi dLo dHi prec : Nat) : Rat :=
   let bkzLo : Rat :=
@@ -1933,7 +1938,7 @@ def sisInfBoxCostLower (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : 
           else
             -- `d' ≥ dLo` and `log2ErfHi < 0 ⇒ d' * log2(erf) ≤ dLo * log2ErfHi`
             let log2ExpSolHi : Rat :=
-              min 0 ((dLo : Rat) * log2ErfHi + (2075 / 10000 : Rat) * (bHi : Rat))
+              min 0 ((dLo : Rat) * log2ErfHi + sievePoolExp model * (bHi : Rat))
             let repLo : Rat := max 0 (targetProbLog2Lo - log2ExpSolHi)
             bkzLo + repLo
 
@@ -2179,61 +2184,61 @@ def certifyLargeNormUnbounded (params : SISParams) (model : RedCostModel) (targe
 /-! #### 4A. Kernel-Certified Unbounded LGSA `ℓ_∞`-SIS Lower-Bound Checker (ALL 31 Models) -/
 
 /-- Certified lower bound on `log2InfLGSACostReal` over the 2D box `[bLo, bHi] × [dLo, dHi]`
-(`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`), capturing the Dilithium L-shape `q`-ary
-plateau (`k_q` leading `q`-vectors + `d' - k_q` GSA vectors preserving total volume `q^n`)! -/
-def sisInfLGSABoxCostLower (n q : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
+(`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`), matching `[Dilithium21]` LGSA
+(`lgsaProfileFloat` / `simulator.py: LGSA`):
+- ZERO leading `q`-vectors;
+- `numGsa = max 1 (min d' ⌈(-1 + √(1 + 4 n ln q / ln δ_β)) / 2⌉)` leading GSA vectors preserving
+  volume `q^n` with leading log-norm `(numGsa - 1) ln δ_β + n ln q / numGsa`;
+- `d' - min d' (max numGsa β)` FREE trailing Zone-III `1`-vectors;
+- Only `gaussCoords = min d' (max numGsa β)` coordinates incur the Gaussian `erf` penalty, with
+  sieve pool `2^{sievePoolExp(model) · β}`! -/
+def sisInfLGSABoxCostLower (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
     (model : RedCostModel) (bLo bHi dLo dHi prec : Nat) : Rat :=
   let bkzLo : Rat :=
     if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else 0
   let logDI := sisLogDeltaBlock bLo bHi prec
-  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || dLo ≤ n || dHi < dLo then bkzLo
+  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || dLo == 0 || dHi < dLo then bkzLo
   else
-    -- Enclosure `[dsLo, dsHi]` for GSA ramp length `ds = min d' (max (d' - n) (⌊√((d' - n) log q / logD)⌋ + 1))`
-    let sHi : Rat := (((dHi - n : Nat) : Rat) * logQ.hi) / logDI.lo
-    let sLo : Rat := (((dLo - n : Nat) : Rat) * logQ.lo) / logDI.hi
-    let dsHi : Nat := min dHi (max (dHi - n) ((Interval.ratFloor (Interval.sqrtRat sHi prec).hi).toNat + 1))
-    let dsLo : Nat := min dLo (max (dLo - n) ((Interval.ratFloor (Interval.sqrtRat sLo prec).lo).toNat + 1))
-    let kqLo : Nat := if dLo > dsHi then dLo - dsHi else 0
-    -- Certified lower bound on `lgsaMinLogNormReal n q β d'` across `[bLo, bHi] × [dLo, dHi]`
+    -- Enclosure `[numGsaLo, numGsaHi]` for `numGsa = max 1 (min d' ⌈(-1 + √(1 + 4 n ln q / ln δ_β))/2⌉)`
+    let uLo : Rat := 1 + 4 * (n : Rat) * logQ.lo / logDI.hi
+    let uHi : Rat := 1 + 4 * (n : Rat) * logQ.hi / logDI.lo
+    let kLo : Nat := max 1 (Interval.ratCeil ((-1 + (Interval.sqrtRat uLo prec).lo) / 2)).toNat
+    let kHi : Nat := max 1 (Interval.ratCeil ((-1 + (Interval.sqrtRat uHi prec).hi) / 2)).toNat
+    let numGsaLo : Nat := max 1 (min dLo kLo)
+    let numGsaHi : Nat := max 1 (min dHi kHi)
+    -- Enclosure `[gLo, gHi]` for `gaussCoords = min d' (max numGsa β)`
+    let gLo : Nat := max 1 (min dLo (max numGsaLo bLo))
+    let gHi : Nat := max 1 (min dHi (max numGsaHi bHi))
+    -- Lower bound on `lgsaLogNorm0Real = (numGsa - 1) ln δ_β + n ln q / numGsa`
     let prodLo : Rat := (n : Rat) * logQ.lo * logDI.lo
     let amgmLo : Rat := 2 * (Interval.sqrtRat prodLo prec).lo - logDI.hi
-    let boxLo : Rat := ((dLo - 1 : Nat) : Rat) * logDI.lo + ((n : Rat) / (dHi : Rat)) * logQ.lo
-    let gsaLo : Rat := max amgmLo boxLo
-    let qPlatLo : Rat := logQ.lo - logDI.hi
-    let logNormLo : Rat :=
-      if kqLo > 0 then qPlatLo
-      else if dHi ≤ dsLo then gsaLo
-      else min qPlatLo gsaLo
-    -- Zone-1 (`q`-ary plateau) `log₂` survival upper bound `kqLo * log₂(min 1 ((2 B + 1) / q)) ≤ 0`
-    let pQ : Rat := min 1 ((2 * lenBound + 1) / (q : Rat))
-    let z1Hi : Rat :=
-      if kqLo == 0 || pQ ≥ 1 || pQ ≤ 0 then 0
-      else (kqLo : Rat) * min 0 (Interval.log2 (Interval.point pQ) prec).hi
-    -- Zone-2 (GSA ramp) `log₂` Gaussian survival upper bound `dsLo * log₂(erf(xHi)) ≤ 0`
+    let boxLo : Rat :=
+      ((numGsaLo - 1 : Nat) : Rat) * logDI.lo + ((n : Rat) * logQ.lo) / (numGsaHi : Rat)
+    let logNormLo : Rat := max amgmLo boxLo
+    -- Upper bound on `x = B · √(gaussCoords / 2) / exp(lgsaLogNorm0Real)`
     let logBHi := (Interval.logRat lenBound prec).hi
-    let halfLogHalfDsHi := (Interval.logRat ((dsHi : Rat) / 2) prec).hi / 2
-    let logXHi : Rat := logBHi + halfLogHalfDsHi - logNormLo
-    let z2Hi : Rat :=
-      if logXHi ≥ 18 / 10 then 0
+    let halfLogHalfGHi := (Interval.logRat ((gHi : Rat) / 2) prec).hi / 2
+    let logXHi : Rat := logBHi + halfLogHalfGHi - logNormLo
+    if logXHi ≥ 18 / 10 then bkzLo
+    else
+      let logXClamped : Rat := max (-100) logXHi
+      let xHiRaw : Rat := (Interval.expRat logXClamped prec).hi
+      if xHiRaw ≥ 6 || xHiRaw ≤ 0 then bkzLo
       else
-        let logXClamped : Rat := max (-100) logXHi
-        let xHiRaw : Rat := (Interval.expRat logXClamped prec).hi
-        if xHiRaw ≥ 6 || xHiRaw ≤ 0 then 0
+        let xHi : Rat := min 6 (Interval.ceilDyadic (min prec 12) xHiRaw)
+        let erfHi : Rat := (Interval.erfRat xHi prec).hi
+        if erfHi ≥ 1 || erfHi ≤ 0 then bkzLo
         else
-          let xHi : Rat := min 6 (Interval.ceilDyadic (min prec 12) xHiRaw)
-          let erfHi : Rat := (Interval.erfRat xHi prec).hi
-          if erfHi ≥ 1 || erfHi ≤ 0 then 0
+          let log2ErfHi : Rat := (Interval.log2 (Interval.point erfHi) prec).hi
+          if log2ErfHi ≥ 0 then bkzLo
           else
-            let log2ErfHi : Rat := (Interval.log2 (Interval.point erfHi) prec).hi
-            if log2ErfHi ≥ 0 then 0
-            else (dsLo : Rat) * log2ErfHi
-    let log2ExpSolHi : Rat :=
-      min 0 (z1Hi + z2Hi + (2075 / 10000 : Rat) * (bHi : Rat))
-    let repLo : Rat := max 0 (targetProbLog2Lo - log2ExpSolHi)
-    bkzLo + repLo
+            let log2ExpSolHi : Rat :=
+              min 0 ((gLo : Rat) * log2ErfHi + sievePoolExp model * (bHi : Rat))
+            let repLo : Rat := max 0 (targetProbLog2Lo - log2ExpSolHi)
+            bkzLo + repLo
 
 /-- Recursive 2D adaptive box checker for LGSA `ℓ_∞`-SIS over `[bLo, bHi] × [dLo, dHi]`. -/
-def checkInfLGSA2DBox (n q : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
+def checkInfLGSA2DBox (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
     (model : RedCostModel) (targetBits : Rat) (bLo bHi dLo dHi prec : Nat) : Bool :=
   let rec go (loB hiB loD hiD : Nat) : Bool :=
     if loB > hiB ∨ loD > hiD ∨ hiD < loB then true
@@ -2241,7 +2246,7 @@ def checkInfLGSA2DBox (n q : Nat) (logQ : Interval) (lenBound targetProbLog2Lo :
       let effLoD := max loD loB
       if effLoD > hiD then true
       else
-        let lb := sisInfLGSABoxCostLower n q logQ lenBound targetProbLog2Lo model loB hiB effLoD hiD prec
+        let lb := sisInfLGSABoxCostLower n logQ lenBound targetProbLog2Lo model loB hiB effLoD hiD prec
         if targetBits ≤ lb then true
         else if hiB - loB ≥ hiD - effLoD then
           if loB = hiB then false
@@ -2257,8 +2262,8 @@ def checkInfLGSA2DBox (n q : Nat) (logQ : Interval) (lenBound targetProbLog2Lo :
 
 /-- **Kernel-Certified Unbounded LGSA `ℓ_∞`-SIS Lower-Bound Checker (ALL 31 `RedCostModel`s)**:
 Globally certifies `∀ β ≥ 2, ∀ ζ < m - n` (with `d' = m - ζ ≥ max (n + 1) β`),
-`targetBits ≤ log2InfLGSACostReal model n q lengthBound targetProb β d'` under the Dilithium
-L-shape `q`-ary plateau model! -/
+`targetBits ≤ log2InfLGSACostReal model n q lengthBound targetProb β d'` under the `[Dilithium21]`
+LGSA profile (leading GSA ramp + free Zone-III `1`-vectors)! -/
 def certifyInfinityLGSAUnbounded (params : SISParams) (model : RedCostModel) (targetBits : Rat)
     (targetProb : Rat := 99 / 100) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
   let m := params.effectiveM
@@ -2273,7 +2278,7 @@ def certifyInfinityLGSAUnbounded (params : SISParams) (model : RedCostModel) (ta
     let bMax := min m (bCut - 1)
     let lowOk :=
       if bMax < 2 then true
-      else checkInfLGSA2DBox params.n params.q logQ params.lengthBound targetProbLog2Lo model
+      else checkInfLGSA2DBox params.n logQ params.lengthBound targetProbLog2Lo model
         targetBits 2 (min 40 bMax) dMinAll m prec
     if !lowOk then false
     else if bMax ≤ 40 then true
@@ -2282,7 +2287,7 @@ def certifyInfinityLGSAUnbounded (params : SISParams) (model : RedCostModel) (ta
         if cur > bMax then true
         else
           let hi := min bMax (cur + (blockStep - 1))
-          if checkInfLGSA2DBox params.n params.q logQ params.lengthBound targetProbLog2Lo model
+          if checkInfLGSA2DBox params.n logQ params.lengthBound targetProbLog2Lo model
               targetBits cur hi (max dMinAll cur) m prec then
             sweep (hi + 1)
           else false
@@ -2290,11 +2295,12 @@ def certifyInfinityLGSAUnbounded (params : SISParams) (model : RedCostModel) (ta
       decreasing_by omega
       sweep 41
 
-/-! #### 4B. Kernel-Certified Provable (Blichfeldt–Stirling, GH-Free & GSA-Free) `ℓ_∞`-SIS Checker -/
+/-! #### 4B. Kernel-Certified Provable-Profile (Blichfeldt–Stirling, GH-Free & GSA-Free Profile) `ℓ_∞`-SIS Checker -/
 
 /-- Certified lower bound on `log2InfProvableCostReal` over the 2D box `[bLo, bHi] × [dLo, dHi]`
-(`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`), replacing heuristic `sisLogDeltaBlock` with
-non-asymptotic Blichfeldt–Stirling `logDeltaLiNguyenBlockInterval`! -/
+(`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`), combining the GH-free & GSA-free
+non-asymptotic Blichfeldt–Stirling / Mordell BKZ profile (`logDeltaLiNguyenBlockInterval`) with the
+Gaussian-coordinate `erf` and sieve-pool (`2^{sievePoolExp(model) · β}`) `ℓ_∞` tail model! -/
 def sisInfProvableBoxCostLower (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
     (model : RedCostModel) (bLo bHi dLo dHi prec : Nat) : Rat :=
   let bkzLo : Rat :=
@@ -2323,11 +2329,11 @@ def sisInfProvableBoxCostLower (n : Nat) (logQ : Interval) (lenBound targetProbL
           if log2ErfHi ≥ 0 then bkzLo
           else
             let log2ExpSolHi : Rat :=
-              min 0 ((dLo : Rat) * log2ErfHi + (2075 / 10000 : Rat) * (bHi : Rat))
+              min 0 ((dLo : Rat) * log2ErfHi + sievePoolExp model * (bHi : Rat))
             let repLo : Rat := max 0 (targetProbLog2Lo - log2ExpSolHi)
             bkzLo + repLo
 
-/-- Recursive 2D adaptive box checker for provable (GH-free & GSA-free) `ℓ_∞`-SIS. -/
+/-- Recursive 2D adaptive box checker for provable-profile (GH-free & GSA-free BKZ profile) `ℓ_∞`-SIS. -/
 def checkInfProvable2DBox (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
     (model : RedCostModel) (targetBits : Rat) (bLo bHi dLo dHi prec : Nat) : Bool :=
   let rec go (loB hiB loD hiD : Nat) : Bool :=
@@ -2350,12 +2356,12 @@ def checkInfProvable2DBox (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo
   decreasing_by all_goals omega
   go bLo bHi dLo dHi
 
-/-- **Kernel-Certified GH-Free & GSA-Free Provable Unbounded `ℓ_∞`-SIS Lower-Bound Checker
-(ALL 31 `RedCostModel`s)**:
+/-- **Kernel-Certified Provable-Profile Unbounded `ℓ_∞`-SIS Lower-Bound Checker (ALL 31 `RedCostModel`s)**:
 Globally certifies `∀ β ≥ 2, ∀ ζ < m - n` (with `d' = m - ζ ≥ max (n + 1) β`),
-`targetBits ≤ log2InfProvableCostReal model n q lengthBound targetProb β d'` using non-asymptotic
-Blichfeldt–Stirling `logDeltaLiNguyenReal` (with the genuine GSA-free `IsBKZMordellProfile`
-corollary proved in `SISTheory.lean`)! -/
+`targetBits ≤ log2InfProvableCostReal model n q lengthBound targetProb β d'`, combining the
+**GH-free & GSA-free Blichfeldt–Stirling / Mordell BKZ profile** (`logDeltaLiNguyenReal`, with the
+`IsBKZMordellProfile` corollary proved in `SISTheory.lean`) with the **Gaussian-coordinate `erf`
+and sieve-pool (`2^{sievePoolExp(model) · β}`) `ℓ_∞` tail model**! -/
 def certifyInfinityProvableUnbounded (params : SISParams) (model : RedCostModel) (targetBits : Rat)
     (targetProb : Rat := 99 / 100) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
   let m := params.effectiveM
@@ -2389,30 +2395,48 @@ def certifyInfinityProvableUnbounded (params : SISParams) (model : RedCostModel)
 
 /-! #### 4C. Kernel-Certified Unbounded Wagner-`SIS_∞` Lower-Bound Checker (`ePrint 2025/575`) -/
 
-/-- Certified analytic global lower bound on `wagnerSISLog2CostReal n q lenBound r quantum`
-over ALL tree depths `r ≥ 1` (`∀ r : ℕ, 1 ≤ r`)! -/
+/-- Balanced shrinking-modulus tree-depth cap `r_cap = max 1 (Nat.log2 (max 1 (min ⌊B⌋ (q - 1))) - 1)`
+matching `Simulator.estimateWagnerSIS` (`ePrint 2025/575`, Eq. 1). -/
+def wagnerSISMaxDepth (q : Nat) (lenBound : Rat) : Nat :=
+  let sBound := max 1 (min (Interval.ratFloor lenBound).toNat (q - 1))
+  max 1 (Nat.log2 sBound - 1)
+
+/-- Exhaustive certified `Rat`-interval lower-bound sweep over `i ∈ [1, rCap]` for the
+`ePrint 2025/575` shrinking-modulus Wagner-`SIS_∞` cost
+`r · log₂ 3 + n / ∑_{i=1}^r 1 / max(1, log₂ q - i)`. -/
+def wagnerSISMinLoop (n rCap prec : Nat) (log2QLo log2ThreeLo : Rat)
+    (i : Nat) (denomHi : Rat) (best : Option Rat) : Rat :=
+  if i > rCap then best.getD 0
+  else
+    let mLo : Rat := max 1 (log2QLo - (i : Rat))
+    let nextDenomHi : Rat := Interval.ceilDyadic prec (denomHi + 1 / mLo)
+    let costLo : Rat := (i : Rat) * log2ThreeLo + (n : Rat) / nextDenomHi
+    let nextBest : Option Rat := match best with
+      | none => some costLo
+      | some b => some (min b costLo)
+    wagnerSISMinLoop n rCap prec log2QLo log2ThreeLo (i + 1) nextDenomHi nextBest
+termination_by rCap + 1 - i
+
+/-- Certified exhaustive global lower bound on `wagnerSISLog2CostReal n q lenBound r quantum`
+over ALL tree depths `r ≥ 1` (`∀ r : ℕ, 1 ≤ r`) under the `ePrint 2025/575` shrinking-modulus
+model (`p_i = ⌊q / 2^i⌋`). Exhaustively evaluates every `r ∈ [1, rCap]` in pure `Rat` intervals
+(and `r > rCap` is lower-bounded by `rCap` since the denominator freezes while `r · log₂ 3` grows)! -/
 def wagnerSISMinLog2CostLower (n q : Nat) (lenBound : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Rat :=
   if n == 0 || q < 2 || lenBound ≤ 0 || prec < 10 then 0
   else
     let log2QLo := (Interval.log2 (Interval.ofNat q) prec).lo
-    if log2QLo ≤ 0 then 0
+    let log2ThreeLo := (Interval.log2 (Interval.point 3) prec).lo
+    if log2QLo ≤ 0 || log2ThreeLo ≤ 0 then 0
     else
-      let lLo : Rat := (n : Rat) * log2QLo
-      let rangeI := Interval.log2 (Interval.point (2 * lenBound + 1)) prec
-      let rMaxLo : Rat := max 1 rangeI.lo
-      let rMaxHi : Rat := max 1 rangeI.hi
-      let amgmLo : Rat := 2 * (Interval.sqrtRat lLo prec).lo - 1
-      let capLo : Rat :=
-        if (rMaxHi + 1) * (rMaxHi + 1) ≤ lLo then
-          rMaxLo + lLo / (rMaxHi + 1)
-        else amgmLo
-      let clsLo : Rat := max amgmLo capLo
+      let rCap := wagnerSISMaxDepth q lenBound
+      let clsLo := wagnerSISMinLoop n rCap prec log2QLo log2ThreeLo 1 0 none
       if quantum then clsLo / 2 else clsLo
 
 /-- **Kernel-Certified Unbounded Wagner-`SIS_∞` Lower-Bound Checker (`ePrint 2025/575`)**:
 Globally certifies `∀ r ≥ 1`, `targetBits ≤ wagnerSISLog2CostReal params.n params.q params.lengthBound r quantum`
-(supporting both classical and Grover quantum `1/2`-factor modes in O(1) kernel time)! -/
+under the `ePrint 2025/575` shrinking-modulus model (supporting both classical and Grover quantum
+`1/2`-factor modes in `< 1 ms` kernel time)! -/
 def certifyWagnerSISUnbounded (params : SISParams) (targetBits : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Bool :=
   if params.n == 0 || params.q < 2 || params.lengthBound ≤ 0 || prec < 10 then false
@@ -2427,14 +2451,24 @@ def hasNativeD4f (model : RedCostModel) : Bool :=
   | .Duc22 | .ChaLoy21_d4f | .BCSS23_d4f | .AGPS20_G | .AGPS20_GE19 => true
   | _ => false
 
-/-- Certified lower bound on `splitSieveLog2CostReal model n q m lenBound useD4f β` over a block
-`β ∈ [bLo, bHi]` (`2 ≤ bLo ≤ bHi`), combining:
+/-- Ramakrishna (`ePrint 2026/3399` §4.2 Fig. 6) iterated Zone-1 per-row cost multiplier at
+merge-tree depth `t ∈ {1, 2, 3, 4}` (conservative floor `485/1000` for `t ≥ 4`). -/
+def splitSieveZ1Coeff : Nat → Rat
+  | 1 => 115 / 100
+  | 2 => 711 / 1000
+  | 3 => 560 / 1000
+  | _ => 485 / 1000
+
+/-- Certified lower bound on `splitSieveLog2CostReal model n q m lenBound useD4f β k1 t quantum`
+over the 2D box `(β, k1) ∈ [bLo, bHi] × [kLo, kHi]` (`2 ≤ bLo ≤ bHi`, `kLo ≤ kHi < n`) at fixed
+merge-tree depth `t ∈ {1, 2, 3, 4}`, combining:
 1. Sieve cost under `model` (applying certified `d4fBlockUpper` when `useD4f && !hasNativeD4f model`),
-2. Ramakrishna (`2026/3399` Lemma 3.2) Zone-1 range-bucket survival `p_ok = ρ₁ (2 - ρ₁)` over
-   `k_q` leading `q`-ary plateau rows + Zone-2 Gaussian `Interval.erfRat` survival over `m - k_q`
-   GSA coordinates, conservatively allowing `0.415 β` bits of collision-tree sieve pool! -/
-def sisSplitSieveBlockCostLower (n q m : Nat) (logQ : Interval) (lenBound : Rat)
-    (model : RedCostModel) (useD4f : Bool) (bLo bHi prec : Nat) : Rat :=
+2. Ramakrishna (`2026/3399` §4.2 Fig. 6 + Prop. 4.2 + Lemma 4.3) iterated Zone-1 per-row cost over
+   `k1` peeled rows + Zone-2 Gaussian `Interval.erfRat` survival over `m - k1` remaining coordinates
+   damped by `2^t`, with tree sieve pool `(max 2 t) · sievePoolExp(model) · β`, and
+3. Quantum Grover `1/2` overflow halving when `quantum = true`! -/
+def sisSplitSieveBoxCostLower (n q m : Nat) (logQ : Interval) (lenBound : Rat)
+    (model : RedCostModel) (useD4f quantum : Bool) (t bLo bHi kLo kHi prec : Nat) : Rat :=
   let applyD4f := useD4f && !hasNativeD4f model
   let bkzLo : Rat :=
     if applyD4f then
@@ -2446,33 +2480,27 @@ def sisSplitSieveBlockCostLower (n q m : Nat) (logQ : Interval) (lenBound : Rat)
     else
       if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi m prec else 0
   let logDI := sisLogDeltaBlock bLo bHi prec
-  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || m ≤ n then bkzLo
+  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || m ≤ n || kHi < kLo || kHi ≥ n then bkzLo
   else
-    let sHi : Rat := (((m - n : Nat) : Rat) * logQ.hi) / logDI.lo
-    let sLo : Rat := (((m - n : Nat) : Rat) * logQ.lo) / logDI.hi
-    let dsHi : Nat := min m (max (m - n) ((Interval.ratFloor (Interval.sqrtRat sHi prec).hi).toNat + 1))
-    let dsLo : Nat := min m (max (m - n) ((Interval.ratFloor (Interval.sqrtRat sLo prec).lo).toNat + 1))
-    let kqLo : Nat := if m > dsHi then m - dsHi else 0
-    let prodLo : Rat := (n : Rat) * logQ.lo * logDI.lo
-    let amgmLo : Rat := 2 * (Interval.sqrtRat prodLo prec).lo - logDI.hi
-    let boxLo : Rat := ((m - 1 : Nat) : Rat) * logDI.lo + ((n : Rat) / (m : Rat)) * logQ.lo
-    let gsaLo : Rat := max amgmLo boxLo
-    let qPlatLo : Rat := logQ.lo - logDI.hi
-    let logNormLo : Rat :=
-      if kqLo > 0 then qPlatLo
-      else if m ≤ dsLo then gsaLo
-      else min qPlatLo gsaLo
-    -- Zone-1 shifted range-bucket survival (`Lemma 3.2`): `p_ok = min 1 (ρ₁ (2 - ρ₁))`
+    -- Zone-1 lower bound: `kLo * splitSieveZ1Coeff t * max(0, -log₂(min(1, (2B+1)/q)) / 2)`
     let p1 : Rat := min 1 ((2 * lenBound + 1) / (q : Rat))
-    let pOk : Rat := min 1 (p1 * (2 - p1))
-    let z1Hi : Rat :=
-      if kqLo == 0 || pOk ≥ 1 || pOk ≤ 0 then 0
-      else (kqLo : Rat) * min 0 (Interval.log2 (Interval.point pOk) prec).hi
-    -- Zone-2 Gaussian coordinate survival (`erfRat`)
+    let negLog2P1Lo : Rat :=
+      if p1 ≥ 1 || p1 ≤ 0 then 0
+      else max 0 (-(Interval.log2 (Interval.point p1) prec).hi)
+    let z1Lo : Rat := (kLo : Rat) * splitSieveZ1Coeff t * (negLog2P1Lo / 2)
+    -- Zone-2 lower bound across `m2 = m - k1 ∈ [m - kHi, m - kLo]`, `n2 = n - k1 ∈ [n - kHi, n - kLo]`
+    let m2Lo : Nat := m - kHi
+    let m2Hi : Nat := m - kLo
+    let n2Lo : Nat := n - kHi
+    let prodLo : Rat := (n2Lo : Rat) * logQ.lo * logDI.lo
+    let amgmLo : Rat := 2 * (Interval.sqrtRat prodLo prec).lo - logDI.hi
+    let boxLo : Rat :=
+      ((m2Lo - 1 : Nat) : Rat) * logDI.lo + ((n2Lo : Rat) / (m2Lo : Rat)) * logQ.lo
+    let logNormLo : Rat := max amgmLo boxLo
     let logBHi := (Interval.logRat lenBound prec).hi
-    let halfLogHalfDsHi := (Interval.logRat ((dsHi : Rat) / 2) prec).hi / 2
-    let logXHi : Rat := logBHi + halfLogHalfDsHi - logNormLo
-    let z2Hi : Rat :=
+    let halfLogHalfM2Hi := (Interval.logRat ((m2Hi : Rat) / 2) prec).hi / 2
+    let logXHi : Rat := logBHi + halfLogHalfM2Hi - logNormLo
+    let z2Lo : Rat :=
       if logXHi ≥ 18 / 10 then 0
       else
         let logXClamped : Rat := max (-100) logXHi
@@ -2485,17 +2513,51 @@ def sisSplitSieveBlockCostLower (n q m : Nat) (logQ : Interval) (lenBound : Rat)
           else
             let log2ErfHi : Rat := (Interval.log2 (Interval.point erfHi) prec).hi
             if log2ErfHi ≥ 0 then 0
-            else (dsLo : Rat) * log2ErfHi
-    let log2ExpSolHi : Rat :=
-      min 0 (z1Hi + z2Hi + (415 / 1000 : Rat) * (bHi : Rat))
-    let repLo : Rat := max 0 (-log2ExpSolHi)
-    bkzLo + repLo
+            else (m2Lo : Rat) * (-log2ErfHi)
+    let treePoolHi : Rat := ((max 2 t : Nat) : Rat) * sievePoolExp model * (bHi : Rat)
+    let needLo : Rat := z1Lo + z2Lo / ((2 ^ t : Nat) : Rat)
+    let ovLo : Rat := max 0 (needLo - treePoolHi)
+    bkzLo + (if quantum then ovLo / 2 else ovLo)
+
+/-- Recursive 2D adaptive box checker for Split-Sieve over `(β, k1) ∈ [bLo, bHi] × [kLo, kHi]`
+at fixed tree depth `t ∈ {1, 2, 3, 4}`. -/
+def checkSplitSieve2DBox (n q m : Nat) (logQ : Interval) (lenBound : Rat)
+    (model : RedCostModel) (targetBits : Rat) (useD4f quantum : Bool)
+    (t bLo bHi kLo kHi prec : Nat) : Bool :=
+  let rec go (loB hiB loK hiK : Nat) : Bool :=
+    if loB > hiB ∨ loK > hiK then true
+    else
+      let lb := sisSplitSieveBoxCostLower n q m logQ lenBound model useD4f quantum t loB hiB loK hiK prec
+      if targetBits ≤ lb then true
+      else if hiB - loB ≥ hiK - loK then
+        if loB = hiB then false
+        else
+          let midB := (loB + hiB) / 2
+          go loB midB loK hiK && go (midB + 1) hiB loK hiK
+      else
+        let midK := (loK + hiK) / 2
+        go loB hiB loK midK && go loB hiB (midK + 1) hiK
+  termination_by (hiB - loB) + (hiK - loK)
+  decreasing_by all_goals omega
+  go bLo bHi kLo kHi
+
+/-- Certified lower bound on the Z-shape leading `q`-plateau count `zshapeKqReal n q β m` across
+ALL `β ∈ [bLo, bHi]`. -/
+def sisSplitSieveKqBlockLower (n m bLo bHi : Nat) (logQ : Interval) (prec : Nat) : Nat :=
+  let logDI := sisLogDeltaBlock bLo bHi prec
+  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || m ≤ n then 0
+  else
+    let sHi : Rat := (((m - n : Nat) : Rat) * logQ.hi) / logDI.lo
+    let dsHi : Nat := min m (max (m - n) ((Interval.ratFloor (Interval.sqrtRat sHi prec).hi).toNat + 1))
+    if m > dsHi then m - dsHi else 0
 
 /-- **Kernel-Certified Unbounded Split-Sieve Lower-Bound Checker (`ePrint 2026/3399`, ALL 31 Models)**:
-Globally certifies `∀ β ≥ 2`, `targetBits ≤ splitSieveLog2CostReal model n q m lengthBound useD4f β`
-across ALL 31 `RedCostModel`s (supporting both `useD4f = true` and `useD4f = false`)! -/
+Globally certifies `∀ β ≥ 2, ∀ k1 ∈ [zshapeKqReal n q β m, n - 1], ∀ t ∈ [1, 4]`,
+`targetBits ≤ splitSieveLog2CostReal model n q m lengthBound useD4f β k1 t quantum`
+across ALL 31 `RedCostModel`s (supporting both `useD4f` and classical/quantum Grover modes)! -/
 def certifySplitSieveUnbounded (params : SISParams) (model : RedCostModel) (targetBits : Rat)
-    (useD4f : Bool := true) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
+    (useD4f : Bool := true) (blockStep : Nat := 16) (prec : Nat := 16)
+    (quantum : Bool := false) : Bool :=
   let m := params.effectiveM
   if params.n == 0 || params.q < 2 || params.lengthBound ≤ 0 || m ≤ params.n || prec < 10 then
     false
@@ -2504,21 +2566,17 @@ def certifySplitSieveUnbounded (params : SISParams) (model : RedCostModel) (targ
     let bCut0 := model.unboundedBetaCutoff targetBits
     let bCut := if useD4f && !hasNativeD4f model then 2 * bCut0 else bCut0
     let bMax := bCut - 1
-    let rec checkBlock (lo hi : Nat) : Bool :=
-      if lo > hi then true
+    let checkStrip (lo hi : Nat) : Bool :=
+      let kqLo := sisSplitSieveKqBlockLower params.n m lo hi logQ prec
+      if kqLo ≥ params.n then true
       else
-        let lb := sisSplitSieveBlockCostLower params.n params.q m logQ params.lengthBound
-          model useD4f lo hi prec
-        if targetBits ≤ lb then true
-        else if lo = hi then false
-        else
-          let mid := (lo + hi) / 2
-          checkBlock lo mid && checkBlock (mid + 1) hi
-    termination_by hi - lo
-    decreasing_by all_goals omega
+        checkSplitSieve2DBox params.n params.q m logQ params.lengthBound model targetBits useD4f quantum 1 lo hi kqLo (params.n - 1) prec &&
+        checkSplitSieve2DBox params.n params.q m logQ params.lengthBound model targetBits useD4f quantum 2 lo hi kqLo (params.n - 1) prec &&
+        checkSplitSieve2DBox params.n params.q m logQ params.lengthBound model targetBits useD4f quantum 3 lo hi kqLo (params.n - 1) prec &&
+        checkSplitSieve2DBox params.n params.q m logQ params.lengthBound model targetBits useD4f quantum 4 lo hi kqLo (params.n - 1) prec
     let lowOk :=
       if bMax < 2 then true
-      else checkBlock 2 (min 40 bMax)
+      else checkStrip 2 (min 40 bMax)
     if !lowOk then false
     else if bMax ≤ 40 then true
     else
@@ -2526,7 +2584,7 @@ def certifySplitSieveUnbounded (params : SISParams) (model : RedCostModel) (targ
         if cur > bMax then true
         else
           let hi := min bMax (cur + (blockStep - 1))
-          if checkBlock cur hi then sweep (hi + 1) else false
+          if checkStrip cur hi then sweep (hi + 1) else false
       termination_by bMax + 1 - cur
       decreasing_by omega
       sweep 41

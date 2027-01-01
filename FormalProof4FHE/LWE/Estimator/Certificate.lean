@@ -7253,22 +7253,22 @@ theorem ntru_dsd_real_bound :
     let P := NTRU.NTRURealParams.ofNTRUParams targetNTRU {prec} ntru_pre_ok
     ∀ beta : ℕ, 2 ≤ beta → beta ≤ 2 * P.n →
       (∃ k : ℕ, 1 ≤ k ∧ k ≤ P.n ∧
-        NTRU.ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS NTRU.ntruEulerGammaReal targetNTRU.ntruType) →
+        NTRU.ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS Real.eulerMascheroniConstant targetNTRU.ntruType) →
       (targetBits : ℝ) ≤ log2CostReal targetModel beta (2 * P.n) :=
   NTRU.certifyDSDUnbounded_sound (by omega) ntru_pre_ok ntru_dsd_unbounded_cert"
     else ""
   let dsdAxiom := if hasDSD then "#print axioms ntru_dsd_real_bound\n" else ""
   let pNorm := params.normalize prec
   let rawH : Rat := pNorm.xs.jointMinEntropyBits pNorm.n prec
-  let hSplitBits : Rat := if rawH ≤ 0 then 1 / 1000000 else rawH
+  let hSplitBits : Rat := rawH
   let guessScale : Rat := if qEff then 1 / 2 else 1
   let ampScale : Rat := if qEff then 1 / 2 else 1
   let useRingRot : Bool := params.ntruType != .matrix
   let okHyb16 : Bool :=
-    includeHybrid &&
+    includeHybrid && rawH > 0 &&
     NTRU.certifyHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 16 blockStep blockStep prec ampScale
   let okHyb8 : Bool :=
-    includeHybrid && !okHyb16 &&
+    includeHybrid && rawH > 0 && !okHyb16 &&
     NTRU.certifyHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 8 blockStep blockStep prec ampScale
   let hasHybrid : Bool := okHyb16 || okHyb8
   let zStepUsed : Nat := if okHyb16 then 16 else 8
@@ -7332,8 +7332,9 @@ theorem ntru_mitm_support_cert :
 
 theorem ntru_mitm_support_real_bound :
     let p := ((targetNTRU.normalize {prec}).toLWEParams).normalize {prec}
-    (targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 ∧
-    (targetBits : ℝ) ≤ (1 / 2 : ℝ) * (Real.log (exactSupportCardReal p.xs p.n) / Real.log 2) ∧
+    let rotPenalty := NTRU.ntruRotPenaltyReal targetNTRU.ntruType p.n {qEff}
+    (targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 - rotPenalty ∧
+    (targetBits : ℝ) ≤ (1 / 2 : ℝ) * (Real.log (exactSupportCardReal p.xs p.n) / Real.log 2) - rotPenalty ∧
     (∀ posCnt negCnt : ℕ, p.xs = .sparseTernary posCnt negCnt →
       posCnt + negCnt ≤ p.n ∧
         ∀ eps : ℕ,
@@ -7343,7 +7344,7 @@ theorem ntru_mitm_support_real_bound :
             (if {qEff} then (1 / 2 : ℝ) else 1) *
               log2AddReal ((1 / 2 : ℝ) * may21Rep0Log2L1Real p.n posCnt negCnt eps)
                 (may21Rep0Log2L1Real p.n posCnt negCnt eps -
-                  may21Rep0Log2RReal p.n posCnt negCnt eps)) :=
+                  may21Rep0Log2RReal p.n posCnt negCnt eps) - rotPenalty) :=
   NTRU.certifyMITMAndSupportUnbounded_sound ntru_mitm_support_cert"
     else ""
   let mitmAxiom := if hasMITM then "#print axioms ntru_mitm_support_real_bound\n" else ""
@@ -7434,8 +7435,16 @@ theorem sis_large_norm_real_bound :
       (targetBits : ℝ) ≤
         SIS.log2LargeNormCostReal targetModel targetSIS.q targetSIS.effectiveM
           (targetSIS.lengthBound : ℝ) (({ratLiteral targetProb} : ℚ) : ℝ) beta nQ :=
-  SIS.certifyLargeNormUnbounded_sound sis_large_norm_unbounded_cert",
-         "#print axioms sis_large_norm_real_bound\n")
+  SIS.certifyLargeNormUnbounded_sound sis_large_norm_unbounded_cert
+
+theorem sis_large_norm_zgsa_real_bound :
+    ∀ beta : ℕ, 2 ≤ beta → beta ≤ targetSIS.effectiveM →
+      (targetBits : ℝ) ≤
+        SIS.log2LargeNormCostReal targetModel targetSIS.q targetSIS.effectiveM
+          (targetSIS.lengthBound : ℝ) (({ratLiteral targetProb} : ℚ) : ℝ) beta
+          (SIS.zgsaNQReal targetSIS.n targetSIS.q beta) :=
+  SIS.certifyLargeNormUnbounded_zgsa_sound sis_large_norm_unbounded_cert",
+         "#print axioms sis_large_norm_real_bound\n#print axioms sis_large_norm_zgsa_real_bound\n")
       else if provable then
         (s!"Provable GH-Free & GSA-Free Blichfeldt–Stirling / Mordell Euclidean SIS ({if unboundedM then "∀ d" else "d ≤ m"})",
          s!"set_option maxHeartbeats 0 in
@@ -7483,7 +7492,7 @@ theorem sis_euclid_real_bound :
     | .linf =>
       let (baseDesc, baseBody, baseAx) :=
         if provable then
-          ("Provable GH-Free & GSA-Free Blichfeldt–Stirling / Mordell Infinity (ℓ_∞) SIS (∀ β ≥ 2, ∀ ζ < m - n)",
+          ("Blichfeldt–Stirling / Mordell BKZ Profile + Gaussian-Coordinate ℓ_∞ SIS (∀ β ≥ 2, ∀ ζ < m - n)",
            s!"set_option maxHeartbeats 0 in
 theorem sis_inf_provable_cert :
     SIS.certifyInfinityProvableUnbounded targetSIS targetModel targetBits ({ratLiteral targetProb}) {blockStep} {prec} = true := by
@@ -7557,21 +7566,26 @@ theorem sis_wagner_real_bound :
 
 set_option maxHeartbeats 0 in
 theorem sis_split_sieve_unbounded_cert :
-    SIS.certifySplitSieveUnbounded targetSIS targetModel targetBits {splitUseD4f} {blockStep} {prec} = true := by
+    SIS.certifySplitSieveUnbounded targetSIS targetModel targetBits {splitUseD4f} {blockStep} {prec} {qEff} = true := by
   decide +kernel
 
 theorem sis_split_sieve_real_bound :
-    ∀ beta : ℕ, 2 ≤ beta →
+    ∀ beta k1 t : ℕ, 2 ≤ beta →
+      SIS.zshapeKqReal targetSIS.n targetSIS.q beta targetSIS.effectiveM ≤ k1 →
+      k1 < targetSIS.n →
+      1 ≤ t → t ≤ 4 →
       (targetBits : ℝ) ≤
         SIS.splitSieveLog2CostReal targetModel targetSIS.n targetSIS.q targetSIS.effectiveM
-          (targetSIS.lengthBound : ℝ) {splitUseD4f} beta :=
+          (targetSIS.lengthBound : ℝ) {splitUseD4f} beta k1 t {qEff} :=
   SIS.certifySplitSieveUnbounded_sound sis_split_sieve_unbounded_cert"
         else ""
       let splitAx := if includeSplitSieve then "#print axioms sis_split_sieve_real_bound\n" else ""
       let fullDesc :=
         baseDesc ++
         (if includeWagner then (if qEff then " + Quantum Wagner-SIS_∞" else " + Wagner-SIS_∞") else "") ++
-        (if includeSplitSieve then s!" + Split-Sieve (d4f={splitUseD4f})" else "")
+        (if includeSplitSieve then
+          (if qEff then s!" + Quantum Split-Sieve (d4f={splitUseD4f})" else s!" + Split-Sieve (d4f={splitUseD4f})")
+         else "")
       (fullDesc, baseBody ++ wagnerBody ++ splitBody, baseAx ++ wagnerAx ++ splitAx)
   s!"/-
   Auto-generated FormalLWEestimator GLOBALLY UNBOUNDED SIS Security Certificate (All 31/31 Models)
@@ -7634,13 +7648,17 @@ def emitLPNUnboundedCertificate (params : LPN.LPNParams) (targetBits : Rat)
     (quantum : Bool := false)
     (includeInfo : Bool := true) (includePrange : Bool := true)
     (includeISD : Bool := true) (includeBKW : Bool := true)
-    (includeSD2 : Bool := true) (prec : Nat := 16) : String :=
+    (includeSD2 : Bool := true) (prec : Nat := 16)
+    (includeCoveringBKW : Bool := false) (includeISDRepSafe : Bool := false)
+    (ellMax : Nat := 64) : String :=
   let name := if params.tag.isEmpty then "CustomLPN" else params.tag
   let sd2Prec : Nat := max prec (if params.m ≥ 100000 then 40 else prec)
   let okInfo := includeInfo && LPN.certifyInfoTheoreticLowerBound params targetBits quantum prec
   let okPrange := includePrange && LPN.certifyPrangeUnbounded params targetBits quantum prec
   let okISD := includeISD && LPN.certifyISDUnbounded params targetBits quantum prec
+  let okRepSafe := includeISDRepSafe && LPN.certifyISDRepSafeUnbounded params targetBits ellMax quantum prec
   let okBKW := includeBKW && LPN.certifyLPNBKWUnbounded params targetBits quantum prec
+  let okCovBKW := includeCoveringBKW && LPN.certifyLPNCoveringBKWUnbounded params targetBits quantum prec
   let okSD2 := includeSD2 && LPN.certifySD2Unbounded params targetBits quantum sd2Prec
   let infoBlock :=
     if okInfo then
@@ -7664,9 +7682,12 @@ theorem lpn_prange_unbounded_cert :
   decide +kernel
 
 theorem lpn_prange_real_bound :
+    let pEff := targetLPN.effectiveCertParams
+    let kEff := pEff.regularElimDim
     ∀ N' : ℕ,
-      (if targetLPN.m = 0 then targetLPN.n < N'
-       else targetLPN.n + targetLPN.effectiveWeightRing ≤ N' ∧ N' ≤ targetLPN.m) →
+      (if pEff.m = 0 then kEff < N'
+       else if pEff.isRegular then kEff < N' ∧ N' ≤ pEff.m
+       else kEff + pEff.expectedWeight ≤ N' ∧ N' ≤ pEff.m) →
       (targetBits : ℝ) ≤ LPN.prangeLog2CostReal targetLPN N' {quantum} :=
   LPN.certifyPrangeUnbounded_sound lpn_prange_unbounded_cert
 "
@@ -7680,12 +7701,33 @@ theorem lpn_isd_unbounded_cert :
   decide +kernel
 
 theorem lpn_isd_real_bound :
+    let pEff := targetLPN.effectiveCertParams
+    let kEff := pEff.regularElimDim
     ∀ pw ell : ℕ,
-      (if targetLPN.m = 0 then pw ≤ targetLPN.n ∧ ell = 0
-       else pw ≤ min targetLPN.effectiveWeightRing targetLPN.n ∧
-         ell + (targetLPN.effectiveWeightRing - pw) ≤ targetLPN.m - targetLPN.n) →
+      (if pEff.m = 0 then pw ≤ kEff
+       else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+         ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
       (targetBits : ℝ) ≤ LPN.isdLog2CostReal targetLPN pw ell {quantum} :=
   LPN.certifyISDUnbounded_sound lpn_isd_unbounded_cert
+"
+    else ""
+  let repSafeBlock :=
+    if okRepSafe then
+      s!"
+set_option maxHeartbeats 0 in
+theorem lpn_isd_repsafe_unbounded_cert :
+    LPN.certifyISDRepSafeUnbounded targetLPN targetBits {ellMax} {quantum} {prec} = true := by
+  decide +kernel
+
+theorem lpn_isd_repsafe_real_bound :
+    let pEff := targetLPN.effectiveCertParams
+    let kEff := pEff.regularElimDim
+    ∀ pw ell : ℕ,
+      (if pEff.m = 0 then pw ≤ kEff
+       else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+         ell ≤ {ellMax} ∧ ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
+      (targetBits : ℝ) ≤ LPN.isdRepSafeLog2CostReal targetLPN pw ell {quantum} :=
+  LPN.certifyISDRepSafeUnbounded_sound lpn_isd_repsafe_unbounded_cert
 "
     else ""
   let bkwBlock :=
@@ -7697,9 +7739,23 @@ theorem lpn_bkw_unbounded_cert :
   decide +kernel
 
 theorem lpn_bkw_real_bound :
-    ∀ a b : ℕ, 1 ≤ a → 1 ≤ b → targetLPN.n ≤ (a + 1) * b →
+    ∀ a b : ℕ, 1 ≤ b → targetLPN.effectiveCertParams.regularElimDim ≤ (a + 1) * b →
       (targetBits : ℝ) ≤ LPN.bkwLog2CostReal targetLPN a b {quantum} :=
   LPN.certifyLPNBKWUnbounded_sound lpn_bkw_unbounded_cert
+"
+    else ""
+  let covBkwBlock :=
+    if okCovBKW then
+      s!"
+set_option maxHeartbeats 0 in
+theorem lpn_covering_bkw_unbounded_cert :
+    LPN.certifyLPNCoveringBKWUnbounded targetLPN targetBits {quantum} {prec} = true := by
+  decide +kernel
+
+theorem lpn_covering_bkw_real_bound :
+    ∀ (a b : ℕ) (ρ : ℝ), 0 ≤ ρ →
+      (targetBits : ℝ) ≤ LPN.bkwCoveringLog2CostReal targetLPN a b ρ {quantum} :=
+  LPN.certifyLPNCoveringBKWUnbounded_sound lpn_covering_bkw_unbounded_cert
 "
     else ""
   let sd2Block :=
@@ -7711,7 +7767,8 @@ theorem lpn_sd2_unbounded_cert :
   decide +kernel
 
 theorem lpn_sd2_real_bound :
-    ∀ u w : ℕ, u ≤ targetLPN.n → 1 ≤ w →
+    ∀ u w : ℕ, u ≤ targetLPN.effectiveCertParams.regularElimDim → 1 ≤ w →
+      (targetLPN.effectiveCertParams.m = 0 ∨ w ≤ targetLPN.effectiveCertParams.m - u) →
       (targetBits : ℝ) ≤ LPN.sd2Log2CostReal targetLPN u w {quantum} :=
   LPN.certifySD2Unbounded_sound lpn_sd2_unbounded_cert
 "
@@ -7720,13 +7777,17 @@ theorem lpn_sd2_real_bound :
     (if okInfo then "#print axioms lpn_info_real_bound\n" else "") ++
     (if okPrange then "#print axioms lpn_prange_real_bound\n" else "") ++
     (if okISD then "#print axioms lpn_isd_real_bound\n" else "") ++
+    (if okRepSafe then "#print axioms lpn_isd_repsafe_real_bound\n" else "") ++
     (if okBKW then "#print axioms lpn_bkw_real_bound\n" else "") ++
+    (if okCovBKW then "#print axioms lpn_covering_bkw_real_bound\n" else "") ++
     (if okSD2 then "#print axioms lpn_sd2_real_bound\n" else "")
   let attackTags : List String :=
     (if okInfo then ["Info-Theoretic"] else []) ++
     (if okPrange then ["Prange (∀ N')"] else []) ++
     (if okISD then ["Generalized ISD (∀ p, ℓ)"] else []) ++
-    (if okBKW then ["LPN-BKW (∀ a, b)"] else []) ++
+    (if okRepSafe then [s!"Rep-Safe ISD (∀ p, ℓ ≤ {ellMax})"] else []) ++
+    (if okBKW then ["LPN-BKW (∀ a ≥ 0, b ≥ 1)"] else []) ++
+    (if okCovBKW then ["Covering-Code BKW (∀ a, b, ρ ≥ 0)"] else []) ++
     (if okSD2 then ["SD 2.0 (∀ u, w)"] else [])
   let attacksDesc := if attackTags.isEmpty then "none" else String.intercalate " + " attackTags
   let mDesc := if params.m == 0 then "∞" else toString params.m
@@ -7750,7 +7811,7 @@ def targetLPN : LPN.LPNParams :=
   {lpnParamsLiteral params}
 
 def targetBits : Rat := {ratLiteral targetBits}
-{infoBlock}{prangeBlock}{isdBlock}{bkwBlock}{sd2Block}
+{infoBlock}{prangeBlock}{isdBlock}{repSafeBlock}{bkwBlock}{covBkwBlock}{sd2Block}
 {axiomsStr}
 end FormalLPNUnboundedCertificate
 "
@@ -7767,7 +7828,11 @@ unbounded lower bounds when `includeSourceLWE` / `includeSourceLPN` are enabled!
 def emitHybridLWELPNCertificate (lweParams : LWEParams) (lpnParams : LPN.LPNParams)
     (lweModel : RedCostModel) (lweBits lpnBits targetBits : Rat) (kBits : Nat)
     (quantum : Bool := false) (prec : Nat := 16)
-    (includeSourceLWE : Bool := false) (includeSourceLPN : Bool := false) : String :=
+    (includeSourceLWE : Bool := false) (includeSourceLPN : Bool := false)
+    (hedged : Bool := true) : String :=
+  let isHedged := hedged && LPNReductions.certifyHybridLWELPNHedged lweBits lpnBits targetBits kBits prec
+  let fromLWEOnly := !isHedged && LPNReductions.certifyHybridFromLWE lweBits targetBits
+  let fromLPNOnly := !isHedged && !fromLWEOnly && LPNReductions.certifyHybridFromLPN lpnBits targetBits kBits prec
   let hasSrcLWE := includeSourceLWE && lweBits > 0 &&
     (PrimalUSVP.certifyLowerBoundAllModelsTrulyUnbounded lweParams lweModel lweBits true 16 prec ||
      PrimalUSVP.certifyLowerBoundAllModelsTrulyUnbounded lweParams lweModel lweBits false 16 prec)
@@ -7856,9 +7921,12 @@ theorem source_lpn_prange_cert :
   decide +kernel
 
 theorem source_lpn_prange_real_bound :
+    let pEff := sourceLPN.effectiveCertParams
+    let kEff := pEff.regularElimDim
     ∀ N' : ℕ,
-      (if sourceLPN.m = 0 then sourceLPN.n < N'
-       else sourceLPN.n + sourceLPN.effectiveWeightRing ≤ N' ∧ N' ≤ sourceLPN.m) →
+      (if pEff.m = 0 then kEff < N'
+       else if pEff.isRegular then kEff < N' ∧ N' ≤ pEff.m
+       else kEff + pEff.expectedWeight ≤ N' ∧ N' ≤ pEff.m) →
       (lpnBits : ℝ) ≤ LPN.prangeLog2CostReal sourceLPN N' {quantum} :=
   LPN.certifyPrangeUnbounded_sound source_lpn_prange_cert
 "
@@ -7870,13 +7938,135 @@ theorem source_lpn_bkw_cert :
   decide +kernel
 
 theorem source_lpn_bkw_real_bound :
-    ∀ a b : ℕ, 1 ≤ a → 1 ≤ b → sourceLPN.n ≤ (a + 1) * b →
+    ∀ a b : ℕ, 1 ≤ b → sourceLPN.effectiveCertParams.regularElimDim ≤ (a + 1) * b →
       (lpnBits : ℝ) ≤ LPN.bkwLog2CostReal sourceLPN a b {quantum} :=
   LPN.certifyLPNBKWUnbounded_sound source_lpn_bkw_cert
 "
       else ""
       hdr ++ bInfo ++ bPrange ++ bBKW
     else ""
+  let (modeHdr, mainBody, mainAxioms) :=
+    if isHedged then
+      (s!"TRUE Disjunctive Hedged Security (hLWE ∨ hLPN, target ≤ min(lweBits, lpnBits - log₂ kBits))",
+       s!"theorem hybrid_lwe_lpn_hedged_cert :
+    certifyHybridLWELPNHedged lweBits lpnBits targetBits kBits {prec} = true := by
+  decide +kernel
+
+/-- Concrete real-valued **TRUE DISJUNCTIVE** hedged security bound (`hLWE ∨ hLPN`). -/
+theorem hybrid_lwe_lpn_hedged_real_bound
+    \{ε_LWE ε_LPN advHyb : ℝ}
+    (hDisj : (advHyb ≤ ε_LWE ∧ ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ))) ∨
+             (advHyb ≤ (kBits : ℝ) * ε_LPN ∧ ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))) :
+    advHyb ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyHybridLWELPNHedged_sound hybrid_lwe_lpn_hedged_cert hDisj
+
+/-- End-to-end finite-PMF **TRUE DISJUNCTIVE** hedged Hybrid LWE+LPN security theorem over
+`ZMod (w * 2^kBits)`: holds if EITHER LWE OR binary LPN meets its certified security bound! -/
+theorem hybrid_lwe_lpn_hedged_pmf_security
+    \{w n m : ℕ} [NeZero w] [NeZero (w * 2 ^ kBits)]
+    (hw : 0 < w) (a : ℤ)
+    (χ₂ : PMF (Fin m → ZMod 2))
+    (D : Matrix (Fin m) (Fin n) (ZMod (w * 2 ^ kBits)) × (Fin m → ZMod (w * 2 ^ kBits)) → Bool)
+    (hDisj :
+      plainAdvRand (ZMod (w * 2 ^ kBits)) n m
+        (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+        (hybridFromLWERed (sparseLayerErrPMF w kBits χ₂ kBits) D) ≤ (2 : ℝ) ^ (-(lweBits : ℝ)) ∨
+      ∀ j : Fin kBits,
+        plainAdvRand (ZMod 2) n m χ₂ (hybridFromLPNStepRed w kBits a χ₂ j D) ≤
+          (2 : ℝ) ^ (-(lpnBits : ℝ))) :
+    plainAdv (ZMod (w * 2 ^ kBits)) n m
+      (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+        (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  LPNReductionsTheory.hybrid_lwe_lpn_hedged_pmf_security hw a χ₂ D hybrid_lwe_lpn_hedged_cert hDisj",
+       "#print axioms hybrid_lwe_lpn_hedged_real_bound\n#print axioms hybrid_lwe_lpn_hedged_pmf_security\n")
+    else if fromLWEOnly then
+      ("Single-Branch LWE Security (0b loss from LWE; no LPN hypothesis required)",
+       s!"theorem hybrid_lwe_lpn_from_lwe_cert :
+    certifyHybridFromLWE lweBits targetBits = true := by
+  decide +kernel
+
+theorem hybrid_lwe_lpn_real_bound
+    \{ε_LWE advHybrid : ℝ}
+    (hLWE : ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ)))
+    (hRedLWE : advHybrid ≤ ε_LWE) :
+    advHybrid ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyHybridFromLWE_sound hybrid_lwe_lpn_from_lwe_cert hLWE hRedLWE
+
+theorem hybrid_lwe_lpn_pmf_security
+    \{w n m : ℕ} [NeZero w] [NeZero (w * 2 ^ kBits)]
+    (a : ℤ)
+    (χ₂ : PMF (Fin m → ZMod 2))
+    (D : Matrix (Fin m) (Fin n) (ZMod (w * 2 ^ kBits)) × (Fin m → ZMod (w * 2 ^ kBits)) → Bool)
+    (hAdvLWE : plainAdvRand (ZMod (w * 2 ^ kBits)) n m
+      (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+      (hybridFromLWERed (sparseLayerErrPMF w kBits χ₂ kBits) D) ≤ (2 : ℝ) ^ (-(lweBits : ℝ))) :
+    plainAdv (ZMod (w * 2 ^ kBits)) n m
+      (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+        (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hRedLWE :
+      plainAdv (ZMod (w * 2 ^ kBits)) n m
+        (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+          (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤ (2 : ℝ) ^ (-(lweBits : ℝ)) := by
+    rw [hybrid_lwe_lpn_from_lwe_pmf]
+    exact hAdvLWE
+  exact certifyHybridFromLWE_sound hybrid_lwe_lpn_from_lwe_cert le_rfl hRedLWE",
+       "#print axioms hybrid_lwe_lpn_real_bound\n#print axioms hybrid_lwe_lpn_pmf_security\n")
+    else if fromLPNOnly then
+      ("Single-Branch LPN Security (-log₂ kBits loss from binary LPN; no LWE hypothesis required)",
+       s!"theorem hybrid_lwe_lpn_from_lpn_cert :
+    certifyHybridFromLPN lpnBits targetBits kBits {prec} = true := by
+  decide +kernel
+
+theorem hybrid_lwe_lpn_real_bound
+    \{ε_LPN advHybrid : ℝ}
+    (hLPN : ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))
+    (hRedLPN : advHybrid ≤ (kBits : ℝ) * ε_LPN) :
+    advHybrid ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyHybridFromLPN_sound hybrid_lwe_lpn_from_lpn_cert hLPN hRedLPN
+
+theorem hybrid_lwe_lpn_pmf_security
+    \{w n m : ℕ} [NeZero w] [NeZero (w * 2 ^ kBits)]
+    (hw : 0 < w) (a : ℤ)
+    (χ₂ : PMF (Fin m → ZMod 2))
+    (D : Matrix (Fin m) (Fin n) (ZMod (w * 2 ^ kBits)) × (Fin m → ZMod (w * 2 ^ kBits)) → Bool)
+    (hAdvLPN : ∀ j : Fin kBits, plainAdvRand (ZMod 2) n m χ₂
+      (hybridFromLPNStepRed w kBits a χ₂ j D) ≤ (2 : ℝ) ^ (-(lpnBits : ℝ))) :
+    plainAdv (ZMod (w * 2 ^ kBits)) n m
+      (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+        (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hkPos : 0 < kBits := by decide +kernel
+  have hRedLPN :
+      plainAdv (ZMod (w * 2 ^ kBits)) n m
+        (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+          (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤ (kBits : ℝ) * (2 : ℝ) ^ (-(lpnBits : ℝ)) := by
+    calc plainAdv (ZMod (w * 2 ^ kBits)) n m
+          (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+            (sparseLayerErrPMF w kBits χ₂ kBits)) D
+        ≤ ∑ j : Fin kBits, plainAdvRand (ZMod 2) n m χ₂
+            (hybridFromLPNStepRed w kBits a χ₂ j D) :=
+          hybrid_lwe_lpn_from_lpn_pmf hw hkPos a χ₂ D
+      _ ≤ ∑ _j : Fin kBits, (2 : ℝ) ^ (-(lpnBits : ℝ)) := Finset.sum_le_sum (fun j _ => hAdvLPN j)
+      _ = (kBits : ℝ) * (2 : ℝ) ^ (-(lpnBits : ℝ)) := by simp [Finset.sum_const, nsmul_eq_mul]
+  exact certifyHybridFromLPN_sound hybrid_lwe_lpn_from_lpn_cert le_rfl hRedLPN",
+       "#print axioms hybrid_lwe_lpn_real_bound\n#print axioms hybrid_lwe_lpn_pmf_security\n")
+    else
+      ("Dual-Assumption Max Bound (target ≤ max(lweBits, lpnBits - log₂ kBits))",
+       s!"theorem hybrid_lwe_lpn_cert :
+    certifyHybridLWELPNSecurity lweBits lpnBits targetBits kBits {prec} = true := by
+  decide +kernel
+
+theorem hybrid_lwe_lpn_real_bound
+    \{ε_LWE ε_LPN advHybrid : ℝ}
+    (hLWE : ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ)))
+    (hLPN : ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))
+    (hRedLWE : advHybrid ≤ ε_LWE)
+    (hRedLPN : advHybrid ≤ (kBits : ℝ) * ε_LPN) :
+    advHybrid ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyHybridLWELPNSecurity_sound hybrid_lwe_lpn_cert hLWE hLPN hRedLWE hRedLPN",
+       "#print axioms hybrid_lwe_lpn_real_bound\n")
   let extraAxioms :=
     (if hasSrcLWE then "#print axioms source_lwe_usvp_real_bound\n" else "") ++
     (if hasSrcLPNInfo then "#print axioms source_lpn_info_real_bound\n" else "") ++
@@ -7885,8 +8075,9 @@ theorem source_lpn_bkw_real_bound :
   s!"/-
   Auto-generated FormalLWEestimator Dual-Assumption Hybrid LWE+LPN Security Certificate
   Reduction: 000063 Theorem 6.1 (SmallPlusSparse) & LWYY24 Theorem 5 (F_2 → Z_(2^k) lift)
+  Mode     : {modeHdr}
   Parameters: lweBits={Interval.formatRat lweBits 2}, lpnBits={Interval.formatRat lpnBits 2}, kBits={kBits}
-  Target    : ≥ {Interval.formatRat targetBits 2} bits (≤ max(lweBits, lpnBits - log₂ kBits))
+  Target    : ≥ {Interval.formatRat targetBits 2} bits
 -/
 
 import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
@@ -7904,77 +8095,24 @@ def lpnBits : Rat := {ratLiteral lpnBits}
 def targetBits : Rat := {ratLiteral targetBits}
 def kBits : Nat := {kBits}
 
-theorem hybrid_lwe_lpn_cert :
-    certifyHybridLWELPNSecurity lweBits lpnBits targetBits kBits {prec} = true := by
-  decide +kernel
-
-/-- Concrete real-valued dual-assumption security bound (`000063` Thm 6.1 & `LWYY24` Thm 5). -/
-theorem hybrid_lwe_lpn_real_bound
-    \{ε_LWE ε_LPN advHybrid : ℝ}
-    (hLWE : ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ)))
-    (hLPN : ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))
-    (hRedLWE : advHybrid ≤ ε_LWE)
-    (hRedLPN : advHybrid ≤ (kBits : ℝ) * ε_LPN) :
-    advHybrid ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
-  certifyHybridLWELPNSecurity_sound hybrid_lwe_lpn_cert hLWE hLPN hRedLWE hRedLPN
-
-/-- End-to-end finite-PMF dual-assumption Hybrid LWE+LPN security theorem over `ZMod (w * 2^kBits)`:
-combines `hybrid_lwe_lpn_from_lwe_pmf` (0 loss from LWE), `hybrid_lwe_lpn_from_lpn_pmf`
-(`log₂ kBits` loss from binary LPN), and the kernel-checked concrete bit bound! -/
-theorem hybrid_lwe_lpn_pmf_security
-    \{w n m : ℕ} [NeZero w] [NeZero (w * 2 ^ kBits)]
-    (hw : 0 < w) (a : ℤ)
-    (χ₂ : PMF (Fin m → ZMod 2))
-    (D : Matrix (Fin m) (Fin n) (ZMod (w * 2 ^ kBits)) × (Fin m → ZMod (w * 2 ^ kBits)) → Bool)
-    \{ε_LWE ε_LPN : ℝ}
-    (hLWE : ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ)))
-    (hLPN : ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))
-    (hAdvLWE : plainAdvRand (ZMod (w * 2 ^ kBits)) n m
-      (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
-      (hybridFromLWERed (sparseLayerErrPMF w kBits χ₂ kBits) D) ≤ ε_LWE)
-    (hAdvLPN : ∀ j : Fin kBits, plainAdvRand (ZMod 2) n m χ₂
-      (hybridFromLPNStepRed w kBits a χ₂ j D) ≤ ε_LPN) :
-    plainAdv (ZMod (w * 2 ^ kBits)) n m
-      (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
-        (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤
-      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
-  have hkPos : 0 < kBits := by decide +kernel
-  have hRedLWE :
-      plainAdv (ZMod (w * 2 ^ kBits)) n m
-        (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
-          (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤ ε_LWE := by
-    rw [hybrid_lwe_lpn_from_lwe_pmf]
-    exact hAdvLWE
-  have hRedLPN :
-      plainAdv (ZMod (w * 2 ^ kBits)) n m
-        (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
-          (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤ (kBits : ℝ) * ε_LPN := by
-    calc plainAdv (ZMod (w * 2 ^ kBits)) n m
-          (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
-            (sparseLayerErrPMF w kBits χ₂ kBits)) D
-        ≤ ∑ j : Fin kBits, plainAdvRand (ZMod 2) n m χ₂
-            (hybridFromLPNStepRed w kBits a χ₂ j D) :=
-          hybrid_lwe_lpn_from_lpn_pmf hw hkPos a χ₂ D
-      _ ≤ ∑ _j : Fin kBits, ε_LPN := Finset.sum_le_sum (fun j _ => hAdvLPN j)
-      _ = (kBits : ℝ) * ε_LPN := by simp [Finset.sum_const, nsmul_eq_mul]
-  exact certifyHybridLWELPNSecurity_sound hybrid_lwe_lpn_cert hLWE hLPN hRedLWE hRedLPN
+{mainBody}
 {srcLWEBlock}{srcLPNBlock}
-#print axioms hybrid_lwe_lpn_real_bound
-#print axioms hybrid_lwe_lpn_pmf_security
-{extraAxioms}
+{mainAxioms}{extraAxioms}
 end FormalHybridLWELPNCertificate
 "
 
-/-- Emit a standalone **Probabilistic Error Cancellation `CheapSampler` (`000063` Thm 6.5)**
-Lean 4 kernel certificate combining `decide +kernel` (`certifyCheapSamplerSecurity_sound`) with
-the exact finite-PMF signed-shift decomposition reduction (`cheap_sampler_signed_decomp_pmf`)! -/
-def emitCheapSamplerCertificate (srcBits targetBits : Rat) (n m J : Nat)
+/-- Emit a standalone **CLOSED Probabilistic Error Cancellation `CheapSampler` (`000063` Thm 6.5 +
+Lemma 6.2)** Lean 4 kernel certificate combining `decide +kernel` with the **ZERO-`extendZeroPMF`**
+closed finite-PMF theorem `certifyCheapSamplerSecurity_closed_pmf`, proving security of
+`Plain_R(nSrc + J, m, prodVecPMF m ψ')` directly from `Plain_R(nSrc, m, prodVecPMF m ψ)` and
+`nonUnitFrac R ≤ nu`! -/
+def emitCheapSamplerCertificate (srcBits targetBits : Rat) (nSrc m J : Nat)
     (nu L beta theta : Rat) (prec : Nat := 16) (extraNote : String := "") : String :=
   let noteLine := if extraNote.isEmpty then "" else s!"\n  Note      : {extraNote}"
   s!"/-
-  Auto-generated FormalLWEestimator CheapSampler Probabilistic Error Cancellation Certificate
-  Reduction : 000063 Theorem 6.5 (Single-call signed-shift error cancellation + Chernoff bound)
-  Parameters: n={n}, m={m}, J={J}, ν={Interval.formatRat nu 6}, L={Interval.formatRat L 8}, β={Interval.formatRat beta 8}, θ={Interval.formatRat theta 4}
+  Auto-generated FormalLWEestimator CLOSED CheapSampler Probabilistic Error Cancellation Certificate
+  Reduction : 000063 Theorem 6.5 + Lemma 6.2 (Closed single-call signed-shift cancellation + Chernoff)
+  Parameters: nSrc={nSrc} (nTgt={nSrc + J}), m={m}, J={J}, ν={Interval.formatRat nu 6}, L={Interval.formatRat L 8}, β={Interval.formatRat beta 8}, θ={Interval.formatRat theta 4}
   Security  : srcBits={Interval.formatRat srcBits 2} → targetBits ≥ {Interval.formatRat targetBits 2}{noteLine}
 -/
 
@@ -7997,7 +8135,7 @@ def thetaVal : Rat := {ratLiteral theta}
 
 set_option maxHeartbeats 0 in
 theorem cheap_sampler_cert :
-    certifyCheapSamplerSecurity srcBits targetBits {n} {m} {J} nuVal lVal betaVal thetaVal {prec} = true := by
+    certifyCheapSamplerSecurity srcBits targetBits {nSrc} {m} {J} nuVal lVal betaVal thetaVal {prec} = true := by
   decide +kernel
 
 /-- Concrete real-valued `000063` Theorem 6.5 security bound. -/
@@ -8005,55 +8143,111 @@ theorem cheap_sampler_real_bound
     \{ε advTarget : ℝ}
     (hε : ε ≤ (2 : ℝ) ^ (-(srcBits : ℝ)))
     (hRed : advTarget ≤
-      (lVal : ℝ) ^ {m} * (ε + 2 * ({J} : ℝ) * (nuVal : ℝ) ^ ({n} - {J} + 1)) +
+      (lVal : ℝ) ^ {m} * (ε + 2 * ({J} : ℝ) * (nuVal : ℝ) ^ {nSrc}) +
       ((lVal : ℝ) + (betaVal : ℝ) * ((thetaVal : ℝ) - 1)) ^ {m} / (thetaVal : ℝ) ^ ({J} + 1)) :
     advTarget ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
   certifyCheapSamplerSecurity_sound cheap_sampler_cert hε hRed
 
-/-- End-to-end finite-PMF `CheapSampler` (`000063` Thm 6.5) security theorem over any finite
-commutative ring `R`, composing `cheap_sampler_signed_decomp_pmf` with the kernel-checked
-Chernoff & L¹-norm concrete security bound! -/
-theorem cheap_sampler_pmf_security
+/-- **CLOSED** end-to-end finite-PMF `CheapSampler` (`000063` Thm 6.5 + Lemma 6.2) security theorem
+over any finite commutative ring `R` with `nonUnitFrac R ≤ nuVal`: reduces
+`Plain_R(nSrc + J, m, prodVecPMF m ψ')` directly to `Plain_R(nSrc, m, prodVecPMF m ψ)` with
+ZERO `extendZeroPMF` hypothesis! -/
+theorem cheap_sampler_closed_pmf_security
     (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
     (ψ ψ' : PMF R) (μ : R → ℝ)
+    (hnu : nonUnitFrac R ≤ (nuVal : ℝ))
     (hβ : ∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal| ≤ (betaVal : ℝ))
     (hL : (∑ t : R, |μ t|) + (betaVal : ℝ) ≤ (lVal : ℝ))
-    (D : Matrix (Fin {m}) (Fin {n}) R × (Fin {m} → R) → Bool)
-    \{ε : ℝ}
-    (hε : ε ≤ (2 : ℝ) ^ (-(srcBits : ℝ)))
-    (hSrcAdv : plainAdvRand R {n} ({m} + {J}) (extendZeroPMF {m} {J} (prodVecPMF {m} ψ))
-      (cheapSamplerRed ψ ψ' μ D) ≤ ε + 2 * ({J} : ℝ) * (nuVal : ℝ) ^ ({n} - {J} + 1)) :
-    plainAdv R {n} {m} (prodVecPMF {m} ψ') D ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
-  have hθ : (1 : ℝ) ≤ (thetaVal : ℝ) := by
-    exact_mod_cast (by decide +kernel : (1 : ℚ) ≤ thetaVal)
-  have hLnn : (0 : ℝ) ≤ (lVal : ℝ) := by
-    exact_mod_cast (by decide +kernel : (0 : ℚ) ≤ lVal)
-  have hDecomp := cheap_sampler_signed_decomp_pmf R {n} {m} {J} ψ ψ' μ
-    (betaVal : ℝ) (lVal : ℝ) (thetaVal : ℝ) hβ hL hθ D
-  have hRed : plainAdv R {n} {m} (prodVecPMF {m} ψ') D ≤
-      (lVal : ℝ) ^ {m} * (ε + 2 * ({J} : ℝ) * (nuVal : ℝ) ^ ({n} - {J} + 1)) +
-      ((lVal : ℝ) + (betaVal : ℝ) * ((thetaVal : ℝ) - 1)) ^ {m} / (thetaVal : ℝ) ^ ({J} + 1) := by
-    have hmul : (lVal : ℝ) ^ {m} *
-        plainAdvRand R {n} ({m} + {J}) (extendZeroPMF {m} {J} (prodVecPMF {m} ψ))
-          (cheapSamplerRed ψ ψ' μ D) ≤
-        (lVal : ℝ) ^ {m} * (ε + 2 * ({J} : ℝ) * (nuVal : ℝ) ^ ({n} - {J} + 1)) :=
-      mul_le_mul_of_nonneg_left hSrcAdv (pow_nonneg hLnn {m})
-    exact hDecomp.trans (add_le_add hmul le_rfl)
-  exact certifyCheapSamplerSecurity_sound cheap_sampler_cert hε hRed
+    (D : Matrix (Fin {m}) (Fin ({nSrc} + {J})) R × (Fin {m} → R) → Bool)
+    (hSrc : plainAdvRand R {nSrc} {m} (prodVecPMF {m} ψ)
+        (errorFreeIterRed {J} (cheapSamplerRed ψ ψ' μ D)) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    plainAdv R ({nSrc} + {J}) {m} (prodVecPMF {m} ψ') D ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyCheapSamplerSecurity_closed_pmf R ψ ψ' μ cheap_sampler_cert hnu hβ hL D hSrc
 
 #print axioms cheap_sampler_real_bound
-#print axioms cheap_sampler_pmf_security
+#print axioms cheap_sampler_closed_pmf_security
 
 end FormalCheapSamplerCertificate
 "
 
-/-- Convenience wrapper emitting a standalone `CheapSampler` certificate for cutting a discrete
-Gaussian `D_σ` at `±B` via `discreteGaussianTailUpper` and `truncatedGaussianTailCutParams`. -/
-def emitTruncatedGaussianTailCutCertificate (srcBits targetBits : Rat) (n m J : Nat)
+/-- Emit a standalone **CLOSED Truncated Discrete Gaussian Tail-Cut (`000063` Thm 6.5 + Lemma 6.2 +
+formal Poisson-summation tail bound)** Lean 4 kernel certificate invoking
+`certifyTruncatedGaussianTailCut` + `certifyTruncatedGaussianTailCut_gaussian_sound`, automatically
+discharging `hβ`, `hL`, `discreteGaussianTailUpper_sound`, AND Lemma 6.2
+`error_free_samples_general_pmf` (ZERO unproved `hβ`/`hL`/`hSrcAdv` hypotheses)! -/
+def emitTruncatedGaussianTailCutCertificate (srcBits targetBits : Rat) (nSrc m J : Nat)
     (nu sigma : Rat) (B : Nat) (prec : Nat := 16) : String :=
   let delta := LPNReductions.discreteGaussianTailUpper sigma B prec
-  let (L, beta, theta) := LPNReductions.truncatedGaussianTailCutParams delta m J
-  let note := s!"Truncated discrete Gaussian D_σ (σ={Interval.formatRat sigma 4}) cut at ±{B}, certified tail δ ≤ {Interval.formatRat delta 10}"
-  emitCheapSamplerCertificate srcBits targetBits n m J nu L beta theta prec note
+  s!"/-
+  Auto-generated FormalLWEestimator CLOSED Truncated Discrete Gaussian Tail-Cut Certificate
+  Reduction : 000063 Theorem 6.5 + Lemma 6.2 + Formal Poisson-Summation Gaussian Tail Bound
+  Parameters: nSrc={nSrc} (nTgt={nSrc + J}), m={m}, J={J}, ν={Interval.formatRat nu 6}, σ={Interval.formatRat sigma 4}, ±B=±{B}, certified tail δ ≤ {Interval.formatRat delta 10}
+  Security  : srcBits={Interval.formatRat srcBits 2} → targetBits ≥ {Interval.formatRat targetBits 2}
+-/
+
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+open FormalProof4FHE.LWE.Estimator
+open FormalProof4FHE.LWE.Estimator.LPNReductions
+open FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
+
+namespace FormalTruncatedGaussianTailCutCertificate
+
+set_option maxRecDepth 200000
+
+def srcBits : Rat := {ratLiteral srcBits}
+def targetBits : Rat := {ratLiteral targetBits}
+def nuVal : Rat := {ratLiteral nu}
+def sigmaVal : Rat := {ratLiteral sigma}
+
+set_option maxHeartbeats 0 in
+theorem truncated_gaussian_tailcut_cert :
+    certifyTruncatedGaussianTailCut srcBits targetBits {nSrc} {m} {J} nuVal sigmaVal {B} {prec} = true := by
+  decide +kernel
+
+theorem sigma_pos : (0 : ℚ) < sigmaVal := by
+  decide +kernel
+
+/-- **CLOSED** end-to-end finite-PMF Truncated Discrete Gaussian Tail-Cut security theorem
+(`000063` Thm 6.5 + Lemma 6.2 + `discreteGaussianTailUpper_sound` +
+`truncated_distribution_signed_decomp`): automatically discharges `hβ`, `hL`, tail-mass upper
+bound, and error-free sample generation with ZERO unproved auxiliary hypotheses! -/
+theorem truncated_gaussian_tailcut_pmf_security
+    (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (ψ : PMF R) (S : Finset R)
+    (hnu : nonUnitFrac R ≤ (nuVal : ℝ))
+    (hδ_gauss : truncatedTailMass ψ S ≤ discreteGaussianTailProbReal (sigmaVal : ℝ) {B})
+    (D : Matrix (Fin {m}) (Fin ({nSrc} + {J})) R × (Fin {m} → R) → Bool)
+    (hSrc :
+      let δ := truncatedTailMass ψ S
+      let δLt1 : δ < 1 := by
+        have hcert := truncated_gaussian_tailcut_cert
+        unfold certifyTruncatedGaussianTailCut at hcert
+        have hlt : discreteGaussianTailUpper sigmaVal {B} {prec} < 1 := by
+          by_contra hge
+          simp [not_lt.mp hge] at hcert
+        exact lt_of_le_of_lt (le_trans hδ_gauss (discreteGaussianTailUpper_sound sigma_pos {B} {prec}))
+          (by exact_mod_cast hlt)
+      plainAdvRand R {nSrc} {m} (prodVecPMF {m} ψ)
+        (errorFreeIterRed {J}
+          (cheapSamplerRed ψ (truncatedPMF ψ S δLt1) (Pi.single 0 (1 / (1 - δ))) D)) ≤
+        (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    let δLt1 : truncatedTailMass ψ S < 1 := by
+      have hcert := truncated_gaussian_tailcut_cert
+      unfold certifyTruncatedGaussianTailCut at hcert
+      have hlt : discreteGaussianTailUpper sigmaVal {B} {prec} < 1 := by
+        by_contra hge
+        simp [not_lt.mp hge] at hcert
+      exact lt_of_le_of_lt (le_trans hδ_gauss (discreteGaussianTailUpper_sound sigma_pos {B} {prec}))
+        (by exact_mod_cast hlt)
+    plainAdv R ({nSrc} + {J}) {m} (prodVecPMF {m} (truncatedPMF ψ S δLt1)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyTruncatedGaussianTailCut_gaussian_sound R sigma_pos ψ S
+    truncated_gaussian_tailcut_cert hnu hδ_gauss D hSrc
+
+#print axioms truncated_gaussian_tailcut_pmf_security
+
+end FormalTruncatedGaussianTailCutCertificate
+"
 
 end FormalProof4FHE.LWE.Estimator.Certificate

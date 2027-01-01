@@ -13,6 +13,7 @@ public import FormalProof4FHE.LWE.Estimator.PrimalUSVPTheory
 public import FormalProof4FHE.LWE.Estimator.PrimalHybridTheory
 public import FormalProof4FHE.LWE.Estimator.SimulatorTheory
 public import FormalProof4FHE.LWE.Estimator.GuessTheory
+public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Ring
 public import Mathlib.Tactic.Positivity
@@ -166,13 +167,300 @@ def ntruBddLogProjVolReal (d n q beta svpDim : ℕ) (xi : ℝ) : ℝ :=
 def ntruBddSucceedsReal (d n q beta svpDim : ℕ) (xi sigmaE : ℝ) : Prop :=
   bddLhsReal sigmaE svpDim ≤ logGHReal svpDim (ntruBddLogProjVolReal d n q beta svpDim xi)
 
-/-- Concrete Euler-Mascheroni constant `γ` enclosed by `eulerGammaInterval`. -/
+/-- Concrete rational approximation of Euler-Mascheroni constant `γ` enclosed by `eulerGammaInterval`. -/
 def ntruEulerGammaReal : ℝ := (5772156649015329 / 10000000000000000 : ℝ)
 
 theorem eulerGammaInterval_contains_default :
     eulerGammaInterval.Contains ntruEulerGammaReal := by
   unfold eulerGammaInterval ntruEulerGammaReal Contains
   norm_num
+
+private lemma log_one_add_div_sub_bounds {u : ℝ} (hu0 : 0 ≤ u) (hu1 : u < 1) :
+    (2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7 ≤
+      Real.log ((1 + u) / (1 - u)) - 2 * u ∧
+    Real.log ((1 + u) / (1 - u)) - 2 * u ≤
+      (2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7 +
+        (2 / 9 : ℝ) * u ^ 9 / (1 - u ^ 2) := by
+  have h1pu : 0 < 1 + u := by linarith
+  have h1mu : 0 < 1 - u := by linarith
+  have h1mu2 : 0 < 1 - u ^ 2 := by nlinarith
+  rw [Real.log_div h1pu.ne' h1mu.ne']
+  constructor
+  · set f : ℝ → ℝ := fun t =>
+      Real.log (1 + t) - Real.log (1 - t) - 2 * t -
+        ((2 / 3 : ℝ) * t ^ 3 + (2 / 5 : ℝ) * t ^ 5 + (2 / 7 : ℝ) * t ^ 7)
+    have hfDeriv : ∀ t ∈ Set.Icc (0 : ℝ) u,
+        HasDerivAt f (2 * t ^ 8 / (1 - t ^ 2)) t := by
+      intro t ht
+      have hpt : (1 : ℝ) + t ≠ 0 := by linarith [ht.1]
+      have hmt : (1 : ℝ) - t ≠ 0 := by linarith [ht.2]
+      have hd1 : HasDerivAt (fun s : ℝ => Real.log (1 + s)) (1 / (1 + t)) t := by
+        simpa using ((hasDerivAt_id t).const_add (1 : ℝ)).log hpt
+      have hd2 : HasDerivAt (fun s : ℝ => Real.log (1 - s)) (-1 / (1 - t)) t := by
+        simpa [div_eq_mul_inv] using ((hasDerivAt_id t).const_sub (1 : ℝ)).log hmt
+      have hd3 : HasDerivAt (fun s : ℝ => 2 * s) 2 t := by
+        simpa using (hasDerivAt_id t).const_mul (2 : ℝ)
+      have hd4 : HasDerivAt (fun s : ℝ => (2 / 3 : ℝ) * s ^ 3) (2 * t ^ 2) t := by
+        have h := ((hasDerivAt_pow 3 t).const_mul (2 / 3 : ℝ))
+        convert h using 1; ring
+      have hd5 : HasDerivAt (fun s : ℝ => (2 / 5 : ℝ) * s ^ 5) (2 * t ^ 4) t := by
+        have h := ((hasDerivAt_pow 5 t).const_mul (2 / 5 : ℝ))
+        convert h using 1; ring
+      have hd6 : HasDerivAt (fun s : ℝ => (2 / 7 : ℝ) * s ^ 7) (2 * t ^ 6) t := by
+        have h := ((hasDerivAt_pow 7 t).const_mul (2 / 7 : ℝ))
+        convert h using 1; ring
+      have hcomb := ((hd1.sub hd2).sub hd3).sub ((hd4.add hd5).add hd6)
+      convert hcomb using 1
+      have h1mt2 : (1 : ℝ) - t ^ 2 ≠ 0 := by nlinarith [ht.1, ht.2]
+      field_simp [hpt, hmt, h1mt2]; ring
+    have hmono : MonotoneOn f (Set.Icc (0 : ℝ) u) := by
+      apply monotoneOn_of_deriv_nonneg (convex_Icc 0 u)
+      · exact fun t ht => (hfDeriv t ht).continuousAt.continuousWithinAt
+      · exact fun t ht => (hfDeriv t (interior_subset ht)).differentiableAt.differentiableWithinAt
+      · intro t ht
+        have hmem := interior_subset ht
+        rw [(hfDeriv t hmem).deriv]
+        have h1mt2 : 0 < 1 - t ^ 2 := by nlinarith [hmem.1, hmem.2]
+        exact div_nonneg (by positivity) h1mt2.le
+    have h0 : f 0 ≤ f u := hmono ⟨le_rfl, hu0⟩ ⟨hu0, le_rfl⟩ hu0
+    have hf0 : f 0 = 0 := by simp [f]
+    dsimp only [f] at h0; linarith
+  · set g : ℝ → ℝ := fun t =>
+      ((2 / 3 : ℝ) * t ^ 3 + (2 / 5 : ℝ) * t ^ 5 + (2 / 7 : ℝ) * t ^ 7 +
+        (2 / 9 : ℝ) * t ^ 9 / (1 - u ^ 2)) -
+      (Real.log (1 + t) - Real.log (1 - t) - 2 * t)
+    have hgDeriv : ∀ t ∈ Set.Icc (0 : ℝ) u,
+        HasDerivAt g (2 * t ^ 8 * (u ^ 2 - t ^ 2) / ((1 - u ^ 2) * (1 - t ^ 2))) t := by
+      intro t ht
+      have hpt : (1 : ℝ) + t ≠ 0 := by linarith [ht.1]
+      have hmt : (1 : ℝ) - t ≠ 0 := by linarith [ht.2]
+      have hd1 : HasDerivAt (fun s : ℝ => Real.log (1 + s)) (1 / (1 + t)) t := by
+        simpa using ((hasDerivAt_id t).const_add (1 : ℝ)).log hpt
+      have hd2 : HasDerivAt (fun s : ℝ => Real.log (1 - s)) (-1 / (1 - t)) t := by
+        simpa [div_eq_mul_inv] using ((hasDerivAt_id t).const_sub (1 : ℝ)).log hmt
+      have hd3 : HasDerivAt (fun s : ℝ => 2 * s) 2 t := by
+        simpa using (hasDerivAt_id t).const_mul (2 : ℝ)
+      have hd4 : HasDerivAt (fun s : ℝ => (2 / 3 : ℝ) * s ^ 3) (2 * t ^ 2) t := by
+        have h := ((hasDerivAt_pow 3 t).const_mul (2 / 3 : ℝ))
+        convert h using 1; ring
+      have hd5 : HasDerivAt (fun s : ℝ => (2 / 5 : ℝ) * s ^ 5) (2 * t ^ 4) t := by
+        have h := ((hasDerivAt_pow 5 t).const_mul (2 / 5 : ℝ))
+        convert h using 1; ring
+      have hd6 : HasDerivAt (fun s : ℝ => (2 / 7 : ℝ) * s ^ 7) (2 * t ^ 6) t := by
+        have h := ((hasDerivAt_pow 7 t).const_mul (2 / 7 : ℝ))
+        convert h using 1; ring
+      have hd7 : HasDerivAt (fun s : ℝ => (2 / 9 : ℝ) * s ^ 9 / (1 - u ^ 2))
+          (2 * t ^ 8 / (1 - u ^ 2)) t := by
+        have h := (((hasDerivAt_pow 9 t).const_mul (2 / 9 : ℝ)).div_const (1 - u ^ 2))
+        convert h using 1; ring
+      have hcomb := (((hd4.add hd5).add hd6).add hd7).sub ((hd1.sub hd2).sub hd3)
+      convert hcomb using 1
+      have h1mt2 : (1 : ℝ) - t ^ 2 ≠ 0 := by nlinarith [ht.1, ht.2]
+      field_simp [hpt, hmt, h1mt2, h1mu2.ne']; ring
+    have hmono : MonotoneOn g (Set.Icc (0 : ℝ) u) := by
+      apply monotoneOn_of_deriv_nonneg (convex_Icc 0 u)
+      · exact fun t ht => (hgDeriv t ht).continuousAt.continuousWithinAt
+      · exact fun t ht => (hgDeriv t (interior_subset ht)).differentiableAt.differentiableWithinAt
+      · intro t ht
+        have hmem := interior_subset ht
+        rw [(hgDeriv t hmem).deriv]
+        have h1mt2 : 0 < 1 - t ^ 2 := by nlinarith [hmem.1, hmem.2]
+        have hu2ge : 0 ≤ u ^ 2 - t ^ 2 := by nlinarith [hmem.1, hmem.2]
+        exact div_nonneg (by positivity) (mul_pos h1mu2 h1mt2).le
+    have h0 : g 0 ≤ g u := hmono ⟨le_rfl, hu0⟩ ⟨hu0, le_rfl⟩ hu0
+    have hg0 : g 0 = 0 := by simp [g]
+    rw [hg0] at h0; dsimp only [g] at h0; linarith
+
+private def emMidHi (k : ℕ) : ℝ :=
+  (harmonic k : ℝ) - Real.log ((k : ℝ) + 1 / 2) -
+    1 / (24 * ((k : ℝ) + 1 / 2) ^ 2) + 7 / (960 * ((k : ℝ) + 1 / 2) ^ 4)
+
+private def emMidLo (k : ℕ) : ℝ :=
+  emMidHi k - 31 / (8064 * ((k : ℝ) + 1 / 2) ^ 6)
+
+private lemma emMid_step {k : ℕ} (hk : 1 ≤ k) :
+    emMidHi (k + 1) ≤ emMidHi k ∧ emMidLo k ≤ emMidLo (k + 1) := by
+  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
+  set u : ℝ := 1 / (2 * ((k : ℝ) + 1))
+  have huPos : 0 < u := by dsimp only [u]; positivity
+  have huLt1 : u < 1 := by dsimp only [u]; rw [div_lt_one (by linarith)]; linarith
+  have h1mu : 0 < 1 - u := by linarith
+  have h1pu : 0 < 1 + u := by linarith
+  set s : ℝ := u ^ 2
+  have hsPos : 0 < s := sq_pos_of_pos huPos
+  have hsLt1 : s < 1 := by dsimp only [s]; nlinarith
+  have h1ms : 0 < 1 - s := by linarith
+  have h1mu2 : (1 : ℝ) - u ^ 2 ≠ 0 := by dsimp only [s] at h1ms; linarith
+  have hx1 : (k : ℝ) + 1 / 2 = (1 - u) / (2 * u) := by
+    dsimp only [u]; field_simp [show (k : ℝ) + 1 ≠ 0 by linarith]; ring
+  have hx2 : ((k + 1 : ℕ) : ℝ) + 1 / 2 = (1 + u) / (2 * u) := by
+    push_cast; dsimp only [u]; field_simp [show (k : ℝ) + 1 ≠ 0 by linarith]
+  have hlogDiff : Real.log (((k + 1 : ℕ) : ℝ) + 1 / 2) - Real.log ((k : ℝ) + 1 / 2) =
+      Real.log ((1 + u) / (1 - u)) := by
+    rw [hx1, hx2, ← Real.log_div (div_pos h1pu (by linarith)).ne' (div_pos h1mu (by linarith)).ne']
+    congr 1; field_simp [huPos.ne', h1mu.ne']
+  have hharm : (harmonic (k + 1) : ℝ) - (harmonic k : ℝ) = 2 * u := by
+    rw [harmonic_succ]; push_cast
+    dsimp only [u]; field_simp [show (k : ℝ) + 1 ≠ 0 by linarith]; ring
+  obtain ⟨hlogLo, hlogHi⟩ := log_one_add_div_sub_bounds huPos.le huLt1
+  have hhiDiff : emMidHi k - emMidHi (k + 1) =
+      (Real.log ((1 + u) / (1 - u)) - 2 * u) +
+        (-(2 / 3 : ℝ) * u ^ 3 / (1 - s) ^ 2 + (14 / 15 : ℝ) * u ^ 5 * (1 + s) / (1 - s) ^ 4) := by
+    unfold emMidHi
+    have h1 : (harmonic k : ℝ) - (harmonic (k + 1) : ℝ) = -(2 * u) := by linarith
+    have h2 : Real.log (((k + 1 : ℕ) : ℝ) + 1 / 2) - Real.log ((k : ℝ) + 1 / 2) =
+        Real.log ((1 + u) / (1 - u)) := hlogDiff
+    have h3 : 1 / (24 * (((k + 1 : ℕ) : ℝ) + 1 / 2) ^ 2) - 1 / (24 * ((k : ℝ) + 1 / 2) ^ 2) =
+        -(2 / 3 : ℝ) * u ^ 3 / (1 - s) ^ 2 := by
+      rw [hx1, hx2]; dsimp only [s]; field_simp [huPos.ne', h1mu.ne', h1pu.ne', h1mu2]; ring
+    have h4 : 7 / (960 * ((k : ℝ) + 1 / 2) ^ 4) - 7 / (960 * (((k + 1 : ℕ) : ℝ) + 1 / 2) ^ 4) =
+        (14 / 15 : ℝ) * u ^ 5 * (1 + s) / (1 - s) ^ 4 := by
+      rw [hx1, hx2]; dsimp only [s]; field_simp [huPos.ne', h1mu.ne', h1pu.ne', h1mu2]; ring
+    linarith
+  have hterm6 : 31 / (8064 * ((k : ℝ) + 1 / 2) ^ 6) - 31 / (8064 * (((k + 1 : ℕ) : ℝ) + 1 / 2) ^ 6) =
+      (31 / 126 : ℝ) * u ^ 7 * (12 + 40 * s + 12 * s ^ 2) / (1 - s) ^ 6 := by
+    rw [hx1, hx2]; dsimp only [s]; field_simp [huPos.ne', h1mu.ne', h1pu.ne', h1mu2]; ring
+  constructor
+  · have hpoly : 0 ≤ ((2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7) +
+        (-(2 / 3 : ℝ) * u ^ 3 / (1 - s) ^ 2 + (14 / 15 : ℝ) * u ^ 5 * (1 + s) / (1 - s) ^ 4) := by
+      have hid : ((2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7) +
+          (-(2 / 3 : ℝ) * u ^ 3 / (1 - s) ^ 2 + (14 / 15 : ℝ) * u ^ 5 * (1 + s) / (1 - s) ^ 4) =
+          u ^ 3 * s ^ 2 * ((62 / 21 - 148 / 105 * s) + s ^ 2 * (82 / 105 - 26 / 35 * s) +
+            2 / 7 * s ^ 4) / (1 - s) ^ 4 := by
+        dsimp only [s]; field_simp [h1mu2]; ring
+      rw [hid]
+      have hp1 : 0 ≤ 62 / 21 - 148 / 105 * s := by linarith
+      have hp2 : 0 ≤ 82 / 105 - 26 / 35 * s := by linarith
+      positivity
+    linarith
+  · have hloDiff : emMidLo (k + 1) - emMidLo k =
+        -(emMidHi k - emMidHi (k + 1)) +
+          (31 / 126 : ℝ) * u ^ 7 * (12 + 40 * s + 12 * s ^ 2) / (1 - s) ^ 6 := by
+      unfold emMidLo; linarith
+    have hpoly : 0 ≤ -((2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7 +
+          (2 / 9 : ℝ) * u ^ 9 / (1 - s)) -
+        (-(2 / 3 : ℝ) * u ^ 3 / (1 - s) ^ 2 + (14 / 15 : ℝ) * u ^ 5 * (1 + s) / (1 - s) ^ 4) +
+        (31 / 126 : ℝ) * u ^ 7 * (12 + 40 * s + 12 * s ^ 2) / (1 - s) ^ 6 := by
+      have hid : -((2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7 +
+            (2 / 9 : ℝ) * u ^ 9 / (1 - s)) -
+          (-(2 / 3 : ℝ) * u ^ 3 / (1 - s) ^ 2 + (14 / 15 : ℝ) * u ^ 5 * (1 + s) / (1 - s) ^ 4) +
+          (31 / 126 : ℝ) * u ^ 7 * (12 + 40 * s + 12 * s ^ 2) / (1 - s) ^ 6 =
+          u ^ 3 * s ^ 3 * ((254 / 15 - 112 / 45 * s) + s ^ 2 * (94 / 63 - 104 / 315 * s) +
+            s ^ 4 * (64 / 315 - 4 / 63 * s)) / (1 - s) ^ 6 := by
+        dsimp only [s]; field_simp [h1mu2]; ring
+      rw [hid]
+      have hp1 : 0 ≤ 254 / 15 - 112 / 45 * s := by linarith
+      have hp2 : 0 ≤ 94 / 63 - 104 / 315 * s := by linarith
+      have hp3 : 0 ≤ 64 / 315 - 4 / 63 * s := by linarith
+      positivity
+    have hlogHi' : Real.log ((1 + u) / (1 - u)) - 2 * u ≤
+        (2 / 3 : ℝ) * u ^ 3 + (2 / 5 : ℝ) * u ^ 5 + (2 / 7 : ℝ) * u ^ 7 + (2 / 9 : ℝ) * u ^ 9 / (1 - s) :=
+      hlogHi
+    linarith
+
+private lemma tendsto_emMidHi :
+    Filter.Tendsto emMidHi Filter.atTop (nhds Real.eulerMascheroniConstant) := by
+  have hinv : Filter.Tendsto (fun k : ℕ => (1 : ℝ) / ((k : ℝ) + 1 / 2)) Filter.atTop (nhds 0) := by
+    have h1 : Filter.Tendsto (fun k : ℕ => (k : ℝ) + 1 / 2) Filter.atTop Filter.atTop :=
+      Filter.tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop
+    exact (tendsto_inv_atTop_zero.comp h1).congr (fun k => by simp [one_div])
+  have hlogDiff : Filter.Tendsto (fun k : ℕ => Real.log (((k : ℝ) + 1 / 2) / (k : ℝ))) Filter.atTop (nhds 0) := by
+    have hinvK : Filter.Tendsto (fun k : ℕ => (1 / 2 : ℝ) / (k : ℝ)) Filter.atTop (nhds 0) := by
+      have h := (tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop).const_mul (1 / 2 : ℝ)
+      simpa [div_eq_mul_inv] using h
+    have hrat : Filter.Tendsto (fun k : ℕ => ((k : ℝ) + 1 / 2) / (k : ℝ)) Filter.atTop (nhds 1) := by
+      have hadd := (tendsto_const_nhds (x := (1 : ℝ))).add hinvK
+      rw [add_zero] at hadd
+      refine hadd.congr' ?_
+      filter_upwards [Filter.eventually_ge_atTop 1] with k hk
+      have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast hk
+      field_simp [hkPos.ne']
+    simpa [Function.comp_def, Real.log_one] using (Real.continuousAt_log (by norm_num : (1 : ℝ) ≠ 0)).tendsto.comp hrat
+  have ht2 : Filter.Tendsto (fun k : ℕ => 1 / (24 * ((k : ℝ) + 1 / 2) ^ 2)) Filter.atTop (nhds 0) := by
+    have h := ((hinv.pow 2).const_mul (1 / 24 : ℝ))
+    simpa [div_eq_mul_inv, mul_pow, mul_comm, mul_left_comm, mul_assoc] using h
+  have ht4 : Filter.Tendsto (fun k : ℕ => 7 / (960 * ((k : ℝ) + 1 / 2) ^ 4)) Filter.atTop (nhds 0) := by
+    have h := ((hinv.pow 4).const_mul (7 / 960 : ℝ))
+    simpa [div_eq_mul_inv, mul_pow, mul_comm, mul_left_comm, mul_assoc] using h
+  have hcomb := ((Real.tendsto_eulerMascheroniSeq'.sub hlogDiff).sub ht2).add ht4
+  rw [sub_zero, sub_zero, add_zero] at hcomb
+  refine hcomb.congr' ?_
+  filter_upwards [Filter.eventually_ge_atTop 1] with k hk
+  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast hk
+  have hkNe : k ≠ 0 := by omega
+  unfold emMidHi Real.eulerMascheroniSeq'
+  rw [ite_eq_right hkNe, Real.log_div (by linarith) hkPos.ne']
+  ring
+
+private lemma tendsto_emMidLo :
+    Filter.Tendsto emMidLo Filter.atTop (nhds Real.eulerMascheroniConstant) := by
+  have hinv : Filter.Tendsto (fun k : ℕ => (1 : ℝ) / ((k : ℝ) + 1 / 2)) Filter.atTop (nhds 0) := by
+    have h1 : Filter.Tendsto (fun k : ℕ => (k : ℝ) + 1 / 2) Filter.atTop Filter.atTop :=
+      Filter.tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop
+    exact (tendsto_inv_atTop_zero.comp h1).congr (fun k => by simp [one_div])
+  have ht6 : Filter.Tendsto (fun k : ℕ => 31 / (8064 * ((k : ℝ) + 1 / 2) ^ 6)) Filter.atTop (nhds 0) := by
+    have h := ((hinv.pow 6).const_mul (31 / 8064 : ℝ))
+    simpa [div_eq_mul_inv, mul_pow, mul_comm, mul_left_comm, mul_assoc] using h
+  have h := tendsto_emMidHi.sub ht6
+  rw [sub_zero] at h
+  exact h
+
+/-- **Certified Enclosure of the True Mathlib Euler–Mascheroni Constant (`Real.eulerMascheroniConstant`)**:
+Proves `eulerGammaInterval.Contains Real.eulerMascheroniConstant` using midpoint Euler–Maclaurin
+monotone bracketing at `k = 20` and certified `Interval.logRat (41 / 2) 44`! -/
+theorem eulerGammaInterval_contains_true :
+    eulerGammaInterval.Contains Real.eulerMascheroniConstant := by
+  have hle : ∀ m : ℕ, emMidLo 20 ≤ emMidLo (20 + m) ∧ emMidHi (20 + m) ≤ emMidHi 20 := by
+    intro m
+    induction m with
+    | zero => exact ⟨le_rfl, le_rfl⟩
+    | succ j ih =>
+      have hst := emMid_step (k := 20 + j) (by omega)
+      have hadd : 20 + (j + 1) = (20 + j) + 1 := by omega
+      rw [hadd]
+      exact ⟨le_trans ih.1 hst.2, le_trans hst.1 ih.2⟩
+  have hshift : Filter.Tendsto (fun m : ℕ => 20 + m) Filter.atTop Filter.atTop :=
+    Filter.tendsto_atTop_atTop.mpr fun N => ⟨N, fun m hm => by omega⟩
+  have hloGamma : emMidLo 20 ≤ Real.eulerMascheroniConstant :=
+    ge_of_tendsto (tendsto_emMidLo.comp hshift) (Filter.Eventually.of_forall fun m => (hle m).1)
+  have hhiGamma : Real.eulerMascheroniConstant ≤ emMidHi 20 :=
+    le_of_tendsto (tendsto_emMidHi.comp hshift) (Filter.Eventually.of_forall fun m => (hle m).2)
+  have hH20 : (harmonic 20 : ℝ) = (55835135 / 15519504 : ℝ) := by
+    have hq : harmonic 20 = (55835135 / 15519504 : ℚ) := by
+      simp only [harmonic_succ, harmonic_zero]; norm_num
+    rw [hq]; norm_num
+  have hlogEq : Real.log ((20 : ℝ) + 1 / 2) =
+      30 * Real.log ((1 + (1 / 31 : ℝ)) / (1 - (1 / 31 : ℝ))) +
+      22 * Real.log ((1 + (1 / 49 : ℝ)) / (1 - (1 / 49 : ℝ))) +
+      13 * Real.log ((1 + (1 / 161 : ℝ)) / (1 - (1 / 161 : ℝ))) +
+      Real.log ((1 + (1 / 81 : ℝ)) / (1 - (1 / 81 : ℝ))) := by
+    have hprod : ((20 : ℝ) + 1 / 2) =
+        ((1 + (1 / 31 : ℝ)) / (1 - (1 / 31 : ℝ))) ^ (30 : ℕ) *
+        ((1 + (1 / 49 : ℝ)) / (1 - (1 / 49 : ℝ))) ^ (22 : ℕ) *
+        ((1 + (1 / 161 : ℝ)) / (1 - (1 / 161 : ℝ))) ^ (13 : ℕ) *
+        ((1 + (1 / 81 : ℝ)) / (1 - (1 / 81 : ℝ))) := by norm_num
+    rw [hprod,
+        Real.log_mul (by positivity) (by positivity),
+        Real.log_mul (by positivity) (by positivity),
+        Real.log_mul (by positivity) (by positivity),
+        Real.log_pow, Real.log_pow, Real.log_pow]
+    push_cast; ring
+  have hb31 := log_one_add_div_sub_bounds (u := 1 / 31) (by norm_num) (by norm_num)
+  have hb49 := log_one_add_div_sub_bounds (u := 1 / 49) (by norm_num) (by norm_num)
+  have hb161 := log_one_add_div_sub_bounds (u := 1 / 161) (by norm_num) (by norm_num)
+  have hb81 := log_one_add_div_sub_bounds (u := 1 / 81) (by norm_num) (by norm_num)
+  have hlogLo : (302042488614 / 100000000000 : ℝ) ≤ Real.log ((20 : ℝ) + 1 / 2) := by
+    rw [hlogEq]; norm_num at hb31 hb49 hb161 hb81 ⊢; linarith [hb31.1, hb49.1, hb161.1, hb81.1]
+  have hlogHi : Real.log ((20 : ℝ) + 1 / 2) ≤ (302042488615 / 100000000000 : ℝ) := by
+    rw [hlogEq]; norm_num at hb31 hb49 hb161 hb81 ⊢; linarith [hb31.2, hb49.2, hb161.2, hb81.2]
+  unfold eulerGammaInterval Contains
+  constructor
+  · have hnum : ((5772156649 / 10000000000 : ℚ) : ℝ) ≤ emMidLo 20 := by
+      unfold emMidLo emMidHi; rw [hH20]; norm_num at hlogLo hlogHi ⊢; linarith
+    exact le_trans hnum hloGamma
+  · have hnum : emMidHi 20 ≤ ((5772156650 / 10000000000 : ℚ) : ℝ) := by
+      unfold emMidHi; rw [hH20]; norm_num at hlogLo hlogHi ⊢; linarith
+    exact le_trans hhiGamma hnum
 
 /-- Exact half-integer Gauss digamma function `ψ(m / 2)` for `m ≥ 1`:
 - Even `m = 2 k`: `ψ(k) = -γ + ∑_{j = 1}^{k - 1} 1 / j`
@@ -194,9 +482,12 @@ def dslLogVolCirculantReal (n : ℕ) (sigmasq γ : ℝ) : ℝ :=
   (Real.log 2 - γ + Real.log (n : ℝ) + Real.log sigmasq) / 2 +
     ((n - 1 : ℕ) : ℝ) * (1 - γ + Real.log (n : ℝ) + Real.log sigmasq) / 2
 
-/-- Exact real Claim 4.2 spherical projection loss `(1 / 2) ∑_{l = k + 1}^n ln(l / (n + l))`. -/
-def dsdProjLossReal (n k : ℕ) : ℝ :=
-  (1 / 2 : ℝ) * ∑ l ∈ Finset.Ioc k n, Real.log ((l : ℝ) / ((n + l : ℕ) : ℝ))
+/-- Exact real `PrimalDSD.proj_logloss` sum with conservative primitivity floor `-1`
+(`∑_{d=2}^∞ ζ'(d)/ζ(d) ≈ -0.6305 > -1`):
+`dsdPrimitivityFloor + (1 / 2) ∑_{l = k + 1}^n (ψ(l / 2) - ψ((n + l) / 2))`. -/
+def dsdProjLossReal (n k : ℕ) (γ : ℝ := Real.eulerMascheroniConstant) : ℝ :=
+  (dsdPrimitivityFloor : ℝ) +
+    (1 / 2 : ℝ) * ∑ l ∈ Finset.Ioc k n, (digammaHalfIntReal l γ - digammaHalfIntReal (n + l) γ)
 
 /-- Dispatch exact real dense-sublattice log-volume by `NTRUType`:
 `.matrix` uses `dslLogVolMatrixReal`, while `.circulant`/`.fixed` use `dslLogVolCirculantReal`. -/
@@ -205,13 +496,14 @@ def dslLogVolForTypeReal (ntruType : NTRUType) (n : ℕ) (sigmasq γ : ℝ) : �
   | .matrix => dslLogVolMatrixReal n sigmasq γ
   | .circulant | .fixed => dslLogVolCirculantReal n sigmasq γ
 
-/-- Exact real projected dense-sublattice GH vector log-norm in `PrimalDSD` (`[AC:DucWoe21]` Claim 3.1):
-`logGH(k, dslLogVol(ntruType) - ∑_{j = n+k}^{2n-1} ℓ_j + projLoss(n, k)) + (1 / 2) ln(β / (n + k))`. -/
+/-- Exact real projected dense-sublattice GH vector log-norm in `PrimalDSD` (`[AC:DucWoe21]` Claim 3.1
+volume threshold with exact half-integer digamma projection loss + conservative primitivity floor `-1`):
+`logGH(k, dslLogVol(ntruType) - ∑_{j = n+k}^{2n-1} ℓ_j + projLoss(n, k, γ)) + (1 / 2) ln(β / (n + k))`. -/
 def ntruDsdThresholdReal (n q beta k : ℕ) (xi sigmaS : ℝ)
-    (γ : ℝ := ntruEulerGammaReal) (ntruType : NTRUType := .circulant) : ℝ :=
+    (γ : ℝ := Real.eulerMascheroniConstant) (ntruType : NTRUType := .circulant) : ℝ :=
   let sufGSA : ℝ := -(((n : ℝ) ^ 2 - (k : ℝ) ^ 2) * logDeltaReal beta) +
     (((n : ℝ) - (k : ℝ)) / 2) * (Real.log (q : ℝ) + Real.log xi)
-  let lnVolK : ℝ := dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ - sufGSA + dsdProjLossReal n k
+  let lnVolK : ℝ := dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ - sufGSA + dsdProjLossReal n k γ
   logGHReal k lnVolK + (1 / 2 : ℝ) * Real.log ((beta : ℝ) / ((n + k : ℕ) : ℝ))
 
 /-- BKZ-`β` GSA Gram-Schmidt log-norm at the DSD insertion index `κ = n + k - β` in dimension `2 n`:
@@ -219,10 +511,10 @@ def ntruDsdThresholdReal (n q beta k : ℕ) (xi sigmaS : ℝ)
 def ntruDsdGsoReal (q beta k : ℕ) (xi : ℝ) : ℝ :=
   (2 * (beta : ℝ) - 2 * (k : ℝ) - 1) * logDeltaReal beta + (Real.log (q : ℝ) + Real.log xi) / 2
 
-/-- Real-valued DSD volume-comparison trigger condition at `(β, k)` for a given `NTRUType`
-(defaults to `.circulant` for backwards compatibility). -/
+/-- Real-valued `[AC:DucWoe21]` Claim 3.1 DSD volume-threshold trigger condition at `(β, k)` for a
+given `NTRUType` (defaults to true `Real.eulerMascheroniConstant` and `.circulant`). -/
 def ntruDsdSucceedsReal (n q beta k : ℕ) (xi sigmaS : ℝ)
-    (γ : ℝ := ntruEulerGammaReal) (ntruType : NTRUType := .circulant) : Prop :=
+    (γ : ℝ := Real.eulerMascheroniConstant) (ntruType : NTRUType := .circulant) : Prop :=
   ntruDsdThresholdReal n q beta k xi sigmaS γ ntruType ≤ ntruDsdGsoReal q beta k xi
 
 /-! ### 2. Core Algebraic & Geometric Theorems -/
@@ -394,7 +686,7 @@ theorem ntru_bdd_iff_quad_nonneg (d n q beta svpDim : ℕ)
 /-- Exact `β`-independent DSD constant term `constTerm(n, k)` over `ℝ` for any `NTRUType`. -/
 def dsdConstTermReal (n q k : ℕ) (xi sigmaS γ : ℝ) (ntruType : NTRUType := .circulant) : ℝ :=
   ghOffsetReal k +
-    (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n k) / (k : ℝ) -
+    (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n k γ) / (k : ℝ) -
     ((n : ℝ) / (2 * (k : ℝ))) * (Real.log (q : ℝ) + Real.log xi) -
     (1 / 2 : ℝ) * Real.log ((n + k : ℕ) : ℝ)
 
@@ -416,14 +708,14 @@ theorem ntru_dsd_iff_margin_nonpos (n q beta k : ℕ) (xi sigmaS γ : ℝ)
         (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ -
           (-(((n : ℝ) ^ 2 - (k : ℝ) ^ 2) * logDeltaReal beta) +
             (((n : ℝ) - (k : ℝ)) / 2) * (Real.log (q : ℝ) + Real.log xi)) +
-          dsdProjLossReal n k) / (k : ℝ) +
+          dsdProjLossReal n k γ) / (k : ℝ) +
         (1 / 2 : ℝ) * (Real.log (beta : ℝ) - Real.log ((n + k : ℕ) : ℝ)) -
         ((2 * (beta : ℝ) - 2 * (k : ℝ) - 1) * logDeltaReal beta +
           (Real.log (q : ℝ) + Real.log xi) / 2) =
       (((n : ℝ) ^ 2 + (k : ℝ) ^ 2 + (k : ℝ)) / (k : ℝ) - 2 * (beta : ℝ)) * logDeltaReal beta +
         (1 / 2 : ℝ) * Real.log (beta : ℝ) +
         (ghOffsetReal k +
-          (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n k) / (k : ℝ) -
+          (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n k γ) / (k : ℝ) -
           ((n : ℝ) / (2 * (k : ℝ))) * (Real.log (q : ℝ) + Real.log xi) -
           (1 / 2 : ℝ) * Real.log ((n + k : ℕ) : ℝ)) := by
     field_simp [hkPos.ne']
@@ -1972,17 +2264,108 @@ theorem dslLogVolForTypeInterval_contains (t : NTRUType) {n prec : ℕ} {sigmaSS
   | circulant => exact dslLogVolCirculantInterval_contains hn hSigSPos hVarPos hVar hγ
   | fixed => exact dslLogVolCirculantInterval_contains hn hSigSPos hVarPos hVar hγ
 
-private theorem dsdProjLossReal_step (n k : ℕ) (hk1 : 1 ≤ k) (hkn : k ≤ n) :
-    dsdProjLossReal n (k - 1) =
-      dsdProjLossReal n k + (1 / 2 : ℝ) * (Real.log (k : ℝ) - Real.log ((n + k : ℕ) : ℝ)) := by
+private lemma digammaHalfIntReal_add_two (m : ℕ) (hm : 1 ≤ m) (γ : ℝ) :
+    digammaHalfIntReal (m + 2) γ = digammaHalfIntReal m γ + 2 / (m : ℝ) := by
+  unfold digammaHalfIntReal
+  by_cases hev : m % 2 = 0
+  · have hev2 : (m + 2) % 2 = 0 := by omega
+    rw [ite_eq_left hev2, ite_eq_left hev]
+    have hdiv : (m + 2) / 2 = m / 2 + 1 := by omega
+    have hm2 : 1 ≤ m / 2 := by omega
+    rw [hdiv, Finset.sum_Ico_succ_top hm2]
+    have hcast : (m : ℝ) = 2 * ((m / 2 : ℕ) : ℝ) := by
+      have : m = 2 * (m / 2) := by omega
+      exact_mod_cast this
+    have hmPos : (0 : ℝ) < ((m / 2 : ℕ) : ℝ) := by exact_mod_cast (show 0 < m / 2 by omega)
+    rw [hcast]; field_simp [hmPos.ne']; ring
+  · have hodd2 : (m + 2) % 2 ≠ 0 := by omega
+    rw [ite_eq_right hodd2, ite_eq_right hev]
+    have hdiv : (m + 2) / 2 = m / 2 + 1 := by omega
+    rw [hdiv, Finset.sum_range_succ]
+    have hcast : (2 * (m / 2) + 1 : ℕ) = m := by omega
+    rw [hcast]; ring
+
+/-- Generalized tail-recursive soundness invariant for `digammaHalfIntRevAux`. -/
+private theorem digammaHalfIntRevAux_sound (prec : ℕ) {γ : ℝ} :
+    ∀ (rem m : ℕ) (curOdd curEven : Interval) (acc : List Interval),
+      1 ≤ m →
+      acc.length ≤ m - 1 →
+      (m % 2 = 1 → curOdd.Contains (digammaHalfIntReal m γ) ∧ curEven.Contains (digammaHalfIntReal (m + 1) γ)) →
+      (m % 2 = 0 → curEven.Contains (digammaHalfIntReal m γ) ∧ curOdd.Contains (digammaHalfIntReal (m + 1) γ)) →
+      (∀ i : ℕ, (hi : i < acc.length) → (acc[i]'hi).Contains (digammaHalfIntReal (m - 1 - i) γ)) →
+      let res := digammaHalfIntRevAux prec m curOdd curEven acc rem
+      res.1.length = acc.length + rem ∧
+      (∀ i : ℕ, (hi : i < res.1.length) → (res.1[i]'hi).Contains (digammaHalfIntReal (m + rem - 1 - i) γ)) ∧
+      ((m + rem) % 2 = 1 → res.2.1.Contains (digammaHalfIntReal (m + rem) γ) ∧ res.2.2.Contains (digammaHalfIntReal (m + rem + 1) γ)) ∧
+      ((m + rem) % 2 = 0 → res.2.2.Contains (digammaHalfIntReal (m + rem) γ) ∧ res.2.1.Contains (digammaHalfIntReal (m + rem + 1) γ)) := by
+  intro rem
+  induction rem with
+  | zero =>
+    intro m curOdd curEven acc _ _ hodd heven hacc
+    refine ⟨by simp [digammaHalfIntRevAux], ?_, ?_, ?_⟩
+    · intro i hi
+      simp only [digammaHalfIntRevAux, Nat.add_zero] at hi ⊢
+      exact hacc i hi
+    · simpa [digammaHalfIntRevAux] using hodd
+    · simpa [digammaHalfIntRevAux] using heven
+  | succ rem' ih =>
+    intro m curOdd curEven acc hm1 hlen hodd heven hacc
+    unfold digammaHalfIntRevAux
+    by_cases hmOdd : m % 2 = 1
+    · rw [ite_eq_left (by simp [hmOdd])]
+      obtain ⟨hOddC, hEvenC⟩ := hodd hmOdd
+      set nextOdd := (curOdd.add (divNat (point 2) m prec)).roundOut prec
+      have hNextOddC : nextOdd.Contains (digammaHalfIntReal (m + 2) γ) := by
+        rw [digammaHalfIntReal_add_two m hm1 γ]
+        have hdiv := divNat_contains (point_contains (2 : ℚ)) hm1 (prec := prec)
+        simpa [nextOdd] using (hOddC.add hdiv).roundOut prec
+      have hacc' : ∀ i : ℕ, (hi : i < (curOdd :: acc).length) →
+          ((curOdd :: acc)[i]'hi).Contains (digammaHalfIntReal (m + 1 - 1 - i) γ) := by
+        intro i hi
+        cases i with
+        | zero => simpa using hOddC
+        | succ i' =>
+          have hi' : i' < acc.length := by simpa using hi
+          have hsub : m - (i' + 1) = m - 1 - i' := by omega
+          simpa [hsub] using hacc i' hi'
+      have hstep := ih (m + 1) nextOdd curEven (curOdd :: acc) (by omega)
+        (by simp; omega) (fun h => by omega)
+        (fun _ => ⟨hEvenC, by simpa [Nat.add_assoc] using hNextOddC⟩) hacc'
+      have hadd1 : m + 1 + rem' = m + (rem' + 1) := by omega
+      have hlen1 : acc.length + 1 + rem' = acc.length + (rem' + 1) := by omega
+      simpa [hadd1, hlen1] using hstep
+    · have hmEv : m % 2 = 0 := by omega
+      rw [ite_eq_right (by simp [hmEv])]
+      obtain ⟨hEvenC, hOddC⟩ := heven hmEv
+      set nextEven := (curEven.add (divNat (point 2) m prec)).roundOut prec
+      have hNextEvenC : nextEven.Contains (digammaHalfIntReal (m + 2) γ) := by
+        rw [digammaHalfIntReal_add_two m hm1 γ]
+        have hdiv := divNat_contains (point_contains (2 : ℚ)) hm1 (prec := prec)
+        simpa [nextEven] using (hEvenC.add hdiv).roundOut prec
+      have hacc' : ∀ i : ℕ, (hi : i < (curEven :: acc).length) →
+          ((curEven :: acc)[i]'hi).Contains (digammaHalfIntReal (m + 1 - 1 - i) γ) := by
+        intro i hi
+        cases i with
+        | zero => simpa using hEvenC
+        | succ i' =>
+          have hi' : i' < acc.length := by simpa using hi
+          have hsub : m - (i' + 1) = m - 1 - i' := by omega
+          simpa [hsub] using hacc i' hi'
+      have hstep := ih (m + 1) curOdd nextEven (curEven :: acc) (by omega)
+        (by simp; omega)
+        (fun _ => ⟨hOddC, by simpa [Nat.add_assoc] using hNextEvenC⟩) (fun h => by omega) hacc'
+      have hadd1 : m + 1 + rem' = m + (rem' + 1) := by omega
+      have hlen1 : acc.length + 1 + rem' = acc.length + (rem' + 1) := by omega
+      simpa [hadd1, hlen1] using hstep
+
+private theorem dsdProjLossReal_step (n k : ℕ) (γ : ℝ) (hk1 : 1 ≤ k) (hkn : k ≤ n) :
+    dsdProjLossReal n (k - 1) γ =
+      dsdProjLossReal n k γ + (1 / 2 : ℝ) * (digammaHalfIntReal k γ - digammaHalfIntReal (n + k) γ) := by
   unfold dsdProjLossReal
   have hsplit : Finset.Ioc (k - 1) n = insert k (Finset.Ioc k n) := by
     ext l; simp only [Finset.mem_Ioc, Finset.mem_insert]; omega
   have hnotmem : k ∉ Finset.Ioc k n := by simp
   rw [hsplit, Finset.sum_insert hnotmem]
-  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
-  have hnkPos : (0 : ℝ) < ((n + k : ℕ) : ℝ) := by exact_mod_cast (show 0 < n + k by omega)
-  rw [Real.log_div hkPos.ne' hnkPos.ne']
   ring
 
 /-- Reversed slice predicate: `sl` has length `l` and `sl[i]` encloses `f (l - i)` (`0 ≤ i < l`). -/
@@ -1990,38 +2373,26 @@ private def RevSliceAt (f : ℕ → ℝ) (sl : List Interval) (l : ℕ) : Prop :
   sl.length = l ∧
   ∀ i : ℕ, (hi : i < sl.length) → (sl[i]'hi).Contains (f (l - i))
 
-private theorem revSliceAt_of_reverse {f : ℕ → ℝ} {sl : List Interval} {n : ℕ}
-    (hn : 1 ≤ n) (h : RealSliceAt f sl 1 n) :
-    RevSliceAt f sl.reverse n := by
-  refine ⟨by rw [List.length_reverse, h.1]; omega, fun i hi => ?_⟩
-  have hlt : i < sl.length := by simpa using hi
-  have hk1 : 1 ≤ n - i := by have := h.1; omega
-  have hkn : n - i ≤ n := by omega
-  rcases h.2 (n - i) hk1 hkn with ⟨hlt', hc⟩
-  rw [List.getElem_reverse]
-  have hidx : sl.length - 1 - i = (n - i) - 1 := by have := h.1; omega
-  simpa [hidx] using hc
-
-private theorem dsdProjLossListAux_sound {n prec : ℕ} :
-    ∀ (logKRev logNKRev : List Interval) (l : ℕ) (curAcc : Interval) (acc : List Interval),
+private theorem dsdProjLossListAux_sound {n prec : ℕ} {γ : ℝ} :
+    ∀ (dgKRev dgNKRev : List Interval) (l : ℕ) (curAcc : Interval) (acc : List Interval),
       1 ≤ l → l ≤ n →
-      RevSliceAt (fun j => Real.log (j : ℝ)) logKRev l →
-      RevSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRev l →
-      curAcc.Contains (dsdProjLossReal n l) →
+      RevSliceAt (fun j => digammaHalfIntReal j γ) dgKRev l →
+      RevSliceAt (fun j => digammaHalfIntReal (n + j) γ) dgNKRev l →
+      curAcc.Contains (dsdProjLossReal n l γ) →
       (l = n → acc = []) →
-      (l < n → RealSliceAt (dsdProjLossReal n) acc (l + 1) n) →
-      RealSliceAt (dsdProjLossReal n) (dsdProjLossListAux prec logKRev logNKRev curAcc acc) 1 n := by
-  intro logKRev
-  induction logKRev with
+      (l < n → RealSliceAt (fun j => dsdProjLossReal n j γ) acc (l + 1) n) →
+      RealSliceAt (fun j => dsdProjLossReal n j γ) (dsdProjLossListAux prec dgKRev dgNKRev curAcc acc) 1 n := by
+  intro dgKRev
+  induction dgKRev with
   | nil => intro _ l _ _ hl1 _ hK; have := hK.1; simp at this; omega
-  | cons logK logKRest ih =>
-    intro logNKRev l curAcc acc hl1 hln hK hNK hcur hnil hrest
-    cases logNKRev with
+  | cons dgK dgKRest ih =>
+    intro dgNKRev l curAcc acc hl1 hln hK hNK hcur hnil hrest
+    cases dgNKRev with
     | nil => have := hNK.1; simp at this; omega
-    | cons logNK logNKRest =>
+    | cons dgNK dgNKRest =>
       unfold dsdProjLossListAux
       dsimp only
-      have hcons : RealSliceAt (dsdProjLossReal n) (curAcc :: acc) l n := by
+      have hcons : RealSliceAt (fun j => dsdProjLossReal n j γ) (curAcc :: acc) l n := by
         by_cases heq : l = n
         · have hacc : acc = [] := hnil heq
           rw [hacc]
@@ -2039,44 +2410,44 @@ private theorem dsdProjLossListAux_sound {n prec : ℕ} :
             have hget : (curAcc :: acc)[k - l]'hltC = acc[k - (l + 1)]'hlt' := by
               simp only [hidx, List.getElem_cons_succ]
             rwa [hget]
-      cases hRest : logKRest with
+      cases hRest : dgKRest with
       | nil =>
         have hlEq : l = 1 := by have := hK.1; simp [hRest] at this; omega
         subst hlEq
         exact hcons
       | cons hd tl =>
         have hl2 : 2 ≤ l := by have := hK.1; simp [hRest] at this; omega
-        have hlogK : logK.Contains (Real.log (l : ℝ)) := by
+        have hdgK : dgK.Contains (digammaHalfIntReal l γ) := by
           have := hK.2 0 (by simp)
           simpa using this
-        have hlogNK : logNK.Contains (Real.log ((n + l : ℕ) : ℝ)) := by
+        have hdgNK : dgNK.Contains (digammaHalfIntReal (n + l) γ) := by
           have := hNK.2 0 (by simp)
           simpa using this
-        have hterm := (hlogK.sub hlogNK).scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
-        have hnextC : ((curAcc.add (scaleNonneg (1 / 2) (logK.sub logNK))).roundOut prec).Contains
-            (dsdProjLossReal n (l - 1)) := by
-          have hstep := dsdProjLossReal_step n l hl1 hln
+        have hterm := (hdgK.sub hdgNK).scaleNonneg (by norm_num : (0 : ℚ) ≤ 1 / 2)
+        have hnextC : ((curAcc.add (scaleNonneg (1 / 2) (dgK.sub dgNK))).roundOut prec).Contains
+            (dsdProjLossReal n (l - 1) γ) := by
+          have hstep := dsdProjLossReal_step n l γ hl1 hln
           have hadd := (hcur.add hterm).roundOut prec
-          have hrew : dsdProjLossReal n l +
-              ((1 / 2 : ℚ) : ℝ) * (Real.log (l : ℝ) - Real.log ((n + l : ℕ) : ℝ)) =
-              dsdProjLossReal n (l - 1) := by
+          have hrew : dsdProjLossReal n l γ +
+              ((1 / 2 : ℚ) : ℝ) * (digammaHalfIntReal l γ - digammaHalfIntReal (n + l) γ) =
+              dsdProjLossReal n (l - 1) γ := by
             simpa [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat] using hstep.symm
           rwa [hrew] at hadd
-        have hKRest : RevSliceAt (fun j => Real.log (j : ℝ)) (hd :: tl) (l - 1) := by
+        have hKRest : RevSliceAt (fun j => digammaHalfIntReal j γ) (hd :: tl) (l - 1) := by
           refine ⟨by have := hK.1; simp [hRest] at this ⊢; omega, fun i hi => ?_⟩
-          have hi' : i + 1 < (logK :: logKRest).length := by simp [hRest] at hi ⊢; omega
+          have hi' : i + 1 < (dgK :: dgKRest).length := by simp [hRest] at hi ⊢; omega
           have hc := hK.2 (i + 1) hi'
-          have hget : (logK :: logKRest)[i + 1]'hi' = (hd :: tl)[i]'hi := by simp [hRest]
+          have hget : (dgK :: dgKRest)[i + 1]'hi' = (hd :: tl)[i]'hi := by simp [hRest]
           have hidx : l - (i + 1) = (l - 1) - i := by omega
           rw [hget, hidx] at hc
           exact hc
-        have hNKRest : RevSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRest (l - 1) := by
+        have hNKRest : RevSliceAt (fun j => digammaHalfIntReal (n + j) γ) dgNKRest (l - 1) := by
           refine ⟨by have := hNK.1; simp at this; omega, fun i hi => ?_⟩
-          have hi' : i + 1 < (logNK :: logNKRest).length := by simp; exact hi
+          have hi' : i + 1 < (dgNK :: dgNKRest).length := by simp; exact hi
           have hc := hNK.2 (i + 1) hi'
           have hidx : l - (i + 1) = (l - 1) - i := by omega
           simpa [hidx] using hc
-        simpa [hRest] using ih logNKRest (l - 1) _ (curAcc :: acc) (by omega) (by omega)
+        simpa [hRest] using ih dgNKRest (l - 1) _ (curAcc :: acc) (by omega) (by omega)
           (hRest.symm ▸ hKRest) hNKRest hnextC (fun h => by omega)
           (fun _ => by simpa [Nat.sub_add_cancel hl1] using hcons)
 
@@ -2115,7 +2486,7 @@ private theorem dsdConstTermListAux_sound {n q prec : ℕ} {ntruType : NTRUType}
     ∀ (ghRem plRem logNKRem : List Interval) (kCur : ℕ),
       1 ≤ kCur → kCur ≤ n + 1 →
       (kCur ≤ n → RealSliceAt ghOffsetReal ghRem kCur n) →
-      (kCur ≤ n → RealSliceAt (dsdProjLossReal n) plRem kCur n) →
+      (kCur ≤ n → RealSliceAt (fun j => dsdProjLossReal n j γ) plRem kCur n) →
       (kCur ≤ n → RealSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRem kCur n) →
       (kCur ≤ n → RealSliceAt (fun k => dsdConstTermReal n q k xi sigmaS γ ntruType)
         (dsdConstTermListAux n prec dslLv logQPlusXi kCur ghRem plRem logNKRem) kCur n) := by
@@ -2136,7 +2507,7 @@ private theorem dsdConstTermListAux_sound {n q prec : ℕ} {ntruType : NTRUType}
         dsimp only
         have hghK : ghK.Contains (ghOffsetReal kCur) := by
           rcases (hgh hkn).2 kCur le_rfl hkn with ⟨_, hc⟩; simpa using hc
-        have hplK : plK.Contains (dsdProjLossReal n kCur) := by
+        have hplK : plK.Contains (dsdProjLossReal n kCur γ) := by
           rcases (hpl hkn).2 kCur le_rfl hkn with ⟨_, hc⟩; simpa using hc
         have hlogNK : logNK.Contains (Real.log ((n + kCur : ℕ) : ℝ)) := by
           rcases (hnk hkn).2 kCur le_rfl hkn with ⟨_, hc⟩; simpa using hc
@@ -2150,10 +2521,10 @@ private theorem dsdConstTermListAux_sound {n q prec : ℕ} {ntruType : NTRUType}
             |>.Contains (dsdConstTermReal n q kCur xi sigmaS γ ntruType) := by
           have hraw := (((hghK.add hvolDiv).sub hqTerm).sub hhalfNK).roundOut prec
           unfold dsdConstTermReal
-          have hrew : ghOffsetReal kCur + (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n kCur) / (kCur : ℝ) -
+          have hrew : ghOffsetReal kCur + (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n kCur γ) / (kCur : ℝ) -
               (((n : ℚ) / ((2 * kCur : ℕ) : ℚ) : ℚ) : ℝ) * (Real.log (q : ℝ) + Real.log xi) -
               ((1 / 2 : ℚ) : ℝ) * Real.log ((n + kCur : ℕ) : ℝ) =
-              ghOffsetReal kCur + (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n kCur) / (kCur : ℝ) -
+              ghOffsetReal kCur + (dslLogVolForTypeReal ntruType n (sigmaS ^ 2) γ + dsdProjLossReal n kCur γ) / (kCur : ℝ) -
               ((n : ℝ) / (2 * (kCur : ℝ))) * (Real.log (q : ℝ) + Real.log xi) -
               (1 / 2 : ℝ) * Real.log ((n + kCur : ℕ) : ℝ) := by
             push_cast; ring
@@ -2171,7 +2542,7 @@ private theorem dsdConstTermListAux_sound {n q prec : ℕ} {ntruType : NTRUType}
         · have hlt : kCur < n := by omega
           have hghNext : RealSliceAt ghOffsetReal ghRest (kCur + 1) n := by
             simpa using realSliceAt_drop (hgh hkn) (kMid := kCur) le_rfl hlt
-          have hplNext : RealSliceAt (dsdProjLossReal n) plRest (kCur + 1) n := by
+          have hplNext : RealSliceAt (fun j => dsdProjLossReal n j γ) plRest (kCur + 1) n := by
             simpa using realSliceAt_drop (hpl hkn) (kMid := kCur) le_rfl hlt
           have hnkNext : RealSliceAt (fun j => Real.log ((n + j : ℕ) : ℝ)) logNKRest (kCur + 1) n := by
             simpa using realSliceAt_drop (hnk hkn) (kMid := kCur) le_rfl hlt
@@ -2413,11 +2784,18 @@ theorem certifyDSDUnbounded_sound_for_gamma
   set logMax := max 49 d
   set logList := PrimalHybrid.bddFastLogList logMax prec
   set logFrom1 := point 0 :: logList.drop 2
-  set logKList := logFrom1.take n
   set logNKList := (logFrom1.drop n).take n
   set ghFrom1 := point 0 :: (PrimalHybrid.bddGhOffsetListFromLogList logMax logList prec).drop 2
   set ghForN := ghFrom1.take n
-  set projLosses := dsdProjLossListAux prec logKList.reverse logNKList.reverse (point 0) []
+  set negGamma := Interval.neg eulerGammaInterval
+  set curOdd0 := Interval.sub negGamma (Interval.scaleNonneg 2 Interval.ln2)
+  set dgKRes := digammaHalfIntRevAux prec 1 curOdd0 negGamma [] n
+  set dgKRev := dgKRes.1
+  set oddMid := dgKRes.2.1
+  set evenMid := dgKRes.2.2
+  set dgNKRes := digammaHalfIntRevAux prec (n + 1) oddMid evenMid [] n
+  set dgNKRev := dgNKRes.1
+  set projLosses := dsdProjLossListAux prec dgKRev dgNKRev (point dsdPrimitivityFloor) []
   set dslLv := dslLogVolForTypeInterval rawParams.ntruType n pre.sigmaSSq prec
   set logQPlusXi := pre.logQ.add pre.logXi
   set constTerms := dsdConstTermListAux n prec dslLv logQPlusXi 1 ghForN projLosses logNKList
@@ -2426,11 +2804,6 @@ theorem certifyDSDUnbounded_sound_for_gamma
   set kBlocks := dsdBuildKBlocks n kStep 1 constTerms numK
   have hlogAll : RealSliceAt (fun j => Real.log (j : ℝ)) (logFrom1.take logMax) 1 logMax :=
     logFrom1_realSliceAt (logMax := logMax) (prec := prec) (by omega)
-  have hlogKSl : RealSliceAt (fun j => Real.log (j : ℝ)) logKList 1 P.n := by
-    have htake : logKList = (logFrom1.take logMax).take (P.n - 1 + 1) := by
-      dsimp only [logKList]; rw [List.take_take]; congr 1; omega
-    rw [htake]
-    exact realSliceAt_take (kMid := P.n) hlogAll hn1 (by omega)
   have hlogNKSl : RealSliceAt (fun j => Real.log ((P.n + j : ℕ) : ℝ)) logNKList 1 P.n := by
     have hd2n : 2 * P.n ≤ logMax := by dsimp only [logMax, d]; rw [hnEq]; exact le_max_right 49 _
     have h2n := realSliceAt_take (kMid := 2 * P.n) hlogAll (by omega) hd2n
@@ -2446,14 +2819,38 @@ theorem certifyDSDUnbounded_sound_for_gamma
     have hlt' : j - 1 < (((logFrom1.take logMax).take (2 * P.n - 1 + 1)).drop (P.n - 1 + 1)).length := by omega
     refine ⟨hlt', ?_⟩
     simpa [hidx] using hc
-  have hproj0 : (point (0 : ℚ)).Contains (dsdProjLossReal P.n P.n) := by
+  have hdgKRes := by
+    have hcurEven0 : negGamma.Contains (digammaHalfIntReal 2 γ) := by
+      unfold digammaHalfIntReal; simp [negGamma]; exact hγ.neg
+    have hcurOdd0 : curOdd0.Contains (digammaHalfIntReal 1 γ) := by
+      unfold digammaHalfIntReal
+      have hsub := hγ.neg.sub (ln2_contains.scaleNonneg (by norm_num : (0 : ℚ) ≤ 2))
+      simpa [curOdd0, negGamma, Rat.cast_ofNat] using hsub
+    exact digammaHalfIntRevAux_sound prec (γ := γ) n 1 curOdd0 negGamma [] le_rfl (by simp)
+      (fun _ => ⟨hcurOdd0, hcurEven0⟩) (fun h => by omega) (fun _ hi => by simp at hi)
+  have hdgKRev : RevSliceAt (fun j => digammaHalfIntReal j γ) dgKRev P.n := by
+    refine ⟨by have := hdgKRes.1; simp [dgKRev, dgKRes] at this ⊢; omega, fun i hi => ?_⟩
+    have hc := hdgKRes.2.1 i hi
+    simpa [dgKRev, dgKRes, hnEq] using hc
+  have hdgNKRes := by
+    have h1n : 1 + n = n + 1 := by omega
+    exact digammaHalfIntRevAux_sound prec (γ := γ) n (n + 1) oddMid evenMid [] (by omega) (by simp)
+      (by simpa [oddMid, evenMid, dgKRes, h1n] using hdgKRes.2.2.1)
+      (by simpa [oddMid, evenMid, dgKRes, h1n] using hdgKRes.2.2.2)
+      (fun _ hi => by simp at hi)
+  have hdgNKRev : RevSliceAt (fun j => digammaHalfIntReal (P.n + j) γ) dgNKRev P.n := by
+    refine ⟨by have := hdgNKRes.1; simp [dgNKRev, dgNKRes] at this ⊢; omega, fun i hi => ?_⟩
+    have hc := hdgNKRes.2.1 i hi
+    have hlen : dgNKRev.length = P.n := by have := hdgNKRes.1; simp [dgNKRev, dgNKRes] at this ⊢; omega
+    have hsub : n + n - i = P.n + (P.n - i) := by omega
+    simpa [dgNKRev, dgNKRes, hsub] using hc
+  have hproj0 : (point dsdPrimitivityFloor).Contains (dsdProjLossReal P.n P.n γ) := by
     unfold dsdProjLossReal
-    simp only [Finset.Ioc_self, Finset.sum_empty, mul_zero]
-    simpa using point_contains (0 : ℚ)
-  have hprojSl : RealSliceAt (dsdProjLossReal P.n) projLosses 1 P.n := by
-    exact dsdProjLossListAux_sound logKList.reverse logNKList.reverse P.n (point 0) []
-      hn1 le_rfl (revSliceAt_of_reverse hn1 hlogKSl) (revSliceAt_of_reverse hn1 hlogNKSl)
-      hproj0 (fun _ => rfl) (fun hlt => by omega)
+    simp only [Finset.Ioc_self, Finset.sum_empty, mul_zero, add_zero]
+    exact point_contains dsdPrimitivityFloor
+  have hprojSl : RealSliceAt (fun j => dsdProjLossReal P.n j γ) projLosses 1 P.n := by
+    exact dsdProjLossListAux_sound dgKRev dgNKRev P.n (point dsdPrimitivityFloor) []
+      hn1 le_rfl hdgKRev hdgNKRev hproj0 (fun _ => rfl) (fun hlt => by omega)
   have hghSl : RealSliceAt ghOffsetReal ghForN 1 P.n := by
     have h := ghFrom1_realSliceAt (n := P.n) (logMax := logMax) (prec := prec) hn1 (by omega)
     simpa [ghForN, ghFrom1, hnEq] using h
@@ -2630,13 +3027,15 @@ theorem certifyDSDUnbounded_sound_for_gamma
       (hhlBetaRange bLo' bHi' (by omega) hbLoLe hbHiGe)
       hkLo1 hkLo hkHi hkHiN hctSl' hctHC hkEntry hsuc)
 
-/-- **Kernel-Certified Unbounded NTRU DSD Soundness for ALL `NTRUType`s (`.matrix`, `.circulant`,
-`.fixed`) and ALL 31 `RedCostModel`s**:
+/-- **Kernel-Certified Unbounded NTRU DSD Claim 3.1 Volume-Threshold Soundness for ALL `NTRUType`s
+(`.matrix`, `.circulant`, `.fixed`) and ALL 31 `RedCostModel`s (at True `Real.eulerMascheroniConstant`)**:
 Whenever `precomputeGuard rawParams prec = true` and
 `certifyDSDUnbounded rawParams model targetBits blockStep prec = true`, for EVERY `β ∈ [2, 2 P.n]`,
-if DSD triggers at any dense-sublattice intersection dimension `k ∈ [1, P.n]` (using the exact
-matrix dense-sublattice log-volume for `.matrix` NTRU and circulant log-volume for
-`.circulant`/`.fixed` NTRU), then `(targetBits : ℝ) ≤ log2CostReal model β (2 P.n)`! -/
+if the `[AC:DucWoe21]` Claim 3.1 DSD volume threshold triggers at any dense-sublattice intersection
+dimension `k ∈ [1, P.n]` (evaluated at Mathlib's true `Real.eulerMascheroniConstant`, using exact
+half-integer digamma projection loss + conservative primitivity floor `-1`, matrix dense-sublattice
+log-volume for `.matrix` NTRU, and circulant log-volume for `.circulant`/`.fixed` NTRU), then
+`(targetBits : ℝ) ≤ log2CostReal model β (2 P.n)`! -/
 theorem certifyDSDUnbounded_sound
     {rawParams : NTRUParams} {model : RedCostModel}
     {targetBits : ℚ} {blockStep prec : ℕ} (hprec : 8 ≤ prec)
@@ -2645,9 +3044,9 @@ theorem certifyDSDUnbounded_sound
     let P := NTRURealParams.ofNTRUParams rawParams prec hpre
     ∀ beta : ℕ, 2 ≤ beta → beta ≤ 2 * P.n →
       (∃ k : ℕ, 1 ≤ k ∧ k ≤ P.n ∧
-        ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS ntruEulerGammaReal rawParams.ntruType) →
+        ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS Real.eulerMascheroniConstant rawParams.ntruType) →
       (targetBits : ℝ) ≤ log2CostReal model beta (2 * P.n) :=
-  certifyDSDUnbounded_sound_for_gamma hprec eulerGammaInterval_contains_default hpre hcert
+  certifyDSDUnbounded_sound_for_gamma hprec eulerGammaInterval_contains_true hpre hcert
 
 /-! ### 10. Top-Level Kernel-Certified Unbounded Homogeneous NTRU Primal Hybrid Soundness (ALL 31 Models) -/
 
@@ -3499,20 +3898,38 @@ theorem certifyHybridUnbounded_sound
 
 /-! ### 11. Top-Level Kernel-Certified NTRU MITM & Secret-Support Soundness -/
 
-/-- **Kernel-Certified NTRU Secret-Support & MITM/Rep-0 Soundness**:
+/-- Cyclic-rotation speedup penalty in bits for NTRU secret-search/MITM attacks:
+`0` for `.matrix` NTRU, and `(if quantumCert then 1/2 else 1) · log₂(n)` for `.circulant`/`.fixed` NTRU. -/
+def ntruRotPenaltyReal (ntruType : NTRUType) (n : ℕ) (quantumCert : Bool) : ℝ :=
+  if ntruType = .matrix then 0
+  else (if quantumCert then (1 / 2 : ℝ) else 1) * (Real.log (n : ℝ) / Real.log 2)
+
+private lemma lweNormalize_n_eq (lwe : LWEParams) (prec : ℕ) : (lwe.normalize prec).n = lwe.n := by
+  unfold LWEParams.normalize
+  by_cases h : LWEParams.xeNarrowerThanXs lwe prec = true
+  · rw [ite_eq_left h]
+    cases hm : lwe.m with
+    | none => rfl
+    | some m => dsimp only; split_ifs <;> rfl
+  · rw [ite_eq_right h]
+
+/-- **Kernel-Certified NTRU Secret-Support & MITM/Rep-0 Soundness (with Cyclic-Rotation Penalty)**:
 Whenever `certifyMITMAndSupportUnbounded rawParams targetBits quantumCert prec = true`
-(`decide +kernel`), for `p := ((rawParams.normalize prec).toLWEParams).normalize prec`:
-1. `(targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2` (exhaustive search),
-2. `(targetBits : ℝ) ≤ (1 / 2) · Real.log (exactSupportCardReal p.xs p.n) / Real.log 2` (MITM / Grover `√|S|`), AND
+(`decide +kernel`), for `p := ((rawParams.normalize prec).toLWEParams).normalize prec` and
+`rotPenalty := ntruRotPenaltyReal rawParams.ntruType p.n quantumCert` (`0` for `.matrix`,
+`(if quantumCert then 1/2 else 1) · log₂(p.n)` for `.circulant`/`.fixed`):
+1. `(targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 - rotPenalty` (exhaustive search),
+2. `(targetBits : ℝ) ≤ (1 / 2) · Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 - rotPenalty` (MITM / Grover `√|S|`), AND
 3. For `.sparseTernary posCnt negCnt`, `posCnt + negCnt ≤ p.n` and for **EVERY** valid
    zero-cancellation count `eps`, `(targetBits : ℝ)` lower-bounds classical (`quantumCert = false`)
-   or quantum (`quantumCert = true`) May (`CRYPTO 2021`) `Rep-0` representation-MITM cost! -/
+   or quantum (`quantumCert = true`) May (`CRYPTO 2021`) `Rep-0` representation-MITM cost minus `rotPenalty`! -/
 theorem certifyMITMAndSupportUnbounded_sound
     {rawParams : NTRUParams} {targetBits : ℚ} {quantumCert : Bool} {prec : ℕ}
     (hcert : certifyMITMAndSupportUnbounded rawParams targetBits quantumCert prec = true) :
     let p := ((rawParams.normalize prec).toLWEParams).normalize prec
-    (targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 ∧
-    (targetBits : ℝ) ≤ (1 / 2 : ℝ) * (Real.log (exactSupportCardReal p.xs p.n) / Real.log 2) ∧
+    let rotPenalty := ntruRotPenaltyReal rawParams.ntruType p.n quantumCert
+    (targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 - rotPenalty ∧
+    (targetBits : ℝ) ≤ (1 / 2 : ℝ) * (Real.log (exactSupportCardReal p.xs p.n) / Real.log 2) - rotPenalty ∧
     (∀ posCnt negCnt : ℕ, p.xs = .sparseTernary posCnt negCnt →
       posCnt + negCnt ≤ p.n ∧
         ∀ eps : ℕ,
@@ -3522,22 +3939,76 @@ theorem certifyMITMAndSupportUnbounded_sound
             (if quantumCert then (1 / 2 : ℝ) else 1) *
               log2AddReal ((1 / 2 : ℝ) * may21Rep0Log2L1Real p.n posCnt negCnt eps)
                 (may21Rep0Log2L1Real p.n posCnt negCnt eps -
-                  may21Rep0Log2RReal p.n posCnt negCnt eps)) := by
-  intro p
+                  may21Rep0Log2RReal p.n posCnt negCnt eps) - rotPenalty) := by
+  intro p rotPenalty
   unfold certifyMITMAndSupportUnbounded at hcert
   dsimp only at hcert
+  set lwe := (rawParams.normalize prec).toLWEParams
+  by_cases hn0 : (lwe.n == 0) = true
+  · rw [ite_eq_left hn0] at hcert; simp at hcert
+  rw [ite_eq_right hn0] at hcert
+  have hnPos : 0 < lwe.n := by
+    have : lwe.n ≠ 0 := by simpa [beq_iff_eq] using hn0
+    omega
+  have hpnEq : p.n = lwe.n := lweNormalize_n_eq lwe prec
+  set rotShift : ℚ :=
+    if rawParams.ntruType == .matrix then 0
+    else
+      let rotHi := (log2 (ofNat lwe.n) prec).hi
+      if quantumCert then rotHi / 2 else rotHi
+  set effTarget : ℚ := targetBits + rotShift
+  have hrotLe : rotPenalty ≤ (rotShift : ℝ) := by
+    dsimp only [rotPenalty, rotShift]
+    unfold ntruRotPenaltyReal
+    rw [hpnEq]
+    have hnPosQ : (0 : ℚ) < (lwe.n : ℚ) := by exact_mod_cast hnPos
+    have hlogC : (log2 (ofNat lwe.n) prec).Contains (Real.log (lwe.n : ℝ) / Real.log 2) := by
+      have h := (point_contains (lwe.n : ℚ)).log2 (by simpa [point] using hnPosQ) prec
+      simpa [ofNat, Rat.cast_natCast] using h
+    cases rawParams.ntruType
+    · have hbeq : (NTRUType.matrix == NTRUType.matrix) = true := by decide
+      rw [ite_eq_left rfl, ite_eq_left hbeq, Rat.cast_zero]
+    · have hne : NTRUType.circulant ≠ NTRUType.matrix := by decide
+      have hbeq : ¬ ((NTRUType.circulant == NTRUType.matrix) = true) := by decide
+      cases quantumCert
+      · rw [ite_eq_right hne, ite_eq_right hbeq]
+        simp only [Bool.false_eq_true, ↓reduceIte, one_mul]; exact hlogC.2
+      · rw [ite_eq_right hne, ite_eq_right hbeq]
+        simp only [↓reduceIte, Rat.cast_div, Rat.cast_ofNat]; linarith [hlogC.2]
+    · have hne : NTRUType.fixed ≠ NTRUType.matrix := by decide
+      have hbeq : ¬ ((NTRUType.fixed == NTRUType.matrix) = true) := by decide
+      cases quantumCert
+      · rw [ite_eq_right hne, ite_eq_right hbeq]
+        simp only [Bool.false_eq_true, ↓reduceIte, one_mul]; exact hlogC.2
+      · rw [ite_eq_right hne, ite_eq_right hbeq]
+        simp only [↓reduceIte, Rat.cast_div, Rat.cast_ofNat]; linarith [hlogC.2]
   obtain ⟨hsup, hmitm⟩ := Bool.and_eq_true_iff.mp hcert
   have hfull := Guess.certifySupportLowerBound_sound hsup
   simp only [Bool.false_eq_true, ↓reduceIte, one_mul] at hfull
+  have heffCast : (effTarget : ℝ) = (targetBits : ℝ) + (rotShift : ℝ) := by
+    dsimp only [effTarget]; push_cast; rfl
+  rw [heffCast] at hfull
   cases quantumCert with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, one_mul] at hmitm ⊢
     obtain ⟨hsqrt, hrep⟩ := Guess.certifyMITMAndRep0LowerBound_sound hmitm
-    exact ⟨hfull, hsqrt, hrep⟩
+    rw [heffCast] at hsqrt
+    refine ⟨by linarith, by linarith, fun posCnt negCnt hxs => ?_⟩
+    obtain ⟨hsum, hrepEps⟩ := hrep posCnt negCnt hxs
+    refine ⟨hsum, fun eps h1 h2 => ?_⟩
+    have h3 := hrepEps eps h1 h2
+    rw [heffCast] at h3
+    linarith
   | true =>
     simp only [↓reduceIte] at hmitm ⊢
     obtain ⟨hsqrt, hrep⟩ := Guess.certifyQuantumMITMAndRep0LowerBound_sound hmitm
-    exact ⟨hfull, hsqrt, hrep⟩
+    rw [heffCast] at hsqrt
+    refine ⟨by linarith, by linarith, fun posCnt negCnt hxs => ?_⟩
+    obtain ⟨hsum, hrepEps⟩ := hrep posCnt negCnt hxs
+    refine ⟨hsum, fun eps h1 h2 => ?_⟩
+    have h3 := hrepEps eps h1 h2
+    rw [heffCast] at h3
+    linarith
 
 end
 

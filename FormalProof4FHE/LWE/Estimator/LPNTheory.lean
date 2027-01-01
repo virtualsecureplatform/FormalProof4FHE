@@ -10,6 +10,7 @@ public import FormalProof4FHE.LWE.Estimator.LPN
 public import FormalProof4FHE.LWE.Estimator.IntervalSoundness
 public import FormalProof4FHE.LWE.Estimator.SpecialFunctionsSoundness
 public import Mathlib.Analysis.SpecialFunctions.Stirling
+public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.Data.Nat.Choose.Vandermonde
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Ring
@@ -37,12 +38,18 @@ certificate soundness theorems over `ℝ` for `FormalProof4FHE.LWE.Estimator.LPN
    - `lpn_prange_bernoulli_prob_eq` & `lpn_prange_ratio_anti`: exact Bernoulli Prange cost
      identity and finite-sample hypergeometric antitonicity in code length `N'`.
    - `lpn_bkw_bias_decay_pow2`: exact exponential bias squaring `1 - 2 τ_a = (1 - 2 τ)^{2^a}`.
-2. **Kernel-Certified Unbounded Lower-Bound Soundness Theorems (All 5 Certifiers)**:
+2. **Kernel-Certified Unbounded Lower-Bound Soundness Theorems (All 7 Certifiers)**:
    - `certifyInfoTheoreticLowerBound_sound`
    - `certifyPrangeUnbounded_sound`
-   - `certifyISDUnbounded_sound`
-   - `certifyLPNBKWUnbounded_sound`
-   - `certifySD2Unbounded_sound`.
+   - `certifyISDUnbounded_sound` (2-list Stern/Dumer/Peters ISD model)
+   - `certifyISDRepSafeUnbounded_sound` (representation-safe universal ISD, no `√W` assumption)
+   - `certifyLPNBKWUnbounded_sound` (plain/LF1/LF2 BKW, `a ≥ 0`)
+   - `certifyLPNCoveringBKWUnbounded_sound` (`BV16` covering-code BKW across all `a, b, ρ ≥ 0`)
+   - `certifySD2Unbounded_sound` (Statistical Decoding 2.0 with `max` cost model & `w ≤ m - u`).
+   All certifiers and `*Real` specs canonically project composite/power-of-two rings onto `𝔽_{p_min}`
+   via `LPNParams.effectiveCertParams` and apply regular `𝔽₂` parity elimination (`regularElimDim`).
+   Random-weight (Bernoulli / projected ring) finite-sample certificates condition on `wt(e) ≥ effT`
+   using the conservative weight floor `Interval.ratFloor`.
 -/
 
 namespace FormalProof4FHE.LWE.Estimator.LPN
@@ -713,27 +720,37 @@ private lemma log2NonzeroInterval_contains (mod : LPNModulus) (hq : 2 ≤ mod.mo
       exact_mod_cast (show 0 < mod.modulusSize - 1 by omega)
     simpa [Interval.ofNat] using (Interval.point_contains ((mod.modulusSize - 1 : ℕ) : ℚ)).log2 hpos prec
 
-/-- Exact real-valued multi-solution log₂ factor `log₂ S = max(0, H_noise - (N - k) log₂ q)`. -/
-def multiSolLog2Real (p : LPNParams) (effT : ℕ) : ℝ :=
-  if p.m ≤ p.n ∨ effT = 0 ∨ effT > p.m then 0
+private lemma regularElimDim_le_n (p : LPNParams) : p.regularElimDim ≤ p.n := by
+  unfold LPNParams.regularElimDim
+  dsimp only
+  split_ifs <;> omega
+
+/-- Exact real-valued multi-solution log₂ factor on an already-projected `pEff`. -/
+def multiSolLog2RealEff (pEff : LPNParams) (effT : ℕ) : ℝ :=
+  if pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m then 0
   else
-    let log2Q := Real.log (p.modulus.modulusSize : ℝ) / Real.log 2
-    let log2Qm1 := Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2
+    let log2Q := Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2
+    let log2Qm1 := Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2
     let hNoise :=
-      if p.isRegular && !p.modulus.isRing then
-        let b := p.m / effT
+      if pEff.isRegular then
+        let b := pEff.m / effT
         if b ≤ 1 then (effT : ℝ) * log2Qm1
         else (effT : ℝ) * (Real.log (b : ℝ) / Real.log 2) + (effT : ℝ) * log2Qm1
       else
-        Real.log (Nat.choose p.m effT : ℝ) / Real.log 2 + (effT : ℝ) * log2Qm1
-    max 0 (hNoise - ((p.m - p.n : ℕ) : ℝ) * log2Q)
+        Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 + (effT : ℝ) * log2Qm1
+    max 0 (hNoise - ((pEff.m - pEff.n : ℕ) : ℝ) * log2Q)
 
-private lemma multiSolLog2Interval_contains (p : LPNParams) (effT : ℕ)
-    (hq : 2 ≤ p.modulus.modulusSize) (prec : ℕ) :
-    (multiSolLog2Interval p effT prec).Contains (multiSolLog2Real p effT) := by
-  unfold multiSolLog2Interval multiSolLog2Real
-  by_cases hbad : p.m ≤ p.n ∨ effT = 0 ∨ effT > p.m
-  · have hB : (p.m ≤ p.n || effT == 0 || effT > p.m) = true := by
+/-- Exact real-valued multi-solution log₂ factor `log₂ S = max(0, H_noise - (N - k) log₂ q)`,
+canonically evaluated on `p.effectiveCertParams`. -/
+def multiSolLog2Real (p : LPNParams) (effT : ℕ) : ℝ :=
+  multiSolLog2RealEff p.effectiveCertParams effT
+
+private lemma multiSolLog2IntervalEff_contains (pEff : LPNParams) (effT : ℕ)
+    (hq : 2 ≤ pEff.modulus.modulusSize) (prec : ℕ) :
+    (multiSolLog2IntervalEff pEff effT prec).Contains (multiSolLog2RealEff pEff effT) := by
+  unfold multiSolLog2IntervalEff multiSolLog2RealEff
+  by_cases hbad : pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m
+  · have hB : (pEff.m ≤ pEff.n || effT == 0 || effT > pEff.m) = true := by
       simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq]
       rcases hbad with h1 | h2 | h3
       · exact Or.inl (Or.inl h1)
@@ -741,57 +758,57 @@ private lemma multiSolLog2Interval_contains (p : LPNParams) (effT : ℕ)
       · exact Or.inr h3
     rw [ite_eq_left hB, ite_eq_left hbad]
     simpa using Interval.point_contains 0
-  · have hB : (p.m ≤ p.n || effT == 0 || effT > p.m) = false := by
+  · have hB : (pEff.m ≤ pEff.n || effT == 0 || effT > pEff.m) = false := by
       simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, beq_eq_false_iff_ne]
       push Not at hbad
       exact ⟨⟨by omega, hbad.2.1⟩, by omega⟩
     rw [ite_eq_right (by simp [hB]), ite_eq_right hbad]
     push Not at hbad
-    have hlog2Q := log2ModulusInterval_contains p.modulus hq prec
-    have hlog2Qm1 := log2NonzeroInterval_contains p.modulus hq prec
+    have hlog2Q := log2ModulusInterval_contains pEff.modulus hq prec
+    have hlog2Qm1 := log2NonzeroInterval_contains pEff.modulus hq prec
     have hhNoise :
-        (if (p.isRegular && !p.modulus.isRing) = true then
-          let b := p.m / effT
-          if b ≤ 1 then Interval.scaleNonneg (effT : ℚ) (p.modulus.log2NonzeroInterval prec)
+        (if pEff.isRegular = true then
+          let b := pEff.m / effT
+          if b ≤ 1 then Interval.scaleNonneg (effT : ℚ) (pEff.modulus.log2NonzeroInterval prec)
           else Interval.add
             (Interval.scaleNonneg (effT : ℚ) (Interval.log2 (Interval.ofNat b) prec))
-            (Interval.scaleNonneg (effT : ℚ) (p.modulus.log2NonzeroInterval prec))
-        else Interval.add (log2BinomInterval p.m effT prec)
-          (Interval.scaleNonneg (effT : ℚ) (p.modulus.log2NonzeroInterval prec))).Contains
-        (if (p.isRegular && !p.modulus.isRing) = true then
-          let b := p.m / effT
-          if b ≤ 1 then (effT : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+            (Interval.scaleNonneg (effT : ℚ) (pEff.modulus.log2NonzeroInterval prec))
+        else Interval.add (log2BinomInterval pEff.m effT prec)
+          (Interval.scaleNonneg (effT : ℚ) (pEff.modulus.log2NonzeroInterval prec))).Contains
+        (if pEff.isRegular = true then
+          let b := pEff.m / effT
+          if b ≤ 1 then (effT : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
           else (effT : ℝ) * (Real.log (b : ℝ) / Real.log 2) +
-            (effT : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
-        else Real.log (Nat.choose p.m effT : ℝ) / Real.log 2 +
-          (effT : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) := by
+            (effT : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+        else Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 +
+          (effT : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) := by
       dsimp only
-      by_cases hreg : (p.isRegular && !p.modulus.isRing) = true
+      by_cases hreg : pEff.isRegular = true
       · rw [ite_eq_left hreg, ite_eq_left hreg]
-        by_cases hb : p.m / effT ≤ 1
+        by_cases hb : pEff.m / effT ≤ 1
         · rw [ite_eq_left hb, ite_eq_left hb]
           simpa using hlog2Qm1.scaleNonneg (Nat.cast_nonneg effT)
         · rw [ite_eq_right hb, ite_eq_right hb]
-          have hbPos : (0 : ℚ) < ((p.m / effT : ℕ) : ℚ) := by
-            exact_mod_cast (show 0 < p.m / effT by omega)
+          have hbPos : (0 : ℚ) < ((pEff.m / effT : ℕ) : ℚ) := by
+            exact_mod_cast (show 0 < pEff.m / effT by omega)
           have h1 : (Interval.scaleNonneg (effT : ℚ)
-              (Interval.log2 (Interval.ofNat (p.m / effT)) prec)).Contains
-              ((effT : ℝ) * (Real.log ((p.m / effT : ℕ) : ℝ) / Real.log 2)) := by
-            simpa [Interval.ofNat] using ((Interval.point_contains ((p.m / effT : ℕ) : ℚ)).log2 hbPos prec).scaleNonneg
+              (Interval.log2 (Interval.ofNat (pEff.m / effT)) prec)).Contains
+              ((effT : ℝ) * (Real.log ((pEff.m / effT : ℕ) : ℝ) / Real.log 2)) := by
+            simpa [Interval.ofNat] using ((Interval.point_contains ((pEff.m / effT : ℕ) : ℚ)).log2 hbPos prec).scaleNonneg
               (Nat.cast_nonneg effT)
-          have h2 : (Interval.scaleNonneg (effT : ℚ) (p.modulus.log2NonzeroInterval prec)).Contains
-              ((effT : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) := by
+          have h2 : (Interval.scaleNonneg (effT : ℚ) (pEff.modulus.log2NonzeroInterval prec)).Contains
+              ((effT : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) := by
             simpa using hlog2Qm1.scaleNonneg (Nat.cast_nonneg effT)
           exact h1.add h2
       · rw [ite_eq_right hreg, ite_eq_right hreg]
         have h1 := log2BinomInterval_contains hbad.2.2 prec
-        have h2 : (Interval.scaleNonneg (effT : ℚ) (p.modulus.log2NonzeroInterval prec)).Contains
-            ((effT : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) := by
+        have h2 : (Interval.scaleNonneg (effT : ℚ) (pEff.modulus.log2NonzeroInterval prec)).Contains
+            ((effT : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) := by
           simpa using hlog2Qm1.scaleNonneg (Nat.cast_nonneg effT)
         exact h1.add h2
-    have hsyn : (Interval.scaleNonneg ((p.m - p.n : ℕ) : ℚ) (p.modulus.log2ModulusInterval prec)).Contains
-        (((p.m - p.n : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2)) := by
-      simpa using hlog2Q.scaleNonneg (Nat.cast_nonneg (p.m - p.n))
+    have hsyn : (Interval.scaleNonneg ((pEff.m - pEff.n : ℕ) : ℚ) (pEff.modulus.log2ModulusInterval prec)).Contains
+        (((pEff.m - pEff.n : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2)) := by
+      simpa using hlog2Q.scaleNonneg (Nat.cast_nonneg (pEff.m - pEff.n))
     have hdiff := (hhNoise.sub hsyn).roundOut prec
     refine ⟨?_, ?_⟩
     · simp only [Rat.cast_max, Rat.cast_zero]
@@ -799,120 +816,253 @@ private lemma multiSolLog2Interval_contains (p : LPNParams) (effT : ℕ)
     · simp only [Rat.cast_max, Rat.cast_zero]
       exact max_le_max le_rfl hdiff.2
 
-/-! ### 3. Soundness Theorems for All 5 Unbounded LPN Certifiers -/
+private lemma log2NonzeroInterval_lo_nonneg (mod : LPNModulus) (_hq : 2 ≤ mod.modulusSize) (prec : ℕ) :
+    (0 : ℝ) ≤ ((mod.log2NonzeroInterval prec).lo : ℝ) := by
+  unfold LPNModulus.log2NonzeroInterval
+  dsimp only
+  split_ifs with hle2
+  · simp [Interval.point]
+  · have hlogNn : (0 : ℚ) ≤ (Interval.log (Interval.ofNat (mod.modulusSize - 1)) prec).lo := by
+      unfold Interval.log Interval.ofNat Interval.point Interval.logRat
+      dsimp only
+      have hposQ : (0 : ℚ) < ((mod.modulusSize - 1 : ℕ) : ℚ) := by
+        exact_mod_cast (by omega : 0 < mod.modulusSize - 1)
+      rw [ite_eq_right (not_le.mpr hposQ), ite_eq_right (not_le.mpr hposQ)]
+      have hk0 : (0 : ℤ) ≤ Interval.frexpExp ((mod.modulusSize - 1 : ℕ) : ℚ) := by
+        unfold Interval.frexpExp
+        dsimp only
+        have hden : ((mod.modulusSize - 1 : ℕ) : ℚ).den = 1 := Rat.den_natCast _
+        have hnum : ((mod.modulusSize - 1 : ℕ) : ℚ).num.toNat = mod.modulusSize - 1 := by simp
+        rw [hden, hnum]
+        have hlog1 : Nat.log2 1 = 0 := rfl
+        rw [hlog1]
+        simp only [Nat.cast_zero, sub_zero]
+        have hlogGe1 : 1 ≤ Nat.log2 (mod.modulusSize - 1) := by
+          rw [Nat.le_log2 (by omega)]; omega
+        split_ifs <;> omega
+      set mLo : ℚ := max 1 (Interval.floorDyadic (prec + 4) (((mod.modulusSize - 1 : ℕ) : ℚ) *
+          Interval.twoPowInt (-Interval.frexpExp ((mod.modulusSize - 1 : ℕ) : ℚ))))
+      have hmLoGe1 : (1 : ℚ) ≤ mLo := le_max_left 1 _
+      have hunitNn : (0 : ℚ) ≤ (Interval.logUnitRat mLo (Interval.seriesOrder prec) prec).lo := by
+        unfold Interval.logUnitRat
+        dsimp only
+        split_ifs
+        · simp [Interval.point]
+        · apply Interval.floorDyadic_nonneg
+          have htNn : (0 : ℚ) ≤ (mLo - 1) / (mLo + 1) :=
+            div_nonneg (by linarith) (by linarith)
+          unfold Interval.logAtanhSum
+          suffices ∀ (n j : ℕ) (t tpow acc : ℚ), 0 ≤ t → 0 ≤ tpow → 0 ≤ acc →
+              0 ≤ Interval.logAtanhSum.go (t * t) j tpow acc n by
+            exact this _ 0 _ _ 0 htNn htNn le_rfl
+          intro m
+          induction m with
+          | zero =>
+            intro _ _ _ _ _ _ hacc
+            unfold Interval.logAtanhSum.go
+            exact mul_nonneg (by norm_num) hacc
+          | succ r ih =>
+            intro j t tpow acc ht htp hacc
+            unfold Interval.logAtanhSum.go
+            exact ih (j + 1) t (tpow * (t * t)) (acc + tpow / ((2 * j + 1 : ℕ) : ℚ))
+              ht (mul_nonneg htp (mul_nonneg ht ht))
+              (add_nonneg hacc (div_nonneg htp (Nat.cast_nonneg _)))
+      apply Interval.floorDyadic_nonneg
+      simp only [Interval.add, hk0, ↓reduceIte, Interval.scaleNonneg]
+      have hln2LoNn : (0 : ℚ) ≤ Interval.ln2.lo := by unfold Interval.ln2; norm_num
+      exact add_nonneg (mul_nonneg (by exact_mod_cast hk0) hln2LoNn) hunitNn
+    have hln2Pos : (0 : ℚ) < Interval.ln2.lo := by unfold Interval.ln2; norm_num
+    have hinvNn : (0 : ℚ) ≤ (Interval.invPos Interval.ln2 prec).lo := by
+      unfold Interval.invPos
+      dsimp only
+      rw [ite_eq_left hln2Pos]
+      apply Interval.floorDyadic_nonneg
+      have hln2Hi : (0 : ℚ) < Interval.ln2.hi := by unfold Interval.ln2; norm_num
+      exact div_nonneg (by norm_num) hln2Hi.le
+    have hmulNn : (0 : ℚ) ≤ (Interval.divPos (Interval.log (Interval.ofNat (mod.modulusSize - 1)) prec) Interval.ln2 prec).lo := by
+      unfold Interval.divPos Interval.mulRound Interval.roundOut
+      apply Interval.floorDyadic_nonneg
+      unfold Interval.mul
+      rw [ite_eq_left hlogNn, ite_eq_left hinvNn]
+      exact mul_nonneg hlogNn hinvNn
+    exact_mod_cast hmulNn
+
+/-! ### 3. Soundness Theorems for All 7 Unbounded LPN Certifiers -/
 
 /-! #### 3A. Information-Theoretic Entropy Floor (`certifyInfoTheoreticLowerBound_sound`) -/
 
 /-- Exact real-valued information-theoretic entropy of an LPN / Syndrome Decoding instance
-(in bits, halved for quantum Grover search). -/
+(in bits, halved for quantum Grover search), canonically evaluated on `pEff := p.effectiveCertParams`
+with regular `𝔽₂` parity-eliminated dimension `kEff := pEff.regularElimDim`:
+- Unlimited `pEff.m = 0`: `kEff · log₂ |R_eff|` only for valid `.bernoulli tau` (`0 < tau < 1`), else `0`.
+- Finite `pEff.m > pEff.n`: `min (kEff · log₂ |R_eff|) (min noiseH synCap)`. -/
 def infoTheoreticEntropyReal (p : LPNParams) (quantum : Bool) : ℝ :=
-  let log2Q := Real.log (p.modulus.modulusSize : ℝ) / Real.log 2
-  let log2Qm1 := Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2
-  let raw : ℝ :=
-    if p.m = 0 then (p.n : ℝ) * log2Q
-    else if p.m ≤ p.n then 0
-    else
-      let synCap := ((p.m - p.n : ℕ) : ℝ) * log2Q
-      let noiseH :=
-        match p.noise with
-        | .exactWeight t =>
-          if t = 0 ∨ t > p.m then 0
-          else Real.log (Nat.choose p.m t : ℝ) / Real.log 2 + (t : ℝ) * log2Qm1
-        | .regularWeight t =>
-          let b := if t = 0 then 0 else p.m / t
-          if t = 0 ∨ b ≤ 1 then 0
-          else (t : ℝ) * (Real.log (b : ℝ) / Real.log 2) + (t : ℝ) * log2Qm1
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  if kEff = 0 ∨ q < 2 then 0
+  else
+    let log2Q := Real.log (q : ℝ) / Real.log 2
+    let log2Qm1 := Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2
+    let secretH : ℝ := (kEff : ℝ) * log2Q
+    let raw : ℝ :=
+      if pEff.m = 0 then
+        match pEff.noise with
         | .bernoulli tau =>
           if (tau : ℝ) ≤ 0 ∨ 1 ≤ (tau : ℝ) then 0
-          else (p.m : ℝ) * (binaryEntropyReal (tau : ℝ) + (tau : ℝ) * log2Qm1)
-      min noiseH synCap
-  let clamped := max 0 raw
-  if quantum then clamped / 2 else clamped
+          else secretH
+        | _ => 0
+      else if pEff.m ≤ pEff.n then 0
+      else
+        let synCap := ((pEff.m - pEff.n : ℕ) : ℝ) * log2Q
+        let noiseH :=
+          match pEff.noise with
+          | .exactWeight t =>
+            if t = 0 ∨ t > pEff.m then 0
+            else Real.log (Nat.choose pEff.m t : ℝ) / Real.log 2 + (t : ℝ) * log2Qm1
+          | .regularWeight t =>
+            if t = 0 ∨ t > pEff.m then 0
+            else
+              let b := pEff.m / t
+              if b ≤ 1 then (t : ℝ) * log2Qm1
+              else (t : ℝ) * (Real.log (b : ℝ) / Real.log 2) + (t : ℝ) * log2Qm1
+          | .bernoulli tau =>
+            if (tau : ℝ) ≤ 0 ∨ 1 ≤ (tau : ℝ) then 0
+            else (pEff.m : ℝ) * (binaryEntropyReal (tau : ℝ) + (tau : ℝ) * log2Qm1)
+        min secretH (min noiseH synCap)
+    let clamped := max 0 raw
+    if quantum then clamped / 2 else clamped
 
 /-- **Soundness of `certifyInfoTheoreticLowerBound`**:
 Whenever `certifyInfoTheoreticLowerBound p targetBits quantum prec = true`, the exact real
-information-theoretic entropy `infoTheoreticEntropyReal p quantum` is `≥ targetBits`. -/
+information-theoretic entropy `infoTheoreticEntropyReal p quantum` (on the projected prime-field
+instance `p.effectiveCertParams` with `regularElimDim`) is `≥ targetBits`. -/
 theorem certifyInfoTheoreticLowerBound_sound {p : LPNParams} {targetBits : ℚ}
     {quantum : Bool} {prec : ℕ}
     (hcert : certifyInfoTheoreticLowerBound p targetBits quantum prec = true) :
     (targetBits : ℝ) ≤ infoTheoreticEntropyReal p quantum := by
   unfold certifyInfoTheoreticLowerBound at hcert
-  by_cases hbad : (p.n == 0 || p.modulus.modulusSize < 2 || prec < 10) = true
+  dsimp only at hcert
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true
   · rw [ite_eq_left hbad] at hcert; cases hcert
   · rw [ite_eq_right hbad] at hcert
     have hbad' := hbad
     simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt] at hbad'
-    rcases hbad' with ⟨⟨hnNe, hqGe2⟩, hprecGe⟩
+    rcases hbad' with ⟨⟨hkNe, hqGe2⟩, hprecGe⟩
     have hleQ : targetBits ≤ infoTheoreticLowerBoundRat p quantum prec := of_decide_eq_true hcert
     have hleR : (targetBits : ℝ) ≤ (infoTheoreticLowerBoundRat p quantum prec : ℝ) := by
       exact_mod_cast hleQ
     refine le_trans hleR ?_
     unfold infoTheoreticLowerBoundRat infoTheoreticEntropyReal
     dsimp only
+    change ((if (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true then (0 : ℚ) else _ : ℚ) : ℝ) ≤ _
     rw [ite_eq_right hbad]
-    have hlog2Q := log2ModulusInterval_contains p.modulus hqGe2 prec
-    have hlog2Qm1 := log2NonzeroInterval_contains p.modulus hqGe2 prec
+    have hnotBadR : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2) := by omega
+    rw [ite_eq_right hnotBadR]
+    have hlog2Q := log2ModulusInterval_contains pEff.modulus hqGe2 prec
+    have hlog2Qm1 := log2NonzeroInterval_contains pEff.modulus hqGe2 prec
+    have hsecLe : ((kEff : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo : ℝ) ≤
+        (kEff : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) := by
+      push_cast; exact mul_le_mul_of_nonneg_left hlog2Q.1 (Nat.cast_nonneg kEff)
     suffices hraw :
-        ((if p.m == 0 then (p.n : ℚ) * (p.modulus.log2ModulusInterval prec).lo
-          else if p.m ≤ p.n then 0
+        ((if pEff.m == 0 then
+            match pEff.noise with
+            | .bernoulli tau =>
+              if tau ≤ 0 || tau ≥ 1 then 0
+              else (kEff : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo
+            | _ => 0
+          else if pEff.m ≤ pEff.n then 0
           else
-            let synCapLo : ℚ := ((p.m - p.n : ℕ) : ℚ) * (p.modulus.log2ModulusInterval prec).lo
+            let secretLo : ℚ := (kEff : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo
+            let synCapLo : ℚ := ((pEff.m - pEff.n : ℕ) : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo
             let noiseLo : ℚ :=
-              match p.noise with
+              match pEff.noise with
               | .exactWeight t =>
-                if t == 0 || t > p.m then 0
-                else (log2BinomInterval p.m t prec).lo + (t : ℚ) * (p.modulus.log2NonzeroInterval prec).lo
+                if t == 0 || t > pEff.m then 0
+                else (log2BinomInterval pEff.m t prec).lo + (t : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo
               | .regularWeight t =>
-                let b := if t == 0 then 0 else p.m / t
-                if t == 0 || b ≤ 1 then 0
-                else (t : ℚ) * (Interval.log2 (Interval.ofNat b) prec).lo +
-                  (t : ℚ) * (p.modulus.log2NonzeroInterval prec).lo
+                if t == 0 || t > pEff.m then 0
+                else
+                  let b := pEff.m / t
+                  if b ≤ 1 then (t : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo
+                  else (t : ℚ) * (Interval.log2 (Interval.ofNat b) prec).lo +
+                    (t : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo
               | .bernoulli tau =>
                 if tau ≤ 0 || tau ≥ 1 then 0
-                else (p.m : ℚ) * ((binaryEntropyInterval tau prec).lo +
-                  tau * (p.modulus.log2NonzeroInterval prec).lo)
-            min noiseLo synCapLo : ℚ) : ℝ) ≤
-        (if p.m = 0 then (p.n : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2)
-         else if p.m ≤ p.n then 0
+                else (pEff.m : ℚ) * ((binaryEntropyInterval tau prec).lo +
+                  tau * (pEff.modulus.log2NonzeroInterval prec).lo)
+            min secretLo (min noiseLo synCapLo) : ℚ) : ℝ) ≤
+        (if pEff.m = 0 then
+           match pEff.noise with
+           | .bernoulli tau =>
+             if (tau : ℝ) ≤ 0 ∨ 1 ≤ (tau : ℝ) then 0
+             else (kEff : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2)
+           | _ => 0
+         else if pEff.m ≤ pEff.n then 0
          else
-           let synCap := ((p.m - p.n : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2)
+           let secretH := (kEff : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2)
+           let synCap := ((pEff.m - pEff.n : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2)
            let noiseH :=
-             match p.noise with
+             match pEff.noise with
              | .exactWeight t =>
-               if t = 0 ∨ t > p.m then 0
-               else Real.log (Nat.choose p.m t : ℝ) / Real.log 2 +
-                 (t : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+               if t = 0 ∨ t > pEff.m then 0
+               else Real.log (Nat.choose pEff.m t : ℝ) / Real.log 2 +
+                 (t : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
              | .regularWeight t =>
-               let b := if t = 0 then 0 else p.m / t
-               if t = 0 ∨ b ≤ 1 then 0
-               else (t : ℝ) * (Real.log (b : ℝ) / Real.log 2) +
-                 (t : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+               if t = 0 ∨ t > pEff.m then 0
+               else
+                 let b := pEff.m / t
+                 if b ≤ 1 then (t : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+                 else (t : ℝ) * (Real.log (b : ℝ) / Real.log 2) +
+                   (t : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
              | .bernoulli tau =>
                if (tau : ℝ) ≤ 0 ∨ 1 ≤ (tau : ℝ) then 0
-               else (p.m : ℝ) * (binaryEntropyReal (tau : ℝ) +
-                 (tau : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))
-           min noiseH synCap) by
+               else (pEff.m : ℝ) * (binaryEntropyReal (tau : ℝ) +
+                 (tau : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))
+           min secretH (min noiseH synCap)) by
       cases quantum
       · simp only [Bool.false_eq_true, ↓reduceIte, Rat.cast_max, Rat.cast_zero]
         exact max_le_max le_rfl hraw
       · simp only [↓reduceIte, Rat.cast_div, Rat.cast_max, Rat.cast_zero, Rat.cast_ofNat]
         apply div_le_div_of_nonneg_right (max_le_max le_rfl hraw) (by norm_num)
-    by_cases hm0 : p.m = 0
-    · simp only [hm0, beq_self_eq_true, ↓reduceIte, Rat.cast_mul, Rat.cast_natCast]
-      exact mul_le_mul_of_nonneg_left hlog2Q.1 (Nat.cast_nonneg p.n)
-    · have hm0B : (p.m == 0) = false := beq_false_of_ne hm0
+    by_cases hm0 : pEff.m = 0
+    · simp only [hm0, beq_self_eq_true, ↓reduceIte]
+      cases hnoise : pEff.noise with
+      | exactWeight t => simp
+      | regularWeight t => simp
+      | bernoulli tau =>
+        by_cases htau : tau ≤ 0 ∨ tau ≥ 1
+        · have htauB : (tau ≤ 0 || tau ≥ 1) = true := by
+            simp only [Bool.or_eq_true, decide_eq_true_eq]; exact htau
+          have htauR : (tau : ℝ) ≤ 0 ∨ 1 ≤ (tau : ℝ) := by
+            rcases htau with h1 | h2
+            · left; exact_mod_cast h1
+            · right; exact_mod_cast h2
+          dsimp only
+          rw [ite_eq_left htauB, ite_eq_left htauR, Rat.cast_zero]
+        · push Not at htau
+          have htauB : (tau ≤ 0 || tau ≥ 1) = false := by
+            simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_le]; exact htau
+          have htauR : ¬ ((tau : ℝ) ≤ 0 ∨ 1 ≤ (tau : ℝ)) := by
+            push Not; exact ⟨by exact_mod_cast htau.1, by exact_mod_cast htau.2⟩
+          simp only [htauB, Bool.false_eq_true, ↓reduceIte, htauR]
+          simpa using hsecLe
+    · have hm0B : (pEff.m == 0) = false := beq_false_of_ne hm0
       simp only [hm0B, Bool.false_eq_true, ↓reduceIte, hm0]
-      by_cases hmn : p.m ≤ p.n
+      by_cases hmn : pEff.m ≤ pEff.n
       · simp [hmn]
       · simp only [hmn, ↓reduceIte, Rat.cast_min, Rat.cast_mul, Rat.cast_natCast]
-        apply min_le_min _ (mul_le_mul_of_nonneg_left hlog2Q.1 (Nat.cast_nonneg (p.m - p.n)))
-        cases hnoise : p.noise with
+        apply min_le_min (mul_le_mul_of_nonneg_left hlog2Q.1 (Nat.cast_nonneg kEff))
+        apply min_le_min _ (mul_le_mul_of_nonneg_left hlog2Q.1 (Nat.cast_nonneg (pEff.m - pEff.n)))
+        cases hnoise : pEff.noise with
         | exactWeight t =>
-          by_cases htbad : t = 0 ∨ t > p.m
-          · have htB : (t == 0 || t > p.m) = true := by
+          by_cases htbad : t = 0 ∨ t > pEff.m
+          · have htB : (t == 0 || t > pEff.m) = true := by
               simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]; exact htbad
             simp [htB, htbad]
-          · have htB : (t == 0 || t > p.m) = false := by
+          · have htB : (t == 0 || t > pEff.m) = false := by
               simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not]
               push Not at htbad; exact ⟨htbad.1, by omega⟩
             simp only [htB, Bool.false_eq_true, ↓reduceIte, htbad, Rat.cast_add, Rat.cast_mul, Rat.cast_natCast]
@@ -920,18 +1070,22 @@ theorem certifyInfoTheoreticLowerBound_sound {p : LPNParams} {targetBits : ℚ}
             exact add_le_add (log2BinomInterval_contains htbad.2 prec).1
               (mul_le_mul_of_nonneg_left hlog2Qm1.1 (Nat.cast_nonneg t))
         | regularWeight t =>
-          by_cases ht0 : t = 0
-          · simp [ht0]
-          · have ht0B : (t == 0) = false := beq_false_of_ne ht0
-            simp only [ht0B, Bool.false_eq_true, ↓reduceIte, ht0, false_or]
-            by_cases hb1 : p.m / t ≤ 1
-            · simp [hb1]
-            · have hb1B : (decide (p.m / t ≤ 1)) = false := decide_eq_false hb1
-              rw [ite_eq_right (by simp [hb1B]), ite_eq_right hb1]
-              simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_natCast]
-              have hbPos : (0 : ℚ) < ((p.m / t : ℕ) : ℚ) := by
-                exact_mod_cast (show 0 < p.m / t by omega)
-              have hlogB := (Interval.point_contains ((p.m / t : ℕ) : ℚ)).log2 hbPos prec
+          by_cases htbad : t = 0 ∨ t > pEff.m
+          · have htB : (t == 0 || t > pEff.m) = true := by
+              simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]; exact htbad
+            simp [htB, htbad]
+          · have htB : (t == 0 || t > pEff.m) = false := by
+              simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not]
+              push Not at htbad; exact ⟨htbad.1, by omega⟩
+            simp only [htB, Bool.false_eq_true, ↓reduceIte, htbad]
+            push Not at htbad
+            by_cases hb1 : pEff.m / t ≤ 1
+            · simp only [hb1, ↓reduceIte, Rat.cast_mul, Rat.cast_natCast]
+              exact mul_le_mul_of_nonneg_left hlog2Qm1.1 (Nat.cast_nonneg t)
+            · simp only [hb1, ↓reduceIte, Rat.cast_add, Rat.cast_mul, Rat.cast_natCast]
+              have hbPos : (0 : ℚ) < ((pEff.m / t : ℕ) : ℚ) := by
+                exact_mod_cast (show 0 < pEff.m / t by omega)
+              have hlogB := (Interval.point_contains ((pEff.m / t : ℕ) : ℚ)).log2 hbPos prec
               exact add_le_add
                 (mul_le_mul_of_nonneg_left (by simpa [Interval.ofNat] using hlogB.1) (Nat.cast_nonneg t))
                 (mul_le_mul_of_nonneg_left hlog2Qm1.1 (Nat.cast_nonneg t))
@@ -952,108 +1106,123 @@ theorem certifyInfoTheoreticLowerBound_sound {p : LPNParams} {targetBits : ℚ}
               push Not; exact ⟨by exact_mod_cast htau.1, by exact_mod_cast htau.2⟩
             simp only [htauB, Bool.false_eq_true, ↓reduceIte, htauR, Rat.cast_mul, Rat.cast_add,
               Rat.cast_natCast]
-            apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg p.m)
+            apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg pEff.m)
             exact add_le_add (binaryEntropyInterval_contains tau prec).1
               (mul_le_mul_of_nonneg_left hlog2Qm1.1 (by exact_mod_cast htau.1.le))
 
 /-! #### 3B. Unbounded Prange / Regular-Prange Soundness (`certifyPrangeUnbounded_sound`) -/
 
-/-- Exact real-valued Prange / Regular-Prange ISD `log₂` cost at effective code length `N'`
-(ring-halving-safe: uses `effectiveWeightRing` / `halvedNoiseRate` on composite rings, and
-Esser–Santini regular parity elimination `k' = n - t` on regular `𝔽₂` instances). -/
+/-- Exact real-valued Prange / Regular-Prange ISD `log₂` cost at effective code length `N'`,
+canonically evaluated on `pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`:
+- Applies Regular-Prange `-effT · log₂(1 - kEff / N') - log₂ S` whenever `pEff.isRegular` holds
+  over **ANY** prime field (`𝔽₂` with `kEff = n - t`, or `𝔽_p` with `kEff = n`).
+- Applies exact-weight hypergeometric Prange otherwise, using conservative `ratFloor` weight `effT`
+  (random-weight instances are conditioned on `wt(e) ≥ effT`). -/
 def prangeLog2CostReal (p : LPNParams) (N' : ℕ) (quantum : Bool) : ℝ :=
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
   let raw : ℝ :=
-    if p.m = 0 then
-      let tau : ℝ := (p.halvedNoiseRate : ℝ)
+    if kEff = 0 ∨ q < 2 then 0
+    else if pEff.m = 0 then
+      let tau : ℝ := (pEff.noiseRate : ℝ)
       if tau ≤ 0 ∨ 1 ≤ tau then 0
-      else Real.log (1 / (1 - tau) ^ p.n) / Real.log 2
+      else Real.log (1 / (1 - tau) ^ kEff) / Real.log 2
     else
-      let effT := p.effectiveWeightRing
-      let logS := multiSolLog2Real p effT
-      if p.isRegular && p.isBinary then
-        if effT ≥ p.n ∨ N' ≤ p.n - effT then 0
-        else
-          let k' := p.n - effT
-          (effT : ℝ) * (-(Real.log (1 - (k' : ℝ) / (N' : ℝ)) / Real.log 2)) - logS
+      let effT := pEff.expectedWeight
+      let logS := multiSolLog2RealEff pEff effT
+      if pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m then 0
+      else if pEff.isRegular then
+        if N' ≤ kEff then 0
+        else (effT : ℝ) * (-(Real.log (1 - (kEff : ℝ) / (N' : ℝ)) / Real.log 2)) - logS
       else
-        if N' < p.n + effT then 0
+        if N' < kEff + effT then 0
         else
-          Real.log ((Nat.choose N' effT : ℝ) / (Nat.choose (N' - p.n) effT : ℝ)) / Real.log 2 - logS
+          Real.log ((Nat.choose N' effT : ℝ) / (Nat.choose (N' - kEff) effT : ℝ)) / Real.log 2 - logS
   let clamped := max 0 raw
   if quantum then clamped / 2 else clamped
 
 /-- **Globally Unbounded Prange / Regular-Prange Soundness Theorem (`certifyPrangeUnbounded_sound`)**:
 Whenever `certifyPrangeUnbounded p targetBits quantum prec = true`, for **EVERY** valid effective
-code length `N'`:
-- If `p.m = 0` (unlimited samples): `∀ N' > p.n`, `targetBits ≤ prangeLog2CostReal p N' quantum`.
-- If `p.m > 0` (finite samples): `∀ N' ∈ [p.n + p.effectiveWeightRing, p.m]`,
-  `targetBits ≤ prangeLog2CostReal p N' quantum`! -/
+code length `N'` on `pEff := p.effectiveCertParams` (`kEff := pEff.regularElimDim`):
+- If `pEff.m = 0` (unlimited samples): `∀ N' > kEff`.
+- If `pEff.m > 0` and `pEff.isRegular` (over **ANY** prime field `𝔽₂` or `𝔽_p`): `∀ N' ∈ (kEff, pEff.m]`.
+- If `pEff.m > 0` and non-regular: `∀ N' ∈ [kEff + pEff.expectedWeight, pEff.m]`.
+Random-weight instances (Bernoulli / projected ring) are conditioned on `wt(e) ≥ pEff.expectedWeight`
+via conservative `ratFloor`. -/
 theorem certifyPrangeUnbounded_sound {p : LPNParams} {targetBits : ℚ}
     {quantum : Bool} {prec : ℕ}
     (hcert : certifyPrangeUnbounded p targetBits quantum prec = true) :
+    let pEff := p.effectiveCertParams
+    let kEff := pEff.regularElimDim
     ∀ N' : ℕ,
-      (if p.m = 0 then p.n < N' else p.n + p.effectiveWeightRing ≤ N' ∧ N' ≤ p.m) →
+      (if pEff.m = 0 then kEff < N'
+       else if pEff.isRegular then kEff < N' ∧ N' ≤ pEff.m
+       else kEff + pEff.expectedWeight ≤ N' ∧ N' ≤ pEff.m) →
       (targetBits : ℝ) ≤ prangeLog2CostReal p N' quantum := by
-  intro N' hN'
+  intro pEff kEff N' hN'
   unfold certifyPrangeUnbounded at hcert
-  by_cases hbad : (p.n == 0 || p.modulus.modulusSize < 2 || prec < 10) = true
+  dsimp only at hcert
+  change (if (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true then false else _) = true at hcert
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true
   · rw [ite_eq_left hbad] at hcert; cases hcert
   · rw [ite_eq_right hbad] at hcert
     have hbad' := hbad
     simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt] at hbad'
-    rcases hbad' with ⟨⟨hnNe, hqGe2⟩, hprecGe⟩
+    rcases hbad' with ⟨⟨hkNe, hqGe2⟩, hprecGe⟩
     have hleR : (targetBits : ℝ) ≤ (prangeUnboundedLowerBoundRat p quantum prec : ℝ) := by
       exact_mod_cast of_decide_eq_true hcert
     refine le_trans hleR ?_
     unfold prangeUnboundedLowerBoundRat prangeLog2CostReal
     dsimp only
+    change ((if (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true then (0 : ℚ) else _ : ℚ) : ℝ) ≤ _
     rw [ite_eq_right hbad]
+    have hnotBadR : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2) := by omega
     have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
     suffices hraw :
-        ((if p.m == 0 then
-            let tau := p.halvedNoiseRate
+        ((if pEff.m == 0 then
+            let tau := pEff.noiseRate
             if tau ≤ 0 || tau ≥ 1 then 0
-            else (p.n : ℚ) * (Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo
-          else if p.m ≤ p.n then 0
+            else (kEff : ℚ) * (Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo
+          else if pEff.m ≤ pEff.n then 0
           else
-            let effT := p.effectiveWeightRing
-            if effT == 0 || effT > p.m - p.n then 0
+            let effT := pEff.expectedWeight
+            if effT == 0 || effT > pEff.m then 0
             else
-              let logSHi : ℚ := (multiSolLog2Interval p effT prec).hi
-              if p.isRegular && p.isBinary then
-                if effT ≥ p.n then 0
-                else
-                  let k' : ℕ := p.n - effT
-                  let oneMinus : ℚ := 1 - (k' : ℚ) / (p.m : ℚ)
-                  if oneMinus ≤ 0 || oneMinus ≥ 1 then 0
-                  else (effT : ℚ) * (Interval.neg (Interval.log2 (Interval.point oneMinus) prec)).lo - logSHi
+              let logSHi : ℚ := (multiSolLog2IntervalEff pEff effT prec).hi
+              if pEff.isRegular then
+                let oneMinus : ℚ := 1 - (kEff : ℚ) / (pEff.m : ℚ)
+                if oneMinus ≤ 0 || oneMinus ≥ 1 then 0
+                else (effT : ℚ) * (Interval.neg (Interval.log2 (Interval.point oneMinus) prec)).lo - logSHi
+              else if effT > pEff.m - kEff then 0
               else
-                (log2BinomInterval p.m effT prec).lo -
-                  (log2BinomInterval (p.m - p.n) effT prec).hi - logSHi : ℚ) : ℝ) ≤
-        (if p.m = 0 then
-           let tau : ℝ := (p.halvedNoiseRate : ℝ)
+                (log2BinomInterval pEff.m effT prec).lo -
+                  (log2BinomInterval (pEff.m - kEff) effT prec).hi - logSHi : ℚ) : ℝ) ≤
+        (if kEff = 0 ∨ pEff.modulus.modulusSize < 2 then 0
+         else if pEff.m = 0 then
+           let tau : ℝ := (pEff.noiseRate : ℝ)
            if tau ≤ 0 ∨ 1 ≤ tau then 0
-           else Real.log (1 / (1 - tau) ^ p.n) / Real.log 2
+           else Real.log (1 / (1 - tau) ^ kEff) / Real.log 2
          else
-           let effT := p.effectiveWeightRing
-           let logS := multiSolLog2Real p effT
-           if p.isRegular && p.isBinary then
-             if effT ≥ p.n ∨ N' ≤ p.n - effT then 0
-             else
-               let k' := p.n - effT
-               (effT : ℝ) * (-(Real.log (1 - (k' : ℝ) / (N' : ℝ)) / Real.log 2)) - logS
+           let effT := pEff.expectedWeight
+           let logS := multiSolLog2RealEff pEff effT
+           if pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m then 0
+           else if pEff.isRegular then
+             if N' ≤ kEff then 0
+             else (effT : ℝ) * (-(Real.log (1 - (kEff : ℝ) / (N' : ℝ)) / Real.log 2)) - logS
            else
-             if N' < p.n + effT then 0
+             if N' < kEff + effT then 0
              else
-               Real.log ((Nat.choose N' effT : ℝ) / (Nat.choose (N' - p.n) effT : ℝ)) / Real.log 2 - logS) by
+               Real.log ((Nat.choose N' effT : ℝ) / (Nat.choose (N' - kEff) effT : ℝ)) / Real.log 2 - logS) by
       cases quantum
       · simp only [Bool.false_eq_true, ↓reduceIte, Rat.cast_max, Rat.cast_zero]
         exact max_le_max le_rfl hraw
       · simp only [↓reduceIte, Rat.cast_div, Rat.cast_max, Rat.cast_zero, Rat.cast_ofNat]
         apply div_le_div_of_nonneg_right (max_le_max le_rfl hraw) (by norm_num)
-    by_cases hm0 : p.m = 0
+    rw [ite_eq_right hnotBadR]
+    by_cases hm0 : pEff.m = 0
     · simp only [hm0, beq_self_eq_true, ↓reduceIte]
-      set tau := p.halvedNoiseRate
+      set tau := pEff.noiseRate
       by_cases htau : tau ≤ 0 ∨ tau ≥ 1
       · have htauB : (tau ≤ 0 || tau ≥ 1) = true := by
           simp only [Bool.or_eq_true, decide_eq_true_eq]; exact htau
@@ -1075,135 +1244,121 @@ theorem certifyPrangeUnbounded_sound {p : LPNParams} {targetBits : ℚ}
         have hlo : ((Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo : ℝ) ≤
             -(Real.log (1 - (tau : ℝ)) / Real.log 2) := by
           simpa using hc.1
-        exact mul_le_mul_of_nonneg_left hlo (Nat.cast_nonneg p.n)
-    · have hm0B : (p.m == 0) = false := beq_false_of_ne hm0
+        exact mul_le_mul_of_nonneg_left hlo (Nat.cast_nonneg kEff)
+    · have hm0B : (pEff.m == 0) = false := beq_false_of_ne hm0
       simp only [hm0B, Bool.false_eq_true, ↓reduceIte, hm0] at hN' ⊢
-      rcases hN' with ⟨hN'Lo, hN'Hi⟩
-      set effT := p.effectiveWeightRing
-      by_cases hmn : p.m ≤ p.n
-      · -- Then `p.n + effT ≤ N' ≤ p.m ≤ p.n` so `effT = 0`; LHS is 0, RHS ≥ 0
-        have heff0 : effT = 0 := by omega
-        rw [ite_eq_left hmn, Rat.cast_zero]
-        by_cases hreg : (p.isRegular && p.isBinary) = true
-        · rw [ite_eq_left hreg]
-          split_ifs
-          · exact le_rfl
-          · simp [heff0, multiSolLog2Real]
-        · rw [ite_eq_right hreg]
-          split_ifs
-          · exact le_rfl
-          · simp [heff0, multiSolLog2Real]
+      set effT := pEff.expectedWeight
+      by_cases hmn : pEff.m ≤ pEff.n
+      · rw [ite_eq_left hmn, ite_eq_left (Or.inl hmn), Rat.cast_zero]
       · rw [ite_eq_right hmn]
-        by_cases htBad : effT = 0 ∨ effT > p.m - p.n
-        · have htB : (effT == 0 || effT > p.m - p.n) = true := by
+        by_cases htBad : effT = 0 ∨ effT > pEff.m
+        · have htB : (effT == 0 || effT > pEff.m) = true := by
             simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]; exact htBad
-          rw [ite_eq_left htB, Rat.cast_zero]
-          rcases htBad with he0 | hgt
-          · by_cases hreg : (p.isRegular && p.isBinary) = true
-            · rw [ite_eq_left hreg]; split_ifs <;> simp [he0, multiSolLog2Real]
-            · rw [ite_eq_right hreg]; split_ifs <;> simp [he0, multiSolLog2Real]
-          · omega
-        · have htB : (effT == 0 || effT > p.m - p.n) = false := by
+          rw [ite_eq_left htB, ite_eq_left (Or.inr htBad), Rat.cast_zero]
+        · have htB : (effT == 0 || effT > pEff.m) = false := by
             simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not]
             push Not at htBad; exact ⟨htBad.1, by omega⟩
-          rw [ite_eq_right (by simp [htB])]
-          push Not at htBad
-          have hlogSC := multiSolLog2Interval_contains p effT hqGe2 prec
-          by_cases hreg : (p.isRegular && p.isBinary) = true
-          · rw [ite_eq_left hreg, ite_eq_left hreg]
-            by_cases htn : effT ≥ p.n
-            · rw [ite_eq_left htn, ite_eq_left (Or.inl htn), Rat.cast_zero]
-            · rw [ite_eq_right htn]
-              have hk'Lt : p.n - effT < N' := by omega
-              rw [ite_eq_right (by omega : ¬ (effT ≥ p.n ∨ N' ≤ p.n - effT))]
-              set k' : ℕ := p.n - effT
-              set oneMinus : ℚ := 1 - (k' : ℚ) / (p.m : ℚ)
-              by_cases hom : oneMinus ≤ 0 ∨ oneMinus ≥ 1
-              · exfalso
-                have hk'Pos : (0 : ℚ) < (k' : ℚ) := by exact_mod_cast (show 0 < k' by omega)
-                have hmPosQ : (0 : ℚ) < (p.m : ℚ) := by exact_mod_cast (show 0 < p.m by omega)
-                have hk'LtM : (k' : ℚ) < (p.m : ℚ) := by exact_mod_cast (show k' < p.m by omega)
-                have hdiv0 : 0 < (k' : ℚ) / (p.m : ℚ) := div_pos hk'Pos hmPosQ
-                have hdiv1 : (k' : ℚ) / (p.m : ℚ) < 1 := (div_lt_one hmPosQ).mpr hk'LtM
-                rcases hom with h1 | h2 <;> linarith
-              · push Not at hom
-                have homB : (oneMinus ≤ 0 || oneMinus ≥ 1) = false := by
-                  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_le]; exact hom
-                rw [ite_eq_right (by simp [homB])]
-                simp only [Rat.cast_sub, Rat.cast_mul, Rat.cast_natCast]
-                have hc := ((Interval.point_contains oneMinus).log2 hom.1 prec).neg
-                -- Antitonicity: `N' ≤ p.m ⇒ 1 - k'/N' ≤ 1 - k'/p.m ⇒ -log₂(1 - k'/p.m) ≤ -log₂(1 - k'/N')`
-                have hN'Pos : (0 : ℝ) < (N' : ℝ) := by exact_mod_cast (show 0 < N' by omega)
-                have hmPosR : (0 : ℝ) < (p.m : ℝ) := by exact_mod_cast (show 0 < p.m by omega)
-                have h1mN'Pos : 0 < 1 - (k' : ℝ) / (N' : ℝ) := by
-                  rw [sub_pos, div_lt_one hN'Pos]; exact_mod_cast hk'Lt
-                have h1mLe : 1 - (k' : ℝ) / (N' : ℝ) ≤ (oneMinus : ℝ) := by
-                  have hcast : (oneMinus : ℝ) = 1 - (k' : ℝ) / (p.m : ℝ) := by
-                    simp [oneMinus]
-                  rw [hcast]
-                  have hfrac : (k' : ℝ) / (p.m : ℝ) ≤ (k' : ℝ) / (N' : ℝ) :=
-                    div_le_div_of_nonneg_left (Nat.cast_nonneg k') hN'Pos (by exact_mod_cast hN'Hi)
-                  linarith
-                have hlogLe : -(Real.log (oneMinus : ℝ) / Real.log 2) ≤
-                    -(Real.log (1 - (k' : ℝ) / (N' : ℝ)) / Real.log 2) := by
-                  have := Real.log_le_log h1mN'Pos h1mLe
-                  have := div_le_div_of_nonneg_right this hlog2Pos.le
-                  linarith
-                have hterm1 : (effT : ℝ) * ((Interval.neg (Interval.log2 (Interval.point oneMinus) prec)).lo : ℝ) ≤
-                    (effT : ℝ) * (-(Real.log (1 - (k' : ℝ) / (N' : ℝ)) / Real.log 2)) :=
-                  mul_le_mul_of_nonneg_left (le_trans hc.1 hlogLe) (Nat.cast_nonneg effT)
-                linarith [hlogSC.2]
-          · rw [ite_eq_right hreg, ite_eq_right hreg, ite_eq_right (by omega : ¬ N' < p.n + effT)]
+          push Not at hmn htBad
+          rw [ite_eq_right (by simp [htB]), ite_eq_right (by omega : ¬ (pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m))]
+          have hkLeN : kEff ≤ pEff.n := regularElimDim_le_n pEff
+          have hlogSC := multiSolLog2IntervalEff_contains pEff effT hqGe2 prec
+          by_cases hreg : pEff.isRegular = true
+          · simp only [hreg, ↓reduceIte] at hN' ⊢
+            rcases hN' with ⟨hN'Gt, hN'Le⟩
+            rw [ite_eq_right (by omega : ¬ N' ≤ kEff)]
+            set oneMinus : ℚ := 1 - (kEff : ℚ) / (pEff.m : ℚ)
+            have hkPosQ : (0 : ℚ) < (kEff : ℚ) := by exact_mod_cast (show 0 < kEff by omega)
+            have hmPosQ : (0 : ℚ) < (pEff.m : ℚ) := by exact_mod_cast (show 0 < pEff.m by omega)
+            have hkLtM : (kEff : ℚ) < (pEff.m : ℚ) := by exact_mod_cast (lt_of_le_of_lt hkLeN hmn)
+            have hdiv0 : 0 < (kEff : ℚ) / (pEff.m : ℚ) := div_pos hkPosQ hmPosQ
+            have hdiv1 : (kEff : ℚ) / (pEff.m : ℚ) < 1 := (div_lt_one hmPosQ).mpr hkLtM
+            have homB : (oneMinus ≤ 0 || oneMinus ≥ 1) = false := by
+              simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_le]
+              dsimp only [oneMinus]; exact ⟨by linarith, by linarith⟩
+            rw [ite_eq_right (by simp [homB])]
+            simp only [Rat.cast_sub, Rat.cast_mul, Rat.cast_natCast]
+            have hom0 : (0 : ℚ) < oneMinus := by dsimp only [oneMinus]; linarith
+            have hc := ((Interval.point_contains oneMinus).log2 hom0 prec).neg
+            have hN'Pos : (0 : ℝ) < (N' : ℝ) := by exact_mod_cast (show 0 < N' by omega)
+            have h1mN'Pos : 0 < 1 - (kEff : ℝ) / (N' : ℝ) := by
+              rw [sub_pos, div_lt_one hN'Pos]; exact_mod_cast hN'Gt
+            have h1mLe : 1 - (kEff : ℝ) / (N' : ℝ) ≤ (oneMinus : ℝ) := by
+              have hcast : (oneMinus : ℝ) = 1 - (kEff : ℝ) / (pEff.m : ℝ) := by
+                dsimp only [oneMinus]; push_cast; rfl
+              rw [hcast]
+              have hfrac : (kEff : ℝ) / (pEff.m : ℝ) ≤ (kEff : ℝ) / (N' : ℝ) :=
+                div_le_div_of_nonneg_left (Nat.cast_nonneg kEff) hN'Pos (by exact_mod_cast hN'Le)
+              linarith
+            have hlogLe : -(Real.log (oneMinus : ℝ) / Real.log 2) ≤
+                -(Real.log (1 - (kEff : ℝ) / (N' : ℝ)) / Real.log 2) := by
+              have := Real.log_le_log h1mN'Pos h1mLe
+              have := div_le_div_of_nonneg_right this hlog2Pos.le
+              linarith
+            have hterm1 : (effT : ℝ) * ((Interval.neg (Interval.log2 (Interval.point oneMinus) prec)).lo : ℝ) ≤
+                (effT : ℝ) * (-(Real.log (1 - (kEff : ℝ) / (N' : ℝ)) / Real.log 2)) :=
+              mul_le_mul_of_nonneg_left (le_trans hc.1 hlogLe) (Nat.cast_nonneg effT)
+            linarith [hlogSC.2]
+          · simp only [hreg, Bool.false_eq_true, ↓reduceIte] at hN' ⊢
+            rcases hN' with ⟨hN'Lo, hN'Hi⟩
+            have htLeDiff : ¬ effT > pEff.m - kEff := by omega
+            rw [ite_eq_right htLeDiff, ite_eq_right (by omega : ¬ N' < kEff + effT)]
             simp only [Rat.cast_sub]
-            have hanti := lpn_prange_ratio_anti (n := p.n) (t := effT) hN'Lo hN'Hi
-            have hchMPos : (0 : ℝ) < (Nat.choose p.m effT : ℝ) := by
-              exact_mod_cast Nat.choose_pos (by omega : effT ≤ p.m)
-            have hchMnPos : (0 : ℝ) < (Nat.choose (p.m - p.n) effT : ℝ) := by
-              exact_mod_cast Nat.choose_pos (by omega : effT ≤ p.m - p.n)
-            have hlogAnti : Real.log ((Nat.choose p.m effT : ℝ) / (Nat.choose (p.m - p.n) effT : ℝ)) / Real.log 2 ≤
-                Real.log ((Nat.choose N' effT : ℝ) / (Nat.choose (N' - p.n) effT : ℝ)) / Real.log 2 :=
-              div_le_div_of_nonneg_right (Real.log_le_log (div_pos hchMPos hchMnPos) hanti) hlog2Pos.le
-            have hsplit : Real.log ((Nat.choose p.m effT : ℝ) / (Nat.choose (p.m - p.n) effT : ℝ)) / Real.log 2 =
-                Real.log (Nat.choose p.m effT : ℝ) / Real.log 2 -
-                Real.log (Nat.choose (p.m - p.n) effT : ℝ) / Real.log 2 := by
-              rw [Real.log_div hchMPos.ne' hchMnPos.ne']; ring
-            have hb1 := log2BinomInterval_contains (by omega : effT ≤ p.m) prec
-            have hb2 := log2BinomInterval_contains (by omega : effT ≤ p.m - p.n) prec
+            have hanti := lpn_prange_ratio_anti (n := kEff) (t := effT) hN'Lo hN'Hi
+            have hchMPos : (0 : ℝ) < (Nat.choose pEff.m effT : ℝ) := by
+              exact_mod_cast Nat.choose_pos htBad.2
+            have hchMkPos : (0 : ℝ) < (Nat.choose (pEff.m - kEff) effT : ℝ) := by
+              exact_mod_cast Nat.choose_pos (by omega : effT ≤ pEff.m - kEff)
+            have hlogAnti : Real.log ((Nat.choose pEff.m effT : ℝ) / (Nat.choose (pEff.m - kEff) effT : ℝ)) / Real.log 2 ≤
+                Real.log ((Nat.choose N' effT : ℝ) / (Nat.choose (N' - kEff) effT : ℝ)) / Real.log 2 :=
+              div_le_div_of_nonneg_right (Real.log_le_log (div_pos hchMPos hchMkPos) hanti) hlog2Pos.le
+            have hsplit : Real.log ((Nat.choose pEff.m effT : ℝ) / (Nat.choose (pEff.m - kEff) effT : ℝ)) / Real.log 2 =
+                Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 -
+                Real.log (Nat.choose (pEff.m - kEff) effT : ℝ) / Real.log 2 := by
+              rw [Real.log_div hchMPos.ne' hchMkPos.ne']; ring
+            have hb1 := log2BinomInterval_contains htBad.2 prec
+            have hb2 := log2BinomInterval_contains (by omega : effT ≤ pEff.m - kEff) prec
             linarith [hb1.1, hb2.2, hlogSC.2]
 
-/-! #### 3C. Unbounded Generalized ISD Soundness (`certifyISDUnbounded_sound`) -/
+/-! #### 3C. Unbounded 2-List Stern/Dumer/Peters ISD & Representation-Safe Universal ISD Soundness -/
 
-/-- Exact real-valued universal Stern/Dumer/BJMM ISD `log₂` lower-bound cost at weight split `pw`
-and collision window `ell`:
-- Unlimited `m = 0` (Bernoulli `τ_eff`):
-  `max(0, (1/2) log₂ C(n, pw) + (pw/2) log₂(q - 1), (n - pw)(-log₂(1 - τ)) + pw(-log₂ τ) - (1/2) log₂ C(n, pw) + (pw/2) log₂(q - 1))`
-- Finite `m = N > n`:
-  combines hit probability `C(n + ell, pw) C(N - n - ell, t - pw) / C(N, t)` with birthday/collision
-  work floor `max(√(C(n + ell, pw)(q - 1)^pw), C(n + ell, pw)(q - 1)^pw / q^ell)`.
-Adjusted by `1/2` when `quantum = true`. -/
+/-- Exact real-valued **2-list Stern/Dumer/Peters ISD** `log₂` lower-bound cost at weight split `pw`
+and collision window `ell`, canonically evaluated on `pEff := p.effectiveCertParams` with
+`kEff := pEff.regularElimDim` (assuming 2-list birthday inner work `C((k+ℓ)/2, p/2) ≤ √W`):
+- Unlimited `pEff.m = 0`:
+  `max(0, (1/2) log₂ C(kEff, pw) + (pw/2) log₂(q - 1), (kEff - pw)(-log₂(1 - τ)) + pw(-log₂ τ) - (1/2) log₂ C(kEff, pw) + (pw/2) log₂(q - 1))`
+- Finite `pEff.m > pEff.n` (for ALL `pw ≤ effT`, `pw ≤ kEff + ell`, `ell + (effT - pw) ≤ pEff.m - kEff`):
+  combines hit probability `C(kEff + ell, pw) C(rEff - ell, effT - pw) / C(pEff.m, effT)` with
+  2-list birthday/collision work floor `max(√(C(kEff + ell, pw)(q - 1)^pw), C(kEff + ell, pw)(q - 1)^pw / q^ell)`.
+For arbitrary representation ISD (MMT / BJMM / Both–May) without the `√W` assumption, see
+`isdRepSafeLog2CostReal` below! Adjusted by `1/2` when `quantum = true`. -/
 def isdLog2CostReal (p : LPNParams) (pw ell : ℕ) (quantum : Bool) : ℝ :=
-  let log2Q := Real.log (p.modulus.modulusSize : ℝ) / Real.log 2
-  let log2Qm1 := Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  let log2Q := Real.log (q : ℝ) / Real.log 2
+  let log2Qm1 := Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2
   let cls : ℝ :=
-    if p.m = 0 then
-      let tau : ℝ := (p.halvedNoiseRate : ℝ)
-      if tau ≤ 0 ∨ 1 ≤ tau ∨ pw > p.n then 0
+    if kEff = 0 ∨ q < 2 then 0
+    else if pEff.m = 0 then
+      let tau : ℝ := (pEff.noiseRate : ℝ)
+      if tau ≤ 0 ∨ 1 ≤ tau ∨ pw > kEff then 0
       else
-        let logBin := Real.log (Nat.choose p.n pw : ℝ) / Real.log 2
+        let logBin := Real.log (Nat.choose kEff pw : ℝ) / Real.log 2
         let f1 := logBin / 2 + ((pw : ℝ) / 2) * log2Qm1
-        let f2 := ((p.n - pw : ℕ) : ℝ) * (-(Real.log (1 - tau) / Real.log 2)) +
+        let f2 := ((kEff - pw : ℕ) : ℝ) * (-(Real.log (1 - tau) / Real.log 2)) +
           (pw : ℝ) * (-(Real.log tau / Real.log 2)) - logBin / 2 + ((pw : ℝ) / 2) * log2Qm1
         max 0 (max f1 f2)
     else
-      let effT := p.effectiveWeightRing
-      let r := p.m - p.n
+      let effT := pEff.expectedWeight
+      let rEff := pEff.m - kEff
       let tp := effT - pw
-      if p.m ≤ p.n ∨ pw > min effT p.n ∨ ell + tp > r then 0
+      if pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m ∨ pw > effT ∨
+          pw > kEff + ell ∨ ell + tp > rEff then 0
       else
-        let logBinNt := Real.log (Nat.choose p.m effT : ℝ) / Real.log 2
-        let logBinWin := Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2
-        let logBinRem := Real.log (Nat.choose (r - ell) tp : ℝ) / Real.log 2
-        let logS := multiSolLog2Real p effT
+        let logBinNt := Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2
+        let logBinWin := Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2
+        let logBinRem := Real.log (Nat.choose (rEff - ell) tp : ℝ) / Real.log 2
+        let logS := multiSolLog2RealEff pEff effT
         let f1 := logBinNt - logBinWin / 2 - logBinRem + ((pw : ℝ) / 2) * log2Qm1 - logS
         let f2 := logBinNt - logBinRem + (pw : ℝ) * log2Qm1 - (ell : ℝ) * log2Q - logS
         let f3 := logBinWin / 2 + ((pw : ℝ) / 2) * log2Qm1 - logS
@@ -1264,66 +1419,80 @@ private lemma log2_choose_anti_k_half {n a b : ℕ} (ha : n / 2 ≤ a) (hab : a 
 
 private lemma isdFiniteBlockLower_sound {p : LPNParams} {pw ellLo ellHi ell : ℕ}
     {logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi : ℚ} {quantum : Bool} {prec : ℕ}
-    (hmn : p.n < p.m) (hq : 2 ≤ p.modulus.modulusSize)
-    (hpw : pw ≤ min p.effectiveWeightRing p.n)
+    (hkPos : 0 < p.effectiveCertParams.regularElimDim)
+    (hmn : p.effectiveCertParams.n < p.effectiveCertParams.m)
+    (hq : 2 ≤ p.effectiveCertParams.modulus.modulusSize)
+    (htPos : 0 < p.effectiveCertParams.expectedWeight)
+    (htLeM : p.effectiveCertParams.expectedWeight ≤ p.effectiveCertParams.m)
+    (hpw : pw ≤ p.effectiveCertParams.expectedWeight)
+    (hpwLo : pw ≤ p.effectiveCertParams.regularElimDim + ellLo)
     (hellLo : ellLo ≤ ell) (hellHi : ell ≤ ellHi)
-    (hellValid : ellHi + (p.effectiveWeightRing - pw) ≤ p.m - p.n)
-    (hNt : (logBinNtLo : ℝ) ≤ Real.log (Nat.choose p.m p.effectiveWeightRing : ℝ) / Real.log 2)
-    (hQHi : Real.log (p.modulus.modulusSize : ℝ) / Real.log 2 ≤ (log2QHi : ℝ))
-    (hQm1Lo : (log2Qm1Lo : ℝ) ≤ Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
-    (hSHi : multiSolLog2Real p p.effectiveWeightRing ≤ (logSHi : ℝ)) :
-    (isdFiniteBlockLower p.m p.n p.effectiveWeightRing pw ellLo ellHi
+    (hellValid : ellHi + (p.effectiveCertParams.expectedWeight - pw) ≤
+      p.effectiveCertParams.m - p.effectiveCertParams.regularElimDim)
+    (hNt : (logBinNtLo : ℝ) ≤
+      Real.log (Nat.choose p.effectiveCertParams.m p.effectiveCertParams.expectedWeight : ℝ) / Real.log 2)
+    (hQHi : Real.log (p.effectiveCertParams.modulus.modulusSize : ℝ) / Real.log 2 ≤ (log2QHi : ℝ))
+    (hQm1Lo : (log2Qm1Lo : ℝ) ≤
+      Real.log ((p.effectiveCertParams.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+    (hSHi : multiSolLog2RealEff p.effectiveCertParams p.effectiveCertParams.expectedWeight ≤ (logSHi : ℝ)) :
+    (isdFiniteBlockLower p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+      p.effectiveCertParams.expectedWeight pw ellLo ellHi
       logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi quantum prec : ℝ) ≤
       isdLog2CostReal p pw ell quantum := by
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
+  set effT := pEff.expectedWeight
   unfold isdFiniteBlockLower isdLog2CostReal
   dsimp only
-  have hm0 : p.m ≠ 0 := by omega
-  have hnotBadB : (ellLo > ellHi || ellHi + (p.effectiveWeightRing - pw) > p.m - p.n) = false := by
+  have hm0 : pEff.m ≠ 0 := by omega
+  have hnotBadB : (ellLo > ellHi || pw > kEff + ellLo || ellHi + (effT - pw) > pEff.m - kEff) = false := by
     simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]; omega
-  rw [ite_eq_right (by simp [hnotBadB]), ite_eq_right hm0,
-      ite_eq_right (by omega : ¬ (p.m ≤ p.n ∨ pw > min p.effectiveWeightRing p.n ∨ ell + (p.effectiveWeightRing - pw) > p.m - p.n))]
-  have hwinHi : Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2 ≤
-      ((log2BinomInterval (p.n + ellHi) pw prec).hi : ℝ) :=
+  rw [ite_eq_right (by simp [hnotBadB]), ite_eq_right (by omega : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2)),
+      ite_eq_right hm0,
+      ite_eq_right (by omega : ¬ (pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m ∨ pw > effT ∨
+        pw > kEff + ell ∨ ell + (effT - pw) > pEff.m - kEff))]
+  have hwinHi : Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 ≤
+      ((log2BinomInterval (kEff + ellHi) pw prec).hi : ℝ) :=
     le_trans (log2_choose_mono_n (by omega) (by omega))
-      (log2BinomInterval_contains (by omega : pw ≤ p.n + ellHi) prec).2
-  have hwinLo : ((log2BinomInterval (p.n + ellLo) pw prec).lo : ℝ) ≤
-      Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2 :=
-    le_trans (log2BinomInterval_contains (by omega : pw ≤ p.n + ellLo) prec).1
-      (log2_choose_mono_n (by omega) (by omega))
-  have hremHi : Real.log (Nat.choose (p.m - p.n - ell) (p.effectiveWeightRing - pw) : ℝ) / Real.log 2 ≤
-      ((log2BinomInterval (p.m - p.n - ellLo) (p.effectiveWeightRing - pw) prec).hi : ℝ) :=
+      (log2BinomInterval_contains (by omega : pw ≤ kEff + ellHi) prec).2
+  have hwinLo : ((log2BinomInterval (kEff + ellLo) pw prec).lo : ℝ) ≤
+      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 :=
+    le_trans (log2BinomInterval_contains hpwLo prec).1
+      (log2_choose_mono_n (by omega) hpwLo)
+  have hremHi : Real.log (Nat.choose (pEff.m - kEff - ell) (effT - pw) : ℝ) / Real.log 2 ≤
+      ((log2BinomInterval (pEff.m - kEff - ellLo) (effT - pw) prec).hi : ℝ) :=
     le_trans (log2_choose_mono_n (by omega) (by omega))
-      (log2BinomInterval_contains (by omega : p.effectiveWeightRing - pw ≤ p.m - p.n - ellLo) prec).2
-  have hqPos : (0 : ℝ) ≤ Real.log (p.modulus.modulusSize : ℝ) / Real.log 2 :=
-    div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ p.modulus.modulusSize by omega)))
+      (log2BinomInterval_contains (by omega : effT - pw ≤ pEff.m - kEff - ellLo) prec).2
+  have hqPos : (0 : ℝ) ≤ Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2 :=
+    div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ pEff.modulus.modulusSize by omega)))
       (Real.log_pos (by norm_num)).le
-  have hellMul : (ell : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) ≤
+  have hellMul : (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) ≤
       (ellHi : ℝ) * (log2QHi : ℝ) :=
     mul_le_mul (by exact_mod_cast hellHi) hQHi hqPos (Nat.cast_nonneg ellHi)
   have hpwQm1 : (pw : ℝ) * (log2Qm1Lo : ℝ) ≤
-      (pw : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
+      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
     mul_le_mul_of_nonneg_left hQm1Lo (Nat.cast_nonneg pw)
-  have hf1 : (logBinNtLo : ℝ) - ((log2BinomInterval (p.n + ellHi) pw prec).hi : ℝ) / 2 -
-      ((log2BinomInterval (p.m - p.n - ellLo) (p.effectiveWeightRing - pw) prec).hi : ℝ) +
+  have hf1 : (logBinNtLo : ℝ) - ((log2BinomInterval (kEff + ellHi) pw prec).hi : ℝ) / 2 -
+      ((log2BinomInterval (pEff.m - kEff - ellLo) (effT - pw) prec).hi : ℝ) +
       ((pw : ℝ) / 2) * (log2Qm1Lo : ℝ) - (logSHi : ℝ) ≤
-      Real.log (Nat.choose p.m p.effectiveWeightRing : ℝ) / Real.log 2 -
-      (Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2) / 2 -
-      Real.log (Nat.choose (p.m - p.n - ell) (p.effectiveWeightRing - pw) : ℝ) / Real.log 2 +
-      ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
-      multiSolLog2Real p p.effectiveWeightRing := by linarith
+      Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 -
+      (Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2) / 2 -
+      Real.log (Nat.choose (pEff.m - kEff - ell) (effT - pw) : ℝ) / Real.log 2 +
+      ((pw : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+      multiSolLog2RealEff pEff effT := by linarith
   have hf2 : (logBinNtLo : ℝ) -
-      ((log2BinomInterval (p.m - p.n - ellLo) (p.effectiveWeightRing - pw) prec).hi : ℝ) +
+      ((log2BinomInterval (pEff.m - kEff - ellLo) (effT - pw) prec).hi : ℝ) +
       (pw : ℝ) * (log2Qm1Lo : ℝ) - (ellHi : ℝ) * (log2QHi : ℝ) - (logSHi : ℝ) ≤
-      Real.log (Nat.choose p.m p.effectiveWeightRing : ℝ) / Real.log 2 -
-      Real.log (Nat.choose (p.m - p.n - ell) (p.effectiveWeightRing - pw) : ℝ) / Real.log 2 +
-      (pw : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
-      (ell : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) -
-      multiSolLog2Real p p.effectiveWeightRing := by linarith
-  have hf3 : ((log2BinomInterval (p.n + ellLo) pw prec).lo : ℝ) / 2 +
+      Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 -
+      Real.log (Nat.choose (pEff.m - kEff - ell) (effT - pw) : ℝ) / Real.log 2 +
+      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+      (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) -
+      multiSolLog2RealEff pEff effT := by linarith
+  have hf3 : ((log2BinomInterval (kEff + ellLo) pw prec).lo : ℝ) / 2 +
       ((pw : ℝ) / 2) * (log2Qm1Lo : ℝ) - (logSHi : ℝ) ≤
-      (Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2) / 2 +
-      ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
-      multiSolLog2Real p p.effectiveWeightRing := by linarith
+      (Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2) / 2 +
+      ((pw : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+      multiSolLog2RealEff pEff effT := by linarith
   have hmax : max (0 : ℝ) (max _ (max _ _)) ≤ max (0 : ℝ) (max _ (max _ _)) :=
     max_le_max le_rfl (max_le_max hf1 (max_le_max hf2 hf3))
   cases quantum
@@ -1332,38 +1501,53 @@ private lemma isdFiniteBlockLower_sound {p : LPNParams} {pw ellLo ellHi ell : �
 
 private lemma isdCheckEllRange_sound {p : LPNParams} {pw ellLo ellHi : ℕ}
     {logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi targetBits : ℚ} {quantum : Bool} {prec : ℕ}
-    (hmn : p.n < p.m) (hq : 2 ≤ p.modulus.modulusSize)
-    (hpw : pw ≤ min p.effectiveWeightRing p.n)
-    (hellValid : ellHi + (p.effectiveWeightRing - pw) ≤ p.m - p.n)
-    (hNt : (logBinNtLo : ℝ) ≤ Real.log (Nat.choose p.m p.effectiveWeightRing : ℝ) / Real.log 2)
-    (hQHi : Real.log (p.modulus.modulusSize : ℝ) / Real.log 2 ≤ (log2QHi : ℝ))
-    (hQm1Lo : (log2Qm1Lo : ℝ) ≤ Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
-    (hSHi : multiSolLog2Real p p.effectiveWeightRing ≤ (logSHi : ℝ))
-    (hok : isdCheckEllRange p.m p.n p.effectiveWeightRing pw logBinNtLo log2QLo log2QHi
+    (hkPos : 0 < p.effectiveCertParams.regularElimDim)
+    (hmn : p.effectiveCertParams.n < p.effectiveCertParams.m)
+    (hq : 2 ≤ p.effectiveCertParams.modulus.modulusSize)
+    (htPos : 0 < p.effectiveCertParams.expectedWeight)
+    (htLeM : p.effectiveCertParams.expectedWeight ≤ p.effectiveCertParams.m)
+    (hpw : pw ≤ p.effectiveCertParams.expectedWeight)
+    (hpwLo : pw ≤ p.effectiveCertParams.regularElimDim + ellLo)
+    (hellValid : ellHi + (p.effectiveCertParams.expectedWeight - pw) ≤
+      p.effectiveCertParams.m - p.effectiveCertParams.regularElimDim)
+    (hNt : (logBinNtLo : ℝ) ≤
+      Real.log (Nat.choose p.effectiveCertParams.m p.effectiveCertParams.expectedWeight : ℝ) / Real.log 2)
+    (hQHi : Real.log (p.effectiveCertParams.modulus.modulusSize : ℝ) / Real.log 2 ≤ (log2QHi : ℝ))
+    (hQm1Lo : (log2Qm1Lo : ℝ) ≤
+      Real.log ((p.effectiveCertParams.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+    (hSHi : multiSolLog2RealEff p.effectiveCertParams p.effectiveCertParams.expectedWeight ≤ (logSHi : ℝ))
+    (hok : isdCheckEllRange p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+      p.effectiveCertParams.expectedWeight pw logBinNtLo log2QLo log2QHi
       log2Qm1Lo logSHi targetBits quantum prec ellLo ellHi = true) :
     ∀ ell : ℕ, ellLo ≤ ell → ell ≤ ellHi → (targetBits : ℝ) ≤ isdLog2CostReal p pw ell quantum := by
   unfold isdCheckEllRange at hok
   suffices ∀ (d : ℕ) (lo hi : ℕ), hi - lo = d →
-      hi + (p.effectiveWeightRing - pw) ≤ p.m - p.n →
-      isdCheckEllRange.go p.m p.n p.effectiveWeightRing pw logBinNtLo log2QLo log2QHi
+      pw ≤ p.effectiveCertParams.regularElimDim + lo →
+      hi + (p.effectiveCertParams.expectedWeight - pw) ≤
+        p.effectiveCertParams.m - p.effectiveCertParams.regularElimDim →
+      isdCheckEllRange.go p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+        p.effectiveCertParams.expectedWeight pw logBinNtLo log2QLo log2QHi
         log2Qm1Lo logSHi targetBits quantum prec lo hi = true →
       ∀ ell : ℕ, lo ≤ ell → ell ≤ hi → (targetBits : ℝ) ≤ isdLog2CostReal p pw ell quantum by
-    exact this (ellHi - ellLo) ellLo ellHi rfl hellValid hok
+    exact this (ellHi - ellLo) ellLo ellHi rfl hpwLo hellValid hok
   intro d
   induction d using Nat.strongRecOn with
   | ind d ih =>
-    intro lo hi hd hhiV hgo ell hlo hhi
+    intro lo hi hd hpwLo' hhiV hgo ell hlo hhi
     rw [isdCheckEllRange.go] at hgo
     dsimp only at hgo
     by_cases hgt : lo > hi
     · omega
     · rw [ite_eq_right hgt] at hgo
-      by_cases hle : targetBits ≤ isdFiniteBlockLower p.m p.n p.effectiveWeightRing pw lo hi
+      by_cases hle : targetBits ≤ isdFiniteBlockLower p.effectiveCertParams.m
+          p.effectiveCertParams.regularElimDim p.effectiveCertParams.expectedWeight pw lo hi
           logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi quantum prec
       · have hleR : (targetBits : ℝ) ≤
-            (isdFiniteBlockLower p.m p.n p.effectiveWeightRing pw lo hi
+            (isdFiniteBlockLower p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+              p.effectiveCertParams.expectedWeight pw lo hi
               logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi quantum prec : ℝ) := by exact_mod_cast hle
-        exact le_trans hleR (isdFiniteBlockLower_sound hmn hq hpw hlo hhi hhiV hNt hQHi hQm1Lo hSHi)
+        exact le_trans hleR
+          (isdFiniteBlockLower_sound hkPos hmn hq htPos htLeM hpw hpwLo' hlo hhi hhiV hNt hQHi hQm1Lo hSHi)
       · rw [ite_eq_right hle] at hgo
         by_cases heq : lo = hi
         · rw [ite_eq_left heq] at hgo; cases hgo
@@ -1371,147 +1555,35 @@ private lemma isdCheckEllRange_sound {p : LPNParams} {pw ellLo ellHi : ℕ}
           simp only [Bool.and_eq_true] at hgo
           set mid := (lo + hi) / 2
           by_cases hleft : ell ≤ mid
-          · exact ih (mid - lo) (by omega) lo mid rfl (by omega) hgo.1 ell hlo hleft
-          · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl hhiV hgo.2 ell (by omega) hhi
+          · exact ih (mid - lo) (by omega) lo mid rfl hpwLo' (by omega) hgo.1 ell hlo hleft
+          · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl (by omega) hhiV hgo.2 ell (by omega) hhi
 
-private lemma isdBernoulliBlockLower_sound {p : LPNParams} {pLo pHi pw : ℕ}
-    {negLog1mTauLo negLogTauLo log2Qm1Lo : ℚ} {quantum : Bool} {prec : ℕ}
-    (hm0 : p.m = 0)
-    (htau0 : 0 < (p.halvedNoiseRate : ℝ)) (htau1 : (p.halvedNoiseRate : ℝ) < 1)
-    (hpLo : pLo ≤ pw) (hpHi : pw ≤ pHi) (hpHiN : pHi ≤ p.n)
-    (h1mt : (negLog1mTauLo : ℝ) ≤ -(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2))
-    (h1mtNn : 0 ≤ (negLog1mTauLo : ℝ))
-    (ht : (negLogTauLo : ℝ) ≤ -(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2))
-    (htNn : 0 ≤ (negLogTauLo : ℝ))
-    (hQm1Lo : (log2Qm1Lo : ℝ) ≤ Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
-    (hQm1Nn : 0 ≤ (log2Qm1Lo : ℝ)) :
-    (isdBernoulliBlockLower p.n negLog1mTauLo negLogTauLo log2Qm1Lo quantum prec pLo pHi : ℝ) ≤
-      isdLog2CostReal p pw 0 quantum := by
-  unfold isdBernoulliBlockLower isdLog2CostReal
-  dsimp only
-  have hnotBad : (pLo > pHi || pHi > p.n) = false := by
-    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]; omega
-  have hcondR : ¬ ((p.halvedNoiseRate : ℝ) ≤ 0 ∨ 1 ≤ (p.halvedNoiseRate : ℝ) ∨ pw > p.n) := by
-    push Not; exact ⟨htau0, htau1, by omega⟩
-  rw [ite_eq_right (by simp [hnotBad]), ite_eq_left hm0, ite_eq_right hcondR]
-  have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hbinHi : Real.log (Nat.choose p.n pw : ℝ) / Real.log 2 ≤
-      ((if pHi ≤ p.n / 2 then (log2BinomInterval p.n pHi prec).hi
-        else if pLo ≥ p.n / 2 then (log2BinomInterval p.n pLo prec).hi
-        else (log2BinomInterval p.n (p.n / 2) prec).hi : ℚ) : ℝ) := by
-    split_ifs with h1 h2
-    · exact le_trans (log2_choose_mono_k_half hpHi h1) (log2BinomInterval_contains hpHiN prec).2
-    · exact le_trans (log2_choose_anti_k_half h2 hpLo (by omega))
-        (log2BinomInterval_contains (by omega : pLo ≤ p.n) prec).2
-    · have hchPos : (0 : ℝ) < (Nat.choose p.n pw : ℝ) := by exact_mod_cast Nat.choose_pos (by omega)
-      have hle : Real.log (Nat.choose p.n pw : ℝ) / Real.log 2 ≤
-          Real.log (Nat.choose p.n (p.n / 2) : ℝ) / Real.log 2 :=
-        div_le_div_of_nonneg_right
-          (Real.log_le_log hchPos (by exact_mod_cast choose_le_choose_half p.n pw)) hlog2Pos.le
-      exact le_trans hle (log2BinomInterval_contains (Nat.div_le_self p.n 2) prec).2
-  have hbinLo : (min (log2BinomInterval p.n pLo prec).lo (log2BinomInterval p.n pHi prec).lo : ℝ) ≤
-      Real.log (Nat.choose p.n pw : ℝ) / Real.log 2 := by
-    by_cases hhalf : pw ≤ p.n / 2
-    · exact le_trans (by exact_mod_cast min_le_left _ _)
-        (le_trans (log2BinomInterval_contains (by omega : pLo ≤ p.n) prec).1
-          (log2_choose_mono_k_half hpLo hhalf))
-    · exact le_trans (by exact_mod_cast min_le_right _ _)
-        (le_trans (log2BinomInterval_contains hpHiN prec).1
-          (log2_choose_anti_k_half (by omega) hpHi hpHiN))
-  have hqm : ((pLo : ℝ) / 2) * (log2Qm1Lo : ℝ) ≤
-      ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
-    mul_le_mul (by have hle : (pLo : ℝ) ≤ (pw : ℝ) := (by exact_mod_cast hpLo); linarith)
-      hQm1Lo hQm1Nn (by positivity)
-  have hterm1 : ((p.n - pHi : ℕ) : ℝ) * (negLog1mTauLo : ℝ) ≤
-      ((p.n - pw : ℕ) : ℝ) * (-(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2)) :=
-    mul_le_mul (by exact_mod_cast (show p.n - pHi ≤ p.n - pw by omega)) h1mt h1mtNn (Nat.cast_nonneg _)
-  have hterm2 : (pLo : ℝ) * (negLogTauLo : ℝ) ≤
-      (pw : ℝ) * (-(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2)) :=
-    mul_le_mul (by exact_mod_cast hpLo) ht htNn (Nat.cast_nonneg _)
-  have hcls :
-      max (0 : ℝ) (max
-        ((min (log2BinomInterval p.n pLo prec).lo (log2BinomInterval p.n pHi prec).lo : ℝ) / 2 +
-          ((pLo : ℝ) / 2) * (log2Qm1Lo : ℝ))
-        (((p.n - pHi : ℕ) : ℝ) * (negLog1mTauLo : ℝ) + (pLo : ℝ) * (negLogTauLo : ℝ) -
-          ((if pHi ≤ p.n / 2 then (log2BinomInterval p.n pHi prec).hi
-            else if pLo ≥ p.n / 2 then (log2BinomInterval p.n pLo prec).hi
-            else (log2BinomInterval p.n (p.n / 2) prec).hi : ℚ) : ℝ) / 2 +
-          ((pLo : ℝ) / 2) * (log2Qm1Lo : ℝ))) ≤
-      max (0 : ℝ) (max
-        ((Real.log (Nat.choose p.n pw : ℝ) / Real.log 2) / 2 +
-          ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))
-        (((p.n - pw : ℕ) : ℝ) * (-(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2)) +
-          (pw : ℝ) * (-(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2)) -
-          (Real.log (Nat.choose p.n pw : ℝ) / Real.log 2) / 2 +
-          ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))) :=
-    max_le_max le_rfl (max_le_max (by linarith) (by linarith))
-  cases quantum
-  · simp only [Bool.false_eq_true, ↓reduceIte]; push_cast; exact hcls
-  · simp only [↓reduceIte]; push_cast; exact div_le_div_of_nonneg_right hcls (by norm_num : (0 : ℝ) ≤ 2)
-
-private lemma isdCheckBernoulliPRange_sound {p : LPNParams} {pLo pHi : ℕ}
-    {negLog1mTauLo negLogTauLo log2Qm1Lo targetBits : ℚ} {quantum : Bool} {prec : ℕ}
-    (hm0 : p.m = 0) (hpHiN : pHi ≤ p.n)
-    (htau0 : 0 < (p.halvedNoiseRate : ℝ)) (htau1 : (p.halvedNoiseRate : ℝ) < 1)
-    (h1mt : (negLog1mTauLo : ℝ) ≤ -(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2))
-    (h1mtNn : 0 ≤ (negLog1mTauLo : ℝ))
-    (ht : (negLogTauLo : ℝ) ≤ -(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2))
-    (htNn : 0 ≤ (negLogTauLo : ℝ))
-    (hQm1Lo : (log2Qm1Lo : ℝ) ≤ Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
-    (hQm1Nn : 0 ≤ (log2Qm1Lo : ℝ))
-    (hok : isdCheckBernoulliPRange p.n negLog1mTauLo negLogTauLo log2Qm1Lo targetBits quantum prec pLo pHi = true) :
-    ∀ pw : ℕ, pLo ≤ pw → pw ≤ pHi → (targetBits : ℝ) ≤ isdLog2CostReal p pw 0 quantum := by
-  unfold isdCheckBernoulliPRange at hok
-  suffices ∀ (d : ℕ) (lo hi : ℕ), hi - lo = d → hi ≤ p.n →
-      isdCheckBernoulliPRange.go p.n negLog1mTauLo negLogTauLo log2Qm1Lo targetBits quantum prec lo hi = true →
-      ∀ pw : ℕ, lo ≤ pw → pw ≤ hi → (targetBits : ℝ) ≤ isdLog2CostReal p pw 0 quantum by
-    exact this (pHi - pLo) pLo pHi rfl hpHiN hok
-  intro d
-  induction d using Nat.strongRecOn with
-  | ind d ih =>
-    intro lo hi hd hhiN hgo pw hlo hhi
-    rw [isdCheckBernoulliPRange.go] at hgo
-    dsimp only at hgo
-    by_cases hgt : lo > hi
-    · omega
-    · rw [ite_eq_right hgt] at hgo
-      by_cases hle : targetBits ≤ isdBernoulliBlockLower p.n negLog1mTauLo negLogTauLo log2Qm1Lo quantum prec lo hi
-      · have hleR : (targetBits : ℝ) ≤
-            (isdBernoulliBlockLower p.n negLog1mTauLo negLogTauLo log2Qm1Lo quantum prec lo hi : ℝ) := by
-          exact_mod_cast hle
-        exact le_trans hleR
-          (isdBernoulliBlockLower_sound hm0 htau0 htau1 hlo hhi hhiN h1mt h1mtNn ht htNn hQm1Lo hQm1Nn)
-      · rw [ite_eq_right hle] at hgo
-        by_cases heq : lo = hi
-        · rw [ite_eq_left heq] at hgo; cases hgo
-        · rw [ite_eq_right heq] at hgo
-          simp only [Bool.and_eq_true] at hgo
-          set mid := (lo + hi) / 2
-          by_cases hleft : pw ≤ mid
-          · exact ih (mid - lo) (by omega) lo mid rfl (by omega) hgo.1 pw hlo hleft
-          · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl hhiN hgo.2 pw (by omega) hhi
-
-/-- **Globally Unbounded Generalized ISD Soundness Theorem (`certifyISDUnbounded_sound`)**:
-Whenever `certifyISDUnbounded p targetBits quantum prec = true`:
-- For unlimited `m = 0`: `∀ pw ≤ p.n`, `targetBits ≤ isdLog2CostReal p pw 0 quantum`.
-- For finite `m > n`: `∀ pw ≤ min p.effectiveWeightRing p.n, ∀ ell ≤ p.m - p.n`,
-  `p.effectiveWeightRing - pw ≤ p.m - p.n - ell → targetBits ≤ isdLog2CostReal p pw ell quantum`! -/
+/-- **Globally Unbounded 2-List Stern/Dumer/Peters ISD Soundness Theorem (`certifyISDUnbounded_sound`)**:
+Whenever `certifyISDUnbounded p targetBits quantum prec = true`, on `pEff := p.effectiveCertParams`
+with `kEff := pEff.regularElimDim`:
+- For unlimited `pEff.m = 0`: `∀ pw ell : ℕ, pw ≤ kEff → targetBits ≤ isdLog2CostReal p pw ell quantum`.
+- For finite `pEff.m > 0`: `∀ pw ell : ℕ, pw ≤ effT ∧ pw ≤ kEff + ell ∧ ell + (effT - pw) ≤ pEff.m - kEff → targetBits ≤ isdLog2CostReal p pw ell quantum`
+  (covering the FULL `pw ∈ [0, effT]` range, NOT capped at `min effT n`!).
+Random-weight instances (Bernoulli / projected ring) are conditioned on `wt(e) ≥ effT` (`ratFloor`). -/
 theorem certifyISDUnbounded_sound {p : LPNParams} {targetBits : ℚ}
     {quantum : Bool} {prec : ℕ}
     (hcert : certifyISDUnbounded p targetBits quantum prec = true) :
+    let pEff := p.effectiveCertParams
+    let kEff := pEff.regularElimDim
     ∀ pw ell : ℕ,
-      (if p.m = 0 then pw ≤ p.n ∧ ell = 0
-       else pw ≤ min p.effectiveWeightRing p.n ∧ ell + (p.effectiveWeightRing - pw) ≤ p.m - p.n) →
+      (if pEff.m = 0 then pw ≤ kEff
+       else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+         ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
       (targetBits : ℝ) ≤ isdLog2CostReal p pw ell quantum := by
-  intro pw ell hvalid
+  intro pEff kEff pw ell hvalid
   unfold certifyISDUnbounded at hcert
   dsimp only at hcert
-  by_cases hbad : (p.n == 0 || p.modulus.modulusSize < 2 || prec < 10) = true
+  change (if (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true then false else _) = true at hcert
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true
   · rw [ite_eq_left hbad] at hcert; cases hcert
   · rw [ite_eq_right hbad] at hcert
     by_cases htb0 : targetBits ≤ 0
-    · -- `targetBits ≤ 0`, while `isdLog2CostReal ≥ 0`
-      have htbR : (targetBits : ℝ) ≤ 0 := by exact_mod_cast htb0
+    · have htbR : (targetBits : ℝ) ≤ 0 := by exact_mod_cast htb0
       refine le_trans htbR ?_
       unfold isdLog2CostReal
       dsimp only
@@ -1523,191 +1595,130 @@ theorem certifyISDUnbounded_sound {p : LPNParams} {targetBits : ℚ}
         split_ifs <;> first | exact le_rfl | exact le_max_left 0 _
     · rw [ite_eq_right htb0] at hcert
       simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt] at hbad
-      rcases hbad with ⟨⟨hnNe, hqGe2⟩, hprecGe⟩
-      have hlog2Qm1 := log2NonzeroInterval_contains p.modulus hqGe2 prec
-      have hQm1LoNn : (0 : ℝ) ≤ ((p.modulus.log2NonzeroInterval prec).lo : ℝ) := by
-        unfold LPNModulus.log2NonzeroInterval
-        dsimp only
-        split_ifs with hle2
-        · simp [Interval.point]
-        · have hlogNn : (0 : ℚ) ≤ (Interval.log (Interval.ofNat (p.modulus.modulusSize - 1)) prec).lo := by
-            unfold Interval.log Interval.ofNat Interval.point Interval.logRat
-            dsimp only
-            have hposQ : (0 : ℚ) < ((p.modulus.modulusSize - 1 : ℕ) : ℚ) := by exact_mod_cast (by omega : 0 < p.modulus.modulusSize - 1)
-            rw [ite_eq_right (not_le.mpr hposQ), ite_eq_right (not_le.mpr hposQ)]
-            have hk0 : (0 : ℤ) ≤ Interval.frexpExp ((p.modulus.modulusSize - 1 : ℕ) : ℚ) := by
-              unfold Interval.frexpExp
-              dsimp only
-              have hden : ((p.modulus.modulusSize - 1 : ℕ) : ℚ).den = 1 := Rat.den_natCast _
-              have hnum : ((p.modulus.modulusSize - 1 : ℕ) : ℚ).num.toNat = p.modulus.modulusSize - 1 := by
-                simp
-              rw [hden, hnum]
-              have hlog1 : Nat.log2 1 = 0 := rfl
-              rw [hlog1]
-              simp only [Nat.cast_zero, sub_zero]
-              have hlogGe1 : 1 ≤ Nat.log2 (p.modulus.modulusSize - 1) := by
-                rw [Nat.le_log2 (by omega)]; omega
-              split_ifs <;> omega
-            set mLo : ℚ := max 1 (Interval.floorDyadic (prec + 4) (((p.modulus.modulusSize - 1 : ℕ) : ℚ) *
-                Interval.twoPowInt (-Interval.frexpExp ((p.modulus.modulusSize - 1 : ℕ) : ℚ))))
-            have hmLoGe1 : (1 : ℚ) ≤ mLo := le_max_left 1 _
-            have hunitNn : (0 : ℚ) ≤ (Interval.logUnitRat mLo (Interval.seriesOrder prec) prec).lo := by
-              unfold Interval.logUnitRat
-              dsimp only
-              split_ifs
-              · simp [Interval.point]
-              · apply Interval.floorDyadic_nonneg
-                have htNn : (0 : ℚ) ≤ (mLo - 1) / (mLo + 1) :=
-                  div_nonneg (by linarith) (by linarith)
-                unfold Interval.logAtanhSum
-                suffices ∀ (n j : ℕ) (t tpow acc : ℚ), 0 ≤ t → 0 ≤ tpow → 0 ≤ acc →
-                    0 ≤ Interval.logAtanhSum.go (t * t) j tpow acc n by
-                  exact this _ 0 _ _ 0 htNn htNn le_rfl
-                intro m
-                induction m with
-                | zero =>
-                  intro _ _ _ _ _ _ hacc
-                  unfold Interval.logAtanhSum.go
-                  exact mul_nonneg (by norm_num) hacc
-                | succ r ih =>
-                  intro j t tpow acc ht htp hacc
-                  unfold Interval.logAtanhSum.go
-                  exact ih (j + 1) t (tpow * (t * t)) (acc + tpow / ((2 * j + 1 : ℕ) : ℚ))
-                    ht (mul_nonneg htp (mul_nonneg ht ht)) (add_nonneg hacc (div_nonneg htp (Nat.cast_nonneg _)))
-            apply Interval.floorDyadic_nonneg
-            simp only [Interval.add, hk0, ↓reduceIte, Interval.scaleNonneg]
-            have hln2LoNn : (0 : ℚ) ≤ Interval.ln2.lo := by unfold Interval.ln2; norm_num
-            exact add_nonneg (mul_nonneg (by exact_mod_cast hk0) hln2LoNn) hunitNn
-          have hln2Pos : (0 : ℚ) < Interval.ln2.lo := by unfold Interval.ln2; norm_num
-          have hinvNn : (0 : ℚ) ≤ (Interval.invPos Interval.ln2 prec).lo := by
-            unfold Interval.invPos
-            dsimp only
-            rw [ite_eq_left hln2Pos]
-            apply Interval.floorDyadic_nonneg
-            have hln2Hi : (0 : ℚ) < Interval.ln2.hi := by unfold Interval.ln2; norm_num
-            exact div_nonneg (by norm_num) hln2Hi.le
-          have hmulNn : (0 : ℚ) ≤ (Interval.divPos (Interval.log (Interval.ofNat (p.modulus.modulusSize - 1)) prec) Interval.ln2 prec).lo := by
-            unfold Interval.divPos Interval.mulRound Interval.roundOut
-            apply Interval.floorDyadic_nonneg
-            unfold Interval.mul
-            rw [ite_eq_left hlogNn, ite_eq_left hinvNn]
-            exact mul_nonneg hlogNn hinvNn
-          exact_mod_cast hmulNn
-      by_cases hm0 : p.m = 0
-      · simp only [hm0, beq_self_eq_true, ↓reduceIte] at hcert hvalid
-        rcases hvalid with ⟨hpwN, rfl⟩
-        by_cases htau : (p.halvedNoiseRate ≤ 0 || p.halvedNoiseRate ≥ 1) = true
+      rcases hbad with ⟨⟨hkNe, hqGe2⟩, hprecGe⟩
+      have hkPos : 0 < kEff := by omega
+      have hlog2Qm1 := log2NonzeroInterval_contains pEff.modulus hqGe2 prec
+      have hQm1LoNn : (0 : ℝ) ≤ ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) :=
+        log2NonzeroInterval_lo_nonneg pEff.modulus hqGe2 prec
+      by_cases hm0 : pEff.m = 0
+      · have hm0B : (p.effectiveCertParams.m == 0) = true := beq_iff_eq.mpr hm0
+        rw [ite_eq_left hm0B] at hcert
+        rw [ite_eq_left hm0] at hvalid
+        have hpwK : pw ≤ kEff := hvalid
+        by_cases htau : (pEff.noiseRate ≤ 0 || pEff.noiseRate ≥ 1) = true
         · rw [ite_eq_left htau] at hcert; cases hcert
         · rw [ite_eq_right htau] at hcert
           simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at htau
-          have htau0R : (0 : ℝ) < (p.halvedNoiseRate : ℝ) := by exact_mod_cast htau.1
-          have htau1R : (p.halvedNoiseRate : ℝ) < 1 := by exact_mod_cast htau.2
-          have h1mtQ : 0 < 1 - p.halvedNoiseRate := by linarith
-          have h1mtC := ((Interval.point_contains (1 - p.halvedNoiseRate)).log2 h1mtQ prec).neg
-          have htC := ((Interval.point_contains p.halvedNoiseRate).log2 htau.1 prec).neg
+          have htau0R : (0 : ℝ) < (pEff.noiseRate : ℝ) := by exact_mod_cast htau.1
+          have htau1R : (pEff.noiseRate : ℝ) < 1 := by exact_mod_cast htau.2
+          have h1mtQ : 0 < 1 - pEff.noiseRate := by linarith
+          have h1mtC := ((Interval.point_contains (1 - pEff.noiseRate)).log2 h1mtQ prec).neg
+          have htC := ((Interval.point_contains pEff.noiseRate).log2 htau.1 prec).neg
           have h1mtLe : ∀ a b : ℕ, a ≤ b →
-              (a : ℝ) * ((Interval.neg (Interval.log2 (Interval.point (1 - p.halvedNoiseRate)) prec)).lo : ℝ) ≤
-              (b : ℝ) * (-(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2)) := by
+              (a : ℝ) * ((Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo : ℝ) ≤
+              (b : ℝ) * (-(Real.log (1 - (pEff.noiseRate : ℝ)) / Real.log 2)) := by
             intro a b hab
-            have hrNn : 0 ≤ -(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2) := by
-              have h1 := Real.log_neg (by linarith : 0 < 1 - (p.halvedNoiseRate : ℝ)) (by linarith)
+            have hrNn : 0 ≤ -(Real.log (1 - (pEff.noiseRate : ℝ)) / Real.log 2) := by
+              have h1 := Real.log_neg (by linarith : 0 < 1 - (pEff.noiseRate : ℝ)) (by linarith)
               have h2 := div_neg_of_neg_of_pos h1 (Real.log_pos (by norm_num : (1 : ℝ) < 2))
               linarith
-            by_cases hsign : (0 : ℝ) ≤ ((Interval.neg (Interval.log2 (Interval.point (1 - p.halvedNoiseRate)) prec)).lo : ℝ)
+            by_cases hsign : (0 : ℝ) ≤ ((Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo : ℝ)
             · exact mul_le_mul (by exact_mod_cast hab) (by simpa using h1mtC.1) hsign (Nat.cast_nonneg b)
             · exact le_trans (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg a) (le_of_not_ge hsign))
                 (mul_nonneg (Nat.cast_nonneg b) hrNn)
           have htLe : ∀ a b : ℕ, a ≤ b →
-              (a : ℝ) * ((Interval.neg (Interval.log2 (Interval.point p.halvedNoiseRate) prec)).lo : ℝ) ≤
-              (b : ℝ) * (-(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2)) := by
+              (a : ℝ) * ((Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo : ℝ) ≤
+              (b : ℝ) * (-(Real.log (pEff.noiseRate : ℝ) / Real.log 2)) := by
             intro a b hab
-            have hrNn : 0 ≤ -(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2) := by
+            have hrNn : 0 ≤ -(Real.log (pEff.noiseRate : ℝ) / Real.log 2) := by
               have h1 := Real.log_neg htau0R htau1R
               have h2 := div_neg_of_neg_of_pos h1 (Real.log_pos (by norm_num : (1 : ℝ) < 2))
               linarith
-            by_cases hsign : (0 : ℝ) ≤ ((Interval.neg (Interval.log2 (Interval.point p.halvedNoiseRate) prec)).lo : ℝ)
+            by_cases hsign : (0 : ℝ) ≤ ((Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo : ℝ)
             · exact mul_le_mul (by exact_mod_cast hab) (by simpa using htC.1) hsign (Nat.cast_nonneg b)
             · exact le_trans (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg a) (le_of_not_ge hsign))
                 (mul_nonneg (Nat.cast_nonneg b) hrNn)
           unfold isdCheckBernoulliPRange at hcert
-          suffices ∀ (d : ℕ) (lo hi : ℕ), hi - lo = d → hi ≤ p.n →
-              isdCheckBernoulliPRange.go p.n
-                (Interval.neg (Interval.log2 (Interval.point (1 - p.halvedNoiseRate)) prec)).lo
-                (Interval.neg (Interval.log2 (Interval.point p.halvedNoiseRate) prec)).lo
-                (p.modulus.log2NonzeroInterval prec).lo targetBits quantum prec lo hi = true →
-              ∀ w : ℕ, lo ≤ w → w ≤ hi → (targetBits : ℝ) ≤ isdLog2CostReal p w 0 quantum by
-            exact this (p.n - 0) 0 p.n rfl le_rfl hcert pw (Nat.zero_le _) hpwN
+          suffices ∀ (d : ℕ) (lo hi : ℕ), hi - lo = d → hi ≤ kEff →
+              isdCheckBernoulliPRange.go kEff
+                (Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo
+                (Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo
+                (pEff.modulus.log2NonzeroInterval prec).lo targetBits quantum prec lo hi = true →
+              ∀ w : ℕ, lo ≤ w → w ≤ hi → (targetBits : ℝ) ≤ isdLog2CostReal p w ell quantum by
+            exact this (kEff - 0) 0 kEff rfl le_rfl hcert pw (Nat.zero_le _) hpwK
           intro d
           induction d using Nat.strongRecOn with
           | ind d ih =>
-            intro lo hi hd hhiN hgo w hlo hhi
+            intro lo hi hd hhiK hgo w hlo hhi
             rw [isdCheckBernoulliPRange.go] at hgo
             dsimp only at hgo
             by_cases hgt : lo > hi
             · omega
             · rw [ite_eq_right hgt] at hgo
-              by_cases hle : targetBits ≤ isdBernoulliBlockLower p.n
-                  (Interval.neg (Interval.log2 (Interval.point (1 - p.halvedNoiseRate)) prec)).lo
-                  (Interval.neg (Interval.log2 (Interval.point p.halvedNoiseRate) prec)).lo
-                  (p.modulus.log2NonzeroInterval prec).lo quantum prec lo hi
+              by_cases hle : targetBits ≤ isdBernoulliBlockLower kEff
+                  (Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo
+                  (Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo
+                  (pEff.modulus.log2NonzeroInterval prec).lo quantum prec lo hi
               · have hleR : (targetBits : ℝ) ≤
-                    (isdBernoulliBlockLower p.n
-                      (Interval.neg (Interval.log2 (Interval.point (1 - p.halvedNoiseRate)) prec)).lo
-                      (Interval.neg (Interval.log2 (Interval.point p.halvedNoiseRate) prec)).lo
-                      (p.modulus.log2NonzeroInterval prec).lo quantum prec lo hi : ℝ) := by exact_mod_cast hle
+                    (isdBernoulliBlockLower kEff
+                      (Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo
+                      (Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo
+                      (pEff.modulus.log2NonzeroInterval prec).lo quantum prec lo hi : ℝ) := by exact_mod_cast hle
                 refine le_trans hleR ?_
                 unfold isdBernoulliBlockLower isdLog2CostReal
                 dsimp only
-                have hnb : (lo > hi || hi > p.n) = false := by
+                have hnb : (lo > hi || hi > kEff) = false := by
                   simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]; omega
-                have hcR : ¬ ((p.halvedNoiseRate : ℝ) ≤ 0 ∨ 1 ≤ (p.halvedNoiseRate : ℝ) ∨ w > p.n) := by
+                have hcR : ¬ ((pEff.noiseRate : ℝ) ≤ 0 ∨ 1 ≤ (pEff.noiseRate : ℝ) ∨ w > kEff) := by
                   push Not; exact ⟨htau0R, htau1R, by omega⟩
-                rw [ite_eq_right (by simp [hnb]), ite_eq_left hm0, ite_eq_right hcR]
+                rw [ite_eq_right (by simp [hnb]),
+                    ite_eq_right (by omega : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2)),
+                    ite_eq_left hm0, ite_eq_right hcR]
                 have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-                have hbinHi : Real.log (Nat.choose p.n w : ℝ) / Real.log 2 ≤
-                    ((if hi ≤ p.n / 2 then (log2BinomInterval p.n hi prec).hi
-                      else if lo ≥ p.n / 2 then (log2BinomInterval p.n lo prec).hi
-                      else (log2BinomInterval p.n (p.n / 2) prec).hi : ℚ) : ℝ) := by
+                have hbinHi : Real.log (Nat.choose kEff w : ℝ) / Real.log 2 ≤
+                    ((if hi ≤ kEff / 2 then (log2BinomInterval kEff hi prec).hi
+                      else if lo ≥ kEff / 2 then (log2BinomInterval kEff lo prec).hi
+                      else (log2BinomInterval kEff (kEff / 2) prec).hi : ℚ) : ℝ) := by
                   split_ifs with h1 h2
-                  · exact le_trans (log2_choose_mono_k_half hhi h1) (log2BinomInterval_contains hhiN prec).2
+                  · exact le_trans (log2_choose_mono_k_half hhi h1) (log2BinomInterval_contains hhiK prec).2
                   · exact le_trans (log2_choose_anti_k_half h2 hlo (by omega))
-                      (log2BinomInterval_contains (by omega : lo ≤ p.n) prec).2
-                  · have hchPos : (0 : ℝ) < (Nat.choose p.n w : ℝ) := by exact_mod_cast Nat.choose_pos (by omega)
+                      (log2BinomInterval_contains (by omega : lo ≤ kEff) prec).2
+                  · have hchPos : (0 : ℝ) < (Nat.choose kEff w : ℝ) := by exact_mod_cast Nat.choose_pos (by omega)
                     exact le_trans (div_le_div_of_nonneg_right
-                      (Real.log_le_log hchPos (by exact_mod_cast choose_le_choose_half p.n w)) hlog2Pos.le)
-                      (log2BinomInterval_contains (Nat.div_le_self p.n 2) prec).2
-                have hbinLo : (min (log2BinomInterval p.n lo prec).lo (log2BinomInterval p.n hi prec).lo : ℝ) ≤
-                    Real.log (Nat.choose p.n w : ℝ) / Real.log 2 := by
-                  by_cases hhalf : w ≤ p.n / 2
+                      (Real.log_le_log hchPos (by exact_mod_cast choose_le_choose_half kEff w)) hlog2Pos.le)
+                      (log2BinomInterval_contains (Nat.div_le_self kEff 2) prec).2
+                have hbinLo : (min (log2BinomInterval kEff lo prec).lo (log2BinomInterval kEff hi prec).lo : ℝ) ≤
+                    Real.log (Nat.choose kEff w : ℝ) / Real.log 2 := by
+                  by_cases hhalf : w ≤ kEff / 2
                   · exact le_trans (by exact_mod_cast min_le_left _ _)
-                      (le_trans (log2BinomInterval_contains (by omega : lo ≤ p.n) prec).1
+                      (le_trans (log2BinomInterval_contains (by omega : lo ≤ kEff) prec).1
                         (log2_choose_mono_k_half hlo hhalf))
                   · exact le_trans (by exact_mod_cast min_le_right _ _)
-                      (le_trans (log2BinomInterval_contains hhiN prec).1
-                        (log2_choose_anti_k_half (by omega) hhi hhiN))
-                have hqm : ((lo : ℝ) / 2) * ((p.modulus.log2NonzeroInterval prec).lo : ℝ) ≤
-                    ((w : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
-                  mul_le_mul (by have hle : (lo : ℝ) ≤ (w : ℝ) := (by exact_mod_cast hlo); linarith)
+                      (le_trans (log2BinomInterval_contains hhiK prec).1
+                        (log2_choose_anti_k_half (by omega) hhi hhiK))
+                have hqm : ((lo : ℝ) / 2) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) ≤
+                    ((w : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
+                  mul_le_mul (by have hle' : (lo : ℝ) ≤ (w : ℝ) := (by exact_mod_cast hlo); linarith)
                     hlog2Qm1.1 hQm1LoNn (by positivity)
-                have ht1 := h1mtLe (p.n - hi) (p.n - w) (by omega)
+                have ht1 := h1mtLe (kEff - hi) (kEff - w) (by omega)
                 have ht2 := htLe lo w hlo
                 have hcls :
                     max (0 : ℝ) (max
-                      ((min (log2BinomInterval p.n lo prec).lo (log2BinomInterval p.n hi prec).lo : ℝ) / 2 +
-                        ((lo : ℝ) / 2) * ((p.modulus.log2NonzeroInterval prec).lo : ℝ))
-                      (((p.n - hi : ℕ) : ℝ) * ((Interval.neg (Interval.log2 (Interval.point (1 - p.halvedNoiseRate)) prec)).lo : ℝ) +
-                        (lo : ℝ) * ((Interval.neg (Interval.log2 (Interval.point p.halvedNoiseRate) prec)).lo : ℝ) -
-                        ((if hi ≤ p.n / 2 then (log2BinomInterval p.n hi prec).hi
-                          else if lo ≥ p.n / 2 then (log2BinomInterval p.n lo prec).hi
-                          else (log2BinomInterval p.n (p.n / 2) prec).hi : ℚ) : ℝ) / 2 +
-                        ((lo : ℝ) / 2) * ((p.modulus.log2NonzeroInterval prec).lo : ℝ))) ≤
+                      ((min (log2BinomInterval kEff lo prec).lo (log2BinomInterval kEff hi prec).lo : ℝ) / 2 +
+                        ((lo : ℝ) / 2) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ))
+                      (((kEff - hi : ℕ) : ℝ) * ((Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo : ℝ) +
+                        (lo : ℝ) * ((Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo : ℝ) -
+                        ((if hi ≤ kEff / 2 then (log2BinomInterval kEff hi prec).hi
+                          else if lo ≥ kEff / 2 then (log2BinomInterval kEff lo prec).hi
+                          else (log2BinomInterval kEff (kEff / 2) prec).hi : ℚ) : ℝ) / 2 +
+                        ((lo : ℝ) / 2) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ))) ≤
                     max (0 : ℝ) (max
-                      ((Real.log (Nat.choose p.n w : ℝ) / Real.log 2) / 2 +
-                        ((w : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))
-                      (((p.n - w : ℕ) : ℝ) * (-(Real.log (1 - (p.halvedNoiseRate : ℝ)) / Real.log 2)) +
-                        (w : ℝ) * (-(Real.log (p.halvedNoiseRate : ℝ) / Real.log 2)) -
-                        (Real.log (Nat.choose p.n w : ℝ) / Real.log 2) / 2 +
-                        ((w : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))) :=
+                      ((Real.log (Nat.choose kEff w : ℝ) / Real.log 2) / 2 +
+                        ((w : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))
+                      (((kEff - w : ℕ) : ℝ) * (-(Real.log (1 - (pEff.noiseRate : ℝ)) / Real.log 2)) +
+                        (w : ℝ) * (-(Real.log (pEff.noiseRate : ℝ) / Real.log 2)) -
+                        (Real.log (Nat.choose kEff w : ℝ) / Real.log 2) / 2 +
+                        ((w : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))) :=
                   max_le_max le_rfl (max_le_max (by linarith) (by linarith))
                 cases quantum
                 · simp only [Bool.false_eq_true, ↓reduceIte]; push_cast; exact hcls
@@ -1720,37 +1731,39 @@ theorem certifyISDUnbounded_sound {p : LPNParams} {targetBits : ℚ}
                   set mid := (lo + hi) / 2
                   by_cases hleft : w ≤ mid
                   · exact ih (mid - lo) (by omega) lo mid rfl (by omega) hgo.1 w hlo hleft
-                  · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl hhiN hgo.2 w (by omega) hhi
-      · have hm0B : (p.m == 0) = false := beq_false_of_ne hm0
-        simp only [hm0B, Bool.false_eq_true, ↓reduceIte, hm0] at hcert hvalid
-        rcases hvalid with ⟨hpwMax, hellValid⟩
-        by_cases hmn : p.m ≤ p.n
+                  · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl hhiK hgo.2 w (by omega) hhi
+      · have hm0B : (p.effectiveCertParams.m == 0) = false := beq_false_of_ne hm0
+        rw [ite_eq_right (by simp [hm0B])] at hcert
+        rw [ite_eq_right hm0] at hvalid
+        rcases hvalid with ⟨hpwT, hpwKEll, hellValid⟩
+        by_cases hmn : pEff.m ≤ pEff.n
         · rw [ite_eq_left hmn] at hcert; cases hcert
         · rw [ite_eq_right hmn] at hcert
-          by_cases htBad : (p.effectiveWeightRing == 0 || p.effectiveWeightRing > p.m) = true
+          set effT := pEff.expectedWeight
+          by_cases htBad : (effT == 0 || effT > pEff.m) = true
           · rw [ite_eq_left htBad] at hcert; cases hcert
           · rw [ite_eq_right htBad] at hcert
             push Not at hmn
             simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt] at htBad
+            have htPos : 0 < effT := by omega
             have hNtC := log2BinomInterval_contains htBad.2 prec
-            have hQC := log2ModulusInterval_contains p.modulus hqGe2 prec
-            have hSC := multiSolLog2Interval_contains p p.effectiveWeightRing hqGe2 prec
-            set pMax := min p.effectiveWeightRing p.n
-            suffices ∀ (rem cur : ℕ), pMax + 1 - cur = rem →
-                cur ≤ pw → pw ≤ pMax →
-                certifyISDUnbounded.sweepP p targetBits quantum prec
-                  (p.modulus.log2NonzeroInterval prec).lo p.effectiveWeightRing pMax
-                  (log2BinomInterval p.m p.effectiveWeightRing prec).lo
-                  (p.modulus.log2ModulusInterval prec)
-                  (multiSolLog2Interval p p.effectiveWeightRing prec).hi
-                  (p.m - p.n) (p.n / 2)
+            have hQC := log2ModulusInterval_contains pEff.modulus hqGe2 prec
+            have hSC := multiSolLog2IntervalEff_contains pEff effT hqGe2 prec
+            suffices ∀ (rem cur : ℕ), effT + 1 - cur = rem →
+                cur ≤ pw → pw ≤ effT →
+                certifyISDUnbounded.sweepP targetBits quantum prec pEff kEff
+                  (pEff.modulus.log2NonzeroInterval prec).lo effT
+                  (log2BinomInterval pEff.m effT prec).lo
+                  (pEff.modulus.log2ModulusInterval prec)
+                  (multiSolLog2IntervalEff pEff effT prec).hi
+                  (pEff.m - kEff) (kEff / 2)
                   (fun w =>
-                    let cls := (log2BinomInterval p.n w prec).lo / 2 +
-                      ((w : ℚ) / 2) * (p.modulus.log2NonzeroInterval prec).lo -
-                      (multiSolLog2Interval p p.effectiveWeightRing prec).hi
+                    let cls := (log2BinomInterval kEff w prec).lo / 2 +
+                      ((w : ℚ) / 2) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                      (multiSolLog2IntervalEff pEff effT prec).hi
                     if quantum then max 0 cls / 2 else max 0 cls) cur = true →
                 (targetBits : ℝ) ≤ isdLog2CostReal p pw ell quantum by
-              exact this (pMax + 1) 0 rfl (Nat.zero_le _) hpwMax hcert
+              exact this (effT + 1) 0 rfl (Nat.zero_le _) hpwT hcert
             intro rem
             induction rem with
             | zero => intro cur hrem hle hpw; omega
@@ -1758,51 +1771,53 @@ theorem certifyISDUnbounded_sound {p : LPNParams} {targetBits : ℚ}
               intro cur hrem hcurPw hpwLe hsw
               rw [certifyISDUnbounded.sweepP] at hsw
               dsimp only at hsw
-              by_cases hgt : cur > pMax
+              by_cases hgt : cur > effT
               · omega
               · rw [ite_eq_right hgt] at hsw
-                by_cases htail : (pMax ≤ p.n / 2 &&
+                by_cases htail : (effT ≤ kEff / 2 &&
                     decide (targetBits ≤
                       (if quantum then
-                        max 0 ((log2BinomInterval p.n cur prec).lo / 2 +
-                          ((cur : ℚ) / 2) * (p.modulus.log2NonzeroInterval prec).lo -
-                          (multiSolLog2Interval p p.effectiveWeightRing prec).hi) / 2
+                        max 0 ((log2BinomInterval kEff cur prec).lo / 2 +
+                          ((cur : ℚ) / 2) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                          (multiSolLog2IntervalEff pEff effT prec).hi) / 2
                       else
-                        max 0 ((log2BinomInterval p.n cur prec).lo / 2 +
-                          ((cur : ℚ) / 2) * (p.modulus.log2NonzeroInterval prec).lo -
-                          (multiSolLog2Interval p p.effectiveWeightRing prec).hi)))) = true
+                        max 0 ((log2BinomInterval kEff cur prec).lo / 2 +
+                          ((cur : ℚ) / 2) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                          (multiSolLog2IntervalEff pEff effT prec).hi)))) = true
                 · simp only [Bool.and_eq_true, decide_eq_true_eq] at htail
-                  rcases htail with ⟨hpMaxHalf, htbFloor⟩
+                  rcases htail with ⟨htHalf, htbFloor⟩
                   have hleR : (targetBits : ℝ) ≤
                       ((if quantum then
-                          max 0 ((log2BinomInterval p.n cur prec).lo / 2 +
-                            ((cur : ℚ) / 2) * (p.modulus.log2NonzeroInterval prec).lo -
-                            (multiSolLog2Interval p p.effectiveWeightRing prec).hi) / 2
+                          max 0 ((log2BinomInterval kEff cur prec).lo / 2 +
+                            ((cur : ℚ) / 2) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                            (multiSolLog2IntervalEff pEff effT prec).hi) / 2
                         else
-                          max 0 ((log2BinomInterval p.n cur prec).lo / 2 +
-                            ((cur : ℚ) / 2) * (p.modulus.log2NonzeroInterval prec).lo -
-                            (multiSolLog2Interval p p.effectiveWeightRing prec).hi) : ℚ) : ℝ) := by
+                          max 0 ((log2BinomInterval kEff cur prec).lo / 2 +
+                            ((cur : ℚ) / 2) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                            (multiSolLog2IntervalEff pEff effT prec).hi) : ℚ) : ℝ) := by
                     exact_mod_cast htbFloor
                   refine le_trans hleR ?_
                   unfold isdLog2CostReal
                   dsimp only
-                  rw [ite_eq_right hm0, ite_eq_right (by omega : ¬ (p.m ≤ p.n ∨ pw > min p.effectiveWeightRing p.n ∨
-                    ell + (p.effectiveWeightRing - pw) > p.m - p.n))]
-                  have hbinCur : ((log2BinomInterval p.n cur prec).lo : ℝ) ≤
-                      Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2 :=
-                    le_trans (log2BinomInterval_contains (by omega : cur ≤ p.n) prec).1
-                      (le_trans (log2_choose_mono_k_half hcurPw (le_trans hpwLe hpMaxHalf))
+                  rw [ite_eq_right (by omega : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2)),
+                      ite_eq_right hm0,
+                      ite_eq_right (by omega : ¬ (pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m ∨
+                        pw > effT ∨ pw > kEff + ell ∨ ell + (effT - pw) > pEff.m - kEff))]
+                  have hbinCur : ((log2BinomInterval kEff cur prec).lo : ℝ) ≤
+                      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 :=
+                    le_trans (log2BinomInterval_contains (by omega : cur ≤ kEff) prec).1
+                      (le_trans (log2_choose_mono_k_half hcurPw (le_trans hpwLe htHalf))
                         (log2_choose_mono_n (by omega) (by omega)))
-                  have hqm : ((cur : ℝ) / 2) * ((p.modulus.log2NonzeroInterval prec).lo : ℝ) ≤
-                      ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
-                    mul_le_mul (by have hle : (cur : ℝ) ≤ (pw : ℝ) := (by exact_mod_cast hcurPw); linarith)
+                  have hqm : ((cur : ℝ) / 2) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) ≤
+                      ((pw : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
+                    mul_le_mul (by have hle' : (cur : ℝ) ≤ (pw : ℝ) := (by exact_mod_cast hcurPw); linarith)
                       hlog2Qm1.1 hQm1LoNn (by positivity)
-                  have hf3 : ((log2BinomInterval p.n cur prec).lo : ℝ) / 2 +
-                      ((cur : ℝ) / 2) * ((p.modulus.log2NonzeroInterval prec).lo : ℝ) -
-                      ((multiSolLog2Interval p p.effectiveWeightRing prec).hi : ℝ) ≤
-                      (Real.log (Nat.choose (p.n + ell) pw : ℝ) / Real.log 2) / 2 +
-                      ((pw : ℝ) / 2) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
-                      multiSolLog2Real p p.effectiveWeightRing := by linarith [hSC.2]
+                  have hf3 : ((log2BinomInterval kEff cur prec).lo : ℝ) / 2 +
+                      ((cur : ℝ) / 2) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) -
+                      ((multiSolLog2IntervalEff pEff effT prec).hi : ℝ) ≤
+                      (Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2) / 2 +
+                      ((pw : ℝ) / 2) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+                      multiSolLog2RealEff pEff effT := by linarith [hSC.2]
                   cases quantum
                   · simp only [Bool.false_eq_true, ↓reduceIte, Rat.cast_max, Rat.cast_zero,
                       Rat.cast_sub, Rat.cast_add, Rat.cast_div, Rat.cast_mul, Rat.cast_natCast,
@@ -1814,66 +1829,553 @@ theorem certifyISDUnbounded_sound {p : LPNParams} {targetBits : ℚ}
                       (max_le_max le_rfl (le_trans hf3 (le_trans (le_max_right _ _) (le_max_right _ _))))
                       (by norm_num : (0 : ℝ) ≤ 2)
                 · rw [ite_eq_right htail] at hsw
-                  set ellOk := if p.effectiveWeightRing - cur > p.m - p.n then true
-                    else isdCheckEllRange p.m p.n p.effectiveWeightRing cur
-                      (log2BinomInterval p.m p.effectiveWeightRing prec).lo
-                      (p.modulus.log2ModulusInterval prec).lo
-                      (p.modulus.log2ModulusInterval prec).hi
-                      (p.modulus.log2NonzeroInterval prec).lo
-                      (multiSolLog2Interval p p.effectiveWeightRing prec).hi
-                      targetBits quantum prec 0 (p.m - p.n - (p.effectiveWeightRing - cur))
+                  set ellStart := cur - kEff
+                  set ellOk := if effT - cur > pEff.m - kEff || ellStart > pEff.m - kEff - (effT - cur) then true
+                    else isdCheckEllRange pEff.m kEff effT cur
+                      (log2BinomInterval pEff.m effT prec).lo
+                      (pEff.modulus.log2ModulusInterval prec).lo
+                      (pEff.modulus.log2ModulusInterval prec).hi
+                      (pEff.modulus.log2NonzeroInterval prec).lo
+                      (multiSolLog2IntervalEff pEff effT prec).hi
+                      targetBits quantum prec ellStart (pEff.m - kEff - (effT - cur))
                   by_cases hfail : (!ellOk) = true
                   · rw [ite_eq_left hfail] at hsw; cases hsw
                   · rw [ite_eq_right hfail] at hsw
                     by_cases hcurEq : cur = pw
                     · subst hcurEq
-                      have hEllOk : isdCheckEllRange p.m p.n p.effectiveWeightRing cur
-                          (log2BinomInterval p.m p.effectiveWeightRing prec).lo
-                          (p.modulus.log2ModulusInterval prec).lo
-                          (p.modulus.log2ModulusInterval prec).hi
-                          (p.modulus.log2NonzeroInterval prec).lo
-                          (multiSolLog2Interval p p.effectiveWeightRing prec).hi
-                          targetBits quantum prec 0 (p.m - p.n - (p.effectiveWeightRing - cur)) = true := by
+                      have hnotSkip : (effT - cur > pEff.m - kEff || ellStart > pEff.m - kEff - (effT - cur)) = false := by
+                        simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]
+                        dsimp only [ellStart]; omega
+                      have hEllOk : isdCheckEllRange pEff.m kEff effT cur
+                          (log2BinomInterval pEff.m effT prec).lo
+                          (pEff.modulus.log2ModulusInterval prec).lo
+                          (pEff.modulus.log2ModulusInterval prec).hi
+                          (pEff.modulus.log2NonzeroInterval prec).lo
+                          (multiSolLog2IntervalEff pEff effT prec).hi
+                          targetBits quantum prec ellStart (pEff.m - kEff - (effT - cur)) = true := by
                         have he : ellOk = true := by cases h : ellOk <;> simp [h] at hfail ⊢
                         dsimp only [ellOk] at he
-                        rw [ite_eq_right (by omega : ¬ p.effectiveWeightRing - cur > p.m - p.n)] at he
+                        rw [ite_eq_right (by simp [hnotSkip])] at he
                         exact he
-                      exact isdCheckEllRange_sound hmn hqGe2 hpwMax (by omega)
-                        hNtC.1 hQC.2 hlog2Qm1.1 hSC.2 hEllOk ell (Nat.zero_le _) (by omega)
+                      exact isdCheckEllRange_sound hkPos hmn hqGe2 htPos htBad.2 hpwT
+                        (by dsimp only [ellStart, pEff, kEff] at *; omega)
+                        (by dsimp only [pEff, kEff, effT] at *; omega)
+                        hNtC.1 hQC.2 hlog2Qm1.1 hSC.2 hEllOk ell
+                        (by dsimp only [ellStart, pEff, kEff] at *; omega)
+                        (by dsimp only [pEff, kEff, effT] at *; omega)
                     · exact ih (cur + 1) (by omega) (by omega) hpwLe hsw
 
-/-! #### 3D. Unbounded LPN-BKW Soundness (`certifyLPNBKWUnbounded_sound`) -/
+/-- Exact real-valued **representation-safe universal ISD** `log₂` lower bound (`isdRepSafeLog2CostReal`):
+replaces the 2-list `√W` assumption with the unconditional `max(1, W / q^ℓ)` / `1 / P_hit(p, ℓ)`
+floor, lower-bounding arbitrary representation ISD (Stern, Dumer, MMT, BJMM, Both–May, and
+arbitrary depth-`d` merge trees!). Adjusted by `1/2` when `quantum = true`. -/
+def isdRepSafeLog2CostReal (p : LPNParams) (pw ell : ℕ) (quantum : Bool) : ℝ :=
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  let log2Q := Real.log (q : ℝ) / Real.log 2
+  let log2Qm1 := Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2
+  let cls : ℝ :=
+    if kEff = 0 ∨ q < 2 then 0
+    else if pEff.m = 0 then
+      let tau : ℝ := (pEff.noiseRate : ℝ)
+      if tau ≤ 0 ∨ 1 ≤ tau ∨ pw > kEff then 0
+      else
+        let logBin := Real.log (Nat.choose kEff pw : ℝ) / Real.log 2
+        let f1 := ((kEff - pw : ℕ) : ℝ) * (-(Real.log (1 - tau) / Real.log 2)) +
+          (pw : ℝ) * (-(Real.log tau / Real.log 2)) - logBin
+        max 0 f1
+    else
+      let effT := pEff.expectedWeight
+      let rEff := pEff.m - kEff
+      let tp := effT - pw
+      if pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m ∨ pw > effT ∨
+          pw > kEff + ell ∨ ell + tp > rEff then 0
+      else
+        let logBinNt := Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2
+        let logBinWin := Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2
+        let logBinRem := Real.log (Nat.choose (rEff - ell) tp : ℝ) / Real.log 2
+        let logS := multiSolLog2RealEff pEff effT
+        let f1 := logBinNt - logBinWin - logBinRem - logS
+        let f2 := logBinNt - logBinRem + (pw : ℝ) * log2Qm1 - (ell : ℝ) * log2Q - logS
+        let f3 := logBinWin + (pw : ℝ) * log2Qm1 - (ell : ℝ) * log2Q - logS
+        max 0 (max f1 (max f2 f3))
+  if quantum then cls / 2 else cls
 
-/-- Exact real-valued LPN-BKW `log₂` cost for `a ≥ 1` reduction steps and block width `b ≥ 1`:
-`c_Q · log₂(|R|^b + |δ|^{-2^{a+1}})` (halved for quantum Grover/BHT). -/
+private lemma isdRepSafeFiniteBlockLower_sound {p : LPNParams} {pw ellLo ellHi ell : ℕ}
+    {logBinNtLo log2QHi log2Qm1Lo logSHi : ℚ} {quantum : Bool} {prec : ℕ}
+    (hkPos : 0 < p.effectiveCertParams.regularElimDim)
+    (hmn : p.effectiveCertParams.n < p.effectiveCertParams.m)
+    (hq : 2 ≤ p.effectiveCertParams.modulus.modulusSize)
+    (htPos : 0 < p.effectiveCertParams.expectedWeight)
+    (htLeM : p.effectiveCertParams.expectedWeight ≤ p.effectiveCertParams.m)
+    (hpw : pw ≤ p.effectiveCertParams.expectedWeight)
+    (hpwLo : pw ≤ p.effectiveCertParams.regularElimDim + ellLo)
+    (hellLo : ellLo ≤ ell) (hellHi : ell ≤ ellHi)
+    (hellValid : ellHi + (p.effectiveCertParams.expectedWeight - pw) ≤
+      p.effectiveCertParams.m - p.effectiveCertParams.regularElimDim)
+    (hNt : (logBinNtLo : ℝ) ≤
+      Real.log (Nat.choose p.effectiveCertParams.m p.effectiveCertParams.expectedWeight : ℝ) / Real.log 2)
+    (hQHi : Real.log (p.effectiveCertParams.modulus.modulusSize : ℝ) / Real.log 2 ≤ (log2QHi : ℝ))
+    (hQm1Lo : (log2Qm1Lo : ℝ) ≤
+      Real.log ((p.effectiveCertParams.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+    (hSHi : multiSolLog2RealEff p.effectiveCertParams p.effectiveCertParams.expectedWeight ≤ (logSHi : ℝ)) :
+    (isdRepSafeFiniteBlockLower p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+      p.effectiveCertParams.expectedWeight pw ellLo ellHi
+      logBinNtLo log2QHi log2Qm1Lo logSHi quantum prec : ℝ) ≤
+      isdRepSafeLog2CostReal p pw ell quantum := by
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
+  set effT := pEff.expectedWeight
+  unfold isdRepSafeFiniteBlockLower isdRepSafeLog2CostReal
+  dsimp only
+  have hm0 : pEff.m ≠ 0 := by omega
+  have hnotBadB : (ellLo > ellHi || pw > kEff + ellLo || ellHi + (effT - pw) > pEff.m - kEff) = false := by
+    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]; omega
+  rw [ite_eq_right (by simp [hnotBadB]), ite_eq_right (by omega : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2)),
+      ite_eq_right hm0,
+      ite_eq_right (by omega : ¬ (pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m ∨ pw > effT ∨
+        pw > kEff + ell ∨ ell + (effT - pw) > pEff.m - kEff))]
+  have hwinHi : Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 ≤
+      ((log2BinomInterval (kEff + ellHi) pw prec).hi : ℝ) :=
+    le_trans (log2_choose_mono_n (by omega) (by omega))
+      (log2BinomInterval_contains (by omega : pw ≤ kEff + ellHi) prec).2
+  have hwinLo : ((log2BinomInterval (kEff + ellLo) pw prec).lo : ℝ) ≤
+      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 :=
+    le_trans (log2BinomInterval_contains hpwLo prec).1
+      (log2_choose_mono_n (by omega) hpwLo)
+  have hremHi : Real.log (Nat.choose (pEff.m - kEff - ell) (effT - pw) : ℝ) / Real.log 2 ≤
+      ((log2BinomInterval (pEff.m - kEff - ellLo) (effT - pw) prec).hi : ℝ) :=
+    le_trans (log2_choose_mono_n (by omega) (by omega))
+      (log2BinomInterval_contains (by omega : effT - pw ≤ pEff.m - kEff - ellLo) prec).2
+  have hqPos : (0 : ℝ) ≤ Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2 :=
+    div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ pEff.modulus.modulusSize by omega)))
+      (Real.log_pos (by norm_num)).le
+  have hellMul : (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) ≤
+      (ellHi : ℝ) * (log2QHi : ℝ) :=
+    mul_le_mul (by exact_mod_cast hellHi) hQHi hqPos (Nat.cast_nonneg ellHi)
+  have hpwQm1 : (pw : ℝ) * (log2Qm1Lo : ℝ) ≤
+      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
+    mul_le_mul_of_nonneg_left hQm1Lo (Nat.cast_nonneg pw)
+  have hf1 : (logBinNtLo : ℝ) - ((log2BinomInterval (kEff + ellHi) pw prec).hi : ℝ) -
+      ((log2BinomInterval (pEff.m - kEff - ellLo) (effT - pw) prec).hi : ℝ) - (logSHi : ℝ) ≤
+      Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 -
+      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 -
+      Real.log (Nat.choose (pEff.m - kEff - ell) (effT - pw) : ℝ) / Real.log 2 -
+      multiSolLog2RealEff pEff effT := by linarith
+  have hf2 : (logBinNtLo : ℝ) -
+      ((log2BinomInterval (pEff.m - kEff - ellLo) (effT - pw) prec).hi : ℝ) +
+      (pw : ℝ) * (log2Qm1Lo : ℝ) - (ellHi : ℝ) * (log2QHi : ℝ) - (logSHi : ℝ) ≤
+      Real.log (Nat.choose pEff.m effT : ℝ) / Real.log 2 -
+      Real.log (Nat.choose (pEff.m - kEff - ell) (effT - pw) : ℝ) / Real.log 2 +
+      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+      (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) -
+      multiSolLog2RealEff pEff effT := by linarith
+  have hf3 : ((log2BinomInterval (kEff + ellLo) pw prec).lo : ℝ) +
+      (pw : ℝ) * (log2Qm1Lo : ℝ) - (ellHi : ℝ) * (log2QHi : ℝ) - (logSHi : ℝ) ≤
+      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 +
+      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+      (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) -
+      multiSolLog2RealEff pEff effT := by linarith
+  have hmax : max (0 : ℝ) (max _ (max _ _)) ≤ max (0 : ℝ) (max _ (max _ _)) :=
+    max_le_max le_rfl (max_le_max hf1 (max_le_max hf2 hf3))
+  cases quantum
+  · simpa using hmax
+  · simpa using div_le_div_of_nonneg_right hmax (by norm_num : (0 : ℝ) ≤ 2)
+
+private lemma isdRepSafeCheckEllRange_sound {p : LPNParams} {pw ellLo ellHi : ℕ}
+    {logBinNtLo log2QHi log2Qm1Lo logSHi targetBits : ℚ} {quantum : Bool} {prec : ℕ}
+    (hkPos : 0 < p.effectiveCertParams.regularElimDim)
+    (hmn : p.effectiveCertParams.n < p.effectiveCertParams.m)
+    (hq : 2 ≤ p.effectiveCertParams.modulus.modulusSize)
+    (htPos : 0 < p.effectiveCertParams.expectedWeight)
+    (htLeM : p.effectiveCertParams.expectedWeight ≤ p.effectiveCertParams.m)
+    (hpw : pw ≤ p.effectiveCertParams.expectedWeight)
+    (hpwLo : pw ≤ p.effectiveCertParams.regularElimDim + ellLo)
+    (hellValid : ellHi + (p.effectiveCertParams.expectedWeight - pw) ≤
+      p.effectiveCertParams.m - p.effectiveCertParams.regularElimDim)
+    (hNt : (logBinNtLo : ℝ) ≤
+      Real.log (Nat.choose p.effectiveCertParams.m p.effectiveCertParams.expectedWeight : ℝ) / Real.log 2)
+    (hQHi : Real.log (p.effectiveCertParams.modulus.modulusSize : ℝ) / Real.log 2 ≤ (log2QHi : ℝ))
+    (hQm1Lo : (log2Qm1Lo : ℝ) ≤
+      Real.log ((p.effectiveCertParams.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)
+    (hSHi : multiSolLog2RealEff p.effectiveCertParams p.effectiveCertParams.expectedWeight ≤ (logSHi : ℝ))
+    (hok : isdRepSafeCheckEllRange p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+      p.effectiveCertParams.expectedWeight pw logBinNtLo log2QHi
+      log2Qm1Lo logSHi targetBits quantum prec ellLo ellHi = true) :
+    ∀ ell : ℕ, ellLo ≤ ell → ell ≤ ellHi → (targetBits : ℝ) ≤ isdRepSafeLog2CostReal p pw ell quantum := by
+  unfold isdRepSafeCheckEllRange at hok
+  suffices ∀ (d : ℕ) (lo hi : ℕ), hi - lo = d →
+      pw ≤ p.effectiveCertParams.regularElimDim + lo →
+      hi + (p.effectiveCertParams.expectedWeight - pw) ≤
+        p.effectiveCertParams.m - p.effectiveCertParams.regularElimDim →
+      isdRepSafeCheckEllRange.go p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+        p.effectiveCertParams.expectedWeight pw logBinNtLo log2QHi
+        log2Qm1Lo logSHi targetBits quantum prec lo hi = true →
+      ∀ ell : ℕ, lo ≤ ell → ell ≤ hi → (targetBits : ℝ) ≤ isdRepSafeLog2CostReal p pw ell quantum by
+    exact this (ellHi - ellLo) ellLo ellHi rfl hpwLo hellValid hok
+  intro d
+  induction d using Nat.strongRecOn with
+  | ind d ih =>
+    intro lo hi hd hpwLo' hhiV hgo ell hlo hhi
+    rw [isdRepSafeCheckEllRange.go] at hgo
+    dsimp only at hgo
+    by_cases hgt : lo > hi
+    · omega
+    · rw [ite_eq_right hgt] at hgo
+      by_cases hle : targetBits ≤ isdRepSafeFiniteBlockLower p.effectiveCertParams.m
+          p.effectiveCertParams.regularElimDim p.effectiveCertParams.expectedWeight pw lo hi
+          logBinNtLo log2QHi log2Qm1Lo logSHi quantum prec
+      · have hleR : (targetBits : ℝ) ≤
+            (isdRepSafeFiniteBlockLower p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+              p.effectiveCertParams.expectedWeight pw lo hi
+              logBinNtLo log2QHi log2Qm1Lo logSHi quantum prec : ℝ) := by exact_mod_cast hle
+        exact le_trans hleR
+          (isdRepSafeFiniteBlockLower_sound hkPos hmn hq htPos htLeM hpw hpwLo' hlo hhi hhiV hNt hQHi hQm1Lo hSHi)
+      · rw [ite_eq_right hle] at hgo
+        by_cases heq : lo = hi
+        · rw [ite_eq_left heq] at hgo; cases hgo
+        · rw [ite_eq_right heq] at hgo
+          simp only [Bool.and_eq_true] at hgo
+          set mid := (lo + hi) / 2
+          by_cases hleft : ell ≤ mid
+          · exact ih (mid - lo) (by omega) lo mid rfl hpwLo' (by omega) hgo.1 ell hlo hleft
+          · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl (by omega) hhiV hgo.2 ell (by omega) hhi
+
+/-- **Representation-Safe Universal ISD Soundness Theorem (`certifyISDRepSafeUnbounded_sound`)**:
+Whenever `certifyISDRepSafeUnbounded p targetBits ellMax quantum prec = true`, on
+`pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`:
+- For unlimited `pEff.m = 0`: `∀ pw ell : ℕ, pw ≤ kEff → targetBits ≤ isdRepSafeLog2CostReal p pw ell quantum`.
+- For finite `pEff.m > 0`: `∀ pw ell : ℕ, pw ≤ effT ∧ pw ≤ kEff + ell ∧ ell ≤ ellMax ∧ ell + (effT - pw) ≤ pEff.m - kEff → targetBits ≤ isdRepSafeLog2CostReal p pw ell quantum`.
+Lower-bounds Stern, Dumer, MMT, BJMM, Both–May, and arbitrary representation ISD without assuming `√W`! -/
+theorem certifyISDRepSafeUnbounded_sound {p : LPNParams} {targetBits : ℚ}
+    {ellMax : ℕ} {quantum : Bool} {prec : ℕ}
+    (hcert : certifyISDRepSafeUnbounded p targetBits ellMax quantum prec = true) :
+    let pEff := p.effectiveCertParams
+    let kEff := pEff.regularElimDim
+    ∀ pw ell : ℕ,
+      (if pEff.m = 0 then pw ≤ kEff
+       else pw ≤ pEff.expectedWeight ∧ pw ≤ kEff + ell ∧
+         ell ≤ ellMax ∧ ell + (pEff.expectedWeight - pw) ≤ pEff.m - kEff) →
+      (targetBits : ℝ) ≤ isdRepSafeLog2CostReal p pw ell quantum := by
+  intro pEff kEff pw ell hvalid
+  unfold certifyISDRepSafeUnbounded at hcert
+  dsimp only at hcert
+  change (if (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true then false else _) = true at hcert
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || prec < 10) = true
+  · rw [ite_eq_left hbad] at hcert; cases hcert
+  · rw [ite_eq_right hbad] at hcert
+    by_cases htb0 : targetBits ≤ 0
+    · have htbR : (targetBits : ℝ) ≤ 0 := by exact_mod_cast htb0
+      refine le_trans htbR ?_
+      unfold isdRepSafeLog2CostReal
+      dsimp only
+      cases quantum
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        split_ifs <;> first | exact le_rfl | exact le_max_left 0 _
+      · simp only [↓reduceIte]
+        apply div_nonneg _ (by norm_num : (0 : ℝ) ≤ 2)
+        split_ifs <;> first | exact le_rfl | exact le_max_left 0 _
+    · rw [ite_eq_right htb0] at hcert
+      simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt] at hbad
+      rcases hbad with ⟨⟨hkNe, hqGe2⟩, hprecGe⟩
+      have hkPos : 0 < kEff := by omega
+      have hlog2Qm1 := log2NonzeroInterval_contains pEff.modulus hqGe2 prec
+      have hQm1LoNn : (0 : ℝ) ≤ ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) :=
+        log2NonzeroInterval_lo_nonneg pEff.modulus hqGe2 prec
+      by_cases hm0 : pEff.m = 0
+      · have hm0B : (p.effectiveCertParams.m == 0) = true := beq_iff_eq.mpr hm0
+        rw [ite_eq_left hm0B] at hcert
+        rw [ite_eq_left hm0] at hvalid
+        have hpwK : pw ≤ kEff := hvalid
+        by_cases htau : (pEff.noiseRate ≤ 0 || pEff.noiseRate ≥ 1) = true
+        · rw [ite_eq_left htau] at hcert; cases hcert
+        · rw [ite_eq_right htau] at hcert
+          simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at htau
+          have htau0R : (0 : ℝ) < (pEff.noiseRate : ℝ) := by exact_mod_cast htau.1
+          have htau1R : (pEff.noiseRate : ℝ) < 1 := by exact_mod_cast htau.2
+          have h1mtQ : 0 < 1 - pEff.noiseRate := by linarith
+          have h1mtC := ((Interval.point_contains (1 - pEff.noiseRate)).log2 h1mtQ prec).neg
+          have htC := ((Interval.point_contains pEff.noiseRate).log2 htau.1 prec).neg
+          have h1mtLe : ∀ a b : ℕ, a ≤ b →
+              (a : ℝ) * ((Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo : ℝ) ≤
+              (b : ℝ) * (-(Real.log (1 - (pEff.noiseRate : ℝ)) / Real.log 2)) := by
+            intro a b hab
+            have hrNn : 0 ≤ -(Real.log (1 - (pEff.noiseRate : ℝ)) / Real.log 2) := by
+              have h1 := Real.log_neg (by linarith : 0 < 1 - (pEff.noiseRate : ℝ)) (by linarith)
+              have h2 := div_neg_of_neg_of_pos h1 (Real.log_pos (by norm_num : (1 : ℝ) < 2))
+              linarith
+            by_cases hsign : (0 : ℝ) ≤ ((Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo : ℝ)
+            · exact mul_le_mul (by exact_mod_cast hab) (by simpa using h1mtC.1) hsign (Nat.cast_nonneg b)
+            · exact le_trans (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg a) (le_of_not_ge hsign))
+                (mul_nonneg (Nat.cast_nonneg b) hrNn)
+          have htLe : ∀ a b : ℕ, a ≤ b →
+              (a : ℝ) * ((Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo : ℝ) ≤
+              (b : ℝ) * (-(Real.log (pEff.noiseRate : ℝ) / Real.log 2)) := by
+            intro a b hab
+            have hrNn : 0 ≤ -(Real.log (pEff.noiseRate : ℝ) / Real.log 2) := by
+              have h1 := Real.log_neg htau0R htau1R
+              have h2 := div_neg_of_neg_of_pos h1 (Real.log_pos (by norm_num : (1 : ℝ) < 2))
+              linarith
+            by_cases hsign : (0 : ℝ) ≤ ((Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo : ℝ)
+            · exact mul_le_mul (by exact_mod_cast hab) (by simpa using htC.1) hsign (Nat.cast_nonneg b)
+            · exact le_trans (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg a) (le_of_not_ge hsign))
+                (mul_nonneg (Nat.cast_nonneg b) hrNn)
+          unfold isdRepSafeCheckBernoulliPRange at hcert
+          suffices ∀ (d : ℕ) (lo hi : ℕ), hi - lo = d → hi ≤ kEff →
+              isdRepSafeCheckBernoulliPRange.go kEff
+                (Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo
+                (Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo
+                targetBits quantum prec lo hi = true →
+              ∀ w : ℕ, lo ≤ w → w ≤ hi → (targetBits : ℝ) ≤ isdRepSafeLog2CostReal p w ell quantum by
+            exact this (kEff - 0) 0 kEff rfl le_rfl hcert pw (Nat.zero_le _) hpwK
+          intro d
+          induction d using Nat.strongRecOn with
+          | ind d ih =>
+            intro lo hi hd hhiK hgo w hlo hhi
+            rw [isdRepSafeCheckBernoulliPRange.go] at hgo
+            dsimp only at hgo
+            by_cases hgt : lo > hi
+            · omega
+            · rw [ite_eq_right hgt] at hgo
+              by_cases hle : targetBits ≤ isdRepSafeBernoulliBlockLower kEff
+                  (Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo
+                  (Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo
+                  quantum prec lo hi
+              · have hleR : (targetBits : ℝ) ≤
+                    (isdRepSafeBernoulliBlockLower kEff
+                      (Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo
+                      (Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo
+                      quantum prec lo hi : ℝ) := by exact_mod_cast hle
+                refine le_trans hleR ?_
+                unfold isdRepSafeBernoulliBlockLower isdRepSafeLog2CostReal
+                dsimp only
+                have hnb : (lo > hi || hi > kEff) = false := by
+                  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]; omega
+                have hcR : ¬ ((pEff.noiseRate : ℝ) ≤ 0 ∨ 1 ≤ (pEff.noiseRate : ℝ) ∨ w > kEff) := by
+                  push Not; exact ⟨htau0R, htau1R, by omega⟩
+                rw [ite_eq_right (by simp [hnb]),
+                    ite_eq_right (by omega : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2)),
+                    ite_eq_left hm0, ite_eq_right hcR]
+                have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+                have hbinHi : Real.log (Nat.choose kEff w : ℝ) / Real.log 2 ≤
+                    ((if hi ≤ kEff / 2 then (log2BinomInterval kEff hi prec).hi
+                      else if lo ≥ kEff / 2 then (log2BinomInterval kEff lo prec).hi
+                      else (log2BinomInterval kEff (kEff / 2) prec).hi : ℚ) : ℝ) := by
+                  split_ifs with h1 h2
+                  · exact le_trans (log2_choose_mono_k_half hhi h1) (log2BinomInterval_contains hhiK prec).2
+                  · exact le_trans (log2_choose_anti_k_half h2 hlo (by omega))
+                      (log2BinomInterval_contains (by omega : lo ≤ kEff) prec).2
+                  · have hchPos : (0 : ℝ) < (Nat.choose kEff w : ℝ) := by exact_mod_cast Nat.choose_pos (by omega)
+                    exact le_trans (div_le_div_of_nonneg_right
+                      (Real.log_le_log hchPos (by exact_mod_cast choose_le_choose_half kEff w)) hlog2Pos.le)
+                      (log2BinomInterval_contains (Nat.div_le_self kEff 2) prec).2
+                have ht1 := h1mtLe (kEff - hi) (kEff - w) (by omega)
+                have ht2 := htLe lo w hlo
+                have hcls :
+                    max (0 : ℝ)
+                      (((kEff - hi : ℕ) : ℝ) * ((Interval.neg (Interval.log2 (Interval.point (1 - pEff.noiseRate)) prec)).lo : ℝ) +
+                        (lo : ℝ) * ((Interval.neg (Interval.log2 (Interval.point pEff.noiseRate) prec)).lo : ℝ) -
+                        ((if hi ≤ kEff / 2 then (log2BinomInterval kEff hi prec).hi
+                          else if lo ≥ kEff / 2 then (log2BinomInterval kEff lo prec).hi
+                          else (log2BinomInterval kEff (kEff / 2) prec).hi : ℚ) : ℝ)) ≤
+                    max (0 : ℝ)
+                      (((kEff - w : ℕ) : ℝ) * (-(Real.log (1 - (pEff.noiseRate : ℝ)) / Real.log 2)) +
+                        (w : ℝ) * (-(Real.log (pEff.noiseRate : ℝ) / Real.log 2)) -
+                        Real.log (Nat.choose kEff w : ℝ) / Real.log 2) :=
+                  max_le_max le_rfl (by linarith)
+                cases quantum
+                · simp only [Bool.false_eq_true, ↓reduceIte]; push_cast; exact hcls
+                · simp only [↓reduceIte]; push_cast; exact div_le_div_of_nonneg_right hcls (by norm_num : (0 : ℝ) ≤ 2)
+              · rw [ite_eq_right hle] at hgo
+                by_cases heq : lo = hi
+                · rw [ite_eq_left heq] at hgo; cases hgo
+                · rw [ite_eq_right heq] at hgo
+                  simp only [Bool.and_eq_true] at hgo
+                  set mid := (lo + hi) / 2
+                  by_cases hleft : w ≤ mid
+                  · exact ih (mid - lo) (by omega) lo mid rfl (by omega) hgo.1 w hlo hleft
+                  · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl hhiK hgo.2 w (by omega) hhi
+      · have hm0B : (p.effectiveCertParams.m == 0) = false := beq_false_of_ne hm0
+        rw [ite_eq_right (by simp [hm0B])] at hcert
+        rw [ite_eq_right hm0] at hvalid
+        rcases hvalid with ⟨hpwT, hpwKEll, hellLeMax, hellValid⟩
+        by_cases hmn : pEff.m ≤ pEff.n
+        · rw [ite_eq_left hmn] at hcert; cases hcert
+        · rw [ite_eq_right hmn] at hcert
+          set effT := pEff.expectedWeight
+          by_cases htBad : (effT == 0 || effT > pEff.m) = true
+          · rw [ite_eq_left htBad] at hcert; cases hcert
+          · rw [ite_eq_right htBad] at hcert
+            push Not at hmn
+            simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt] at htBad
+            have htPos : 0 < effT := by omega
+            have hNtC := log2BinomInterval_contains htBad.2 prec
+            have hQC := log2ModulusInterval_contains pEff.modulus hqGe2 prec
+            have hSC := multiSolLog2IntervalEff_contains pEff effT hqGe2 prec
+            suffices ∀ (rem cur : ℕ), effT + 1 - cur = rem →
+                cur ≤ pw → pw ≤ effT →
+                certifyISDRepSafeUnbounded.sweepP targetBits ellMax quantum prec pEff kEff effT
+                  (log2BinomInterval pEff.m effT prec).lo
+                  (pEff.modulus.log2ModulusInterval prec).hi
+                  (pEff.modulus.log2NonzeroInterval prec).lo
+                  (multiSolLog2IntervalEff pEff effT prec).hi
+                  (pEff.m - kEff) (kEff / 2)
+                  (fun w =>
+                    let cls := (log2BinomInterval kEff w prec).lo +
+                      (w : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                      (ellMax : ℚ) * (pEff.modulus.log2ModulusInterval prec).hi -
+                      (multiSolLog2IntervalEff pEff effT prec).hi
+                    if quantum then max 0 cls / 2 else max 0 cls) cur = true →
+                (targetBits : ℝ) ≤ isdRepSafeLog2CostReal p pw ell quantum by
+              exact this (effT + 1) 0 rfl (Nat.zero_le _) hpwT hcert
+            intro rem
+            induction rem with
+            | zero => intro cur hrem hle hpw; omega
+            | succ k ih =>
+              intro cur hrem hcurPw hpwLe hsw
+              rw [certifyISDRepSafeUnbounded.sweepP] at hsw
+              dsimp only at hsw
+              by_cases hgt : cur > effT
+              · omega
+              · rw [ite_eq_right hgt] at hsw
+                by_cases htail : (effT ≤ kEff / 2 &&
+                    decide (targetBits ≤
+                      (if quantum then
+                        max 0 ((log2BinomInterval kEff cur prec).lo +
+                          (cur : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                          (ellMax : ℚ) * (pEff.modulus.log2ModulusInterval prec).hi -
+                          (multiSolLog2IntervalEff pEff effT prec).hi) / 2
+                      else
+                        max 0 ((log2BinomInterval kEff cur prec).lo +
+                          (cur : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                          (ellMax : ℚ) * (pEff.modulus.log2ModulusInterval prec).hi -
+                          (multiSolLog2IntervalEff pEff effT prec).hi)))) = true
+                · simp only [Bool.and_eq_true, decide_eq_true_eq] at htail
+                  rcases htail with ⟨htHalf, htbFloor⟩
+                  have hleR : (targetBits : ℝ) ≤
+                      ((if quantum then
+                          max 0 ((log2BinomInterval kEff cur prec).lo +
+                            (cur : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                            (ellMax : ℚ) * (pEff.modulus.log2ModulusInterval prec).hi -
+                            (multiSolLog2IntervalEff pEff effT prec).hi) / 2
+                        else
+                          max 0 ((log2BinomInterval kEff cur prec).lo +
+                            (cur : ℚ) * (pEff.modulus.log2NonzeroInterval prec).lo -
+                            (ellMax : ℚ) * (pEff.modulus.log2ModulusInterval prec).hi -
+                            (multiSolLog2IntervalEff pEff effT prec).hi) : ℚ) : ℝ) := by
+                    exact_mod_cast htbFloor
+                  refine le_trans hleR ?_
+                  unfold isdRepSafeLog2CostReal
+                  dsimp only
+                  rw [ite_eq_right (by omega : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2)),
+                      ite_eq_right hm0,
+                      ite_eq_right (by omega : ¬ (pEff.m ≤ pEff.n ∨ effT = 0 ∨ effT > pEff.m ∨
+                        pw > effT ∨ pw > kEff + ell ∨ ell + (effT - pw) > pEff.m - kEff))]
+                  have hbinCur : ((log2BinomInterval kEff cur prec).lo : ℝ) ≤
+                      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 :=
+                    le_trans (log2BinomInterval_contains (by omega : cur ≤ kEff) prec).1
+                      (le_trans (log2_choose_mono_k_half hcurPw (le_trans hpwLe htHalf))
+                        (log2_choose_mono_n (by omega) (by omega)))
+                  have hqm : (cur : ℝ) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) ≤
+                      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) :=
+                    mul_le_mul (by exact_mod_cast hcurPw) hlog2Qm1.1 hQm1LoNn (Nat.cast_nonneg pw)
+                  have hqPos : (0 : ℝ) ≤ Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2 :=
+                    div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ pEff.modulus.modulusSize by omega)))
+                      (Real.log_pos (by norm_num)).le
+                  have hellMul : (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) ≤
+                      (ellMax : ℝ) * ((pEff.modulus.log2ModulusInterval prec).hi : ℝ) :=
+                    mul_le_mul (by exact_mod_cast hellLeMax) hQC.2 hqPos (Nat.cast_nonneg ellMax)
+                  have hf3 : ((log2BinomInterval kEff cur prec).lo : ℝ) +
+                      (cur : ℝ) * ((pEff.modulus.log2NonzeroInterval prec).lo : ℝ) -
+                      (ellMax : ℝ) * ((pEff.modulus.log2ModulusInterval prec).hi : ℝ) -
+                      ((multiSolLog2IntervalEff pEff effT prec).hi : ℝ) ≤
+                      Real.log (Nat.choose (kEff + ell) pw : ℝ) / Real.log 2 +
+                      (pw : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) -
+                      (ell : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) -
+                      multiSolLog2RealEff pEff effT := by linarith [hSC.2]
+                  cases quantum
+                  · simp only [Bool.false_eq_true, ↓reduceIte, Rat.cast_max, Rat.cast_zero,
+                      Rat.cast_sub, Rat.cast_add, Rat.cast_mul, Rat.cast_natCast]
+                    exact max_le_max le_rfl (le_trans hf3 (le_trans (le_max_right _ _) (le_max_right _ _)))
+                  · simp only [↓reduceIte, Rat.cast_div, Rat.cast_max, Rat.cast_zero,
+                      Rat.cast_sub, Rat.cast_add, Rat.cast_mul, Rat.cast_natCast, Rat.cast_ofNat]
+                    exact div_le_div_of_nonneg_right
+                      (max_le_max le_rfl (le_trans hf3 (le_trans (le_max_right _ _) (le_max_right _ _))))
+                      (by norm_num : (0 : ℝ) ≤ 2)
+                · rw [ite_eq_right htail] at hsw
+                  set ellStart := cur - kEff
+                  set ellEnd := min ellMax (pEff.m - kEff - (effT - cur))
+                  set ellOk := if effT - cur > pEff.m - kEff || ellStart > ellEnd then true
+                    else isdRepSafeCheckEllRange pEff.m kEff effT cur
+                      (log2BinomInterval pEff.m effT prec).lo
+                      (pEff.modulus.log2ModulusInterval prec).hi
+                      (pEff.modulus.log2NonzeroInterval prec).lo
+                      (multiSolLog2IntervalEff pEff effT prec).hi
+                      targetBits quantum prec ellStart ellEnd
+                  by_cases hfail : (!ellOk) = true
+                  · rw [ite_eq_left hfail] at hsw; cases hsw
+                  · rw [ite_eq_right hfail] at hsw
+                    by_cases hcurEq : cur = pw
+                    · subst hcurEq
+                      have hnotSkip : (effT - cur > pEff.m - kEff || ellStart > ellEnd) = false := by
+                        simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt]
+                        dsimp only [ellStart, ellEnd]; omega
+                      have hEllOk : isdRepSafeCheckEllRange pEff.m kEff effT cur
+                          (log2BinomInterval pEff.m effT prec).lo
+                          (pEff.modulus.log2ModulusInterval prec).hi
+                          (pEff.modulus.log2NonzeroInterval prec).lo
+                          (multiSolLog2IntervalEff pEff effT prec).hi
+                          targetBits quantum prec ellStart ellEnd = true := by
+                        have he : ellOk = true := by cases h : ellOk <;> simp [h] at hfail ⊢
+                        dsimp only [ellOk] at he
+                        rw [ite_eq_right (by simp [hnotSkip])] at he
+                        exact he
+                      exact isdRepSafeCheckEllRange_sound hkPos hmn hqGe2 htPos htBad.2 hpwT
+                        (by dsimp only [ellStart, pEff, kEff] at *; omega)
+                        (by dsimp only [ellEnd, pEff, kEff, effT] at *; omega)
+                        hNtC.1 hQC.2 hlog2Qm1.1 hSC.2 hEllOk ell
+                        (by dsimp only [ellStart, pEff, kEff] at *; omega)
+                        (by dsimp only [ellEnd, pEff, kEff, effT] at *; omega)
+                    · exact ih (cur + 1) (by omega) (by omega) hpwLe hsw
+
+/-! #### 3D. Unbounded Plain/LF1/LF2 LPN-BKW & Covering-Code BKW Soundness -/
+
+/-- Exact real-valued plain/LF1/LF2 LPN-BKW `log₂` cost for `a ≥ 0` reduction steps and block width
+`b ≥ 1`, canonically evaluated on `pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`:
+`c_Q · log₂(|R_eff|^b + |δ|^{-2^{a+1}})` (halved for quantum Grover/BHT).
+For Bogos–Vaudenay (`BV16`) covering-code BKW compressing the final block, see
+`bkwCoveringLog2CostReal` below! -/
 def bkwLog2CostReal (p : LPNParams) (a b : ℕ) (quantum : Bool) : ℝ :=
-  let q : ℝ := (p.modulus.modulusSize : ℝ)
-  let delta : ℝ := (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ)
-  if q < 2 ∨ delta ≤ 0 ∨ 1 ≤ delta then 0
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q : ℝ := (pEff.modulus.modulusSize : ℝ)
+  let delta : ℝ := (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ)
+  if kEff = 0 ∨ q < 2 ∨ delta ≤ 0 ∨ 1 ≤ delta then 0
   else
     let cls := Real.log (q ^ b + delta ^ (-(2 ^ (a + 1) : ℤ))) / Real.log 2
     if quantum then cls / 2 else cls
 
 private lemma bkwFindACut_sound {negLog2DeltaLo targetBits : ℚ} {quantum : Bool} {maxA aCut : ℕ}
     (hfind : bkwFindACut negLog2DeltaLo targetBits quantum maxA = some aCut) :
-    1 ≤ aCut ∧ targetBits ≤
+    targetBits ≤
       (if quantum then ((2 ^ (aCut + 1) : ℕ) : ℚ) * negLog2DeltaLo / 2
        else ((2 ^ (aCut + 1) : ℕ) : ℚ) * negLog2DeltaLo) := by
   unfold bkwFindACut at hfind
-  suffices ∀ (d a pow2 : ℕ), maxA + 1 - a = d → 1 ≤ a → pow2 = 2 ^ (a + 1) →
+  suffices ∀ (d a pow2 : ℕ), maxA + 1 - a = d → pow2 = 2 ^ (a + 1) →
       bkwFindACut.go negLog2DeltaLo targetBits quantum maxA a pow2 = some aCut →
-      1 ≤ aCut ∧ targetBits ≤
+      targetBits ≤
         (if quantum then ((2 ^ (aCut + 1) : ℕ) : ℚ) * negLog2DeltaLo / 2
          else ((2 ^ (aCut + 1) : ℕ) : ℚ) * negLog2DeltaLo) by
-    exact this maxA 1 4 (by omega) le_rfl (by norm_num) hfind
+    exact this (maxA + 1) 0 2 (by omega) (by norm_num) hfind
   intro d
   induction d with
   | zero =>
-    intro a pow2 hd _ _ hgo
+    intro a pow2 hd _ hgo
     rw [bkwFindACut.go, ite_eq_left (by omega)] at hgo
     cases hgo
   | succ k ih =>
-    intro a pow2 hd ha hpow hgo
+    intro a pow2 hd hpow hgo
     rw [bkwFindACut.go] at hgo
     dsimp only at hgo
     by_cases hgt : a > maxA
@@ -1882,26 +2384,29 @@ private lemma bkwFindACut_sound {negLog2DeltaLo targetBits : ℚ} {quantum : Boo
       by_cases hle : targetBits ≤ (if quantum then (pow2 : ℚ) * negLog2DeltaLo / 2 else (pow2 : ℚ) * negLog2DeltaLo)
       · rw [ite_eq_left hle] at hgo
         cases hgo
-        refine ⟨ha, ?_⟩
         rw [hpow] at hle
         exact hle
       · rw [ite_eq_right hle] at hgo
-        exact ih (a + 1) (2 * pow2) (by omega) (by omega)
+        exact ih (a + 1) (2 * pow2) (by omega)
           (by rw [hpow, pow_succ]; ring) hgo
 
-/-- **Globally Unbounded LPN-BKW Soundness Theorem (`certifyLPNBKWUnbounded_sound`)**:
-Whenever `certifyLPNBKWUnbounded p targetBits quantum prec = true`, for **EVERY** BKW step count
-`a ≥ 1` and **EVERY** block width `b ≥ 1` covering `n` coordinates (`p.n ≤ (a + 1) * b`),
+/-- **Globally Unbounded Plain/LF1/LF2 LPN-BKW Soundness Theorem (`certifyLPNBKWUnbounded_sound`)**:
+Whenever `certifyLPNBKWUnbounded p targetBits quantum prec = true`, on `pEff := p.effectiveCertParams`
+with `kEff := pEff.regularElimDim`, for **EVERY** BKW step count `a ≥ 0` (including `a = 0` direct
+FWHT!) and **EVERY** block width `b ≥ 1` covering `kEff` coordinates (`kEff ≤ (a + 1) * b`),
 `targetBits ≤ bkwLog2CostReal p a b quantum`! -/
 theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
     {quantum : Bool} {prec : ℕ}
     (hcert : certifyLPNBKWUnbounded p targetBits quantum prec = true) :
-    ∀ a b : ℕ, 1 ≤ a → 1 ≤ b → p.n ≤ (a + 1) * b →
+    ∀ a b : ℕ, 1 ≤ b → p.effectiveCertParams.regularElimDim ≤ (a + 1) * b →
       (targetBits : ℝ) ≤ bkwLog2CostReal p a b quantum := by
-  intro a b ha _hb hcov
+  intro a b _hb hcov
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
   unfold certifyLPNBKWUnbounded at hcert
   dsimp only at hcert
-  by_cases hbad : (p.n == 0 || p.modulus.modulusSize < 2 || p.halvedNoiseRate ≤ 0 || prec < 10) = true
+  change (if (kEff == 0 || pEff.modulus.modulusSize < 2 || pEff.noiseRate ≤ 0 || prec < 10) = true then false else _) = true at hcert
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || pEff.noiseRate ≤ 0 || prec < 10) = true
   · rw [ite_eq_left hbad] at hcert; cases hcert
   · rw [ite_eq_right hbad] at hcert
     by_cases htb0 : targetBits ≤ 0
@@ -1909,33 +2414,33 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
       refine le_trans htbR ?_
       unfold bkwLog2CostReal
       dsimp only
-      by_cases h1 : (p.modulus.modulusSize : ℝ) < 2 ∨
-          (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ≤ 0 ∨
-          1 ≤ (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ)
+      by_cases h1 : kEff = 0 ∨ (pEff.modulus.modulusSize : ℝ) < 2 ∨
+          (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ≤ 0 ∨
+          1 ≤ (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ)
       · rw [ite_eq_left h1]
       · rw [ite_eq_right h1]
         push Not at h1
         have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
-        have hge1 : (1 : ℝ) ≤ (p.modulus.modulusSize : ℝ) ^ b +
-            (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ^ (-(2 ^ (a + 1) : ℤ)) := by
-          have h1' : (1 : ℝ) ≤ (p.modulus.modulusSize : ℝ) ^ b := one_le_pow₀ (by linarith)
-          have h2' : 0 ≤ (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ^ (-(2 ^ (a + 1) : ℤ)) :=
-            zpow_nonneg h1.2.1.le _
+        have hge1 : (1 : ℝ) ≤ (pEff.modulus.modulusSize : ℝ) ^ b +
+            (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ^ (-(2 ^ (a + 1) : ℤ)) := by
+          have h1' : (1 : ℝ) ≤ (pEff.modulus.modulusSize : ℝ) ^ b := one_le_pow₀ (by linarith)
+          have h2' : 0 ≤ (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ^ (-(2 ^ (a + 1) : ℤ)) :=
+            zpow_nonneg h1.2.2.1.le _
           linarith
-        have hnn : 0 ≤ Real.log ((p.modulus.modulusSize : ℝ) ^ b +
-            (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) / Real.log 2 :=
+        have hnn : 0 ≤ Real.log ((pEff.modulus.modulusSize : ℝ) ^ b +
+            (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) / Real.log 2 :=
           div_nonneg (Real.log_nonneg hge1) hlog2.le
         cases quantum
         · simpa using hnn
         · simpa using div_nonneg hnn (by norm_num : (0 : ℝ) ≤ 2)
     · rw [ite_eq_right htb0] at hcert
       simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt, not_le] at hbad
-      rcases hbad with ⟨⟨⟨hnNe, hqGe2⟩, htauPos⟩, hprecGe⟩
-      set delta := lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate
+      rcases hbad with ⟨⟨⟨hkNe, hqGe2⟩, htauPos⟩, hprecGe⟩
+      set delta := lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate
       by_cases hdelBad : (delta ≤ 0 || delta ≥ 1) = true
       · rw [ite_eq_left hdelBad] at hcert; cases hcert
       · rw [ite_eq_right hdelBad] at hcert
-        by_cases hlogBad : ((p.modulus.log2ModulusInterval prec).lo ≤ 0 ||
+        by_cases hlogBad : ((pEff.modulus.log2ModulusInterval prec).lo ≤ 0 ||
             (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo ≤ 0) = true
         · rw [ite_eq_left hlogBad] at hcert; cases hcert
         · rw [ite_eq_right hlogBad] at hcert
@@ -1947,28 +2452,29 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
           | none => rw [hfind] at hcert; cases hcert
           | some aCut =>
             rw [hfind] at hcert
-            have ⟨haCut1, haCutBound⟩ := bkwFindACut_sound hfind
+            have haCutBound := bkwFindACut_sound hfind
             have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-            have hqPos : (0 : ℝ) < (p.modulus.modulusSize : ℝ) := by exact_mod_cast (show 0 < p.modulus.modulusSize by omega)
+            have hqPos : (0 : ℝ) < (pEff.modulus.modulusSize : ℝ) := by
+              exact_mod_cast (show 0 < pEff.modulus.modulusSize by omega)
             have hdel0R : (0 : ℝ) < (delta : ℝ) := by exact_mod_cast hdel0
             have hdel1R : (delta : ℝ) < 1 := by exact_mod_cast hdel1
-            have hlog2QC := log2ModulusInterval_contains p.modulus hqGe2 prec
+            have hlog2QC := log2ModulusInterval_contains pEff.modulus hqGe2 prec
             have hnegDelC := ((Interval.point_contains delta).log2 hdel0 prec).neg
             have hcore :
-                max ((b : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2))
+                max ((b : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
                   (((2 ^ (a + 1) : ℕ) : ℝ) * (-(Real.log (delta : ℝ) / Real.log 2))) ≤
-                Real.log ((p.modulus.modulusSize : ℝ) ^ b + (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) / Real.log 2 := by
-              have hqbPos : 0 < (p.modulus.modulusSize : ℝ) ^ b := pow_pos hqPos b
+                Real.log ((pEff.modulus.modulusSize : ℝ) ^ b + (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) / Real.log 2 := by
+              have hqbPos : 0 < (pEff.modulus.modulusSize : ℝ) ^ b := pow_pos hqPos b
               have hdelPowPos : 0 < (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ)) := zpow_pos hdel0R _
               apply max_le
-              · have h1 : Real.log ((p.modulus.modulusSize : ℝ) ^ b) ≤
-                    Real.log ((p.modulus.modulusSize : ℝ) ^ b + (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) :=
+              · have h1 : Real.log ((pEff.modulus.modulusSize : ℝ) ^ b) ≤
+                    Real.log ((pEff.modulus.modulusSize : ℝ) ^ b + (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) :=
                   Real.log_le_log hqbPos (by linarith)
                 rw [Real.log_pow] at h1
                 have h2 := div_le_div_of_nonneg_right h1 hlog2Pos.le
                 simpa [mul_div_assoc] using h2
               · have h1 : Real.log ((delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) ≤
-                    Real.log ((p.modulus.modulusSize : ℝ) ^ b + (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) :=
+                    Real.log ((pEff.modulus.modulusSize : ℝ) ^ b + (delta : ℝ) ^ (-(2 ^ (a + 1) : ℤ))) :=
                   Real.log_le_log hdelPowPos (by linarith)
                 rw [Real.log_zpow, Int.cast_neg] at h1
                 have h2 := div_le_div_of_nonneg_right h1 hlog2Pos.le
@@ -1978,8 +2484,8 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
                 linarith
             unfold bkwLog2CostReal
             dsimp only
-            have hnotB : ¬ ((p.modulus.modulusSize : ℝ) < 2 ∨ (delta : ℝ) ≤ 0 ∨ 1 ≤ (delta : ℝ)) := by
-              push Not; exact ⟨by exact_mod_cast hqGe2, hdel0R, hdel1R⟩
+            have hnotB : ¬ (kEff = 0 ∨ (pEff.modulus.modulusSize : ℝ) < 2 ∨ (delta : ℝ) ≤ 0 ∨ 1 ≤ (delta : ℝ)) := by
+              push Not; exact ⟨hkNe, by exact_mod_cast hqGe2, hdel0R, hdel1R⟩
             rw [ite_eq_right hnotB]
             by_cases haGe : aCut ≤ a
             · have hpowLe : (2 ^ (aCut + 1) : ℕ) ≤ 2 ^ (a + 1) :=
@@ -2002,26 +2508,26 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
               · simpa using le_trans hleR hcomb
               · simpa using le_trans hleR (div_le_div_of_nonneg_right hcomb (by norm_num : (0 : ℝ) ≤ 2))
             · push Not at haGe
-              have hbMinLe : (p.n + a) / (a + 1) ≤ b := by
+              have hbMinLe : (kEff + a) / (a + 1) ≤ b := by
                 rw [Nat.div_le_iff_le_mul_add_pred (by omega)]
                 have : (a + 1) * b + a = b * (a + 1) + a := by ring
                 omega
               suffices hsmall : ∀ (d cur pow2 : ℕ), aCut - cur = d →
                   cur ≤ a → a < aCut → pow2 = 2 ^ (cur + 1) →
-                  certifyLPNBKWUnbounded.checkSmallA p targetBits quantum
-                    (p.modulus.log2ModulusInterval prec).lo
+                  certifyLPNBKWUnbounded.checkSmallA targetBits quantum kEff
+                    (pEff.modulus.log2ModulusInterval prec).lo
                     (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
                     aCut cur pow2 = true →
                   targetBits ≤
                     (if quantum then
-                      max ((((p.n + a) / (a + 1) : ℕ) : ℚ) * (p.modulus.log2ModulusInterval prec).lo)
+                      max ((((kEff + a) / (a + 1) : ℕ) : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo)
                         (((2 ^ (a + 1) : ℕ) : ℚ) * (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo) / 2
                     else
-                      max ((((p.n + a) / (a + 1) : ℕ) : ℚ) * (p.modulus.log2ModulusInterval prec).lo)
+                      max ((((kEff + a) / (a + 1) : ℕ) : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo)
                         (((2 ^ (a + 1) : ℕ) : ℚ) * (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo)) by
-                have hqB := hsmall (aCut - 1) 1 4 rfl ha haGe (by norm_num) hcert
-                have h1 : ((((p.n + a) / (a + 1) : ℕ) : ℝ)) * ((p.modulus.log2ModulusInterval prec).lo : ℝ) ≤
-                    (b : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) :=
+                have hqB := hsmall aCut 0 2 (by omega) (Nat.zero_le _) haGe (by norm_num) hcert
+                have h1 : ((((kEff + a) / (a + 1) : ℕ) : ℝ)) * ((pEff.modulus.log2ModulusInterval prec).lo : ℝ) ≤
+                    (b : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
                   mul_le_mul (by exact_mod_cast hbMinLe) hlog2QC.1
                     (by exact_mod_cast hlog2QLoPos.le) (Nat.cast_nonneg b)
                 have h2 : ((2 ^ (a + 1) : ℕ) : ℝ) *
@@ -2032,13 +2538,13 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
                 cases quantum
                 · simp only [Bool.false_eq_true, ↓reduceIte] at hqB ⊢
                   have hqBR : (targetBits : ℝ) ≤
-                      max ((((p.n + a) / (a + 1) : ℕ) : ℝ) * ((p.modulus.log2ModulusInterval prec).lo : ℝ))
+                      max ((((kEff + a) / (a + 1) : ℕ) : ℝ) * ((pEff.modulus.log2ModulusInterval prec).lo : ℝ))
                         (((2 ^ (a + 1) : ℕ) : ℝ) * ((Interval.neg (Interval.log2 (Interval.point delta) prec)).lo : ℝ)) := by
                     exact_mod_cast hqB
                   exact le_trans hqBR hcomb
                 · simp only [↓reduceIte] at hqB ⊢
                   have hqBR : (targetBits : ℝ) ≤
-                      max ((((p.n + a) / (a + 1) : ℕ) : ℝ) * ((p.modulus.log2ModulusInterval prec).lo : ℝ))
+                      max ((((kEff + a) / (a + 1) : ℕ) : ℝ) * ((pEff.modulus.log2ModulusInterval prec).lo : ℝ))
                         (((2 ^ (a + 1) : ℕ) : ℝ) * ((Interval.neg (Interval.log2 (Interval.point delta) prec)).lo : ℝ)) / 2 := by
                     exact_mod_cast hqB
                   exact le_trans hqBR (div_le_div_of_nonneg_right hcomb (by norm_num : (0 : ℝ) ≤ 2))
@@ -2054,10 +2560,10 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
                 · rw [ite_eq_right hge] at hchk
                   by_cases hle : targetBits ≤
                       (if quantum then
-                        max ((((p.n + cur) / (cur + 1) : ℕ) : ℚ) * (p.modulus.log2ModulusInterval prec).lo)
+                        max ((((kEff + cur) / (cur + 1) : ℕ) : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo)
                           ((pow2 : ℚ) * (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo) / 2
                       else
-                        max ((((p.n + cur) / (cur + 1) : ℕ) : ℚ) * (p.modulus.log2ModulusInterval prec).lo)
+                        max ((((kEff + cur) / (cur + 1) : ℕ) : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo)
                           ((pow2 : ℚ) * (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo))
                   · rw [ite_eq_left hle] at hchk
                     by_cases heq : cur = a
@@ -2066,27 +2572,566 @@ theorem certifyLPNBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
                         (by rw [hpow, pow_succ]; ring) hchk
                   · rw [ite_eq_right hle] at hchk; cases hchk
 
+/-- Exact `q`-ary covering-code compression factor `log₂ q - H₂(ρ) - ρ · log₂(q - 1)` on
+`[0, 1 - 1/q]`, extended by `log₂ q` for `ρ ≤ 0` and `0` for `ρ ≥ 1 - 1/q`
+(specializes to `1 - H₂(ρ)` over `𝔽₂` for `ρ ∈ [0, 1/2]`). -/
+def qAryCompression (q : ℕ) (ρ : ℝ) : ℝ :=
+  if q < 2 then 0
+  else if ρ ≤ 0 then Real.log (q : ℝ) / Real.log 2
+  else if 1 - 1 / (q : ℝ) ≤ ρ then 0
+  else max 0 (Real.log (q : ℝ) / Real.log 2 - binaryEntropyReal ρ -
+    ρ * (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2))
+
+private lemma qAryCompression_nonneg (q : ℕ) (ρ : ℝ) : 0 ≤ qAryCompression q ρ := by
+  unfold qAryCompression
+  split_ifs with hq _ _
+  · exact le_rfl
+  · exact div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ q by omega)))
+      (Real.log_pos (by norm_num)).le
+  · exact le_rfl
+  · exact le_max_left 0 _
+
+private lemma qAryCompression_antitone {q : ℕ} (hq : 2 ≤ q) {ρ₁ ρ₂ : ℝ}
+    (h0 : 0 ≤ ρ₁) (h12 : ρ₁ ≤ ρ₂) :
+    qAryCompression q ρ₂ ≤ qAryCompression q ρ₁ := by
+  have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hqR : (2 : ℝ) ≤ (q : ℝ) := by exact_mod_cast hq
+  have hqPos : (0 : ℝ) < (q : ℝ) := by linarith
+  have hqm1R : ((q - 1 : ℕ) : ℝ) = (q : ℝ) - 1 := by
+    rw [Nat.cast_sub (by omega : 1 ≤ q), Nat.cast_one]
+  have hqm1Pos : (0 : ℝ) < (q : ℝ) - 1 := by linarith
+  set c : ℝ := 1 - 1 / (q : ℝ)
+  have hc0 : 0 < c := by dsimp only [c]; rw [sub_pos, div_lt_one hqPos]; linarith
+  have hc1 : c < 1 := by dsimp only [c]; linarith [one_div_pos.mpr hqPos]
+  let g : ℝ → ℝ := fun x =>
+    Real.log (q : ℝ) / Real.log 2 +
+      (x * Real.log x + (1 - x) * Real.log (1 - x)) / Real.log 2 -
+      x * (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2)
+  have hg0 : g 0 = Real.log (q : ℝ) / Real.log 2 := by simp [g]
+  have hgc : g c = 0 := by
+    dsimp only [g]
+    have h1mc : 1 - c = 1 / (q : ℝ) := by dsimp only [c]; ring
+    have hcFrac : c = ((q : ℝ) - 1) / (q : ℝ) := by
+      dsimp only [c]; field_simp [hqPos.ne']
+    rw [h1mc, hqm1R]
+    have hlogC : Real.log c = Real.log ((q : ℝ) - 1) - Real.log (q : ℝ) := by
+      rw [hcFrac, Real.log_div hqm1Pos.ne' hqPos.ne']
+    have hlog1mc : Real.log (1 / (q : ℝ)) = -Real.log (q : ℝ) := by
+      rw [one_div, Real.log_inv]
+    rw [hlogC, hlog1mc]
+    field_simp [hlog2.ne', hqPos.ne']
+    dsimp only [c]
+    field_simp [hqPos.ne']
+    ring
+  have hgEq : ∀ x : ℝ, 0 < x → x < 1 →
+      g x = Real.log (q : ℝ) / Real.log 2 - binaryEntropyReal x -
+        x * (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) := by
+    intro x hx0 hx1
+    have hcond : ¬ (x ≤ 0 ∨ 1 ≤ x) := by push Not; exact ⟨hx0, hx1⟩
+    dsimp only [g]
+    rw [binaryEntropyReal, ite_eq_right hcond]
+    ring
+  have hantiG : AntitoneOn g (Set.Icc 0 c) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Icc 0 c)
+    · -- Continuous on `[0, c]`
+      have h1 : Continuous (fun x : ℝ => x * Real.log x) := Real.continuous_mul_log
+      have h2 : Continuous (fun x : ℝ => (1 - x) * Real.log (1 - x)) :=
+        Real.continuous_mul_log.comp (continuous_const.sub continuous_id)
+      have h3 : Continuous g := by
+        dsimp only [g]
+        exact (continuous_const.add ((h1.add h2).div_const _)).sub
+          (continuous_id.mul continuous_const)
+      exact h3.continuousOn
+    · -- Differentiable on `(0, c)`
+      intro x hx
+      rw [interior_Icc] at hx
+      have hx0 : x ≠ 0 := hx.1.ne'
+      have h1mx : 1 - x ≠ 0 := by linarith [hx.2]
+      have hd1 : HasDerivAt (fun t : ℝ => t * Real.log t) (Real.log x + 1) x := by
+        convert (hasDerivAt_id' x).mul (Real.hasDerivAt_log hx0) using 1
+        field_simp [hx0]
+      have hd2 : HasDerivAt (fun t : ℝ => (1 - t) * Real.log (1 - t)) (-(Real.log (1 - x) + 1)) x := by
+        have hsub : HasDerivAt (fun t : ℝ => 1 - t) (-1) x := by
+          convert (hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x) using 1
+          ring
+        have hlogSub : HasDerivAt (fun t : ℝ => Real.log (1 - t)) ((-1) / (1 - x)) x :=
+          hsub.log h1mx
+        convert hsub.mul hlogSub using 1
+        field_simp [h1mx]; ring
+      have hd3 : HasDerivAt (fun t : ℝ => t * (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2))
+          (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) x := by
+        convert (hasDerivAt_id' x).mul_const (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) using 1
+        ring
+      have hdG : HasDerivAt g
+          (((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2 -
+            Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) x := by
+        have hA : HasDerivAt (fun t : ℝ => (t * Real.log t + (1 - t) * Real.log (1 - t)) / Real.log 2)
+            (((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2) x :=
+          (hd1.add hd2).div_const (Real.log 2)
+        have hB : HasDerivAt (fun t : ℝ => Real.log (q : ℝ) / Real.log 2 +
+            (t * Real.log t + (1 - t) * Real.log (1 - t)) / Real.log 2)
+            (0 + ((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2) x :=
+          (hasDerivAt_const x (Real.log (q : ℝ) / Real.log 2)).add hA
+        convert hB.sub hd3 using 1
+        ring
+      exact hdG.differentiableAt.differentiableWithinAt
+    · -- Nonpositive derivative on `(0, c)`
+      intro x hx
+      rw [interior_Icc] at hx
+      have hx0 : 0 < x := hx.1
+      have h1mx : 0 < 1 - x := by linarith [hx.2]
+      have hd1 : HasDerivAt (fun t : ℝ => t * Real.log t) (Real.log x + 1) x := by
+        convert (hasDerivAt_id' x).mul (Real.hasDerivAt_log hx0.ne') using 1
+        field_simp [hx0.ne']
+      have hd2 : HasDerivAt (fun t : ℝ => (1 - t) * Real.log (1 - t)) (-(Real.log (1 - x) + 1)) x := by
+        have hsub : HasDerivAt (fun t : ℝ => 1 - t) (-1) x := by
+          convert (hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x) using 1
+          ring
+        have hlogSub : HasDerivAt (fun t : ℝ => Real.log (1 - t)) ((-1) / (1 - x)) x :=
+          hsub.log h1mx.ne'
+        convert hsub.mul hlogSub using 1
+        field_simp [h1mx.ne']; ring
+      have hd3 : HasDerivAt (fun t : ℝ => t * (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2))
+          (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) x := by
+        convert (hasDerivAt_id' x).mul_const (Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) using 1
+        ring
+      have hdG : HasDerivAt g
+          (((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2 -
+            Real.log ((q - 1 : ℕ) : ℝ) / Real.log 2) x := by
+        have hA : HasDerivAt (fun t : ℝ => (t * Real.log t + (1 - t) * Real.log (1 - t)) / Real.log 2)
+            (((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2) x :=
+          (hd1.add hd2).div_const (Real.log 2)
+        have hB : HasDerivAt (fun t : ℝ => Real.log (q : ℝ) / Real.log 2 +
+            (t * Real.log t + (1 - t) * Real.log (1 - t)) / Real.log 2)
+            (0 + ((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2) x :=
+          (hasDerivAt_const x (Real.log (q : ℝ) / Real.log 2)).add hA
+        convert hB.sub hd3 using 1
+        ring
+      rw [hdG.deriv, hqm1R]
+      have hxc : x * (q : ℝ) < (q : ℝ) - 1 := by
+        have hxlt : x < 1 - 1 / (q : ℝ) := hx.2
+        have hmul := mul_lt_mul_of_pos_right hxlt hqPos
+        have hsimp : (1 - 1 / (q : ℝ)) * (q : ℝ) = (q : ℝ) - 1 := by field_simp [hqPos.ne']
+        linarith
+      have hxLeProd : x ≤ ((q : ℝ) - 1) * (1 - x) := by nlinarith
+      have hlogLe : Real.log x ≤ Real.log (((q : ℝ) - 1) * (1 - x)) := Real.log_le_log hx0 hxLeProd
+      rw [Real.log_mul hqm1Pos.ne' h1mx.ne'] at hlogLe
+      have hnumLe : Real.log x - Real.log (1 - x) - Real.log ((q : ℝ) - 1) ≤ 0 := by linarith
+      have heq : ((Real.log x + 1) + -(Real.log (1 - x) + 1)) / Real.log 2 -
+          Real.log ((q : ℝ) - 1) / Real.log 2 =
+          (Real.log x - Real.log (1 - x) - Real.log ((q : ℝ) - 1)) / Real.log 2 := by ring
+      rw [heq]
+      exact div_nonpos_of_nonpos_of_nonneg hnumLe hlog2.le
+  have hqCompEq : ∀ x : ℝ, 0 ≤ x → x ≤ c → qAryCompression q x = g x := by
+    intro x hx0 hxc
+    unfold qAryCompression
+    rw [ite_eq_right (by omega : ¬ q < 2)]
+    by_cases hxEq0 : x = 0
+    · subst hxEq0; simp [hg0]
+    · have hxPos : 0 < x := lt_of_le_of_ne hx0 (Ne.symm hxEq0)
+      rw [ite_eq_right (not_le.mpr hxPos)]
+      by_cases hxEqC : x = c
+      · subst hxEqC; rw [ite_eq_left le_rfl, hgc]
+      · have hxLtC : x < c := lt_of_le_of_ne hxc hxEqC
+        rw [ite_eq_right (not_le.mpr hxLtC), ← hgEq x hxPos (lt_trans hxLtC hc1)]
+        have hnn : 0 ≤ g x := by
+          rw [← hgc]
+          exact hantiG ⟨hx0, hxc⟩ ⟨hc0.le, le_rfl⟩ hxc
+        exact max_eq_right hnn
+  by_cases h2c : ρ₂ ≤ c
+  · rw [hqCompEq ρ₁ h0 (le_trans h12 h2c), hqCompEq ρ₂ (le_trans h0 h12) h2c]
+    exact hantiG ⟨h0, le_trans h12 h2c⟩ ⟨le_trans h0 h12, h2c⟩ h12
+  · push Not at h2c
+    have h2Zero : qAryCompression q ρ₂ = 0 := by
+      unfold qAryCompression
+      rw [ite_eq_right (by omega : ¬ q < 2), ite_eq_right (by linarith : ¬ ρ₂ ≤ 0),
+          ite_eq_left h2c.le]
+    rw [h2Zero]
+    exact qAryCompression_nonneg q ρ₁
+
+private lemma qAryCompressionLower_sound (mod : LPNModulus) (hq : 2 ≤ mod.modulusSize)
+    (rho : ℚ) (hrho0 : 0 ≤ rho) (prec : ℕ) :
+    (qAryCompressionLower mod rho prec : ℝ) ≤ qAryCompression mod.modulusSize (rho : ℝ) := by
+  unfold qAryCompressionLower qAryCompression
+  dsimp only
+  have hnotLt : ¬ mod.modulusSize < 2 := by omega
+  rw [ite_eq_right hnotLt, ite_eq_right hnotLt]
+  have hlog2Q := log2ModulusInterval_contains mod hq prec
+  have hlog2Qm1 := log2NonzeroInterval_contains mod hq prec
+  by_cases hr0 : rho ≤ 0
+  · have hr0R : (rho : ℝ) ≤ 0 := by exact_mod_cast hr0
+    rw [ite_eq_left hr0, ite_eq_left hr0R]
+    exact hlog2Q.1
+  · push Not at hr0
+    have hr0R : (0 : ℝ) < (rho : ℝ) := by exact_mod_cast hr0
+    rw [ite_eq_right (not_le.mpr hr0), ite_eq_right (not_le.mpr hr0R)]
+    set rhoMaxQ : ℚ := ((mod.modulusSize - 1 : ℕ) : ℚ) / (mod.modulusSize : ℚ)
+    have hrhoMaxEq : (rhoMaxQ : ℝ) = 1 - 1 / (mod.modulusSize : ℝ) := by
+      dsimp only [rhoMaxQ]
+      have hqPos : (0 : ℝ) < (mod.modulusSize : ℝ) := by exact_mod_cast (show 0 < mod.modulusSize by omega)
+      rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast, Nat.cast_sub (by omega : 1 ≤ mod.modulusSize),
+          Nat.cast_one]
+      field_simp [hqPos.ne']
+    by_cases hrMax : rho ≥ rhoMaxQ
+    · have hrMaxR : 1 - 1 / (mod.modulusSize : ℝ) ≤ (rho : ℝ) := by
+        rw [← hrhoMaxEq]; exact_mod_cast hrMax
+      rw [ite_eq_left hrMax, ite_eq_left hrMaxR, Rat.cast_zero]
+    · push Not at hrMax
+      have hrMaxR : ¬ 1 - 1 / (mod.modulusSize : ℝ) ≤ (rho : ℝ) := by
+        rw [← hrhoMaxEq]; push Not; exact_mod_cast hrMax
+      rw [ite_eq_right (not_le.mpr hrMax), ite_eq_right hrMaxR]
+      simp only [Rat.cast_max, Rat.cast_zero, Rat.cast_sub, Rat.cast_mul]
+      apply max_le_max le_rfl
+      have hH := binaryEntropyInterval_contains rho prec
+      have hmul : (rho : ℝ) * (Real.log ((mod.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) ≤
+          (rho : ℝ) * ((mod.log2NonzeroInterval prec).hi : ℝ) :=
+        mul_le_mul_of_nonneg_left hlog2Qm1.2 (by exact_mod_cast hrho0)
+      linarith [hlog2Q.1, hH.2, hmul]
+
+/-- Exact real-valued Bogos–Vaudenay (`BV16`) **Covering-Code BKW** `log₂` cost across ALL
+reduction steps `a ≥ 0`, block widths `b ≥ 0`, and real covering-code distortion radii `ρ ≥ 0`,
+canonically evaluated on `pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`:
+- Reduction table cost (when `a ≥ 1`): `b · log₂ |R_eff|`
+- Compressed final FWHT block (`rem = kEff - a * b`): `rem · qAryCompression |R_eff| ρ`
+  (`= rem · (1 - H₂(ρ))` over `𝔽₂`!)
+- Covering-code sample complexity (normal form): `(2^{a+1} + 2 ρ · rem) · (-log₂ δ)`.
+Adjusted by `1/2` when `quantum = true`. -/
+def bkwCoveringLog2CostReal (p : LPNParams) (a b : ℕ) (ρ : ℝ) (quantum : Bool) : ℝ :=
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  let delta : ℝ := (lpnBiasRat q pEff.noiseRate : ℝ)
+  if kEff = 0 ∨ q < 2 ∨ delta ≤ 0 ∨ 1 ≤ delta ∨ ρ < 0 then 0
+  else
+    let log2Q := Real.log (q : ℝ) / Real.log 2
+    let negLog2Delta := -(Real.log delta / Real.log 2)
+    let rem : ℕ := kEff - a * b
+    let cTable : ℝ := if a = 0 then 0 else (b : ℝ) * log2Q
+    let cFwht : ℝ := (rem : ℝ) * qAryCompression q ρ
+    let cSamps : ℝ := (((2 ^ (a + 1) : ℕ) : ℝ) + 2 * ρ * (rem : ℝ)) * negLog2Delta
+    let cls := max cTable (max cFwht cSamps)
+    if quantum then cls / 2 else cls
+
+private lemma bkwCoveringCheckRho_sound {mod : LPNModulus} {rem pow2 prec fuel : ℕ}
+    {negLog2DeltaLo effTarget rhoLo rhoHi : ℚ} {negLog2Delta : ℝ}
+    (hq : 2 ≤ mod.modulusSize)
+    (hDel : (negLog2DeltaLo : ℝ) ≤ negLog2Delta) (hDelNn : 0 ≤ (negLog2DeltaLo : ℝ))
+    (hrhoLo0 : 0 ≤ rhoLo) (hrhoLe : rhoLo ≤ rhoHi)
+    (hok : bkwCoveringCheckRho mod rem pow2 negLog2DeltaLo effTarget prec rhoLo rhoHi fuel = true) :
+    ∀ ρ : ℝ, (rhoLo : ℝ) ≤ ρ → ρ ≤ (rhoHi : ℝ) →
+      (effTarget : ℝ) ≤ max ((rem : ℝ) * qAryCompression mod.modulusSize ρ)
+        (((pow2 : ℝ) + 2 * ρ * (rem : ℝ)) * negLog2Delta) := by
+  unfold bkwCoveringCheckRho at hok
+  induction fuel generalizing rhoLo rhoHi with
+  | zero =>
+    intro ρ hlo hhi
+    rw [bkwCoveringCheckRho.go] at hok
+    have hleQ : effTarget ≤ max ((rem : ℚ) * qAryCompressionLower mod rhoHi prec)
+        (((pow2 : ℚ) + 2 * rhoLo * (rem : ℚ)) * negLog2DeltaLo) := of_decide_eq_true hok
+    have hleR : (effTarget : ℝ) ≤
+        max ((rem : ℝ) * (qAryCompressionLower mod rhoHi prec : ℝ))
+          (((pow2 : ℝ) + 2 * (rhoLo : ℝ) * (rem : ℝ)) * (negLog2DeltaLo : ℝ)) := by
+      exact_mod_cast hleQ
+    refine le_trans hleR (max_le_max ?_ ?_)
+    · exact mul_le_mul_of_nonneg_left
+        (le_trans (qAryCompressionLower_sound mod hq rhoHi (le_trans hrhoLo0 hrhoLe) prec)
+          (qAryCompression_antitone hq (le_trans (by exact_mod_cast hrhoLo0) hlo) hhi))
+        (Nat.cast_nonneg rem)
+    · have hcoef : (pow2 : ℝ) + 2 * (rhoLo : ℝ) * (rem : ℝ) ≤ (pow2 : ℝ) + 2 * ρ * (rem : ℝ) := by
+        have hmul : 2 * (rhoLo : ℝ) * (rem : ℝ) ≤ 2 * ρ * (rem : ℝ) := by nlinarith
+        linarith
+      have hcoefNn : 0 ≤ (pow2 : ℝ) + 2 * ρ * (rem : ℝ) := by
+        have hρ0 : 0 ≤ ρ := le_trans (by exact_mod_cast hrhoLo0) hlo
+        positivity
+      exact mul_le_mul hcoef hDel hDelNn hcoefNn
+  | succ f ih =>
+    intro ρ hlo hhi
+    rw [bkwCoveringCheckRho.go] at hok
+    dsimp only at hok
+    by_cases hle : effTarget ≤ max ((rem : ℚ) * qAryCompressionLower mod rhoHi prec)
+        (((pow2 : ℚ) + 2 * rhoLo * (rem : ℚ)) * negLog2DeltaLo)
+    · have hleR : (effTarget : ℝ) ≤
+          max ((rem : ℝ) * (qAryCompressionLower mod rhoHi prec : ℝ))
+            (((pow2 : ℝ) + 2 * (rhoLo : ℝ) * (rem : ℝ)) * (negLog2DeltaLo : ℝ)) := by
+        exact_mod_cast hle
+      refine le_trans hleR (max_le_max ?_ ?_)
+      · exact mul_le_mul_of_nonneg_left
+          (le_trans (qAryCompressionLower_sound mod hq rhoHi (le_trans hrhoLo0 hrhoLe) prec)
+            (qAryCompression_antitone hq (le_trans (by exact_mod_cast hrhoLo0) hlo) hhi))
+          (Nat.cast_nonneg rem)
+      · have hcoef : (pow2 : ℝ) + 2 * (rhoLo : ℝ) * (rem : ℝ) ≤ (pow2 : ℝ) + 2 * ρ * (rem : ℝ) := by
+          have hmul : 2 * (rhoLo : ℝ) * (rem : ℝ) ≤ 2 * ρ * (rem : ℝ) := by nlinarith
+          linarith
+        have hcoefNn : 0 ≤ (pow2 : ℝ) + 2 * ρ * (rem : ℝ) := by
+          have hρ0 : 0 ≤ ρ := le_trans (by exact_mod_cast hrhoLo0) hlo
+          positivity
+        exact mul_le_mul hcoef hDel hDelNn hcoefNn
+    · rw [ite_eq_right hle] at hok
+      simp only [Bool.and_eq_true] at hok
+      set mid : ℚ := (rhoLo + rhoHi) / 2
+      by_cases hleft : ρ ≤ (mid : ℝ)
+      · exact ih hrhoLo0 (by dsimp only [mid]; linarith) hok.1 ρ hlo hleft
+      · push Not at hleft
+        exact ih (by dsimp only [mid]; linarith) (by dsimp only [mid]; linarith) hok.2 ρ hleft.le hhi
+
+/-- **Globally Unbounded Covering-Code BKW Soundness Theorem (`certifyLPNCoveringBKWUnbounded_sound`)**:
+Whenever `certifyLPNCoveringBKWUnbounded p targetBits quantum prec = true`, on
+`pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`, for **EVERY** BKW step count
+`a : ℕ`, **EVERY** block width `b : ℕ`, and **EVERY** real covering-code distortion radius `ρ ≥ 0`,
+`targetBits ≤ bkwCoveringLog2CostReal p a b ρ quantum`! -/
+theorem certifyLPNCoveringBKWUnbounded_sound {p : LPNParams} {targetBits : ℚ}
+    {quantum : Bool} {prec : ℕ}
+    (hcert : certifyLPNCoveringBKWUnbounded p targetBits quantum prec = true) :
+    ∀ (a b : ℕ) (ρ : ℝ), 0 ≤ ρ →
+      (targetBits : ℝ) ≤ bkwCoveringLog2CostReal p a b ρ quantum := by
+  intro a b ρ hρ0
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
+  unfold certifyLPNCoveringBKWUnbounded at hcert
+  dsimp only at hcert
+  change (if (kEff == 0 || pEff.modulus.modulusSize < 2 || pEff.noiseRate ≤ 0 || prec < 10) = true then false else _) = true at hcert
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || pEff.noiseRate ≤ 0 || prec < 10) = true
+  · rw [ite_eq_left hbad] at hcert; cases hcert
+  · rw [ite_eq_right hbad] at hcert
+    by_cases htb0 : targetBits ≤ 0
+    · have htbR : (targetBits : ℝ) ≤ 0 := by exact_mod_cast htb0
+      refine le_trans htbR ?_
+      unfold bkwCoveringLog2CostReal
+      dsimp only
+      by_cases h1 : kEff = 0 ∨ pEff.modulus.modulusSize < 2 ∨
+          (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ≤ 0 ∨
+          1 ≤ (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ∨ ρ < 0
+      · rw [ite_eq_left h1]
+      · rw [ite_eq_right h1]
+        have hfwhtNn : 0 ≤ ((kEff - a * b : ℕ) : ℝ) * qAryCompression pEff.modulus.modulusSize ρ :=
+          mul_nonneg (Nat.cast_nonneg _) (qAryCompression_nonneg _ _)
+        have hclsNn : 0 ≤ max (if a = 0 then (0 : ℝ) else (b : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
+            (max (((kEff - a * b : ℕ) : ℝ) * qAryCompression pEff.modulus.modulusSize ρ)
+              ((((2 ^ (a + 1) : ℕ) : ℝ) + 2 * ρ * ((kEff - a * b : ℕ) : ℝ)) *
+                (-(Real.log (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) / Real.log 2)))) :=
+          le_max_of_le_right (le_max_of_le_left hfwhtNn)
+        cases quantum
+        · simpa using hclsNn
+        · simpa using div_nonneg hclsNn (by norm_num : (0 : ℝ) ≤ 2)
+    · rw [ite_eq_right htb0] at hcert
+      push Not at htb0
+      simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt, not_le] at hbad
+      rcases hbad with ⟨⟨⟨hkNe, hqGe2⟩, htauPos⟩, hprecGe⟩
+      set delta := lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate
+      by_cases hdelBad : (delta ≤ 0 || delta ≥ 1) = true
+      · rw [ite_eq_left hdelBad] at hcert; cases hcert
+      · rw [ite_eq_right hdelBad] at hcert
+        by_cases hlogBad : ((pEff.modulus.log2ModulusInterval prec).lo ≤ 0 ||
+            (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo ≤ 0) = true
+        · rw [ite_eq_left hlogBad] at hcert; cases hcert
+        · rw [ite_eq_right hlogBad] at hcert
+          simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hdelBad hlogBad
+          rcases hdelBad with ⟨hdel0, hdel1⟩
+          rcases hlogBad with ⟨hlog2QLoPos, hnegDelPos⟩
+          set effTarget : ℚ := if quantum then 2 * targetBits else targetBits
+          set rhoMax : ℚ := ((pEff.modulus.modulusSize - 1 : ℕ) : ℚ) / (pEff.modulus.modulusSize : ℚ)
+          set bCut : ℕ := (Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo)).toNat
+          have heffPos : (0 : ℚ) < effTarget := by
+            dsimp only [effTarget]; cases quantum <;> simp <;> linarith
+          have hrhoMaxNn : (0 : ℚ) ≤ rhoMax := by
+            dsimp only [rhoMax]; positivity
+          have hdel0R : (0 : ℝ) < (delta : ℝ) := by exact_mod_cast hdel0
+          have hdel1R : (delta : ℝ) < 1 := by exact_mod_cast hdel1
+          have hlog2QC := log2ModulusInterval_contains pEff.modulus hqGe2 prec
+          have hnegDelC := ((Interval.point_contains delta).log2 hdel0 prec).neg
+          have hnegDelPosR : (0 : ℝ) < -(Real.log (delta : ℝ) / Real.log 2) :=
+            lt_of_lt_of_le (by exact_mod_cast hnegDelPos : (0 : ℝ) < ((Interval.neg (Interval.log2 (Interval.point delta) prec)).lo : ℝ))
+              (by simpa using hnegDelC.1)
+          have hfinish : (effTarget : ℝ) ≤
+              max (if a = 0 then (0 : ℝ) else (b : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
+                (max (((kEff - a * b : ℕ) : ℝ) * qAryCompression pEff.modulus.modulusSize ρ)
+                  ((((2 ^ (a + 1) : ℕ) : ℝ) + 2 * ρ * ((kEff - a * b : ℕ) : ℝ)) *
+                    (-(Real.log (delta : ℝ) / Real.log 2)))) →
+              (targetBits : ℝ) ≤ bkwCoveringLog2CostReal p a b ρ quantum := by
+            intro hle
+            unfold bkwCoveringLog2CostReal
+            dsimp only
+            have hnotB : ¬ (kEff = 0 ∨ pEff.modulus.modulusSize < 2 ∨ (delta : ℝ) ≤ 0 ∨ 1 ≤ (delta : ℝ) ∨ ρ < 0) := by
+              push Not; exact ⟨hkNe, hqGe2, hdel0R, hdel1R, hρ0⟩
+            rw [ite_eq_right hnotB]
+            cases quantum
+            · dsimp only [effTarget] at hle; simpa using hle
+            · dsimp only [effTarget] at hle
+              simp only [↓reduceIte, Rat.cast_mul, Rat.cast_ofNat] at hle ⊢
+              linarith
+          cases hfind : bkwFindACut (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
+              targetBits quantum 60 with
+          | none => rw [hfind] at hcert; cases hcert
+          | some aCut =>
+            rw [hfind] at hcert
+            have haCutBound := bkwFindACut_sound hfind
+            by_cases haGe : aCut ≤ a
+            · apply hfinish
+              refine le_max_of_le_right (le_max_of_le_right ?_)
+              have hpowLe : (2 ^ (aCut + 1) : ℕ) ≤ 2 ^ (a + 1) :=
+                Nat.pow_le_pow_right (by omega) (by omega)
+              have heffCut : (effTarget : ℝ) ≤
+                  ((2 ^ (aCut + 1) : ℕ) : ℝ) *
+                    ((Interval.neg (Interval.log2 (Interval.point delta) prec)).lo : ℝ) := by
+                cases quantum
+                · dsimp only [effTarget]; simp only [Bool.false_eq_true, ↓reduceIte] at haCutBound ⊢
+                  exact_mod_cast haCutBound
+                · dsimp only [effTarget]; simp only [↓reduceIte] at haCutBound ⊢
+                  have h1 : (targetBits : ℝ) ≤ ((2 ^ (aCut + 1) : ℕ) : ℝ) *
+                      ((Interval.neg (Interval.log2 (Interval.point delta) prec)).lo : ℝ) / 2 := by
+                    exact_mod_cast haCutBound
+                  rw [Rat.cast_mul, Rat.cast_ofNat]
+                  linarith
+              have hterm : ((2 ^ (aCut + 1) : ℕ) : ℝ) *
+                  ((Interval.neg (Interval.log2 (Interval.point delta) prec)).lo : ℝ) ≤
+                  (((2 ^ (a + 1) : ℕ) : ℝ) + 2 * ρ * ((kEff - a * b : ℕ) : ℝ)) *
+                    (-(Real.log (delta : ℝ) / Real.log 2)) := by
+                have hcoef : ((2 ^ (aCut + 1) : ℕ) : ℝ) ≤
+                    ((2 ^ (a + 1) : ℕ) : ℝ) + 2 * ρ * ((kEff - a * b : ℕ) : ℝ) := by
+                  have h1 : ((2 ^ (aCut + 1) : ℕ) : ℝ) ≤ ((2 ^ (a + 1) : ℕ) : ℝ) := by exact_mod_cast hpowLe
+                  have h2 : 0 ≤ 2 * ρ * ((kEff - a * b : ℕ) : ℝ) := by positivity
+                  linarith
+                exact mul_le_mul hcoef (by simpa using hnegDelC.1) (by exact_mod_cast hnegDelPos.le) (by positivity)
+              exact le_trans heffCut hterm
+            · push Not at haGe
+              -- Check whether `a ≥ 1` and `b ≥ bCut` (table cost discharges immediately!)
+              have hbCutBound : effTarget ≤ (bCut : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo := by
+                have hceil := Interval.le_ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo)
+                have htoNat : (Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo) : ℚ) ≤ (bCut : ℚ) := by
+                  have h1 : (0 : ℤ) ≤ Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo) := by
+                    have : (0 : ℚ) < effTarget / (pEff.modulus.log2ModulusInterval prec).lo := div_pos heffPos hlog2QLoPos
+                    exact_mod_cast (lt_of_lt_of_le this hceil).le
+                  dsimp only [bCut]
+                  exact_mod_cast (Int.toNat_of_nonneg h1).ge
+                exact (div_le_iff₀ hlog2QLoPos).mp (le_trans hceil htoNat)
+              by_cases htable : a ≠ 0 ∧ bCut ≤ b
+              · apply hfinish
+                refine le_max_of_le_left ?_
+                rw [ite_eq_right htable.1]
+                calc (effTarget : ℝ)
+                    ≤ (bCut : ℝ) * ((pEff.modulus.log2ModulusInterval prec).lo : ℝ) := by exact_mod_cast hbCutBound
+                  _ ≤ (b : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
+                      mul_le_mul (by exact_mod_cast htable.2) hlog2QC.1
+                        (by exact_mod_cast hlog2QLoPos.le) (Nat.cast_nonneg b)
+              · -- Otherwise either `a = 0` or `b < bCut`; in both cases `remMin ≤ kEff - a * b`!
+                have hremLe : (if a == 0 then kEff else if bCut ≤ 1 then kEff else kEff - a * (bCut - 1)) ≤ kEff - a * b := by
+                  by_cases ha0 : a = 0
+                  · simp [ha0]
+                  · have ha0B : (a == 0) = false := beq_false_of_ne ha0
+                    simp only [ha0B, Bool.false_eq_true, ↓reduceIte]
+                    have hbLt : b < bCut := by
+                      by_contra hge; exact htable ⟨ha0, by omega⟩
+                    by_cases hbc1 : bCut ≤ 1
+                    · have hb0 : b = 0 := by omega
+                      simp [hbc1, hb0]
+                    · rw [ite_eq_right hbc1]
+                      have hmul : a * b ≤ a * (bCut - 1) := Nat.mul_le_mul_left a (by omega)
+                      omega
+                suffices hchkA : ∀ (d cur pow2 : ℕ), aCut - cur = d →
+                    cur ≤ a → a < aCut → pow2 = 2 ^ (cur + 1) →
+                    certifyLPNCoveringBKWUnbounded.checkSmallA prec pEff kEff
+                      (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
+                      effTarget rhoMax bCut aCut cur pow2 = true →
+                    bkwCoveringCheckRho pEff.modulus
+                      (if a == 0 then kEff else if bCut ≤ 1 then kEff else kEff - a * (bCut - 1))
+                      (2 ^ (a + 1)) (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
+                      effTarget prec 0 rhoMax 24 = true by
+                  have hrhoOk := hchkA aCut 0 2 (by omega) (Nat.zero_le _) haGe (by norm_num) hcert
+                  set remMin := if a == 0 then kEff else if bCut ≤ 1 then kEff else kEff - a * (bCut - 1)
+                  have hbis := bkwCoveringCheckRho_sound hqGe2 (by simpa using hnegDelC.1)
+                    (by exact_mod_cast hnegDelPos.le) le_rfl hrhoMaxNn hrhoOk
+                  apply hfinish
+                  refine le_max_of_le_right ?_
+                  by_cases hρLe : ρ ≤ (rhoMax : ℝ)
+                  · have hAt := hbis ρ (by simpa using hρ0) hρLe
+                    refine le_trans hAt (max_le_max ?_ ?_)
+                    · exact mul_le_mul_of_nonneg_right (by exact_mod_cast hremLe)
+                        (qAryCompression_nonneg _ _)
+                    · apply mul_le_mul_of_nonneg_right _ hnegDelPosR.le
+                      have h1 : (remMin : ℝ) ≤ ((kEff - a * b : ℕ) : ℝ) := by exact_mod_cast hremLe
+                      have h2 : 2 * ρ * (remMin : ℝ) ≤ 2 * ρ * ((kEff - a * b : ℕ) : ℝ) := by nlinarith
+                      linarith
+                  · push Not at hρLe
+                    have hAtMax := hbis (rhoMax : ℝ) (by exact_mod_cast hrhoMaxNn) le_rfl
+                    have hqMaxZero : qAryCompression pEff.modulus.modulusSize (rhoMax : ℝ) = 0 := by
+                      unfold qAryCompression
+                      have hqPosR : (0 : ℝ) < (pEff.modulus.modulusSize : ℝ) := by
+                        exact_mod_cast (show 0 < pEff.modulus.modulusSize by omega)
+                      have hrhoMaxEq : (rhoMax : ℝ) = 1 - 1 / (pEff.modulus.modulusSize : ℝ) := by
+                        dsimp only [rhoMax]
+                        rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
+                            Nat.cast_sub (by omega : 1 ≤ pEff.modulus.modulusSize), Nat.cast_one]
+                        field_simp [hqPosR.ne']
+                      have hrhoMaxPos : (0 : ℝ) < (rhoMax : ℝ) := by
+                        rw [hrhoMaxEq, sub_pos, div_lt_one hqPosR]
+                        exact_mod_cast (show 1 < pEff.modulus.modulusSize by omega)
+                      rw [ite_eq_right (by omega : ¬ pEff.modulus.modulusSize < 2),
+                          ite_eq_right (not_le.mpr hrhoMaxPos),
+                          ite_eq_left hrhoMaxEq.ge]
+                    rw [hqMaxZero, mul_zero] at hAtMax
+                    have hsampPos : 0 ≤ (((2 ^ (a + 1) : ℕ) : ℝ) + 2 * (rhoMax : ℝ) * (remMin : ℝ)) *
+                        (-(Real.log (delta : ℝ) / Real.log 2)) := by
+                      have hrm : (0 : ℝ) ≤ (rhoMax : ℝ) := by exact_mod_cast hrhoMaxNn
+                      positivity
+                    rw [max_eq_right hsampPos] at hAtMax
+                    refine le_max_of_le_right (le_trans hAtMax ?_)
+                    apply mul_le_mul_of_nonneg_right _ hnegDelPosR.le
+                    have h1 : (remMin : ℝ) ≤ ((kEff - a * b : ℕ) : ℝ) := by exact_mod_cast hremLe
+                    have hrm0 : (0 : ℝ) ≤ (rhoMax : ℝ) := by exact_mod_cast hrhoMaxNn
+                    nlinarith
+                intro d
+                induction d with
+                | zero => intro cur _ hd hca haCut; omega
+                | succ k ih =>
+                  intro cur pow2 hd hca haCut hpow hchk
+                  rw [certifyLPNCoveringBKWUnbounded.checkSmallA] at hchk
+                  dsimp only at hchk
+                  by_cases hge : cur ≥ aCut
+                  · omega
+                  · rw [ite_eq_right hge] at hchk
+                    by_cases hcurOk : bkwCoveringCheckRho pEff.modulus
+                        (if cur == 0 then kEff else if bCut ≤ 1 then kEff else kEff - cur * (bCut - 1))
+                        pow2 (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
+                        effTarget prec 0 rhoMax 24 = true
+                    · rw [ite_eq_left hcurOk] at hchk
+                      by_cases heq : cur = a
+                      · subst heq; rw [hpow] at hcurOk; exact hcurOk
+                      · exact ih (cur + 1) (2 * pow2) (by omega) (by omega) haCut
+                          (by rw [hpow, pow_succ]; ring) hchk
+                    · rw [ite_eq_right hcurOk] at hchk; cases hchk
+
 /-! #### 3E. Unbounded Statistical Decoding 2.0 Soundness (`certifySD2Unbounded_sound`) -/
 
-/-- Exact real-valued Statistical Decoding 2.0 `log₂` cost at FFT split `u ∈ [0, n]` and
-parity-check weight `w ≥ 1` (ring-halving-safe; halved for quantum Grover + QAE). -/
+/-- Exact real-valued Statistical Decoding 2.0 `log₂` cost at FFT split `u ∈ [0, kEff]` and
+parity-check weight `w ≥ 1` (with `w ≤ pEff.m - u` when `pEff.m > 0`), canonically evaluated on
+`pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`:
+- Unlimited `pEff.m = 0`:
+  `cls = max cGen (max (u * log2Q) (2 * w * negLog2Delta))` (parallel/sequential `max`, NOT `+`!).
+- Finite `pEff.m > pEff.n` (with `w ≤ pEff.m - u`):
+  `cls = max (u * log2Q) (cGen + 2 * w * negLog2Delta)` (existence deficit adds ONLY to the
+  parity-check branch, never multiplying the FFT cost!).
+Halved for quantum Grover + QAE. -/
 def sd2Log2CostReal (p : LPNParams) (u w : ℕ) (quantum : Bool) : ℝ :=
-  let q : ℝ := (p.modulus.modulusSize : ℝ)
-  let delta : ℝ := (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ)
-  if q < 2 ∨ delta ≤ 0 ∨ 1 ≤ delta ∨ u > p.n ∨ w = 0 then 0
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q : ℝ := (pEff.modulus.modulusSize : ℝ)
+  let delta : ℝ := (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ)
+  if kEff = 0 ∨ q < 2 ∨ delta ≤ 0 ∨ 1 ≤ delta ∨ u > kEff ∨ w = 0 ∨
+      (pEff.m > 0 ∧ (pEff.m ≤ pEff.n ∨ w > pEff.m - u)) then 0
   else
     let log2Q := Real.log q / Real.log 2
-    let log2Qm1 := Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2
+    let log2Qm1 := Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2
     let negLog2Delta := -(Real.log delta / Real.log 2)
-    let cGen : ℝ :=
-      if p.m = 0 then
-        ((p.n - u : ℕ) : ℝ) * log2Q / ((1 + Nat.log2 w : ℕ) : ℝ)
-      else if p.m ≤ p.n then 0
+    let cFft : ℝ := (u : ℝ) * log2Q
+    let cSamps : ℝ := ((2 * w : ℕ) : ℝ) * negLog2Delta
+    let cls : ℝ :=
+      if pEff.m = 0 then
+        let cGen := ((kEff - u : ℕ) : ℝ) * log2Q / ((1 + Nat.log2 w : ℕ) : ℝ)
+        max cGen (max cFft cSamps)
       else
-        max 0 (((p.n - u : ℕ) : ℝ) * log2Q -
-          Real.log (Nat.choose (p.m - u) w : ℝ) / Real.log 2 - (w : ℝ) * log2Qm1)
-    let cDist : ℝ := max ((u : ℝ) * log2Q) (((2 * w : ℕ) : ℝ) * negLog2Delta)
-    let cls := cGen + cDist
+        let cGen := max 0 (((kEff - u : ℕ) : ℝ) * log2Q -
+          Real.log (Nat.choose (pEff.m - u) w : ℝ) / Real.log 2 - (w : ℝ) * log2Qm1)
+        max cFft (cGen + cSamps)
     if quantum then cls / 2 else cls
 
 private lemma log2_choose_le_n (m w : ℕ) :
@@ -2116,190 +3161,216 @@ private lemma nat_log2_mono {a b : ℕ} (hab : a ≤ b) : Nat.log2 a ≤ Nat.log
 
 private lemma sd2BoxCostLower_sound {p : LPNParams} {uLo uHi wLo wHi u w : ℕ}
     {log2QLo log2Qm1Hi negLog2DeltaLo : ℚ} {quantum : Bool} {prec : ℕ}
-    (hq : 2 ≤ p.modulus.modulusSize) (hmn : p.m = 0 ∨ p.n < p.m)
-    (hdel0 : 0 < (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ))
-    (hdel1 : (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) < 1)
-    (huLo : uLo ≤ u) (huHi : u ≤ uHi) (huHiN : uHi ≤ p.n)
+    (hkPos : 0 < p.effectiveCertParams.regularElimDim)
+    (hq : 2 ≤ p.effectiveCertParams.modulus.modulusSize)
+    (hmn : p.effectiveCertParams.m = 0 ∨ p.effectiveCertParams.n < p.effectiveCertParams.m)
+    (hdel0 : 0 < (lpnBiasRat p.effectiveCertParams.modulus.modulusSize p.effectiveCertParams.noiseRate : ℝ))
+    (hdel1 : (lpnBiasRat p.effectiveCertParams.modulus.modulusSize p.effectiveCertParams.noiseRate : ℝ) < 1)
+    (huLo : uLo ≤ u) (huHi : u ≤ uHi) (huHiK : uHi ≤ p.effectiveCertParams.regularElimDim)
     (hwLo : wLo ≤ w) (hwHi : w ≤ wHi) (hwLoPos : 1 ≤ wLo)
-    (hQLo : (log2QLo : ℝ) ≤ Real.log (p.modulus.modulusSize : ℝ) / Real.log 2)
+    (hwValid : p.effectiveCertParams.m = 0 ∨ w ≤ p.effectiveCertParams.m - u)
+    (hQLo : (log2QLo : ℝ) ≤ Real.log (p.effectiveCertParams.modulus.modulusSize : ℝ) / Real.log 2)
     (hQLoNn : 0 ≤ (log2QLo : ℝ))
-    (hQm1Hi : Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2 ≤ (log2Qm1Hi : ℝ))
-    (hDelLo : (negLog2DeltaLo : ℝ) ≤ -(Real.log (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) / Real.log 2))
+    (hQm1Hi : Real.log ((p.effectiveCertParams.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2 ≤ (log2Qm1Hi : ℝ))
+    (hDelLo : (negLog2DeltaLo : ℝ) ≤
+      -(Real.log (lpnBiasRat p.effectiveCertParams.modulus.modulusSize p.effectiveCertParams.noiseRate : ℝ) / Real.log 2))
     (hDelLoNn : 0 ≤ (negLog2DeltaLo : ℝ)) :
-    (sd2BoxCostLower p log2QLo log2Qm1Hi negLog2DeltaLo quantum prec uLo uHi wLo wHi : ℝ) ≤
+    (sd2BoxCostLower p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+      log2QLo log2Qm1Hi negLog2DeltaLo quantum prec uLo uHi wLo wHi : ℝ) ≤
       sd2Log2CostReal p u w quantum := by
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
   unfold sd2BoxCostLower sd2Log2CostReal
   dsimp only
-  have hnb : (uLo > uHi || wLo > wHi || uHi > p.n || wLo == 0) = false := by
+  have hnb : (uLo > uHi || wLo > wHi || uHi > kEff || wLo == 0) = false := by
     simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, beq_eq_false_iff_ne, not_lt]
     omega
-  have hcondR : ¬ ((p.modulus.modulusSize : ℝ) < 2 ∨
-      (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ≤ 0 ∨
-      1 ≤ (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ∨ u > p.n ∨ w = 0) := by
-    push Not; exact ⟨by exact_mod_cast hq, hdel0, hdel1, by omega, by omega⟩
+  have hcondR : ¬ (kEff = 0 ∨ (pEff.modulus.modulusSize : ℝ) < 2 ∨
+      (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ≤ 0 ∨
+      1 ≤ (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ∨ u > kEff ∨ w = 0 ∨
+      (pEff.m > 0 ∧ (pEff.m ≤ pEff.n ∨ w > pEff.m - u))) := by
+    push Not
+    refine ⟨by omega, by exact_mod_cast hq, hdel0, hdel1, by omega, by omega, ?_⟩
+    intro hmPos
+    have hlt : pEff.n < pEff.m := by rcases hmn with h | h; omega; exact h
+    have hwLe : w ≤ pEff.m - u := by rcases hwValid with h | h; omega; exact h
+    exact ⟨hlt, hwLe⟩
   rw [ite_eq_right (by simp [hnb]), ite_eq_right hcondR]
-  have hdist1 : (uLo : ℝ) * (log2QLo : ℝ) ≤
-      (u : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) :=
+  have hfft : (uLo : ℝ) * (log2QLo : ℝ) ≤
+      (u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
     mul_le_mul (by exact_mod_cast huLo) hQLo hQLoNn (Nat.cast_nonneg u)
-  have hdist2 : ((2 * wLo : ℕ) : ℝ) * (negLog2DeltaLo : ℝ) ≤
-      ((2 * w : ℕ) : ℝ) * (-(Real.log (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) / Real.log 2)) :=
+  have hsamps : ((2 * wLo : ℕ) : ℝ) * (negLog2DeltaLo : ℝ) ≤
+      ((2 * w : ℕ) : ℝ) * (-(Real.log (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) / Real.log 2)) :=
     mul_le_mul (by exact_mod_cast (show 2 * wLo ≤ 2 * w by omega)) hDelLo hDelLoNn (Nat.cast_nonneg _)
-  have hdist : max ((uLo : ℝ) * (log2QLo : ℝ)) (((2 * wLo : ℕ) : ℝ) * (negLog2DeltaLo : ℝ)) ≤
-      max ((u : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2))
-        (((2 * w : ℕ) : ℝ) * (-(Real.log (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) / Real.log 2))) :=
-    max_le_max hdist1 hdist2
-  have hgen :
-      ((if p.m == 0 then
-          ((p.n - uHi : ℕ) : ℚ) * log2QLo / ((1 + Nat.log2 wHi : ℕ) : ℚ)
-        else if p.m ≤ p.n then 0
+  have hcls :
+      ((if pEff.m == 0 then
+          let kDiv : ℕ := 1 + Nat.log2 wHi
+          let genLo : ℚ := ((kEff - uHi : ℕ) : ℚ) * log2QLo / (kDiv : ℚ)
+          max genLo (max ((uLo : ℚ) * log2QLo) (((2 * wLo : ℕ) : ℚ) * negLog2DeltaLo))
+        else if pEff.m ≤ kEff then 0
         else
-          let nMax := p.m - uLo
+          let nMax := pEff.m - uLo
           let halfNMax := nMax / 2
           let binHi : ℚ :=
             if wHi ≤ halfNMax then (log2BinomInterval nMax wHi prec).hi
             else if wLo ≥ halfNMax && wLo ≤ nMax then (log2BinomInterval nMax wLo prec).hi
             else (nMax : ℚ)
-          max 0 (((p.n - uHi : ℕ) : ℚ) * log2QLo - binHi - (wHi : ℚ) * log2Qm1Hi) : ℚ) : ℝ) ≤
-      (if p.m = 0 then
-         ((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) /
-           ((1 + Nat.log2 w : ℕ) : ℝ)
-       else if p.m ≤ p.n then 0
+          let genLo : ℚ := max 0 (((kEff - uHi : ℕ) : ℚ) * log2QLo - binHi - (wHi : ℚ) * log2Qm1Hi)
+          max ((uLo : ℚ) * log2QLo) (genLo + ((2 * wLo : ℕ) : ℚ) * negLog2DeltaLo) : ℚ) : ℝ) ≤
+      (if pEff.m = 0 then
+         max (((kEff - u : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) /
+           ((1 + Nat.log2 w : ℕ) : ℝ))
+           (max ((u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
+             (((2 * w : ℕ) : ℝ) * (-(Real.log (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) / Real.log 2))))
        else
-         max 0 (((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) -
-           Real.log (Nat.choose (p.m - u) w : ℝ) / Real.log 2 -
-           (w : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))) := by
-    by_cases hm0 : p.m = 0
-    · simp only [hm0, beq_self_eq_true, ↓reduceIte, Rat.cast_div, Rat.cast_mul, Rat.cast_natCast]
-      have hnum : ((p.n - uHi : ℕ) : ℝ) * (log2QLo : ℝ) ≤
-          ((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) :=
-        mul_le_mul (by exact_mod_cast (show p.n - uHi ≤ p.n - u by omega)) hQLo hQLoNn (Nat.cast_nonneg _)
+         max ((u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
+           (max 0 (((kEff - u : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) -
+             Real.log (Nat.choose (pEff.m - u) w : ℝ) / Real.log 2 -
+             (w : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) +
+             ((2 * w : ℕ) : ℝ) * (-(Real.log (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) / Real.log 2)))) := by
+    by_cases hm0 : pEff.m = 0
+    · simp only [hm0, beq_self_eq_true, ↓reduceIte, Rat.cast_max, Rat.cast_div, Rat.cast_mul, Rat.cast_natCast]
+      have hnum : ((kEff - uHi : ℕ) : ℝ) * (log2QLo : ℝ) ≤
+          ((kEff - u : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
+        mul_le_mul (by exact_mod_cast (show kEff - uHi ≤ kEff - u by omega)) hQLo hQLoNn (Nat.cast_nonneg _)
       have hlogW : Nat.log2 w ≤ Nat.log2 wHi := nat_log2_mono hwHi
-      have hdenPos : (0 : ℝ) < ((1 + Nat.log2 w : ℕ) : ℝ) := by exact_mod_cast (show 0 < 1 + Nat.log2 w by omega)
+      have hdenPos : (0 : ℝ) < ((1 + Nat.log2 w : ℕ) : ℝ) := by
+        exact_mod_cast (show 0 < 1 + Nat.log2 w by omega)
       have hdenLe : ((1 + Nat.log2 w : ℕ) : ℝ) ≤ ((1 + Nat.log2 wHi : ℕ) : ℝ) := by
         exact_mod_cast Nat.add_le_add_left hlogW 1
-      exact div_le_div₀ (mul_nonneg (Nat.cast_nonneg _) (le_trans hQLoNn hQLo)) hnum hdenPos hdenLe
-    · have hm0B : (p.m == 0) = false := beq_false_of_ne hm0
-      have hlt : p.n < p.m := by rcases hmn with h | h; exact absurd h hm0; exact h
-      have hnotLe : ¬ p.m ≤ p.n := by omega
+      have hgen := div_le_div₀ (mul_nonneg (Nat.cast_nonneg _) (le_trans hQLoNn hQLo)) hnum hdenPos hdenLe
+      exact max_le_max hgen (max_le_max hfft hsamps)
+    · have hm0B : (pEff.m == 0) = false := beq_false_of_ne hm0
+      have hlt : pEff.n < pEff.m := by rcases hmn with h | h; exact absurd h hm0; exact h
+      have hkLeN : kEff ≤ pEff.n := regularElimDim_le_n pEff
+      have hnotLe : ¬ pEff.m ≤ kEff := by omega
+      have hwLe : w ≤ pEff.m - u := by rcases hwValid with h | h; exact absurd h hm0; exact h
       simp only [hm0B, Bool.false_eq_true, ↓reduceIte, hm0, hnotLe, Rat.cast_max, Rat.cast_zero,
-        Rat.cast_sub, Rat.cast_mul, Rat.cast_natCast]
+        Rat.cast_add, Rat.cast_sub, Rat.cast_mul, Rat.cast_natCast]
+      apply max_le_max hfft
+      apply add_le_add _ hsamps
       apply max_le_max le_rfl
-      have hnum : ((p.n - uHi : ℕ) : ℝ) * (log2QLo : ℝ) ≤
-          ((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) :=
-        mul_le_mul (by exact_mod_cast (show p.n - uHi ≤ p.n - u by omega)) hQLo hQLoNn (Nat.cast_nonneg _)
-      have hqm1Nn : 0 ≤ Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2 :=
-        div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ p.modulus.modulusSize - 1 by omega)))
+      have hnum : ((kEff - uHi : ℕ) : ℝ) * (log2QLo : ℝ) ≤
+          ((kEff - u : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
+        mul_le_mul (by exact_mod_cast (show kEff - uHi ≤ kEff - u by omega)) hQLo hQLoNn (Nat.cast_nonneg _)
+      have hqm1Nn : 0 ≤ Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2 :=
+        div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ pEff.modulus.modulusSize - 1 by omega)))
           (Real.log_pos (by norm_num)).le
-      have hqm : (w : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) ≤
+      have hqm : (w : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2) ≤
           (wHi : ℝ) * (log2Qm1Hi : ℝ) :=
         mul_le_mul (by exact_mod_cast hwHi) hQm1Hi hqm1Nn (Nat.cast_nonneg wHi)
-      have hbin : Real.log (Nat.choose (p.m - u) w : ℝ) / Real.log 2 ≤
-          ((if wHi ≤ (p.m - uLo) / 2 then (log2BinomInterval (p.m - uLo) wHi prec).hi
-            else if (wLo ≥ (p.m - uLo) / 2 && wLo ≤ p.m - uLo) = true then
-              (log2BinomInterval (p.m - uLo) wLo prec).hi
-            else ((p.m - uLo : ℕ) : ℚ) : ℚ) : ℝ) := by
+      have hbin : Real.log (Nat.choose (pEff.m - u) w : ℝ) / Real.log 2 ≤
+          ((if wHi ≤ (pEff.m - uLo) / 2 then (log2BinomInterval (pEff.m - uLo) wHi prec).hi
+            else if (wLo ≥ (pEff.m - uLo) / 2 && wLo ≤ pEff.m - uLo) = true then
+              (log2BinomInterval (pEff.m - uLo) wLo prec).hi
+            else ((pEff.m - uLo : ℕ) : ℚ) : ℚ) : ℝ) := by
         split_ifs with h1 h2
-        · by_cases hwmu : w ≤ p.m - u
-          · exact le_trans (log2_choose_mono_n (by omega) hwmu)
-              (le_trans (log2_choose_mono_k_half hwHi h1)
-                (log2BinomInterval_contains (by omega : wHi ≤ p.m - uLo) prec).2)
-          · rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero, Real.log_zero, zero_div]
-            have h0 := (log2BinomInterval_contains (by omega : wHi ≤ p.m - uLo) prec).2
-            have hnn : 0 ≤ Real.log (Nat.choose (p.m - uLo) wHi : ℝ) / Real.log 2 :=
-              div_nonneg (Real.log_nonneg (by exact_mod_cast Nat.choose_pos (by omega : wHi ≤ p.m - uLo)))
-                (Real.log_pos (by norm_num)).le
-            linarith
+        · exact le_trans (log2_choose_mono_n (by omega) hwLe)
+            (le_trans (log2_choose_mono_k_half hwHi h1)
+              (log2BinomInterval_contains (by omega : wHi ≤ pEff.m - uLo) prec).2)
         · simp only [Bool.and_eq_true, decide_eq_true_eq] at h2
-          by_cases hwmu : w ≤ p.m - u
-          · exact le_trans (log2_choose_mono_n (by omega) hwmu)
-              (le_trans (log2_choose_anti_k_half h2.1 hwLo (by omega))
-                (log2BinomInterval_contains h2.2 prec).2)
-          · rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero, Real.log_zero, zero_div]
-            have h0 := (log2BinomInterval_contains h2.2 prec).2
-            have hnn : 0 ≤ Real.log (Nat.choose (p.m - uLo) wLo : ℝ) / Real.log 2 :=
-              div_nonneg (Real.log_nonneg (by exact_mod_cast Nat.choose_pos h2.2))
-                (Real.log_pos (by norm_num)).le
-            linarith
-        · calc Real.log (Nat.choose (p.m - u) w : ℝ) / Real.log 2
-              ≤ ((p.m - u : ℕ) : ℝ) := log2_choose_le_n (p.m - u) w
-            _ ≤ ((p.m - uLo : ℕ) : ℝ) := by exact_mod_cast (show p.m - u ≤ p.m - uLo by omega)
-            _ = (((p.m - uLo : ℕ) : ℚ) : ℝ) := by simp
+          exact le_trans (log2_choose_mono_n (by omega) hwLe)
+            (le_trans (log2_choose_anti_k_half h2.1 hwLo (by omega))
+              (log2BinomInterval_contains h2.2 prec).2)
+        · calc Real.log (Nat.choose (pEff.m - u) w : ℝ) / Real.log 2
+              ≤ ((pEff.m - u : ℕ) : ℝ) := log2_choose_le_n (pEff.m - u) w
+            _ ≤ ((pEff.m - uLo : ℕ) : ℝ) := by exact_mod_cast (show pEff.m - u ≤ pEff.m - uLo by omega)
+            _ = (((pEff.m - uLo : ℕ) : ℚ) : ℝ) := by simp
       linarith
-  have hsum : _ ≤ _ := add_le_add hgen hdist
   cases quantum
-  · simpa using hsum
-  · simpa using div_le_div_of_nonneg_right hsum (by norm_num : (0 : ℝ) ≤ 2)
+  · simpa using hcls
+  · simpa using div_le_div_of_nonneg_right hcls (by norm_num : (0 : ℝ) ≤ 2)
 
 private lemma sd2Check2DBox_sound {p : LPNParams} {uLo uHi wLo wHi : ℕ}
     {log2QLo log2Qm1Hi negLog2DeltaLo targetBits : ℚ} {quantum : Bool} {prec : ℕ}
-    (hq : 2 ≤ p.modulus.modulusSize) (hmn : p.m = 0 ∨ p.n < p.m)
-    (hdel0 : 0 < (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ))
-    (hdel1 : (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) < 1)
-    (huHiN : uHi ≤ p.n) (hwLoPos : 1 ≤ wLo)
-    (hQLo : (log2QLo : ℝ) ≤ Real.log (p.modulus.modulusSize : ℝ) / Real.log 2)
+    (hkPos : 0 < p.effectiveCertParams.regularElimDim)
+    (hq : 2 ≤ p.effectiveCertParams.modulus.modulusSize)
+    (hmn : p.effectiveCertParams.m = 0 ∨ p.effectiveCertParams.n < p.effectiveCertParams.m)
+    (hdel0 : 0 < (lpnBiasRat p.effectiveCertParams.modulus.modulusSize p.effectiveCertParams.noiseRate : ℝ))
+    (hdel1 : (lpnBiasRat p.effectiveCertParams.modulus.modulusSize p.effectiveCertParams.noiseRate : ℝ) < 1)
+    (huHiK : uHi ≤ p.effectiveCertParams.regularElimDim) (hwLoPos : 1 ≤ wLo)
+    (hQLo : (log2QLo : ℝ) ≤ Real.log (p.effectiveCertParams.modulus.modulusSize : ℝ) / Real.log 2)
     (hQLoNn : 0 ≤ (log2QLo : ℝ))
-    (hQm1Hi : Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2 ≤ (log2Qm1Hi : ℝ))
-    (hDelLo : (negLog2DeltaLo : ℝ) ≤ -(Real.log (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) / Real.log 2))
+    (hQm1Hi : Real.log ((p.effectiveCertParams.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2 ≤ (log2Qm1Hi : ℝ))
+    (hDelLo : (negLog2DeltaLo : ℝ) ≤
+      -(Real.log (lpnBiasRat p.effectiveCertParams.modulus.modulusSize p.effectiveCertParams.noiseRate : ℝ) / Real.log 2))
     (hDelLoNn : 0 ≤ (negLog2DeltaLo : ℝ))
-    (hok : sd2Check2DBox p log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec uLo uHi wLo wHi = true) :
+    (hok : sd2Check2DBox p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+      log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec uLo uHi wLo wHi = true) :
     ∀ u w : ℕ, uLo ≤ u → u ≤ uHi → wLo ≤ w → w ≤ wHi →
+      (p.effectiveCertParams.m = 0 ∨ w ≤ p.effectiveCertParams.m - u) →
       (targetBits : ℝ) ≤ sd2Log2CostReal p u w quantum := by
   unfold sd2Check2DBox at hok
   suffices ∀ (d loU hiU loW hiW : ℕ), (hiU - loU) + (hiW - loW) = d →
-      hiU ≤ p.n → 1 ≤ loW →
-      sd2Check2DBox.go p log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec loU hiU loW hiW = true →
+      hiU ≤ p.effectiveCertParams.regularElimDim → 1 ≤ loW →
+      sd2Check2DBox.go p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+        log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec loU hiU loW hiW = true →
       ∀ u w : ℕ, loU ≤ u → u ≤ hiU → loW ≤ w → w ≤ hiW →
+        (p.effectiveCertParams.m = 0 ∨ w ≤ p.effectiveCertParams.m - u) →
         (targetBits : ℝ) ≤ sd2Log2CostReal p u w quantum by
-    exact this ((uHi - uLo) + (wHi - wLo)) uLo uHi wLo wHi rfl huHiN hwLoPos hok
+    exact this ((uHi - uLo) + (wHi - wLo)) uLo uHi wLo wHi rfl huHiK hwLoPos hok
   intro d
   induction d using Nat.strongRecOn with
   | ind d ih =>
-    intro loU hiU loW hiW hd hhiU hloW hgo u w hu1 hu2 hw1 hw2
+    intro loU hiU loW hiW hd hhiU hloW hgo u w hu1 hu2 hw1 hw2 hwValid
     rw [sd2Check2DBox.go] at hgo
     dsimp only at hgo
     by_cases hgt : loU > hiU ∨ loW > hiW
     · omega
     · rw [ite_eq_right hgt] at hgo
-      by_cases hle : targetBits ≤ sd2BoxCostLower p log2QLo log2Qm1Hi negLog2DeltaLo quantum prec loU hiU loW hiW
-      · have hleR : (targetBits : ℝ) ≤
-            (sd2BoxCostLower p log2QLo log2Qm1Hi negLog2DeltaLo quantum prec loU hiU loW hiW : ℝ) := by
-          exact_mod_cast hle
-        exact le_trans hleR
-          (sd2BoxCostLower_sound hq hmn hdel0 hdel1 hu1 hu2 hhiU hw1 hw2 hloW hQLo hQLoNn hQm1Hi hDelLo hDelLoNn)
-      · rw [ite_eq_right hle] at hgo
-        by_cases hsplit : hiU - loU ≥ hiW - loW
-        · rw [ite_eq_left hsplit] at hgo
-          by_cases heqU : loU = hiU
-          · rw [ite_eq_left heqU] at hgo; cases hgo
-          · rw [ite_eq_right heqU] at hgo
+      by_cases hprune : (p.effectiveCertParams.m > 0 && loW > p.effectiveCertParams.m - loU) = true
+      · exfalso
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hprune
+        rcases hwValid with hm0 | hwLe <;> omega
+      · rw [ite_eq_right hprune] at hgo
+        by_cases hle : targetBits ≤ sd2BoxCostLower p.effectiveCertParams.m
+            p.effectiveCertParams.regularElimDim log2QLo log2Qm1Hi negLog2DeltaLo quantum prec loU hiU loW hiW
+        · have hleR : (targetBits : ℝ) ≤
+              (sd2BoxCostLower p.effectiveCertParams.m p.effectiveCertParams.regularElimDim
+                log2QLo log2Qm1Hi negLog2DeltaLo quantum prec loU hiU loW hiW : ℝ) := by
+            exact_mod_cast hle
+          exact le_trans hleR
+            (sd2BoxCostLower_sound hkPos hq hmn hdel0 hdel1 hu1 hu2 hhiU hw1 hw2 hloW hwValid
+              hQLo hQLoNn hQm1Hi hDelLo hDelLoNn)
+        · rw [ite_eq_right hle] at hgo
+          by_cases hsplit : hiU - loU ≥ hiW - loW
+          · rw [ite_eq_left hsplit] at hgo
+            by_cases heqU : loU = hiU
+            · rw [ite_eq_left heqU] at hgo; cases hgo
+            · rw [ite_eq_right heqU] at hgo
+              simp only [Bool.and_eq_true] at hgo
+              set midU := (loU + hiU) / 2
+              by_cases hleft : u ≤ midU
+              · exact ih ((midU - loU) + (hiW - loW)) (by omega) loU midU loW hiW rfl (by omega) hloW hgo.1 u w hu1 hleft hw1 hw2 hwValid
+              · exact ih ((hiU - (midU + 1)) + (hiW - loW)) (by omega) (midU + 1) hiU loW hiW rfl hhiU hloW hgo.2 u w (by omega) hu2 hw1 hw2 hwValid
+          · rw [ite_eq_right hsplit] at hgo
             simp only [Bool.and_eq_true] at hgo
-            set midU := (loU + hiU) / 2
-            by_cases hleft : u ≤ midU
-            · exact ih ((midU - loU) + (hiW - loW)) (by omega) loU midU loW hiW rfl (by omega) hloW hgo.1 u w hu1 hleft hw1 hw2
-            · exact ih ((hiU - (midU + 1)) + (hiW - loW)) (by omega) (midU + 1) hiU loW hiW rfl hhiU hloW hgo.2 u w (by omega) hu2 hw1 hw2
-        · rw [ite_eq_right hsplit] at hgo
-          simp only [Bool.and_eq_true] at hgo
-          set midW := (loW + hiW) / 2
-          by_cases hleft : w ≤ midW
-          · exact ih ((hiU - loU) + (midW - loW)) (by omega) loU hiU loW midW rfl hhiU hloW hgo.1 u w hu1 hu2 hw1 hleft
-          · exact ih ((hiU - loU) + (hiW - (midW + 1))) (by omega) loU hiU (midW + 1) hiW rfl hhiU (by omega) hgo.2 u w hu1 hu2 (by omega) hw2
+            set midW := (loW + hiW) / 2
+            by_cases hleft : w ≤ midW
+            · exact ih ((hiU - loU) + (midW - loW)) (by omega) loU hiU loW midW rfl hhiU hloW hgo.1 u w hu1 hu2 hw1 hleft hwValid
+            · exact ih ((hiU - loU) + (hiW - (midW + 1))) (by omega) loU hiU (midW + 1) hiW rfl hhiU (by omega) hgo.2 u w hu1 hu2 (by omega) hw2 hwValid
 
 /-- **Globally Unbounded Statistical Decoding 2.0 Soundness Theorem (`certifySD2Unbounded_sound`)**:
-Whenever `certifySD2Unbounded p targetBits quantum prec = true`, for **EVERY** FFT split
-dimension `u ∈ [0, p.n]` and **EVERY** parity-check weight `w ≥ 1`,
+Whenever `certifySD2Unbounded p targetBits quantum prec = true`, on `pEff := p.effectiveCertParams`
+with `kEff := pEff.regularElimDim`, for **EVERY** FFT split dimension `u ∈ [0, kEff]` and
+**EVERY** valid parity-check weight `w ≥ 1` (with `w ≤ pEff.m - u` when `pEff.m > 0`),
 `targetBits ≤ sd2Log2CostReal p u w quantum`! -/
 theorem certifySD2Unbounded_sound {p : LPNParams} {targetBits : ℚ}
     {quantum : Bool} {prec : ℕ}
     (hcert : certifySD2Unbounded p targetBits quantum prec = true) :
-    ∀ u w : ℕ, u ≤ p.n → 1 ≤ w →
+    ∀ u w : ℕ, u ≤ p.effectiveCertParams.regularElimDim → 1 ≤ w →
+      (p.effectiveCertParams.m = 0 ∨ w ≤ p.effectiveCertParams.m - u) →
       (targetBits : ℝ) ≤ sd2Log2CostReal p u w quantum := by
-  intro u w hu hw
+  intro u w hu hw hwValid
+  set pEff := p.effectiveCertParams
+  set kEff := pEff.regularElimDim
   unfold certifySD2Unbounded at hcert
   dsimp only at hcert
-  by_cases hbad : (p.n == 0 || p.modulus.modulusSize < 2 || p.halvedNoiseRate ≤ 0 || prec < 10) = true
+  change (if (kEff == 0 || pEff.modulus.modulusSize < 2 || pEff.noiseRate ≤ 0 || prec < 10) = true then false else _) = true at hcert
+  by_cases hbad : (kEff == 0 || pEff.modulus.modulusSize < 2 || pEff.noiseRate ≤ 0 || prec < 10) = true
   · rw [ite_eq_left hbad] at hcert; cases hcert
   · rw [ite_eq_right hbad] at hcert
-    by_cases hmnBad : (p.m > 0 && p.m ≤ p.n) = true
+    by_cases hmnBad : (pEff.m > 0 && pEff.m ≤ pEff.n) = true
     · rw [ite_eq_left hmnBad] at hcert; cases hcert
     · rw [ite_eq_right hmnBad] at hcert
       by_cases htb0 : targetBits ≤ 0
@@ -2307,46 +3378,43 @@ theorem certifySD2Unbounded_sound {p : LPNParams} {targetBits : ℚ}
         refine le_trans htbR ?_
         unfold sd2Log2CostReal
         dsimp only
-        by_cases h1 : (p.modulus.modulusSize : ℝ) < 2 ∨
-            (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ≤ 0 ∨
-            1 ≤ (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) ∨ u > p.n ∨ w = 0
+        by_cases h1 : kEff = 0 ∨ (pEff.modulus.modulusSize : ℝ) < 2 ∨
+            (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ≤ 0 ∨
+            1 ≤ (lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate : ℝ) ∨ u > kEff ∨ w = 0 ∨
+            (pEff.m > 0 ∧ (pEff.m ≤ pEff.n ∨ w > pEff.m - u))
         · rw [ite_eq_left h1]
         · rw [ite_eq_right h1]
           push Not at h1
           have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-          have hlogQ : 0 ≤ Real.log (p.modulus.modulusSize : ℝ) / Real.log 2 :=
+          have hlogQ : 0 ≤ Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2 :=
             div_nonneg (Real.log_nonneg (by linarith)) hlog2Pos.le
-          have hgenNn : (0 : ℝ) ≤
-              (if p.m = 0 then ((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) /
-                  ((1 + Nat.log2 w : ℕ) : ℝ)
-               else if p.m ≤ p.n then 0
-               else max 0 (((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) -
-                 Real.log (Nat.choose (p.m - u) w : ℝ) / Real.log 2 -
-                 (w : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))) := by
-            split_ifs
-            · exact div_nonneg (mul_nonneg (Nat.cast_nonneg _) hlogQ) (Nat.cast_nonneg _)
-            · exact le_rfl
-            · exact le_max_left 0 _
-          have hdistNn : (0 : ℝ) ≤ max ((u : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2))
-              (((2 * w : ℕ) : ℝ) * (-(Real.log (lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate : ℝ) / Real.log 2))) :=
-            le_max_of_le_left (mul_nonneg (Nat.cast_nonneg _) hlogQ)
+          have hfftNn : (0 : ℝ) ≤ (u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
+            mul_nonneg (Nat.cast_nonneg _) hlogQ
           cases quantum
-          · simpa using add_nonneg hgenNn hdistNn
-          · simpa using div_nonneg (add_nonneg hgenNn hdistNn) (by norm_num : (0 : ℝ) ≤ 2)
+          · simp only [Bool.false_eq_true, ↓reduceIte]
+            split_ifs
+            · exact le_max_of_le_right (le_max_of_le_left hfftNn)
+            · exact le_max_of_le_left hfftNn
+          · simp only [↓reduceIte]
+            apply div_nonneg _ (by norm_num : (0 : ℝ) ≤ 2)
+            split_ifs
+            · exact le_max_of_le_right (le_max_of_le_left hfftNn)
+            · exact le_max_of_le_left hfftNn
       · rw [ite_eq_right htb0] at hcert
         simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt, not_le] at hbad
-        rcases hbad with ⟨⟨⟨hnNe, hqGe2⟩, htauPos⟩, hprecGe⟩
+        rcases hbad with ⟨⟨⟨hkNe, hqGe2⟩, htauPos⟩, hprecGe⟩
+        have hkPos : 0 < kEff := by omega
         simp only [Bool.and_eq_true, decide_eq_true_eq, not_and, not_le] at hmnBad
-        have hmn : p.m = 0 ∨ p.n < p.m := by
-          by_cases hm0 : p.m = 0
+        have hmn : pEff.m = 0 ∨ pEff.n < pEff.m := by
+          by_cases hm0 : pEff.m = 0
           · exact Or.inl hm0
           · exact Or.inr (hmnBad (by omega))
         push Not at htb0
-        set delta := lpnBiasRat p.modulus.modulusSize p.halvedNoiseRate
+        set delta := lpnBiasRat pEff.modulus.modulusSize pEff.noiseRate
         by_cases hdelBad : (delta ≤ 0 || delta ≥ 1) = true
         · rw [ite_eq_left hdelBad] at hcert; cases hcert
         · rw [ite_eq_right hdelBad] at hcert
-          by_cases hlogBad : ((p.modulus.log2ModulusInterval prec).lo ≤ 0 ||
+          by_cases hlogBad : ((pEff.modulus.log2ModulusInterval prec).lo ≤ 0 ||
               (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo ≤ 0) = true
           · rw [ite_eq_left hlogBad] at hcert; cases hcert
           · rw [ite_eq_right hlogBad] at hcert
@@ -2355,27 +3423,27 @@ theorem certifySD2Unbounded_sound {p : LPNParams} {targetBits : ℚ}
             rcases hlogBad with ⟨hlog2QLoPos, hnegDelPos⟩
             have hdel0R : (0 : ℝ) < (delta : ℝ) := by exact_mod_cast hdel0
             have hdel1R : (delta : ℝ) < 1 := by exact_mod_cast hdel1
-            have hlog2QC := log2ModulusInterval_contains p.modulus hqGe2 prec
-            have hlog2Qm1C := log2NonzeroInterval_contains p.modulus hqGe2 prec
+            have hlog2QC := log2ModulusInterval_contains pEff.modulus hqGe2 prec
+            have hlog2Qm1C := log2NonzeroInterval_contains pEff.modulus hqGe2 prec
             have hnegDelC := ((Interval.point_contains delta).log2 hdel0 prec).neg
             set effTarget : ℚ := if quantum then 2 * targetBits else targetBits
-            set uCut : ℕ := (Interval.ratCeil (effTarget / (p.modulus.log2ModulusInterval prec).lo)).toNat
+            set uCut : ℕ := (Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo)).toNat
             set wCut : ℕ := (Interval.ratCeil (effTarget / (2 * (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo))).toNat
             have heffPos : (0 : ℚ) < effTarget := by
               dsimp only [effTarget]; cases quantum <;> simp <;> linarith
             have huCutPos : 1 ≤ uCut := by
-              have h1 : (0 : ℚ) < effTarget / (p.modulus.log2ModulusInterval prec).lo :=
+              have h1 : (0 : ℚ) < effTarget / (pEff.modulus.log2ModulusInterval prec).lo :=
                 div_pos heffPos hlog2QLoPos
-              have h2 : (0 : ℚ) < (Interval.ratCeil (effTarget / (p.modulus.log2ModulusInterval prec).lo) : ℚ) :=
+              have h2 : (0 : ℚ) < (Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo) : ℚ) :=
                 lt_of_lt_of_le h1 (Interval.le_ratCeil _)
-              have h3 : (0 : ℤ) < Interval.ratCeil (effTarget / (p.modulus.log2ModulusInterval prec).lo) := by
+              have h3 : (0 : ℤ) < Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo) := by
                 exact_mod_cast h2
               dsimp only [uCut]; omega
-            have huCutBound : effTarget ≤ (uCut : ℚ) * (p.modulus.log2ModulusInterval prec).lo := by
-              have hceil := Interval.le_ratCeil (effTarget / (p.modulus.log2ModulusInterval prec).lo)
-              have htoNat : (Interval.ratCeil (effTarget / (p.modulus.log2ModulusInterval prec).lo) : ℚ) ≤ (uCut : ℚ) := by
-                have h1 : (0 : ℤ) ≤ Interval.ratCeil (effTarget / (p.modulus.log2ModulusInterval prec).lo) := by
-                  have : (0 : ℚ) < effTarget / (p.modulus.log2ModulusInterval prec).lo := div_pos heffPos hlog2QLoPos
+            have huCutBound : effTarget ≤ (uCut : ℚ) * (pEff.modulus.log2ModulusInterval prec).lo := by
+              have hceil := Interval.le_ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo)
+              have htoNat : (Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo) : ℚ) ≤ (uCut : ℚ) := by
+                have h1 : (0 : ℤ) ≤ Interval.ratCeil (effTarget / (pEff.modulus.log2ModulusInterval prec).lo) := by
+                  have : (0 : ℚ) < effTarget / (pEff.modulus.log2ModulusInterval prec).lo := div_pos heffPos hlog2QLoPos
                   exact_mod_cast (lt_of_lt_of_le this hceil).le
                 dsimp only [uCut]
                 exact_mod_cast (Int.toNat_of_nonneg h1).ge
@@ -2392,42 +3460,52 @@ theorem certifySD2Unbounded_sound {p : LPNParams} {targetBits : ℚ}
               have hle := (div_le_iff₀ h2pos).mp (le_trans hceil htoNat)
               push_cast; linarith
             have hdistFinish : (effTarget : ℝ) ≤
-                max ((u : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2))
+                max ((u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
                   (((2 * w : ℕ) : ℝ) * (-(Real.log (delta : ℝ) / Real.log 2))) →
                 (targetBits : ℝ) ≤ sd2Log2CostReal p u w quantum := by
               intro hd
               unfold sd2Log2CostReal
               dsimp only
-              have hcondR : ¬ ((p.modulus.modulusSize : ℝ) < 2 ∨ (delta : ℝ) ≤ 0 ∨ 1 ≤ (delta : ℝ) ∨ u > p.n ∨ w = 0) := by
-                push Not; exact ⟨by exact_mod_cast hqGe2, hdel0R, hdel1R, hu, by omega⟩
+              have hcondR : ¬ (kEff = 0 ∨ (pEff.modulus.modulusSize : ℝ) < 2 ∨ (delta : ℝ) ≤ 0 ∨
+                  1 ≤ (delta : ℝ) ∨ u > kEff ∨ w = 0 ∨
+                  (pEff.m > 0 ∧ (pEff.m ≤ pEff.n ∨ w > pEff.m - u))) := by
+                push Not
+                refine ⟨hkNe, by exact_mod_cast hqGe2, hdel0R, hdel1R, hu, by omega, ?_⟩
+                intro hmPos
+                have hlt : pEff.n < pEff.m := by rcases hmn with h | h; omega; exact h
+                have hwLe : w ≤ pEff.m - u := by rcases hwValid with h | h; omega; exact h
+                exact ⟨hlt, hwLe⟩
               rw [ite_eq_right hcondR]
-              have hlog2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-              have hlogQ : 0 ≤ Real.log (p.modulus.modulusSize : ℝ) / Real.log 2 :=
-                div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ p.modulus.modulusSize by omega))) hlog2Pos.le
-              have hgenNn : (0 : ℝ) ≤
-                  (if p.m = 0 then ((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) /
-                      ((1 + Nat.log2 w : ℕ) : ℝ)
-                   else if p.m ≤ p.n then 0
-                   else max 0 (((p.n - u : ℕ) : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) -
-                     Real.log (Nat.choose (p.m - u) w : ℝ) / Real.log 2 -
-                     (w : ℝ) * (Real.log ((p.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2))) := by
-                split_ifs
-                · exact div_nonneg (mul_nonneg (Nat.cast_nonneg _) hlogQ) (Nat.cast_nonneg _)
-                · exact le_rfl
-                · exact le_max_left 0 _
               cases quantum
               · dsimp only [effTarget] at hd
                 simp only [Bool.false_eq_true, ↓reduceIte] at hd ⊢
-                linarith [hgenNn, hd]
+                split_ifs
+                · exact le_max_of_le_right hd
+                · exact le_trans hd (max_le_max le_rfl (le_add_of_nonneg_left (le_max_left 0 _)))
               · dsimp only [effTarget] at hd
                 simp only [↓reduceIte, Rat.cast_mul, Rat.cast_ofNat] at hd ⊢
-                linarith [hgenNn, hd]
+                have hclsGe : 2 * (targetBits : ℝ) ≤
+                    (if pEff.m = 0 then
+                      max (((kEff - u : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) /
+                        ((1 + Nat.log2 w : ℕ) : ℝ))
+                        (max ((u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
+                          (((2 * w : ℕ) : ℝ) * (-(Real.log (delta : ℝ) / Real.log 2))))
+                    else
+                      max ((u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2))
+                        (max 0 (((kEff - u : ℕ) : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) -
+                          Real.log (Nat.choose (pEff.m - u) w : ℝ) / Real.log 2 -
+                          (w : ℝ) * (Real.log ((pEff.modulus.modulusSize - 1 : ℕ) : ℝ) / Real.log 2)) +
+                          ((2 * w : ℕ) : ℝ) * (-(Real.log (delta : ℝ) / Real.log 2)))) := by
+                  split_ifs
+                  · exact le_max_of_le_right hd
+                  · exact le_trans hd (max_le_max le_rfl (le_add_of_nonneg_left (le_max_left 0 _)))
+                linarith
             by_cases huBig : uCut ≤ u
             · apply hdistFinish
               refine le_max_of_le_left ?_
               calc (effTarget : ℝ)
-                  ≤ (uCut : ℝ) * ((p.modulus.log2ModulusInterval prec).lo : ℝ) := by exact_mod_cast huCutBound
-                _ ≤ (u : ℝ) * (Real.log (p.modulus.modulusSize : ℝ) / Real.log 2) :=
+                  ≤ (uCut : ℝ) * ((pEff.modulus.log2ModulusInterval prec).lo : ℝ) := by exact_mod_cast huCutBound
+                _ ≤ (u : ℝ) * (Real.log (pEff.modulus.modulusSize : ℝ) / Real.log 2) :=
                     mul_le_mul (by exact_mod_cast huBig) hlog2QC.1 (by exact_mod_cast hlog2QLoPos.le) (Nat.cast_nonneg u)
             · by_cases hwBig : wCut ≤ w
               · apply hdistFinish
@@ -2442,10 +3520,21 @@ theorem certifySD2Unbounded_sound {p : LPNParams} {targetBits : ℚ}
                   simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not, not_le]
                   omega
                 rw [ite_eq_right (by simp [hnotTriv])] at hcert
-                exact sd2Check2DBox_sound hqGe2 hmn hdel0R hdel1R (min_le_left _ _) le_rfl
+                set wMax := if pEff.m == 0 then wCut - 1 else min pEff.m (wCut - 1)
+                have hwLeWMax : w ≤ wMax := by
+                  dsimp only [wMax]
+                  by_cases hm0 : pEff.m = 0
+                  · simp [hm0]; omega
+                  · have hm0B : (pEff.m == 0) = false := beq_false_of_ne hm0
+                    simp only [hm0B, Bool.false_eq_true, ↓reduceIte]
+                    have hwLeM : w ≤ pEff.m := by rcases hwValid with h | h; exact absurd h hm0; omega
+                    omega
+                have hwMaxNe0 : (wMax == 0) = false := beq_false_of_ne (by omega)
+                rw [ite_eq_right (by simp [hwMaxNe0])] at hcert
+                exact sd2Check2DBox_sound hkPos hqGe2 hmn hdel0R hdel1R (min_le_left _ _) le_rfl
                   hlog2QC.1 (by exact_mod_cast hlog2QLoPos.le) hlog2Qm1C.2
                   (by simpa using hnegDelC.1) (by exact_mod_cast hnegDelPos.le) hcert
-                  u w (Nat.zero_le _) (le_min hu (by omega)) hw (by omega)
+                  u w (Nat.zero_le _) (le_min hu (by omega)) hw hwLeWMax hwValid
 
 end
 

@@ -164,9 +164,38 @@ def translateHybridFromLPNBits (lpnBits : Rat) (kBits : Nat) (prec : Nat := 16) 
   if kBits == 0 then 0
   else lpnBits - (Interval.log2 (Interval.ofNat kBits) prec).hi
 
+/-- Decidable certifier for Hybrid LWE+LPN from LWE alone (`000063` Thm 6.1(a)):
+certifies `targetBits ≤ lweBits` (`0` bits loss). -/
+def certifyHybridFromLWE (lweBits targetBits : Rat) : Bool :=
+  decide (targetBits ≤ translateHybridFromLWEBits lweBits)
+
+/-- Decidable certifier for Hybrid LWE+LPN from binary `F_2`-LPN alone (`000063` Thm 6.1(b)
+& `LWYY24` Thm 5): certifies `kBits ≥ 1` and `targetBits ≤ lpnBits - log₂ kBits`. -/
+def certifyHybridFromLPN (lpnBits targetBits : Rat) (kBits : Nat) (prec : Nat := 16) : Bool :=
+  kBits ≥ 1 && decide (targetBits ≤ translateHybridFromLPNBits lpnBits kBits prec)
+
+/-- Decidable **true hedged** ("either LWE OR LPN") certifier for Hybrid LWE+LPN (`000063` Thm 6.1):
+certifies `kBits ≥ 1` and `targetBits ≤ min(lweBits, lpnBits - log₂ kBits)`, guaranteeing
+`Adv_hybrid ≤ 2^{-targetBits}` whenever **EITHER** LWE achieves `lweBits` **OR** binary LPN
+achieves `lpnBits`! -/
+def certifyHybridLWELPNHedged (lweBits lpnBits targetBits : Rat) (kBits : Nat)
+    (prec : Nat := 16) : Bool :=
+  certifyHybridFromLWE lweBits targetBits &&
+  certifyHybridFromLPN lpnBits targetBits kBits prec
+
+/-- Parameter-consistency checker for Hybrid LWE+LPN (`000063` Thm 6.1):
+verifies `kBits ≥ 1`, `lweP.q == 2 ^ (wBits + kBits)`, and `lweP.xe` is a uniform interval
+`[a, b]` with `a ≤ b` of exact width `b - a + 1 = 2 ^ wBits`. -/
+def checkHybridLWELPNConsistency (lweP : LWEParams) (wBits kBits : Nat) : Bool :=
+  kBits ≥ 1 &&
+  lweP.q == 2 ^ (wBits + kBits) &&
+  match lweP.xe with
+  | .uniform a b => decide (a ≤ b) && ((b - a + 1).toNat == 2 ^ wBits)
+  | _ => false
+
 /-- Decidable certifier for Hybrid LWE+LPN (`000063` Thm 6.1) and `F_2`-LPN → `Z_{2^λ}`-LPN
 (`LWYY24` Thm 5): certifies `targetBits ≤ max(lweBits, lpnBits - log₂ kBits)` in pure `Rat`
-interval arithmetic (valid whenever `kBits ≥ 1`). -/
+interval arithmetic (valid whenever `kBits ≥ 1` and BOTH LWE and LPN bounds hold). -/
 def certifyHybridLWELPNSecurity (lweBits lpnBits targetBits : Rat) (kBits : Nat)
     (prec : Nat := 16) : Bool :=
   kBits ≥ 1 &&
@@ -223,28 +252,30 @@ def certifyLeakySecurityFull (srcBits targetBits : Rat) (n q kErrorLeaks : Nat)
 
 /-! ### 4. Error-Free Samples (`000063` Lemma 6.2) & Exact→Regular LPN (`LWYY24` Thm 2) -/
 
-/-- Certified interval for `log₂(overhead)` of creating `j` error-free samples (`000063` Lemma 6.2):
+/-- Certified interval for `log₂(overhead)` of creating `j` error-free samples from source
+dimension `nSrc` (yielding target dimension `nSrc + j`, `000063` Lemma 6.2):
 - For a local ring with residue field size `rho ≥ 2` (Lemma 6.2(a)):
-  encloses `log₂(ρ^{-n} / (ρ - 1)) = -(n · log₂ ρ + log₂(ρ - 1))`.
-- For `rho == 0` with `j ≥ 1` and `j ≤ n` (fallback for `ν = 1/2`):
-  encloses `log₂(2 j · (1/2)^{n - j + 1})`. -/
-def errorFreeSampleOverheadLog2 (n j rho : Nat) (prec : Nat := 16) : Interval :=
+  encloses `log₂(ρ^{-nSrc} / (ρ - 1)) = -(nSrc · log₂ ρ + log₂(ρ - 1))`.
+- For `rho < 2` with `j ≥ 1` (general-ring fallback at `ν = 1/2`, Lemma 6.2(b)):
+  encloses `log₂(2 j · (1/2)^{nSrc}) = log₂(2 j) - nSrc`. -/
+def errorFreeSampleOverheadLog2 (nSrc j rho : Nat) (prec : Nat := 16) : Interval :=
   if rho ≥ 2 then
-    localRingOverheadLog2 n rho prec
-  else if j ≥ 1 && j ≤ n then
+    localRingOverheadLog2 nSrc rho prec
+  else if j ≥ 1 then
     let log2J := Interval.log2 (Interval.ofNat (2 * j)) prec
-    Interval.sub log2J (Interval.ofNat (n - j + 1))
+    Interval.sub log2J (Interval.ofNat nSrc)
   else
     Interval.point 0
 
-/-- Certified interval for `log₂(2 j · ν^{n - j + 1})`, the general-ring error-free sample
-overhead from `000063` Lemma 6.2(b) (`1 ≤ j ≤ n`, `0 < ν ≤ 1`). -/
-def errorFreeSampleGeneralOverheadLog2 (n j : Nat) (nu : Rat) (prec : Nat := 16) : Interval :=
-  if j == 0 || j > n || nu ≤ 0 then Interval.point 0
+/-- Certified interval for `log₂(2 j · ν^{nSrc})`, the general-ring error-free sample
+overhead from `000063` Lemma 6.2(b) when lifting source dimension `nSrc` to target dimension
+`nSrc + j` (`j ≥ 1`, `0 < ν ≤ 1`). -/
+def errorFreeSampleGeneralOverheadLog2 (nSrc j : Nat) (nu : Rat) (prec : Nat := 16) : Interval :=
+  if j == 0 || nu ≤ 0 then Interval.point 0
   else
     let log2J := Interval.log2 (Interval.ofNat (2 * j)) prec
     let logNu := Interval.log2 (Interval.point nu) prec
-    Interval.add log2J (Interval.scaleNonneg ((n - j + 1 : Nat) : Rat) logNu)
+    Interval.add log2J (Interval.scaleNonneg (nSrc : Rat) logNu)
 
 /-- Parameters produced by `LWYY24` Theorem 2 reducing Exact-LPN`(n, m, t)` to
 Regular-LPN`(n + α t, m + α t, α t)` (`α ≥ 2`). -/
@@ -302,14 +333,14 @@ def certifyOtherLawSecurity (srcBits log2KL targetBits : Rat) (n rho : Nat)
 /-! ### 6. Probabilistic Error Cancellation `CheapSampler` (`000063` Thm 6.5) -/
 
 /-- Exact pure-`Rat` `Interval` evaluator for `000063` Theorem 6.5 (`CheapSampler`):
-given source dimension `n`, samples `m`, extra unknowns `J ≤ n`, ring non-unit fraction `ν`,
-signed-decomposition `L¹` norm bound `L > 0`, remainder mass bound `β ≥ 0`, and Chernoff
-parameter `θ ≥ 1`, returns `(log2MultLoss, negLog2AddTail)` enclosing:
+given source dimension `nSrc` (so target dimension is `nSrc + J`), samples `m`, extra unknowns `J`,
+ring non-unit fraction `ν`, signed-decomposition `L¹` norm bound `L > 0`, remainder mass bound
+`β ≥ 0`, and Chernoff parameter `θ ≥ 1`, returns `(log2MultLoss, negLog2AddTail)` enclosing:
 - `log2MultLoss = m · log₂ L = log₂(L^m)`
-- `negLog2AddTail = -log₂(L^m · 2 J ν^{n - J + 1} + (L + β (θ - 1))^m / θ^{J + 1})`. -/
-def cheapSamplerBounds (n m J : Nat) (nu L beta theta : Rat)
+- `negLog2AddTail = -log₂(L^m · 2 J ν^{nSrc} + (L + β (θ - 1))^m / θ^{J + 1})`. -/
+def cheapSamplerBounds (nSrc m J : Nat) (nu L beta theta : Rat)
     (prec : Nat := 16) : Interval × Interval :=
-  if J > n || L ≤ 0 || beta < 0 || theta < 1 || nu < 0 then
+  if L ≤ 0 || beta < 0 || theta < 1 || nu < 0 then
     (Interval.point 0, Interval.point 0)
   else
     let log2L := Interval.log2 (Interval.point L) prec
@@ -319,34 +350,39 @@ def cheapSamplerBounds (n m J : Nat) (nu L beta theta : Rat)
     let log2Chernoff := Interval.sub
       (Interval.scaleNonneg (m : Rat) (Interval.log2 (Interval.point chernoffBase) prec))
       (Interval.scaleNonneg ((J + 1 : Nat) : Rat) (Interval.log2 (Interval.point theta) prec))
-    -- Term 1 (error-free sample non-invertibility): `L^m · 2 J ν^{n - J + 1}`
+    -- Term 1 (error-free sample non-invertibility): `L^m · 2 J ν^{nSrc}`
     let log2AddTail : Interval :=
-      if J == 0 || nu == 0 then
+      if J == 0 || (nu == 0 && nSrc > 0) then
         log2Chernoff
+      else if nu == 0 then
+        let log2Term1 := Interval.add log2MultLoss (Interval.log2 (Interval.ofNat (2 * J)) prec)
+        RedCostModel.log2Add log2Term1 log2Chernoff prec
       else
-        let log2NonInv := errorFreeSampleGeneralOverheadLog2 n J nu prec
+        let log2NonInv := errorFreeSampleGeneralOverheadLog2 nSrc J nu prec
         let log2Term1 := Interval.add log2MultLoss log2NonInv
         RedCostModel.log2Add log2Term1 log2Chernoff prec
     (log2MultLoss, Interval.neg log2AddTail)
 
 /-- Concrete security-bit translation for `000063` Theorem 6.5 (`CheapSampler`):
-returns a certified lower bound on `-log₂(L^m (2^{-srcBits} + 2 J ν^{n - J + 1}) + (L + β(θ - 1))^m / θ^{J + 1})`. -/
-def translateCheapSamplerBits (srcBits : Rat) (n m J : Nat) (nu L beta theta : Rat)
+given source dimension `nSrc` (target dimension `nSrc + J`), returns a certified lower bound on
+`-log₂(L^m (2^{-srcBits} + 2 J ν^{nSrc}) + (L + β(θ - 1))^m / θ^{J + 1})`. -/
+def translateCheapSamplerBits (srcBits : Rat) (nSrc m J : Nat) (nu L beta theta : Rat)
     (prec : Nat := 16) : Rat :=
-  if J > n || L ≤ 0 || beta < 0 || theta < 1 || nu < 0 then 0
+  if L ≤ 0 || beta < 0 || theta < 1 || nu < 0 then 0
   else
-    let (log2MultLoss, negLog2AddTail) := cheapSamplerBounds n m J nu L beta theta prec
+    let (log2MultLoss, negLog2AddTail) := cheapSamplerBounds nSrc m J nu L beta theta prec
     let srcScaledLog2 := Interval.sub log2MultLoss (Interval.point srcBits)
     let totalAdvLog2 := RedCostModel.log2Add srcScaledLog2 (Interval.neg negLog2AddTail) prec
     (-totalAdvLog2.hi)
 
 /-- Decidable certifier for `000063` Theorem 6.5 (`CheapSampler`):
-certifies `Adv_target ≤ L^m (2^{-srcBits} + 2 J ν^{n - J + 1}) + (L + β(θ - 1))^m / θ^{J + 1} ≤ 2^{-targetBits}`
+given source dimension `nSrc` (target dimension `nSrc + J`), certifies
+`Adv_target ≤ L^m (2^{-srcBits} + 2 J ν^{nSrc}) + (L + β(θ - 1))^m / θ^{J + 1} ≤ 2^{-targetBits}`
 in pure `Rat` `Interval` arithmetic (`decide +kernel`-ready). -/
-def certifyCheapSamplerSecurity (srcBits targetBits : Rat) (n m J : Nat)
+def certifyCheapSamplerSecurity (srcBits targetBits : Rat) (nSrc m J : Nat)
     (nu L beta theta : Rat) (prec : Nat := 16) : Bool :=
-  J ≤ n && decide (0 ≤ nu) && decide (0 < L) && decide (0 ≤ beta) && decide (1 ≤ theta) &&
-  decide (targetBits ≤ translateCheapSamplerBits srcBits n m J nu L beta theta prec)
+  decide (0 ≤ nu) && decide (0 < L) && decide (0 ≤ beta) && decide (1 ≤ theta) &&
+  decide (targetBits ≤ translateCheapSamplerBits srcBits nSrc m J nu L beta theta prec)
 
 /-- Certified upper bound on the discrete Gaussian tail mass `δ = Pr_{X ← D_σ}[|X| > B]`:
 using Poisson summation `∑_{x ∈ ℤ} exp(-x² / (2 σ²)) ≥ √(2π) σ` and geometric decay
@@ -357,8 +393,8 @@ def discreteGaussianTailUpper (sigma : Rat) (B : Nat) (prec : Nat := 16) : Rat :
   if sigma ≤ 0 then 1
   else
     let twoSig2 : Rat := 2 * sigma * sigma
-    let numExp : Rat := -(((B + 1) * (B + 1) : Nat) : Rat) / twoSig2
-    let stepExp : Rat := -((2 * B + 3 : Nat) : Rat) / twoSig2
+    let numExp : Rat := max (-1000000) (-(((B + 1) * (B + 1) : Nat) : Rat) / twoSig2)
+    let stepExp : Rat := max (-1000000) (-((2 * B + 3 : Nat) : Rat) / twoSig2)
     let tail0 := Interval.expRat numExp prec
     let rI := Interval.expRat stepExp prec
     if rI.hi ≥ 1 then 1
@@ -390,15 +426,15 @@ def truncatedGaussianTailCutParams (delta : Rat) (m J : Nat) : Rat × Rat × Rat
 
 /-- Built-in helper certifying a discrete Gaussian tail cut at `±B` via `000063` Theorem 6.5
 (`CheapSampler`), computing the certified tail mass `δ`, exact `(L, β, θ)` parameters, and
-verifying `certifyCheapSamplerSecurity`.
-Reproduces `000063`'s flagship numerical example (`n = 1024, m = 2048, J = 18, σ = 3.2, B = 13`,
-`ν = 1/2`, costing `< 0.19` bits and `18` unknowns with tail `≤ 2^{-128}`). -/
-def certifyTruncatedGaussianTailCut (srcBits targetBits : Rat) (n m J : Nat)
+verifying `certifyCheapSamplerSecurity` from source dimension `nSrc` to target dimension `nSrc + J`.
+Reproduces `000063`'s flagship numerical example (`nSrc = 1024, nTgt = 1042, m = 2048, J = 18,
+σ = 3.2, B = 13, ν = 1/2`, costing `< 0.19` bits and `18` unknowns with tail `≤ 2^{-128}`). -/
+def certifyTruncatedGaussianTailCut (srcBits targetBits : Rat) (nSrc m J : Nat)
     (nu sigma : Rat) (B : Nat) (prec : Nat := 16) : Bool :=
   let delta := discreteGaussianTailUpper sigma B prec
   if delta ≥ 1 then false
   else
     let (L, beta, theta) := truncatedGaussianTailCutParams delta m J
-    certifyCheapSamplerSecurity srcBits targetBits n m J nu L beta theta prec
+    certifyCheapSamplerSecurity srcBits targetBits nSrc m J nu L beta theta prec
 
 end FormalProof4FHE.LWE.Estimator.LPNReductions

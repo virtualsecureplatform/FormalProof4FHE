@@ -179,6 +179,97 @@ def name : LPNForm → String
 
 end LPNForm
 
+/-- Fast modular exponentiation `base^exp mod m` in pure `Nat` (for deterministic Miller–Rabin). -/
+def powModNat (base exp m : Nat) : Nat :=
+  if m ≤ 1 then 0
+  else
+    let rec go (b e acc : Nat) : Nat :=
+      if e = 0 then acc
+      else
+        let acc' := if e % 2 == 1 then (acc * b) % m else acc
+        go ((b * b) % m) (e / 2) acc'
+    termination_by e
+    decreasing_by omega
+    go (base % m) exp 1
+
+/-- Single-base Miller–Rabin primality witness check for odd `n ≥ 5` with `n - 1 = d * 2^s`. -/
+def millerRabinPass (n d s a : Nat) : Bool :=
+  let aMod := a % n
+  if aMod == 0 then true
+  else
+    let x0 := powModNat aMod d n
+    if x0 == 1 || x0 == n - 1 then true
+    else
+      let rec loop (x : Nat) : Nat → Bool
+        | 0 => false
+        | rem + 1 =>
+          let x' := (x * x) % n
+          if x' == n - 1 then true
+          else if x' == 1 then false
+          else loop x' rem
+      loop x0 (s - 1)
+
+/-- Deterministic 12-base Miller–Rabin primality test for odd `n ≥ 5`
+(provably exact for all `n < 3.317 × 10^{24}`, and fast in Lean's kernel even for 128-bit primes). -/
+def millerRabinPrime (n : Nat) : Bool :=
+  if n < 5 || n % 2 == 0 then false
+  else
+    let rec strip2 (d s : Nat) : Nat × Nat :=
+      if d = 0 then (0, s)
+      else if d % 2 = 0 then strip2 (d / 2) (s + 1)
+      else (d, s)
+    termination_by d
+    decreasing_by omega
+    let (d, s) := strip2 (n - 1) 0
+    [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37].all (millerRabinPass n d s)
+
+/-- Pure-`Nat` deterministic smallest-divisor search up to `min (Nat.sqrt q) maxDiv`.
+Returns `q` if `q < 2` or if no divisor `≤ maxDiv` divides `q`. -/
+def smallestPrimeFactorBounded (q : Nat) (maxDiv : Nat := 1000) : Nat :=
+  if q < 2 then q
+  else if q % 2 == 0 then 2
+  else if q % 3 == 0 then 3
+  else
+    let lim := min (Nat.sqrt q) maxDiv
+    let rec go (d : Nat) : Nat :=
+      if d > lim then q
+      else if q % d == 0 then d
+      else if d + 2 ≤ lim && q % (d + 2) == 0 then d + 2
+      else go (d + 6)
+    termination_by lim + 6 - d
+    decreasing_by omega
+    go 5
+
+/-- Pure-`Nat` deterministic primality check `isPrimeNat`:
+exact via `6k ± 1` trial division for `q < 10^6`, and via 12-base deterministic Miller–Rabin
+for larger `q` (exact up to `3.317 × 10^{24}` and fast in `decide +kernel`). -/
+def isPrimeNat (p : Nat) : Bool :=
+  if p < 2 then false
+  else if p == 2 || p == 3 then true
+  else if p % 2 == 0 || p % 3 == 0 then false
+  else
+    let spf := smallestPrimeFactorBounded p 1000
+    if spf < p then false
+    else if p < 1000 * 1000 then true
+    else millerRabinPrime p
+
+/-- Pure-`Nat` deterministic smallest-prime-factor helper `smallestPrimeFactor`:
+- For `q < 2`: returns `q`.
+- If `q` has a prime factor `≤ 1000` (covers all `2^λ`, even `q`, smooth `q`, and all composites
+  `< 10^6`): returns the exact smallest prime factor `p_min`.
+- If `q` is prime (`isPrimeNat q = true`): returns `q`.
+- If `q ≥ 10^6` is a composite whose prime factors all exceed `1000`: returns `2` (conservative
+  fallback so `projectModToPrimeFactor` conservatively projects to `𝔽₂` with noise factor `1/2`,
+  which strictly lower-bounds any odd-prime-factor projection!). -/
+def smallestPrimeFactor (q : Nat) : Nat :=
+  if q < 2 then q
+  else
+    let spf := smallestPrimeFactorBounded q 1000
+    if spf < q then spf
+    else if q < 1000 * 1000 then q
+    else if millerRabinPrime q then q
+    else 2
+
 /-- Complete specification of an LPN or Syndrome Decoding instance. -/
 structure LPNParams where
   /-- Secret length / linear code dimension `k = n`. -/
@@ -201,14 +292,16 @@ namespace LPNParams
 def effectiveN (p : LPNParams) : Option Nat :=
   if p.m > 0 then some p.m else none
 
-/-- Expected (or exact) Hamming weight `t` of the noise vector (`0` if unlimited `m = 0` with Bernoulli). -/
+/-- Conservative Hamming weight `t` of the noise vector (`0` if unlimited `m = 0` with Bernoulli).
+For finite-sample Bernoulli instances, uses the conservative floor `⌊τ · m⌋` (`ratFloor`) so
+certificates condition on `wt(e) ≥ effT` rather than rounding upward. -/
 def expectedWeight (p : LPNParams) : Nat :=
   match p.noise with
   | .exactWeight t => t
   | .regularWeight t => t
   | .bernoulli tau =>
     if p.m > 0 then
-      max 1 (Interval.ratCeil (tau * (p.m : Rat))).toNat
+      (Interval.ratFloor (tau * (p.m : Rat))).toNat
     else 0
 
 /-- Per-coordinate noise rate `τ ∈ (0, 1)`. -/
@@ -222,14 +315,15 @@ def noiseRate (p : LPNParams) : Rat :=
 def codeRate (p : LPNParams) : Rat :=
   if p.m > 0 then (p.n : Rat) / (p.m : Rat) else 0
 
-/-- Effective noise weight after `LWYY24` (`2022/712` Theorem 3) mod-2 ring projection:
+/-- Conservative effective noise weight after `LWYY24` (`2022/712` Theorem 3) mod-2 ring projection:
 for `ℤ_{2^λ}` (`λ ≥ 2`) or even `ℤ_q`, each nonzero entry stays odd mod 2 with exact probability
-`ringHalvingFactor = 2^{λ-1} / (2^λ - 1) ≈ 1/2`, effectively halving the Hamming weight! -/
+`ringHalvingFactor = 2^{λ-1} / (2^λ - 1) ≈ 1/2`. Uses conservative `ratFloor` (`⌊f · t⌋`) so
+projected random-weight instances are conditioned on `wt(e mod 2) ≥ effT`. -/
 def effectiveWeightRing (p : LPNParams) : Nat :=
   let t := p.expectedWeight
   if p.modulus.isRing then
     let f := p.modulus.ringHalvingFactor
-    max 1 (Interval.ratCeil (f * (t : Rat))).toNat
+    (Interval.ratFloor (f * (t : Rat))).toNat
   else t
 
 /-- Effective noise rate after `LWYY24` mod-2 ring projection (`f · τ` on rings, `τ` on fields). -/
@@ -245,7 +339,7 @@ def isBinary (p : LPNParams) : Bool := p.modulus.modulusSize == 2
 
 /-- Project a ring-LPN instance (`ℤ_{2^λ}` or even `ℤ_q`) modulo 2 to an `𝔽₂`-LPN instance
 with halved noise (`LWYY24` Theorem 3). Note that projecting regular `ℤ_{2^λ}` noise modulo 2
-produces an `𝔽₂` vector of expected weight `⌈(2^{λ-1}/(2^λ-1)) t⌉` (exact/Bernoulli over `𝔽₂`). -/
+produces an `𝔽₂` vector of conservative weight `⌊(2^{λ-1}/(2^λ-1)) t⌋` (exact/Bernoulli over `𝔽₂`). -/
 def halveRingToF2 (p : LPNParams) : LPNParams :=
   let newNoise : LPNNoiseModel :=
     match p.noise with
@@ -259,9 +353,69 @@ def halveRingToF2 (p : LPNParams) : LPNParams :=
   , form := p.form
   , tag := if p.tag.isEmpty then "ring_halved_f2" else p.tag ++ "_mod2" }
 
-/-- Effective code dimension for `certifyPrangeUnbounded` / regular parity elimination:
-for regular `𝔽₂` instances with `t < n` (and not a halved ring), the `t` block-parity
-equations (`2023/1568` §3.2, `LWYY24` §5.1) reduce effective dimension from `n` to `n - t`. -/
+/-- Canonical ring / composite-modulus projection onto the smallest prime factor `𝔽_{p_min}`
+(generalizing `LWYY24` Theorem 3 from `ℤ_{2^λ} → 𝔽₂` to arbitrary composite `ℤ_q → 𝔽_{p_min}`):
+- `.f2`: unchanged.
+- `.pow2Ring bits` (`bits ≥ 2`): returns `p.halveRingToF2` (mod-2 projection with `ratFloor` weight).
+- `.generalMod q` (`q ≥ 2`): if prime (`isPrimeNat q`), normalizes to `.f2` / `.primeField q`;
+  otherwise projects onto `.primeField pMin` (or `.f2` if `pMin = 2`) with noise-retention factor
+  `(q - q / pMin) / (q - 1)` (or conservative `1 / 2` if `pMin` is the large-composite fallback).
+- `.primeField q` (`q ≥ 2`): if prime, unchanged (normalizing `q = 2` to `.f2`); if composite
+  (e.g. mislabeled `.primeField (2^64)`), projects identically to `.generalMod q` so a composite
+  modulus can NEVER bypass ring projection! -/
+def projectModToPrimeFactor (p : LPNParams) : LPNParams :=
+  let projectWithFactor (pMin : Nat) (factor : Rat) : LPNParams :=
+    let newMod : LPNModulus := if pMin == 2 then .f2 else .primeField pMin
+    let newNoise : LPNNoiseModel :=
+      match p.noise with
+      | .bernoulli tau => .bernoulli (factor * tau)
+      | .exactWeight t => .exactWeight (Interval.ratFloor (factor * (t : Rat))).toNat
+      | .regularWeight t => .exactWeight (Interval.ratFloor (factor * (t : Rat))).toNat
+    { n := p.n
+    , m := p.m
+    , modulus := newMod
+    , noise := newNoise
+    , form := p.form
+    , tag := if p.tag.isEmpty then s!"proj_mod{pMin}" else s!"{p.tag}_mod{pMin}" }
+  match p.modulus with
+  | .f2 => p
+  | .pow2Ring bits =>
+    if bits == 1 then { p with modulus := .f2 }
+    else if bits ≥ 2 then p.halveRingToF2
+    else p
+  | .generalMod q =>
+    if q < 2 then p
+    else if q == 2 then { p with modulus := .f2 }
+    else
+      let pMin := smallestPrimeFactor q
+      if pMin == q then { p with modulus := .primeField q }
+      else
+        let factor : Rat :=
+          if pMin ≥ 2 && q % pMin == 0 then
+            ((q - q / pMin : Nat) : Rat) / ((q - 1 : Nat) : Rat)
+          else 1 / 2
+        projectWithFactor pMin factor
+  | .primeField q =>
+    if q < 2 then p
+    else if q == 2 then { p with modulus := .f2 }
+    else
+      let pMin := smallestPrimeFactor q
+      if pMin == q then p
+      else
+        let factor : Rat :=
+          if pMin ≥ 2 && q % pMin == 0 then
+            ((q - q / pMin : Nat) : Rat) / ((q - 1 : Nat) : Rat)
+          else 1 / 2
+        projectWithFactor pMin factor
+
+/-- Canonical effective parameters used by ALL kernel certifiers and their `*Real` specs:
+always projects power-of-two rings (`ℤ_{2^λ}`) and composite moduli (`ℤ_q` or composite
+`.primeField q`) onto `𝔽_{p_min}` prior to security certification. -/
+def effectiveCertParams (p : LPNParams) : LPNParams := p.projectModToPrimeFactor
+
+/-- Effective code dimension after regular `𝔽₂` parity elimination (`2023/1568` §3.2, `LWYY24` §5.1):
+for regular `𝔽₂` instances, the `t` block-parity equations reduce effective dimension from `n` to
+`n - t` (giving `0` whenever `t ≥ n`, reflecting polynomial-time linear-algebraic solvability!). -/
 def regularElimDim (p : LPNParams) : Nat :=
   if p.isRegular && p.isBinary then
     let t := p.expectedWeight
@@ -411,25 +565,31 @@ def lpnBiasRat (q : Nat) (tau : Rat) : Rat :=
     if raw ≥ 0 then raw else -raw
 
 /-- Certified enclosure of the multi-solution factor `log₂ S = max(0, H_noise - (N - k) log₂ q)`
-for a finite-sample LPN / Syndrome Decoding instance (`m = N > n`). -/
-def multiSolLog2Interval (p : LPNParams) (effT : Nat) (prec : Nat := defaultPrec) : Interval :=
-  if p.m ≤ p.n || effT == 0 || effT > p.m then Interval.point 0
+on an already-projected `pEff` (`m = N > n`). -/
+def multiSolLog2IntervalEff (pEff : LPNParams) (effT : Nat) (prec : Nat := defaultPrec) : Interval :=
+  if pEff.m ≤ pEff.n || effT == 0 || effT > pEff.m then Interval.point 0
   else
-    let log2Q := p.modulus.log2ModulusInterval prec
-    let log2Qm1 := p.modulus.log2NonzeroInterval prec
+    let log2Q := pEff.modulus.log2ModulusInterval prec
+    let log2Qm1 := pEff.modulus.log2NonzeroInterval prec
     let hNoise : Interval :=
-      if p.isRegular && !p.modulus.isRing then
-        let b := p.m / effT
+      if pEff.isRegular then
+        let b := pEff.m / effT
         if b ≤ 1 then Interval.scaleNonneg (effT : Rat) log2Qm1
         else
           Interval.add
             (Interval.scaleNonneg (effT : Rat) (Interval.log2 (Interval.ofNat b) prec))
             (Interval.scaleNonneg (effT : Rat) log2Qm1)
       else
-        Interval.add (log2BinomInterval p.m effT prec) (Interval.scaleNonneg (effT : Rat) log2Qm1)
-    let synBits := Interval.scaleNonneg ((p.m - p.n : Nat) : Rat) log2Q
+        Interval.add (log2BinomInterval pEff.m effT prec) (Interval.scaleNonneg (effT : Rat) log2Qm1)
+    let synBits := Interval.scaleNonneg ((pEff.m - pEff.n : Nat) : Rat) log2Q
     let diff := (Interval.sub hNoise synBits).roundOut prec
     ⟨max 0 diff.lo, max 0 diff.hi⟩
+
+/-- Certified enclosure of the multi-solution factor `log₂ S = max(0, H_noise - (N - k) log₂ q)`
+for a finite-sample LPN / Syndrome Decoding instance (`m = N > n`), canonically evaluated on the
+ring- or composite-projected instance `p.effectiveCertParams`. -/
+def multiSolLog2Interval (p : LPNParams) (effT : Nat) (prec : Nat := defaultPrec) : Interval :=
+  multiSolLog2IntervalEff p.effectiveCertParams effT prec
 
 /-! #### Fast `Float` Search Helpers (Search-Only; Never Used in `certify*`!) -/
 
@@ -2073,131 +2233,149 @@ def estimateQuantum (p : LPNParams) (prec : Nat := defaultPrec) : LPNEstimateSum
 /-! #### 4A. Information-Theoretic / Gilbert–Varshamov Entropy Floor (`certifyInfoTheoreticLowerBound`) -/
 
 /-- Certified pure-`Rat` lower bound on the information-theoretic entropy of an LPN instance
-(in bits, halved for quantum Grover search):
-- Unlimited `m = 0`: uniform secret entropy `n · log₂ |R|`.
-- Finite `m = N > n`:
-  - `.exactWeight t`: `min(log₂ C(N, t) + t · log₂(|R| - 1), (N - n) · log₂ |R|)`.
-  - `.regularWeight t`: `min(t · log₂(⌊N/t⌋) + t · log₂(|R| - 1), (N - n) · log₂ |R|)`.
-  - `.bernoulli tau`: `min(N · (H₂(τ) + τ · log₂(|R| - 1)), (N - n) · log₂ |R|)`.
+(in bits, halved for quantum Grover search), canonically evaluated on `pEff := p.effectiveCertParams`
+with regular `𝔽₂` parity-eliminated dimension `kEff := pEff.regularElimDim`:
+- Unlimited `pEff.m = 0`: `kEff · log₂ |R_eff|` only when `pEff.noise = .bernoulli tau` with `0 < tau < 1`, else `0`.
+- Finite `pEff.m > pEff.n`: `min(kEff · log₂ |R_eff|, min(H_noise, (N - n) · log₂ |R_eff|))`, where:
+  - `.exactWeight t`: `log₂ C(N, t) + t · log₂(|R_eff| - 1)`.
+  - `.regularWeight t`: `(if ⌊N/t⌋ ≤ 1 then 0 else t · log₂(⌊N/t⌋)) + t · log₂(|R_eff| - 1)`.
+  - `.bernoulli tau`: `N · (H₂(τ) + τ · log₂(|R_eff| - 1))`.
 Adjusted by `1/2` when `quantum = true`. -/
 def infoTheoreticLowerBoundRat (p : LPNParams) (quantum : Bool := false)
     (prec : Nat := 16) : Rat :=
-  let q := p.modulus.modulusSize
-  if p.n == 0 || q < 2 || prec < 10 then 0
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  if kEff == 0 || q < 2 || prec < 10 then 0
   else
-    let log2Q := p.modulus.log2ModulusInterval prec
-    let log2Qm1 := p.modulus.log2NonzeroInterval prec
+    let log2Q := pEff.modulus.log2ModulusInterval prec
+    let log2Qm1 := pEff.modulus.log2NonzeroInterval prec
+    let secretLo : Rat := (kEff : Rat) * log2Q.lo
     let rawLo : Rat :=
-      if p.m == 0 then
-        (p.n : Rat) * log2Q.lo
-      else if p.m ≤ p.n then 0
+      if pEff.m == 0 then
+        match pEff.noise with
+        | .bernoulli tau =>
+          if tau ≤ 0 || tau ≥ 1 then 0
+          else secretLo
+        | _ => 0
+      else if pEff.m ≤ pEff.n then 0
       else
-        let synCapLo : Rat := ((p.m - p.n : Nat) : Rat) * log2Q.lo
+        let synCapLo : Rat := ((pEff.m - pEff.n : Nat) : Rat) * log2Q.lo
         let noiseLo : Rat :=
-          match p.noise with
+          match pEff.noise with
           | .exactWeight t =>
-            if t == 0 || t > p.m then 0
-            else (log2BinomInterval p.m t prec).lo + (t : Rat) * log2Qm1.lo
+            if t == 0 || t > pEff.m then 0
+            else (log2BinomInterval pEff.m t prec).lo + (t : Rat) * log2Qm1.lo
           | .regularWeight t =>
-            let b := if t == 0 then 0 else p.m / t
-            if t == 0 || b ≤ 1 then 0
-            else (t : Rat) * (Interval.log2 (Interval.ofNat b) prec).lo + (t : Rat) * log2Qm1.lo
+            if t == 0 || t > pEff.m then 0
+            else
+              let b := pEff.m / t
+              if b ≤ 1 then (t : Rat) * log2Qm1.lo
+              else (t : Rat) * (Interval.log2 (Interval.ofNat b) prec).lo + (t : Rat) * log2Qm1.lo
           | .bernoulli tau =>
             if tau ≤ 0 || tau ≥ 1 then 0
-            else (p.m : Rat) * ((binaryEntropyInterval tau prec).lo + tau * log2Qm1.lo)
-        min noiseLo synCapLo
+            else (pEff.m : Rat) * ((binaryEntropyInterval tau prec).lo + tau * log2Qm1.lo)
+        min secretLo (min noiseLo synCapLo)
     let clamped := max 0 rawLo
     if quantum then clamped / 2 else clamped
 
 /-- **Kernel-Certified Information-Theoretic Entropy Lower-Bound Checker (`decide +kernel`-ready)**:
-Certifies `targetBits ≤ infoTheoreticEntropyReal p quantum` in O(1) kernel time!
+Certifies `targetBits ≤ infoTheoreticEntropyReal p quantum` in O(1) kernel time on the canonically
+projected instance `p.effectiveCertParams` with `regularElimDim`!
 Formally proved sound over `ℝ` by `certifyInfoTheoreticLowerBound_sound` in `LPNTheory.lean`. -/
 def certifyInfoTheoreticLowerBound (p : LPNParams) (targetBits : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Bool :=
-  if p.n == 0 || p.modulus.modulusSize < 2 || prec < 10 then false
+  let pEff := p.effectiveCertParams
+  if pEff.regularElimDim == 0 || pEff.modulus.modulusSize < 2 || prec < 10 then false
   else decide (targetBits ≤ infoTheoreticLowerBoundRat p quantum prec)
 
 /-! #### 4B. Unbounded Prange / Regular-Prange ISD Lower Bound (`certifyPrangeUnbounded`) -/
 
 /-- Certified pure-`Rat` lower bound on Prange / Regular-Prange ISD cost across **EVERY**
-effective code length `N'` (ring-halving-safe: automatically uses `effectiveWeightRing` /
-`halvedNoiseRate` on composite/power-of-two rings!):
-- Unlimited `m = 0` (`∀ N' > n`): `-n · log₂(1 - τ_eff)`.
-- Finite `m > n` (`∀ N' ∈ [n + t_eff, m]`):
-  - Regular over `𝔽₂`: `-t_eff · log₂(1 - k' / m) - log₂ S_hi` where `k' = n - t_eff` (antitone in `N'`!).
-  - Exact / Bernoulli / ring-halved: `log₂ C(m, t_eff) - log₂ C(m - n, t_eff) - log₂ S_hi` (antitone in `N'`!).
+effective code length `N'`, canonically evaluated on `pEff := p.effectiveCertParams` with
+`kEff := pEff.regularElimDim` (and conservative `ratFloor` weight `effT := pEff.expectedWeight`,
+meaning random-weight instances are conditioned on `wt(e) ≥ effT`):
+- Unlimited `pEff.m = 0` (`∀ N' > kEff`): `-kEff · log₂(1 - τ_eff)`.
+- Finite `pEff.m > pEff.n`:
+  - Regular over **ANY** prime field (`𝔽₂` OR `𝔽_p`, `∀ N' ∈ (kEff, pEff.m]`):
+    `-effT · log₂(1 - kEff / pEff.m) - log₂ S_hi` (with `kEff = n - t` over `𝔽₂` and `kEff = n` over `𝔽_p`).
+  - Exact / Bernoulli / projected ring (`∀ N' ∈ [kEff + effT, pEff.m]`):
+    `log₂ C(pEff.m, effT) - log₂ C(pEff.m - kEff, effT) - log₂ S_hi` (antitone in `N'`).
 Adjusted by `1/2` when `quantum = true`. -/
 def prangeUnboundedLowerBoundRat (p : LPNParams) (quantum : Bool := false)
     (prec : Nat := 16) : Rat :=
-  let q := p.modulus.modulusSize
-  if p.n == 0 || q < 2 || prec < 10 then 0
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  if kEff == 0 || q < 2 || prec < 10 then 0
   else
     let rawLo : Rat :=
-      if p.m == 0 then
-        let tau := p.halvedNoiseRate
+      if pEff.m == 0 then
+        let tau := pEff.noiseRate
         if tau ≤ 0 || tau ≥ 1 then 0
-        else (p.n : Rat) * (Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo
-      else if p.m ≤ p.n then 0
+        else (kEff : Rat) * (Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo
+      else if pEff.m ≤ pEff.n then 0
       else
-        let effT := p.effectiveWeightRing
-        if effT == 0 || effT > p.m - p.n then 0
+        let effT := pEff.expectedWeight
+        if effT == 0 || effT > pEff.m then 0
         else
-          let logSHi : Rat := (multiSolLog2Interval p effT prec).hi
-          if p.isRegular && p.isBinary then
-            if effT ≥ p.n then 0
-            else
-              let k' : Nat := p.n - effT
-              let oneMinus : Rat := 1 - (k' : Rat) / (p.m : Rat)
-              if oneMinus ≤ 0 || oneMinus ≥ 1 then 0
-              else (effT : Rat) * (Interval.neg (Interval.log2 (Interval.point oneMinus) prec)).lo - logSHi
+          let logSHi : Rat := (multiSolLog2IntervalEff pEff effT prec).hi
+          if pEff.isRegular then
+            let oneMinus : Rat := 1 - (kEff : Rat) / (pEff.m : Rat)
+            if oneMinus ≤ 0 || oneMinus ≥ 1 then 0
+            else (effT : Rat) * (Interval.neg (Interval.log2 (Interval.point oneMinus) prec)).lo - logSHi
+          else if effT > pEff.m - kEff then 0
           else
-            (log2BinomInterval p.m effT prec).lo -
-              (log2BinomInterval (p.m - p.n) effT prec).hi - logSHi
+            (log2BinomInterval pEff.m effT prec).lo -
+              (log2BinomInterval (pEff.m - kEff) effT prec).hi - logSHi
     let clamped := max 0 rawLo
     if quantum then clamped / 2 else clamped
 
 /-- **Kernel-Certified Unbounded Prange / Regular-Prange Lower-Bound Checker (`decide +kernel`-ready)**:
-Certifies for **EVERY** effective code length `N'` (`∀ N' > n` when `m = 0`; `∀ N' ∈ [n + t_eff, m]`
-when `m > n`) that Prange (and Regular-Prange when regular) costs `≥ targetBits` (halved for
-`quantum = true`), automatically accounting for `LWYY24` ring halving on `ℤ_{2^λ}`!
+Certifies for **EVERY** valid effective code length `N'` on `pEff := p.effectiveCertParams`
+(`∀ N' > kEff` when `m = 0`; `∀ N' ∈ (kEff, m]` when regular; `∀ N' ∈ [kEff + effT, m]` otherwise)
+that Prange / Regular-Prange costs `≥ targetBits` (halved for `quantum = true`), automatically
+applying canonical prime-factor projection (`ℤ_{2^λ}` / composite `ℤ_q → 𝔽_{p_min}`) and regular
+`𝔽₂` parity elimination (`kEff = n - t`). Random-weight instances are conditioned on `wt(e) ≥ effT`
+via conservative `ratFloor`.
 Formally proved sound over `ℝ` by `certifyPrangeUnbounded_sound` in `LPNTheory.lean`. -/
 def certifyPrangeUnbounded (p : LPNParams) (targetBits : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Bool :=
-  if p.n == 0 || p.modulus.modulusSize < 2 || prec < 10 then false
+  let pEff := p.effectiveCertParams
+  if pEff.regularElimDim == 0 || pEff.modulus.modulusSize < 2 || prec < 10 then false
   else decide (targetBits ≤ prangeUnboundedLowerBoundRat p quantum prec)
 
-/-! #### 4C. Unbounded Generalized ISD (Stern/Dumer/BJMM Window-Split) Lower Bound (`certifyISDUnbounded`) -/
+/-! #### 4C. Unbounded 2-List Stern/Dumer/Peters ISD & Representation-Safe Universal ISD Lower Bounds -/
 
-/-- Certified lower bound on the universal Stern/Dumer/BJMM ISD cost over a window block
-`ℓ ∈ [ellLo, ellHi]` for fixed weight split `pw` (`pw ≤ min t n`, `ellHi ≤ N - n - (t - pw)`):
-Combines the exact hit probability `C(n + ℓ, p) C(N - n - ℓ, t - p) / C(N, t)` with the
-birthday/collision work floor `max(√(C(n + ℓ, p) (q - 1)^p), C(n + ℓ, p) (q - 1)^p / q^ℓ)`. -/
-def isdFiniteBlockLower (bigN n t pw ellLo ellHi : Nat) (logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi : Rat)
+/-- Certified lower bound on the **2-list Stern/Dumer/Peters ISD** cost (`isdLog2CostReal`,
+inner work `≥ max(√W, W / q^ℓ)` where `W = C(kEff + ℓ, p) (q - 1)^p`) over a window block
+`ℓ ∈ [ellLo, ellHi]` for fixed weight split `pw` (`pw ≤ kEff + ellLo`, `ellHi + (t - pw) ≤ N - kEff`). -/
+def isdFiniteBlockLower (bigN kEff t pw ellLo ellHi : Nat) (logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi : Rat)
     (quantum : Bool) (prec : Nat) : Rat :=
-  let r := bigN - n
+  let r := bigN - kEff
   let tp := t - pw
-  if ellLo > ellHi || ellHi + tp > r then 0
+  if ellLo > ellHi || pw > kEff + ellLo || ellHi + tp > r then 0
   else
-    let binWinHi : Rat := (log2BinomInterval (n + ellHi) pw prec).hi
-    let binWinLo : Rat := (log2BinomInterval (n + ellLo) pw prec).lo
+    let binWinHi : Rat := (log2BinomInterval (kEff + ellHi) pw prec).hi
+    let binWinLo : Rat := (log2BinomInterval (kEff + ellLo) pw prec).lo
     let binRemHi : Rat := (log2BinomInterval (r - ellLo) tp prec).hi
-    -- Floor 1: `invHit + (1/2) log₂ W = log₂ C(N, t) - (1/2) log₂ C(n + ℓ, p) - log₂ C(r - ℓ, t - p) + (p/2) log₂(q - 1) - log₂ S`
+    -- Floor 1: `invHit + (1/2) log₂ W = log₂ C(N, t) - (1/2) log₂ C(kEff + ℓ, p) - log₂ C(r - ℓ, t - p) + (p/2) log₂(q - 1) - log₂ S`
     let f1 : Rat := logBinNtLo - binWinHi / 2 - binRemHi + ((pw : Rat) / 2) * log2Qm1Lo - logSHi
     -- Floor 2: `invHit + log₂ W - ℓ log₂ q = log₂ C(N, t) - log₂ C(r - ℓ, t - p) + p log₂(q - 1) - ℓ log₂ q - log₂ S`
     let f2 : Rat := logBinNtLo - binRemHi + (pw : Rat) * log2Qm1Lo - (ellHi : Rat) * log2QHi - logSHi
-    -- Floor 3: pure list-work floor `(1/2) log₂ C(n + ℓ, p) + (p/2) log₂(q - 1) - log₂ S`
+    -- Floor 3: pure 2-list birthday floor `(1/2) log₂ C(kEff + ℓ, p) + (p/2) log₂(q - 1) - log₂ S`
     let f3 : Rat := binWinLo / 2 + ((pw : Rat) / 2) * log2Qm1Lo - logSHi
     let _ := log2QLo
     let cls := max 0 (max f1 (max f2 f3))
     if quantum then cls / 2 else cls
 
-/-- Adaptive 1D bisection over `ℓ ∈ [ellLo, ellHi]` for a fixed `pw`. -/
-def isdCheckEllRange (bigN n t pw : Nat) (logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi targetBits : Rat)
+/-- Adaptive 1D bisection over `ℓ ∈ [ellLo, ellHi]` for a fixed `pw` (2-list Stern/Dumer/Peters ISD). -/
+def isdCheckEllRange (bigN kEff t pw : Nat) (logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi targetBits : Rat)
     (quantum : Bool) (prec : Nat) (ellLo ellHi : Nat) : Bool :=
   let rec go (lo hi : Nat) : Bool :=
     if lo > hi then true
     else
-      let lb := isdFiniteBlockLower bigN n t pw lo hi logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi quantum prec
+      let lb := isdFiniteBlockLower bigN kEff t pw lo hi logBinNtLo log2QLo log2QHi log2Qm1Lo logSHi quantum prec
       if targetBits ≤ lb then true
       else if lo = hi then false
       else
@@ -2207,33 +2385,33 @@ def isdCheckEllRange (bigN n t pw : Nat) (logBinNtLo log2QLo log2QHi log2Qm1Lo l
   decreasing_by all_goals omega
   go ellLo ellHi
 
-/-- Certified lower bound on the Bernoulli (unlimited `m = 0`) ISD cost over `p ∈ [pLo, pHi]` (`pHi ≤ n`). -/
-def isdBernoulliBlockLower (n : Nat) (negLog1mTauLo negLogTauLo log2Qm1Lo : Rat)
+/-- Certified lower bound on the Bernoulli (unlimited `m = 0`) 2-list Stern/Dumer/Peters ISD cost
+over `p ∈ [pLo, pHi]` (`pHi ≤ kEff`). -/
+def isdBernoulliBlockLower (kEff : Nat) (negLog1mTauLo negLogTauLo log2Qm1Lo : Rat)
     (quantum : Bool) (prec : Nat) (pLo pHi : Nat) : Rat :=
-  if pLo > pHi || pHi > n then 0
+  if pLo > pHi || pHi > kEff then 0
   else
-    -- `C(n, p)` is increasing on `[0, n/2]` and decreasing on `[n/2, n]`.
-    let half := n / 2
+    let half := kEff / 2
     let binHi : Rat :=
-      if pHi ≤ half then (log2BinomInterval n pHi prec).hi
-      else if pLo ≥ half then (log2BinomInterval n pLo prec).hi
-      else (log2BinomInterval n half prec).hi
-    let binLo : Rat := min (log2BinomInterval n pLo prec).lo (log2BinomInterval n pHi prec).lo
-    -- Floor 1 (list work): `(1/2) log₂ C(n, p) + (p/2) log₂(q - 1)`
+      if pHi ≤ half then (log2BinomInterval kEff pHi prec).hi
+      else if pLo ≥ half then (log2BinomInterval kEff pLo prec).hi
+      else (log2BinomInterval kEff half prec).hi
+    let binLo : Rat := min (log2BinomInterval kEff pLo prec).lo (log2BinomInterval kEff pHi prec).lo
+    -- Floor 1 (list work): `(1/2) log₂ C(kEff, p) + (p/2) log₂(q - 1)`
     let f1 : Rat := binLo / 2 + ((pLo : Rat) / 2) * log2Qm1Lo
-    -- Floor 2 (hit + list): `(n - p) (-log₂(1 - τ)) + p (-log₂ τ) - (1/2) log₂ C(n, p) + (p/2) log₂(q - 1)`
-    let f2 : Rat := ((n - pHi : Nat) : Rat) * negLog1mTauLo + (pLo : Rat) * negLogTauLo -
+    -- Floor 2 (hit + list): `(kEff - p) (-log₂(1 - τ)) + p (-log₂ τ) - (1/2) log₂ C(kEff, p) + (p/2) log₂(q - 1)`
+    let f2 : Rat := ((kEff - pHi : Nat) : Rat) * negLog1mTauLo + (pLo : Rat) * negLogTauLo -
       binHi / 2 + ((pLo : Rat) / 2) * log2Qm1Lo
     let cls := max 0 (max f1 f2)
     if quantum then cls / 2 else cls
 
-/-- Adaptive 1D bisection over `p ∈ [pLo, pHi]` for unlimited Bernoulli LPN. -/
-def isdCheckBernoulliPRange (n : Nat) (negLog1mTauLo negLogTauLo log2Qm1Lo targetBits : Rat)
+/-- Adaptive 1D bisection over `p ∈ [pLo, pHi]` for unlimited Bernoulli LPN (2-list ISD). -/
+def isdCheckBernoulliPRange (kEff : Nat) (negLog1mTauLo negLogTauLo log2Qm1Lo targetBits : Rat)
     (quantum : Bool) (prec : Nat) (pLo pHi : Nat) : Bool :=
   let rec go (lo hi : Nat) : Bool :=
     if lo > hi then true
     else
-      let lb := isdBernoulliBlockLower n negLog1mTauLo negLogTauLo log2Qm1Lo quantum prec lo hi
+      let lb := isdBernoulliBlockLower kEff negLog1mTauLo negLogTauLo log2Qm1Lo quantum prec lo hi
       if targetBits ≤ lb then true
       else if lo = hi then false
       else
@@ -2243,63 +2421,189 @@ def isdCheckBernoulliPRange (n : Nat) (negLog1mTauLo negLogTauLo log2Qm1Lo targe
   decreasing_by all_goals omega
   go pLo pHi
 
-/-- **Kernel-Certified Unbounded Generalized ISD Lower-Bound Checker (`decide +kernel`-ready)**:
-Globally certifies across **ALL** valid weight splits `p ∈ [0, min(t, n)]` and **ALL** collision
-window widths `ℓ ∈ [0, N - n]` (or all `p ∈ [0, n]` for unlimited `m = 0`) that the universal
-Stern/Dumer/BJMM ISD cost is `≥ targetBits` (halved for `quantum = true`), using O(1) high-`p`
-tail discharge (`(1/2) log₂ C(n, p_cut) ≥ targetBits`) + adaptive `ℓ`-bisection!
+/-- **Kernel-Certified Unbounded 2-List Stern/Dumer/Peters ISD Lower-Bound Checker (`decide +kernel`-ready)**:
+Certifies the **2-list Stern/Dumer/Peters ISD** model (`C((k+ℓ)/2, p/2) ≤ √W`, inner work
+`≥ max(√W, W / q^ℓ)`) on `pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim` across:
+- Unlimited `pEff.m = 0`: ALL `pw ≤ kEff` and ALL `ell : ℕ`.
+- Finite `pEff.m > pEff.n`: ALL `pw ∈ [0, effT]` (full weight range, NOT capped at `kEff`!) and ALL
+  `ell ∈ [pw - kEff, (pEff.m - kEff) - (effT - pw)]` satisfying `pw ≤ kEff + ell` and
+  `effT - pw ≤ (pEff.m - kEff) - ell`.
+For representation-technique ISD (MMT / BJMM / Both–May) without the `√W` assumption, use
+`certifyISDRepSafeUnbounded` below! Random-weight instances are conditioned on `wt(e) ≥ effT` (`ratFloor`).
 Formally proved sound over `ℝ` by `certifyISDUnbounded_sound` in `LPNTheory.lean`. -/
 def certifyISDUnbounded (p : LPNParams) (targetBits : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Bool :=
-  let q := p.modulus.modulusSize
-  if p.n == 0 || q < 2 || prec < 10 then false
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  if kEff == 0 || q < 2 || prec < 10 then false
   else if targetBits ≤ 0 then true
   else
-    let log2Qm1Lo := (p.modulus.log2NonzeroInterval prec).lo
-    if p.m == 0 then
-      let tau := p.halvedNoiseRate
+    let log2Qm1Lo := (pEff.modulus.log2NonzeroInterval prec).lo
+    if pEff.m == 0 then
+      let tau := pEff.noiseRate
       if tau ≤ 0 || tau ≥ 1 then false
       else
         let negLog1mTauLo := (Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo
         let negLogTauLo := (Interval.neg (Interval.log2 (Interval.point tau) prec)).lo
-        isdCheckBernoulliPRange p.n negLog1mTauLo negLogTauLo log2Qm1Lo targetBits quantum prec 0 p.n
-    else if p.m ≤ p.n then false
+        isdCheckBernoulliPRange kEff negLog1mTauLo negLogTauLo log2Qm1Lo targetBits quantum prec 0 kEff
+    else if pEff.m ≤ pEff.n then false
     else
-      let effT := p.effectiveWeightRing
-      if effT == 0 || effT > p.m then false
+      let effT := pEff.expectedWeight
+      if effT == 0 || effT > pEff.m then false
       else
-        let pMax := min effT p.n
-        let logBinNtLo := (log2BinomInterval p.m effT prec).lo
-        let log2QI := p.modulus.log2ModulusInterval prec
-        let logSHi := (multiSolLog2Interval p effT prec).hi
-        let r := p.m - p.n
-        let halfN := p.n / 2
+        let logBinNtLo := (log2BinomInterval pEff.m effT prec).lo
+        let log2QI := pEff.modulus.log2ModulusInterval prec
+        let logSHi := (multiSolLog2IntervalEff pEff effT prec).hi
+        let rEff := pEff.m - kEff
+        let halfK := kEff / 2
         let listFloorAt (pw : Nat) : Rat :=
-          let cls := (log2BinomInterval p.n pw prec).lo / 2 + ((pw : Rat) / 2) * log2Qm1Lo - logSHi
+          let cls := (log2BinomInterval kEff pw prec).lo / 2 + ((pw : Rat) / 2) * log2Qm1Lo - logSHi
           if quantum then max 0 cls / 2 else max 0 cls
-        -- Sweep `pw = 0, 1, ..., pMax`, discharging the entire high-`p` tail `[pw, pMax]` in O(1)
-        -- as soon as `pMax ≤ n / 2` and `listFloorAt pw ≥ targetBits`!
+        -- Sweep `pw = 0, 1, ..., effT`, discharging the entire high-`p` tail `[pw, effT]` in O(1)
+        -- as soon as `effT ≤ kEff / 2` and `listFloorAt pw ≥ targetBits`!
         let rec sweepP (pw : Nat) : Bool :=
-          if pw > pMax then true
-          else if pMax ≤ halfN && targetBits ≤ listFloorAt pw then
-            -- Since `pw ≤ p' ≤ pMax ≤ n / 2`, `C(n, p') ≥ C(n, pw)` and `p' ≥ pw`,
-            -- so `listFloorAt p' ≥ listFloorAt pw ≥ targetBits` for ALL `p' ∈ [pw, pMax]` and ALL `ℓ`!
+          if pw > effT then true
+          else if effT ≤ halfK && targetBits ≤ listFloorAt pw then
             true
           else
             let tp := effT - pw
+            let ellStart := pw - kEff
             let ellOk :=
-              if tp > r then true
-              else isdCheckEllRange p.m p.n effT pw logBinNtLo log2QI.lo log2QI.hi
-                log2Qm1Lo logSHi targetBits quantum prec 0 (r - tp)
+              if tp > rEff || ellStart > rEff - tp then true
+              else isdCheckEllRange pEff.m kEff effT pw logBinNtLo log2QI.lo log2QI.hi
+                log2Qm1Lo logSHi targetBits quantum prec ellStart (rEff - tp)
             if !ellOk then false
             else sweepP (pw + 1)
-        termination_by pMax + 1 - pw
+        termination_by effT + 1 - pw
         decreasing_by omega
         sweepP 0
 
-/-! #### 4D. Unbounded LPN-BKW Lower Bound (`certifyLPNBKWUnbounded`) -/
+/-- Certified lower bound on the **representation-safe universal ISD** cost (`isdRepSafeLog2CostReal`,
+NO `√W` assumption: replaces `√W` with `max(1, W / q^ℓ)` / `1 / P_hit(p, ℓ)`, lower-bounding
+arbitrary representation ISD including MMT, BJMM, and Both–May!) over `ℓ ∈ [ellLo, ellHi]`. -/
+def isdRepSafeFiniteBlockLower (bigN kEff t pw ellLo ellHi : Nat)
+    (logBinNtLo log2QHi log2Qm1Lo logSHi : Rat) (quantum : Bool) (prec : Nat) : Rat :=
+  let r := bigN - kEff
+  let tp := t - pw
+  if ellLo > ellHi || pw > kEff + ellLo || ellHi + tp > r then 0
+  else
+    let binWinHi : Rat := (log2BinomInterval (kEff + ellHi) pw prec).hi
+    let binWinLo : Rat := (log2BinomInterval (kEff + ellLo) pw prec).lo
+    let binRemHi : Rat := (log2BinomInterval (r - ellLo) tp prec).hi
+    -- Floor 1: pure inverse hit probability `1 / P_hit(pw, ell)`
+    let f1 : Rat := logBinNtLo - binWinHi - binRemHi - logSHi
+    -- Floor 2: `(1 / P_hit(pw, ell)) * (W / q^ell)` (surviving collisions per hit)
+    let f2 : Rat := logBinNtLo - binRemHi + (pw : Rat) * log2Qm1Lo - (ellHi : Rat) * log2QHi - logSHi
+    -- Floor 3: pure surviving-collision output floor `W / (S * q^ell)`
+    let f3 : Rat := binWinLo + (pw : Rat) * log2Qm1Lo - (ellHi : Rat) * log2QHi - logSHi
+    let cls := max 0 (max f1 (max f2 f3))
+    if quantum then cls / 2 else cls
 
-/-- Find the smallest `aCut ≥ 1` (bounded by `maxA`) such that `cQ · 2^{aCut + 1} · negLog2DeltaLo ≥ targetBits`. -/
+/-- Adaptive 1D bisection over `ℓ ∈ [ellLo, ellHi]` for representation-safe universal ISD. -/
+def isdRepSafeCheckEllRange (bigN kEff t pw : Nat)
+    (logBinNtLo log2QHi log2Qm1Lo logSHi targetBits : Rat)
+    (quantum : Bool) (prec : Nat) (ellLo ellHi : Nat) : Bool :=
+  let rec go (lo hi : Nat) : Bool :=
+    if lo > hi then true
+    else
+      let lb := isdRepSafeFiniteBlockLower bigN kEff t pw lo hi logBinNtLo log2QHi log2Qm1Lo logSHi quantum prec
+      if targetBits ≤ lb then true
+      else if lo = hi then false
+      else
+        let mid := (lo + hi) / 2
+        go lo mid && go (mid + 1) hi
+  termination_by hi - lo
+  decreasing_by all_goals omega
+  go ellLo ellHi
+
+/-- Certified lower bound on the Bernoulli (`m = 0`) representation-safe universal ISD cost
+(pure inverse hit probability `1 / P_hit(pw)` with NO `√W` assumption) over `p ∈ [pLo, pHi]`. -/
+def isdRepSafeBernoulliBlockLower (kEff : Nat) (negLog1mTauLo negLogTauLo : Rat)
+    (quantum : Bool) (prec : Nat) (pLo pHi : Nat) : Rat :=
+  if pLo > pHi || pHi > kEff then 0
+  else
+    let half := kEff / 2
+    let binHi : Rat :=
+      if pHi ≤ half then (log2BinomInterval kEff pHi prec).hi
+      else if pLo ≥ half then (log2BinomInterval kEff pLo prec).hi
+      else (log2BinomInterval kEff half prec).hi
+    let f1 : Rat := ((kEff - pHi : Nat) : Rat) * negLog1mTauLo + (pLo : Rat) * negLogTauLo - binHi
+    let cls := max 0 f1
+    if quantum then cls / 2 else cls
+
+/-- Adaptive 1D bisection over `p ∈ [pLo, pHi]` for unlimited Bernoulli representation-safe ISD. -/
+def isdRepSafeCheckBernoulliPRange (kEff : Nat) (negLog1mTauLo negLogTauLo targetBits : Rat)
+    (quantum : Bool) (prec : Nat) (pLo pHi : Nat) : Bool :=
+  let rec go (lo hi : Nat) : Bool :=
+    if lo > hi then true
+    else
+      let lb := isdRepSafeBernoulliBlockLower kEff negLog1mTauLo negLogTauLo quantum prec lo hi
+      if targetBits ≤ lb then true
+      else if lo = hi then false
+      else
+        let mid := (lo + hi) / 2
+        go lo mid && go (mid + 1) hi
+  termination_by hi - lo
+  decreasing_by all_goals omega
+  go pLo pHi
+
+/-- **Kernel-Certified Representation-Safe Universal ISD Lower-Bound Checker (`decide +kernel`-ready)**:
+Certifies a **representation-safe** ISD lower bound (NO `√W` assumption; uses only
+`max(1, W / q^ℓ) / P_hit(p, ℓ)`, lower-bounding Stern, Dumer, MMT, BJMM, Both–May, and arbitrary
+depth-`d` representation trees!) across ALL `pw ∈ [0, effT]` and ALL collision windows `ell ≤ ellMax`
+(satisfying `pw ≤ kEff + ell` and `effT - pw ≤ (pEff.m - kEff) - ell`).
+Formally proved sound over `ℝ` by `certifyISDRepSafeUnbounded_sound` in `LPNTheory.lean`. -/
+def certifyISDRepSafeUnbounded (p : LPNParams) (targetBits : Rat) (ellMax : Nat)
+    (quantum : Bool := false) (prec : Nat := 16) : Bool :=
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  if kEff == 0 || q < 2 || prec < 10 then false
+  else if targetBits ≤ 0 then true
+  else if pEff.m == 0 then
+    let tau := pEff.noiseRate
+    if tau ≤ 0 || tau ≥ 1 then false
+    else
+      let negLog1mTauLo := (Interval.neg (Interval.log2 (Interval.point (1 - tau)) prec)).lo
+      let negLogTauLo := (Interval.neg (Interval.log2 (Interval.point tau) prec)).lo
+      isdRepSafeCheckBernoulliPRange kEff negLog1mTauLo negLogTauLo targetBits quantum prec 0 kEff
+  else if pEff.m ≤ pEff.n then false
+  else
+    let effT := pEff.expectedWeight
+    if effT == 0 || effT > pEff.m then false
+    else
+      let logBinNtLo := (log2BinomInterval pEff.m effT prec).lo
+      let log2QHi := (pEff.modulus.log2ModulusInterval prec).hi
+      let log2Qm1Lo := (pEff.modulus.log2NonzeroInterval prec).lo
+      let logSHi := (multiSolLog2IntervalEff pEff effT prec).hi
+      let rEff := pEff.m - kEff
+      let halfK := kEff / 2
+      let repListFloorAt (pw : Nat) : Rat :=
+        let cls := (log2BinomInterval kEff pw prec).lo + (pw : Rat) * log2Qm1Lo -
+          (ellMax : Rat) * log2QHi - logSHi
+        if quantum then max 0 cls / 2 else max 0 cls
+      let rec sweepP (pw : Nat) : Bool :=
+        if pw > effT then true
+        else if effT ≤ halfK && targetBits ≤ repListFloorAt pw then
+          true
+        else
+          let tp := effT - pw
+          let ellStart := pw - kEff
+          let ellEnd := min ellMax (rEff - tp)
+          let ellOk :=
+            if tp > rEff || ellStart > ellEnd then true
+            else isdRepSafeCheckEllRange pEff.m kEff effT pw logBinNtLo log2QHi
+              log2Qm1Lo logSHi targetBits quantum prec ellStart ellEnd
+          if !ellOk then false
+          else sweepP (pw + 1)
+      termination_by effT + 1 - pw
+      decreasing_by omega
+      sweepP 0
+
+/-! #### 4D. Unbounded Plain/LF1/LF2 LPN-BKW & Covering-Code BKW Lower Bounds -/
+
+/-- Find the smallest `aCut ≥ 0` (bounded by `maxA`) such that `cQ · 2^{aCut + 1} · negLog2DeltaLo ≥ targetBits`. -/
 def bkwFindACut (negLog2DeltaLo targetBits : Rat) (quantum : Bool) (maxA : Nat := 60) : Option Nat :=
   let rec go (a : Nat) (pow2 : Nat) : Option Nat :=
     if a > maxA then none
@@ -2310,24 +2614,29 @@ def bkwFindACut (negLog2DeltaLo targetBits : Rat) (quantum : Bool) (maxA : Nat :
       else go (a + 1) (2 * pow2)
   termination_by maxA + 1 - a
   decreasing_by omega
-  go 1 4
+  go 0 2
 
-/-- **Kernel-Certified Unbounded LPN-BKW Lower-Bound Checker (`decide +kernel`-ready)**:
-Globally certifies across **ALL** BKW step counts `a ≥ 1` and **ALL** block widths `b ≥ 1`
-covering `n` coordinates (`n ≤ (a + 1) * b`, covering both `a * b = n` and final-FWHT-block
-`(a + 1) * b ≥ n`) that `c_Q · log₂(|R|^b + |δ|^{-2^{a+1}}) ≥ targetBits`!
+/-- **Kernel-Certified Unbounded Plain/LF1/LF2 LPN-BKW Lower-Bound Checker (`decide +kernel`-ready)**:
+Globally certifies plain/LF1/LF2 BKW on `pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim`
+across **ALL** BKW step counts `a ≥ 0` and **ALL** block widths `b ≥ 1` covering `kEff` coordinates
+(`kEff ≤ (a + 1) * b`, including `a = 0` direct FWHT `kEff ≤ b`!) that
+`c_Q · log₂(|R_eff|^b + |δ|^{-2^{a+1}}) ≥ targetBits`!
+For Bogos–Vaudenay (`BV16`) covering-code BKW compressing the final block, use
+`certifyLPNCoveringBKWUnbounded` below!
 Formally proved sound over `ℝ` by `certifyLPNBKWUnbounded_sound` in `LPNTheory.lean`. -/
 def certifyLPNBKWUnbounded (p : LPNParams) (targetBits : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Bool :=
-  let q := p.modulus.modulusSize
-  let tau := p.halvedNoiseRate
-  if p.n == 0 || q < 2 || tau ≤ 0 || prec < 10 then false
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  let tau := pEff.noiseRate
+  if kEff == 0 || q < 2 || tau ≤ 0 || prec < 10 then false
   else if targetBits ≤ 0 then true
   else
     let delta := lpnBiasRat q tau
     if delta ≤ 0 || delta ≥ 1 then false
     else
-      let log2QLo := (p.modulus.log2ModulusInterval prec).lo
+      let log2QLo := (pEff.modulus.log2ModulusInterval prec).lo
       let negLog2DeltaLo := (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
       if log2QLo ≤ 0 || negLog2DeltaLo ≤ 0 then false
       else
@@ -2335,56 +2644,141 @@ def certifyLPNBKWUnbounded (p : LPNParams) (targetBits : Rat)
         | none => false
         | some aCut =>
           -- For every `a ≥ aCut`, `cQ * 2^{a+1} * negLog2Delta ≥ targetBits` automatically!
-          -- Check every `1 ≤ a < aCut` with `bMin = ⌈n / (a + 1)⌉ = (n + a) / (a + 1)`:
+          -- Check every `0 ≤ a < aCut` with `bMin = ⌈kEff / (a + 1)⌉ = (kEff + a) / (a + 1)`:
           let rec checkSmallA (a : Nat) (pow2 : Nat) : Bool :=
             if a ≥ aCut then true
             else
-              let bMin : Nat := (p.n + a) / (a + 1)
+              let bMin : Nat := (kEff + a) / (a + 1)
               let cls := max ((bMin : Rat) * log2QLo) ((pow2 : Rat) * negLog2DeltaLo)
               let eff := if quantum then cls / 2 else cls
               if targetBits ≤ eff then checkSmallA (a + 1) (2 * pow2)
               else false
           termination_by aCut - a
           decreasing_by omega
-          checkSmallA 1 4
+          checkSmallA 0 2
+
+/-- Certified pure-`Rat` lower bound on the `q`-ary covering-code compression factor
+`max(0, log₂ q - H₂(ρ) - ρ · log₂(q - 1))` (specializing to `1 - H₂(ρ)` over `𝔽₂`). -/
+def qAryCompressionLower (mod : LPNModulus) (rho : Rat) (prec : Nat := 16) : Rat :=
+  let q := mod.modulusSize
+  if q < 2 then 0
+  else if rho ≤ 0 then (mod.log2ModulusInterval prec).lo
+  else
+    let rhoMax : Rat := ((q - 1 : Nat) : Rat) / (q : Rat)
+    if rho ≥ rhoMax then 0
+    else
+      max 0 ((mod.log2ModulusInterval prec).lo - (binaryEntropyInterval rho prec).hi -
+        rho * (mod.log2NonzeroInterval prec).hi)
+
+/-- Adaptive 1D bisection over covering-code distortion radius `ρ ∈ [rhoLo, rhoHi]` for fixed
+`(rem, pow2 = 2^{a+1})`, exploiting antitonicity of `qAryCompression` and monotonicity of
+covering-code sample bias `(2^{a+1} + 2 ρ · rem) (-log₂ δ)`. -/
+def bkwCoveringCheckRho (mod : LPNModulus) (rem pow2 : Nat) (negLog2DeltaLo effTarget : Rat)
+    (prec : Nat) (rhoLo rhoHi : Rat) (fuel : Nat := 24) : Bool :=
+  let rec go (lo hi : Rat) : Nat → Bool
+    | 0 =>
+      let fwhtLo := (rem : Rat) * qAryCompressionLower mod hi prec
+      let sampLo := ((pow2 : Rat) + 2 * lo * (rem : Rat)) * negLog2DeltaLo
+      decide (effTarget ≤ max fwhtLo sampLo)
+    | f + 1 =>
+      let fwhtLo := (rem : Rat) * qAryCompressionLower mod hi prec
+      let sampLo := ((pow2 : Rat) + 2 * lo * (rem : Rat)) * negLog2DeltaLo
+      if effTarget ≤ max fwhtLo sampLo then true
+      else
+        let mid := (lo + hi) / 2
+        go lo mid f && go mid hi f
+  go rhoLo rhoHi fuel
+
+/-- **Kernel-Certified Unbounded Covering-Code BKW Lower-Bound Checker (`BV16`, `decide +kernel`-ready)**:
+Globally certifies Bogos–Vaudenay (`2016/288`) covering-code BKW on `pEff := p.effectiveCertParams`
+with `kEff := pEff.regularElimDim` across **ALL** BKW step counts `a ≥ 0`, **ALL** block widths
+`b ≥ 0`, and **ALL** real covering-code distortion radii `ρ ≥ 0` (compressing the remaining
+`rem = kEff - a * b` coordinates by `log₂ q - H₂(ρ) - ρ log₂(q - 1)` — i.e., `1 - H₂(ρ)` over `𝔽₂` —
+at exact normal-form covering-code bias penalty `δ^{2 · ρ · rem}`)!
+Formally proved sound over `ℝ` by `certifyLPNCoveringBKWUnbounded_sound` in `LPNTheory.lean`. -/
+def certifyLPNCoveringBKWUnbounded (p : LPNParams) (targetBits : Rat)
+    (quantum : Bool := false) (prec : Nat := 16) : Bool :=
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  let tau := pEff.noiseRate
+  if kEff == 0 || q < 2 || tau ≤ 0 || prec < 10 then false
+  else if targetBits ≤ 0 then true
+  else
+    let delta := lpnBiasRat q tau
+    if delta ≤ 0 || delta ≥ 1 then false
+    else
+      let log2QLo := (pEff.modulus.log2ModulusInterval prec).lo
+      let negLog2DeltaLo := (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
+      if log2QLo ≤ 0 || negLog2DeltaLo ≤ 0 then false
+      else
+        let effTarget : Rat := if quantum then 2 * targetBits else targetBits
+        let rhoMax : Rat := ((q - 1 : Nat) : Rat) / (q : Rat)
+        let bCut : Nat := (Interval.ratCeil (effTarget / log2QLo)).toNat
+        match bkwFindACut negLog2DeltaLo targetBits quantum 60 with
+        | none => false
+        | some aCut =>
+          -- For every `a ≥ aCut`, `2^{a+1} * negLog2Delta ≥ effTarget` automatically!
+          -- For `a = 0`: `rem = kEff`, check all `ρ ∈ [0, rhoMax]`.
+          -- For `1 ≤ a < aCut`: any `b ≥ bCut` satisfies `b * log₂ q ≥ effTarget`; any `b < bCut`
+          -- has `rem ≥ kEff - a * (bCut - 1)`, so checking `remMin` discharges ALL `b < bCut` & ALL `ρ ≥ 0`!
+          let rec checkSmallA (a : Nat) (pow2 : Nat) : Bool :=
+            if a ≥ aCut then true
+            else
+              let remMin : Nat :=
+                if a == 0 then kEff
+                else if bCut ≤ 1 then kEff
+                else kEff - a * (bCut - 1)
+              if bkwCoveringCheckRho pEff.modulus remMin pow2 negLog2DeltaLo effTarget prec 0 rhoMax 24 then
+                checkSmallA (a + 1) (2 * pow2)
+              else false
+          termination_by aCut - a
+          decreasing_by omega
+          checkSmallA 0 2
 
 /-! #### 4E. Unbounded Statistical Decoding 2.0 Lower Bound (`certifySD2Unbounded`) -/
 
 /-- Certified lower bound on `sd2Log2CostReal` over a 2D box `[uLo, uHi] × [wLo, wHi]`
-(`uHi ≤ n`, `1 ≤ wLo ≤ wHi`):
-- Finite `m = N > n`:
-  `C_gen(u, w) = max(0, (n - u) log₂ q - log₂ C(N - u, w) - w log₂(q - 1))`
-- Unlimited `m = 0`:
-  `C_gen(u, w) = (n - u) log₂ q / (1 + Nat.log2 w)` (Wagner generalized-birthday floor)
-- Combined with Fourier distinguisher floor `max(u log₂ q, 2 w (-log₂ δ))` (halved for quantum). -/
-def sd2BoxCostLower (p : LPNParams) (log2QLo log2Qm1Hi negLog2DeltaLo : Rat)
+(`uHi ≤ kEff`, `1 ≤ wLo ≤ wHi`), taking pre-projected `(mEff, kEff)`:
+- Unlimited `mEff = 0`:
+  `C_gen(u, w) = (kEff - u) log₂ q / (1 + Nat.log2 w)`,
+  `cls = max C_gen (max (u log₂ q) (2 w (-log₂ δ)))` (parallel/sequential `max`, NOT `+`!).
+- Finite `mEff > n`:
+  `C_gen(u, w) = max(0, (kEff - u) log₂ q - log₂ C(mEff - u, w) - w log₂(q - 1))`,
+  `cls = max (u log₂ q) (C_gen + 2 w (-log₂ δ))` (existence deficit adds ONLY to parity-check branch!). -/
+def sd2BoxCostLower (mEff kEff : Nat) (log2QLo log2Qm1Hi negLog2DeltaLo : Rat)
     (quantum : Bool) (prec : Nat) (uLo uHi wLo wHi : Nat) : Rat :=
-  if uLo > uHi || wLo > wHi || uHi > p.n || wLo == 0 then 0
+  if uLo > uHi || wLo > wHi || uHi > kEff || wLo == 0 then 0
   else
-    let genLo : Rat :=
-      if p.m == 0 then
+    let fftLo : Rat := (uLo : Rat) * log2QLo
+    let sampLo : Rat := ((2 * wLo : Nat) : Rat) * negLog2DeltaLo
+    let cls : Rat :=
+      if mEff == 0 then
         let kDiv : Nat := 1 + Nat.log2 wHi
-        ((p.n - uHi : Nat) : Rat) * log2QLo / (kDiv : Rat)
-      else if p.m ≤ p.n then 0
+        let genLo : Rat := ((kEff - uHi : Nat) : Rat) * log2QLo / (kDiv : Rat)
+        max genLo (max fftLo sampLo)
+      else if mEff ≤ kEff then 0
       else
-        let nMax : Nat := p.m - uLo
+        let nMax : Nat := mEff - uLo
         let halfNMax : Nat := nMax / 2
         let binHi : Rat :=
           if wHi ≤ halfNMax then (log2BinomInterval nMax wHi prec).hi
           else if wLo ≥ halfNMax && wLo ≤ nMax then (log2BinomInterval nMax wLo prec).hi
           else (nMax : Rat)
-        max 0 (((p.n - uHi : Nat) : Rat) * log2QLo - binHi - (wHi : Rat) * log2Qm1Hi)
-    let distLo : Rat := max ((uLo : Rat) * log2QLo) (((2 * wLo : Nat) : Rat) * negLog2DeltaLo)
-    let cls := genLo + distLo
+        let genLo : Rat := max 0 (((kEff - uHi : Nat) : Rat) * log2QLo - binHi - (wHi : Rat) * log2Qm1Hi)
+        max fftLo (genLo + sampLo)
     if quantum then cls / 2 else cls
 
-/-- Adaptive 2D quadtree bisection over `[uLo, uHi] × [wLo, wHi]` for `certifySD2Unbounded`. -/
-def sd2Check2DBox (p : LPNParams) (log2QLo log2Qm1Hi negLog2DeltaLo targetBits : Rat)
+/-- Adaptive 2D quadtree bisection over `[uLo, uHi] × [wLo, wHi]` for `certifySD2Unbounded`.
+For finite `mEff > 0`, boxes with `wLo > mEff - uLo` contain NO valid `(u, w)` with `w ≤ mEff - u`
+and are pruned immediately! -/
+def sd2Check2DBox (mEff kEff : Nat) (log2QLo log2Qm1Hi negLog2DeltaLo targetBits : Rat)
     (quantum : Bool) (prec : Nat) (uLo uHi wLo wHi : Nat) : Bool :=
   let rec go (loU hiU loW hiW : Nat) : Bool :=
     if loU > hiU ∨ loW > hiW then true
+    else if mEff > 0 && loW > mEff - loU then true
     else
-      let lb := sd2BoxCostLower p log2QLo log2Qm1Hi negLog2DeltaLo quantum prec loU hiU loW hiW
+      let lb := sd2BoxCostLower mEff kEff log2QLo log2Qm1Hi negLog2DeltaLo quantum prec loU hiU loW hiW
       if targetBits ≤ lb then true
       else if hiU - loU ≥ hiW - loW then
         if loU = hiU then false
@@ -2399,24 +2793,27 @@ def sd2Check2DBox (p : LPNParams) (log2QLo log2Qm1Hi negLog2DeltaLo targetBits :
   go uLo uHi wLo wHi
 
 /-- **Kernel-Certified Unbounded Statistical Decoding 2.0 Lower-Bound Checker (`decide +kernel`-ready)**:
-Globally certifies across **ALL** FFT split dimensions `u ∈ [0, n]` and **ALL** parity-check
-weights `w ≥ 1` (`∀ u ≤ n, ∀ w ≥ 1`) that `sd2Log2CostReal p u w quantum ≥ targetBits`!
+Globally certifies on `pEff := p.effectiveCertParams` with `kEff := pEff.regularElimDim` across
+**ALL** FFT split dimensions `u ∈ [0, kEff]` and **ALL** valid parity-check weights `w ≥ 1`
+(with `w ≤ pEff.m - u` when `pEff.m > 0`) that `sd2Log2CostReal p u w quantum ≥ targetBits`!
 Discharges `u ≥ uCut` and `w ≥ wCut` in O(1), and adaptively bisects the remaining bounded 2D box
-`[0, min n (uCut - 1)] × [1, wCut - 1]` in milliseconds inside Lean's kernel!
+in milliseconds inside Lean's kernel!
 Formally proved sound over `ℝ` by `certifySD2Unbounded_sound` in `LPNTheory.lean`. -/
 def certifySD2Unbounded (p : LPNParams) (targetBits : Rat)
     (quantum : Bool := false) (prec : Nat := 16) : Bool :=
-  let q := p.modulus.modulusSize
-  let tau := p.halvedNoiseRate
-  if p.n == 0 || q < 2 || tau ≤ 0 || prec < 10 then false
-  else if p.m > 0 && p.m ≤ p.n then false
+  let pEff := p.effectiveCertParams
+  let kEff := pEff.regularElimDim
+  let q := pEff.modulus.modulusSize
+  let tau := pEff.noiseRate
+  if kEff == 0 || q < 2 || tau ≤ 0 || prec < 10 then false
+  else if pEff.m > 0 && pEff.m ≤ pEff.n then false
   else if targetBits ≤ 0 then true
   else
     let delta := lpnBiasRat q tau
     if delta ≤ 0 || delta ≥ 1 then false
     else
-      let log2QLo := (p.modulus.log2ModulusInterval prec).lo
-      let log2Qm1Hi := (p.modulus.log2NonzeroInterval prec).hi
+      let log2QLo := (pEff.modulus.log2ModulusInterval prec).lo
+      let log2Qm1Hi := (pEff.modulus.log2NonzeroInterval prec).hi
       let negLog2DeltaLo := (Interval.neg (Interval.log2 (Interval.point delta) prec)).lo
       if log2QLo ≤ 0 || negLog2DeltaLo ≤ 0 then false
       else
@@ -2425,8 +2822,9 @@ def certifySD2Unbounded (p : LPNParams) (targetBits : Rat)
         let wCut : Nat := (Interval.ratCeil (effTarget / (2 * negLog2DeltaLo))).toNat
         if uCut == 0 || wCut ≤ 1 then true
         else
-          let uMax := min p.n (uCut - 1)
-          let wMax := wCut - 1
-          sd2Check2DBox p log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec 0 uMax 1 wMax
+          let uMax := min kEff (uCut - 1)
+          let wMax := if pEff.m == 0 then wCut - 1 else min pEff.m (wCut - 1)
+          if wMax == 0 then true
+          else sd2Check2DBox pEff.m kEff log2QLo log2Qm1Hi negLog2DeltaLo targetBits quantum prec 0 uMax 1 wMax
 
 end FormalProof4FHE.LWE.Estimator.LPN

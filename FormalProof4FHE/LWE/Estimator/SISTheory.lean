@@ -15,6 +15,8 @@ public import FormalProof4FHE.LWE.Estimator.SimulatorTheory
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Algebra.BigOperators.Finsupp.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Analysis.SpecialFunctions.Stirling
+import Mathlib.Analysis.SpecialFunctions.Gamma.BohrMollerup
 
 @[expose] public section
 
@@ -1017,6 +1019,18 @@ theorem certifyEuclideanProvableUnbounded_sound {params : SISParams} {model : Re
 
 /-! ### 4. Real `ℓ_∞`-SIS Model & Soundness of `certifyInfinityUnbounded` -/
 
+/-- Real sieve-pool exponent `max(0.2076, model.memExponent)` for `ℓ_∞`-SIS and Split-Sieve
+(matching `log₂(4/3)/2 < 0.2076` and properly crediting larger-memory sieves such as `.GDD26`). -/
+def sievePoolExpReal (model : RedCostModel) : ℝ :=
+  ((sievePoolExp model : ℚ) : ℝ)
+
+private lemma sievePoolExp_nonneg (model : RedCostModel) : (0 : ℚ) ≤ sievePoolExp model :=
+  le_trans (by norm_num : (0 : ℚ) ≤ 2076 / 10000) (le_max_left _ _)
+
+private lemma sievePoolExpReal_nonneg (model : RedCostModel) : 0 ≤ sievePoolExpReal model := by
+  unfold sievePoolExpReal
+  exact_mod_cast sievePoolExp_nonneg model
+
 /-- Real GSA shortest-vector log-norm `log ‖b_0‖` on a rank-`d'` `q`-ary SIS lattice of volume `q^n`. -/
 def sisGSALogNorm0Real (n q beta d' : ℕ) : ℝ :=
   ((d' - 1 : ℕ) : ℝ) * logDeltaReal beta + ((n : ℝ) / (d' : ℝ)) * Real.log (q : ℝ)
@@ -1027,10 +1041,10 @@ def sisInfCoordProbReal (n q : ℕ) (lengthBound : ℝ) (beta d' : ℕ) : ℝ :=
   erfReal (lengthBound * Real.sqrt ((d' : ℝ) / 2) / Real.exp (sisGSALogNorm0Real n q beta d'))
 
 /-- Real `log₂` expected number of `ℓ_∞`-SIS solutions from a single BKZ-`β` + sieve pool
-(`N ≤ 2^{0.2075 β}`), capped at `0` (`Pr ≤ 1`). -/
-def log2InfExpSolReal (n q : ℕ) (lengthBound : ℝ) (beta d' : ℕ) : ℝ :=
+(`N ≤ 2^{sievePoolExpReal(model) · β}`), capped at `0` (`Pr ≤ 1`). -/
+def log2InfExpSolReal (model : RedCostModel) (n q : ℕ) (lengthBound : ℝ) (beta d' : ℕ) : ℝ :=
   min 0 ((d' : ℝ) * (Real.log (sisInfCoordProbReal n q lengthBound beta d') / Real.log 2) +
-    (2075 / 10000 : ℝ) * (beta : ℝ))
+    sievePoolExpReal model * (beta : ℝ))
 
 /-- Exact Bernoulli repetition `log₂` lower bound `max 0 (log₂(targetProb) - log2ExpSol)`. -/
 def sisRepLowerLog2Real (targetProb log2ExpSol : ℝ) : ℝ :=
@@ -1040,7 +1054,7 @@ def sisRepLowerLog2Real (targetProb log2ExpSol : ℝ) : ℝ :=
 def log2InfCostReal (model : RedCostModel) (n q : ℕ) (lengthBound targetProb : ℝ)
     (beta d' : ℕ) : ℝ :=
   log2CostReal model beta d' +
-    sisRepLowerLog2Real targetProb (log2InfExpSolReal n q lengthBound beta d')
+    sisRepLowerLog2Real targetProb (log2InfExpSolReal model n q lengthBound beta d')
 
 private theorem erfReal_pos_of_pos {x : ℝ} (hx : 0 < x) : 0 < erfReal x := by
   unfold erfReal
@@ -1069,7 +1083,7 @@ private theorem sisInfBoxCostLower_sound {n q bLo bHi dLo dHi beta d' prec : ℕ
     ((sisInfBoxCostLower n logQ lenBound targetProbLog2Lo model bLo bHi dLo dHi prec : ℚ) : ℝ) ≤
       log2InfCostReal model n q (lenBound : ℝ) (targetProb : ℝ) beta d' := by
   have hln2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hrepNn : 0 ≤ sisRepLowerLog2Real (targetProb : ℝ) (log2InfExpSolReal n q (lenBound : ℝ) beta d') :=
+  have hrepNn : 0 ≤ sisRepLowerLog2Real (targetProb : ℝ) (log2InfExpSolReal model n q (lenBound : ℝ) beta d') :=
     le_max_left _ _
   have hbkzSound : ((if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else (0 : ℚ) : ℚ) : ℝ) ≤
       log2CostReal model beta d' := by
@@ -1216,15 +1230,15 @@ private theorem sisInfBoxCostLower_sound {n q bLo bHi dLo dHi beta d' prec : ℕ
     calc (d' : ℝ) * (Real.log (sisInfCoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2)
         ≤ (d' : ℝ) * (log2ErfHi : ℝ) := mul_le_mul_of_nonneg_left hlog2Le (Nat.cast_nonneg d')
       _ ≤ (dLo : ℝ) * (log2ErfHi : ℝ) := by nlinarith
-  have hbLe : (2075 / 10000 : ℝ) * (beta : ℝ) ≤ (2075 / 10000 : ℝ) * (bHi : ℝ) :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hhiB) (by norm_num)
-  have hexpSolLe : log2InfExpSolReal n q (lenBound : ℝ) beta d' ≤
-      ((min 0 ((dLo : ℚ) * log2ErfHi + (2075 / 10000 : ℚ) * (bHi : ℚ)) : ℚ) : ℝ) := by
-    unfold log2InfExpSolReal
+  have hbLe : sievePoolExpReal model * (beta : ℝ) ≤ sievePoolExpReal model * (bHi : ℝ) :=
+    mul_le_mul_of_nonneg_left (by exact_mod_cast hhiB) (sievePoolExpReal_nonneg model)
+  have hexpSolLe : log2InfExpSolReal model n q (lenBound : ℝ) beta d' ≤
+      ((min 0 ((dLo : ℚ) * log2ErfHi + sievePoolExp model * (bHi : ℚ)) : ℚ) : ℝ) := by
+    unfold log2InfExpSolReal sievePoolExpReal at hbLe ⊢
     rw [Rat.cast_min, Rat.cast_zero]
     exact min_le_min le_rfl (by push_cast; linarith)
-  have hrepLe : ((max 0 (targetProbLog2Lo - min 0 ((dLo : ℚ) * log2ErfHi + (2075 / 10000 : ℚ) * (bHi : ℚ))) : ℚ) : ℝ) ≤
-      sisRepLowerLog2Real (targetProb : ℝ) (log2InfExpSolReal n q (lenBound : ℝ) beta d') := by
+  have hrepLe : ((max 0 (targetProbLog2Lo - min 0 ((dLo : ℚ) * log2ErfHi + sievePoolExp model * (bHi : ℚ))) : ℚ) : ℝ) ≤
+      sisRepLowerLog2Real (targetProb : ℝ) (log2InfExpSolReal model n q (lenBound : ℝ) beta d') := by
     unfold sisRepLowerLog2Real
     rw [Rat.cast_max, Rat.cast_zero]
     apply max_le_max le_rfl
@@ -1313,7 +1327,7 @@ theorem certifyInfinityUnbounded_sound {params : SISParams} {model : RedCostMode
   set bCut := model.unboundedBetaCutoff targetBits
   by_cases htail : bCut ≤ beta
   · have hbkz := log2CostReal_ge_of_ge_unboundedBetaCutoff model htail d'
-    have hrepNn : 0 ≤ sisRepLowerLog2Real (targetProb : ℝ) (log2InfExpSolReal params.n params.q (params.lengthBound : ℝ) beta d') :=
+    have hrepNn : 0 ≤ sisRepLowerLog2Real (targetProb : ℝ) (log2InfExpSolReal model params.n params.q (params.lengthBound : ℝ) beta d') :=
       le_max_left _ _
     unfold log2InfCostReal; linarith
   have hlogQ := logRat_contains (params.q : ℚ) (by exact_mod_cast (show 0 < params.q by omega)) prec
@@ -2215,7 +2229,449 @@ theorem certifyLargeNormUnbounded_sound {params : SISParams} [NeZero params.q]
         · rw [ite_eq_right hcb] at hsw; simp at hsw
     exact hsweep (bMax + 1 - 41) 41 rfl hcert (by omega)
 
-/-! ### 6. Real LGSA `ℓ_∞`-SIS Model & Soundness of `certifyInfinityLGSAUnbounded` -/
+/-! #### 5A. Exact ZGSA Bridge for Large-Norm SIS (`zgsaSlopeReal`, `zgsaNQReal`) -/
+
+/-- Exact real ZGSA slope `slope(β)` matching `Simulator.zgsaSlope` and `SIS.zgsaSlopeFloat`. -/
+def zgsaSlopeReal (beta : ℕ) : ℝ :=
+  if beta ≤ 60 then (Simulator.smallSlopeT8 beta : ℝ)
+  else if beta ≤ 70 then
+    let ratio : ℝ := ((70 - beta : ℕ) : ℝ) / 10
+    ratio * (Simulator.smallSlopeT8 60 : ℝ) +
+      (1 - ratio) * (2 * (logGHReal 70 0 / 69))
+  else
+    2 * (logGHReal beta 0 / ((beta - 1 : ℕ) : ℝ))
+
+/-- Exact real ZGSA leading `q`-vector count `n - min n ⌊ln q / (2 · zgsaSlopeReal β) + 1 / 2⌋`. -/
+def zgsaNQReal (n q beta : ℕ) : ℕ :=
+  n - min n (Int.toNat ⌊Real.log (q : ℝ) / (2 * zgsaSlopeReal beta) + 1 / 2⌋)
+
+private def gammaStirlingSIS (x : ℝ) : ℝ :=
+  Real.Gamma (x + 1) / (Real.sqrt (2 * x) * (x / Real.exp 1) ^ x)
+
+private lemma gammaStirlingSIS_pos {x : ℝ} (hx : 0 < x) : 0 < gammaStirlingSIS x := by
+  unfold gammaStirlingSIS
+  have h1 : 0 < Real.Gamma (x + 1) := Real.Gamma_pos_of_pos (by linarith)
+  have h2 : 0 < Real.sqrt (2 * x) := Real.sqrt_pos.mpr (by linarith)
+  have h3 : 0 < (x / Real.exp 1) ^ x := Real.rpow_pos_of_pos (div_pos hx (Real.exp_pos 1)) x
+  positivity
+
+private lemma two_mul_le_log_div_one_sub {u : ℝ} (hu0 : 0 ≤ u) (hu1 : u < 1) :
+    2 * u ≤ Real.log ((1 + u) / (1 - u)) := by
+  have h1mu : 0 < 1 - u := by linarith
+  have h1pu : 0 < 1 + u := by linarith
+  rw [Real.log_div h1pu.ne' h1mu.ne']
+  set f : ℝ → ℝ := fun t => Real.log (1 + t) - Real.log (1 - t) - 2 * t
+  have hfDeriv : ∀ t ∈ Set.Icc (0 : ℝ) u,
+      HasDerivAt f (2 * t ^ 2 / ((1 + t) * (1 - t))) t := by
+    intro t ht
+    have hpt : (1 : ℝ) + t ≠ 0 := by linarith [ht.1]
+    have hmt : (1 : ℝ) - t ≠ 0 := by linarith [ht.2]
+    have hd1 : HasDerivAt (fun s : ℝ => Real.log (1 + s)) (1 / (1 + t)) t := by
+      have h := ((hasDerivAt_id t).const_add (1 : ℝ)).log hpt
+      simpa using h
+    have hd2 : HasDerivAt (fun s : ℝ => Real.log (1 - s)) (-1 / (1 - t)) t := by
+      have h := ((hasDerivAt_id t).const_sub (1 : ℝ)).log hmt
+      simpa [div_eq_mul_inv] using h
+    have hd3 : HasDerivAt (fun s : ℝ => 2 * s) 2 t := by
+      simpa using (hasDerivAt_id t).const_mul (2 : ℝ)
+    have hcomb := (hd1.sub hd2).sub hd3
+    convert hcomb using 1
+    field_simp [hpt, hmt]
+    ring
+  have hmono : MonotoneOn f (Set.Icc (0 : ℝ) u) := by
+    apply monotoneOn_of_deriv_nonneg (convex_Icc 0 u)
+    · exact fun t ht => (hfDeriv t ht).continuousAt.continuousWithinAt
+    · exact fun t ht => (hfDeriv t (interior_subset ht)).differentiableAt.differentiableWithinAt
+    · intro t ht
+      have hmem : t ∈ Set.Icc (0 : ℝ) u := interior_subset ht
+      rw [(hfDeriv t hmem).deriv]
+      have h1 : 0 < (1 + t) * (1 - t) := mul_pos (by linarith [hmem.1]) (by linarith [hmem.2])
+      exact div_nonneg (by positivity) h1.le
+  have h0 : f 0 ≤ f u := hmono ⟨le_rfl, hu0⟩ ⟨hu0, le_rfl⟩ hu0
+  have hf0 : f 0 = 0 := by simp [f]
+  dsimp only [f] at h0
+  linarith
+
+private lemma gammaStirlingSIS_succ_le {x : ℝ} (hx : 0 < x) :
+    gammaStirlingSIS (x + 1) ≤ gammaStirlingSIS x := by
+  have hx1 : 0 < x + 1 := by linarith
+  have hpos1 := gammaStirlingSIS_pos hx1
+  have hpos0 := gammaStirlingSIS_pos hx
+  rw [← Real.log_le_log_iff hpos1 hpos0]
+  have hlog : ∀ y : ℝ, 0 < y →
+      Real.log (gammaStirlingSIS y) =
+        Real.log (Real.Gamma (y + 1)) - Real.log (2 * y) / 2 - y * (Real.log y - 1) := by
+    intro y hy
+    unfold gammaStirlingSIS
+    have hG : 0 < Real.Gamma (y + 1) := Real.Gamma_pos_of_pos (by linarith)
+    have hS : 0 < Real.sqrt (2 * y) := Real.sqrt_pos.mpr (by linarith)
+    have hR : 0 < (y / Real.exp 1) ^ y := Real.rpow_pos_of_pos (div_pos hy (Real.exp_pos 1)) y
+    rw [Real.log_div hG.ne' (mul_pos hS hR).ne', Real.log_mul hS.ne' hR.ne',
+        Real.log_sqrt (by linarith), Real.log_rpow (div_pos hy (Real.exp_pos 1)),
+        Real.log_div hy.ne' (Real.exp_pos 1).ne', Real.log_exp]
+    ring
+  rw [hlog (x + 1) hx1, hlog x hx]
+  have hGsucc : Real.Gamma (x + 1 + 1) = (x + 1) * Real.Gamma (x + 1) :=
+    Real.Gamma_add_one hx1.ne'
+  rw [hGsucc, Real.log_mul hx1.ne' (Real.Gamma_pos_of_pos hx1).ne',
+      Real.log_mul (by norm_num) hx1.ne', Real.log_mul (by norm_num) hx.ne']
+  set u : ℝ := 1 / (2 * x + 1)
+  have hu0 : 0 ≤ u := by dsimp only [u]; positivity
+  have hu1 : u < 1 := by dsimp only [u]; rw [div_lt_one (by linarith)]; linarith
+  have hdiv : (1 + u) / (1 - u) = (x + 1) / x := by
+    dsimp only [u]
+    have h2x1 : 2 * x + 1 ≠ 0 := by linarith
+    field_simp [h2x1, hx.ne']
+    ring
+  have hineq := two_mul_le_log_div_one_sub hu0 hu1
+  rw [hdiv, Real.log_div hx1.ne' hx.ne'] at hineq
+  have hmul : 1 ≤ (x + 1 / 2) * (Real.log (x + 1) - Real.log x) := by
+    have h2x1Pos : 0 < 2 * x + 1 := by linarith
+    have h1 := mul_le_mul_of_nonneg_left hineq (show 0 ≤ x + 1 / 2 by linarith)
+    have h2 : (x + 1 / 2) * (2 * u) = 1 := by
+      dsimp only [u]; field_simp [h2x1Pos.ne']
+    linarith
+  linarith
+
+private lemma gammaStirlingSIS_nat_add_half_eq (m : ℕ) (hm : 1 ≤ m) :
+    gammaStirlingSIS ((m : ℝ) + 1 / 2) =
+      (Stirling.stirlingSeq (2 * m) / Stirling.stirlingSeq m) * Real.sqrt Real.pi *
+        Real.exp (1 / 2) / (1 + (1 / 2 : ℝ) / (m : ℝ)) ^ m := by
+  have hmPos : (0 : ℝ) < (m : ℝ) := by exact_mod_cast (show 0 < m by omega)
+  have hm1Pos : (0 : ℝ) < (m : ℝ) + 1 := by linarith
+  have hmHalfPos : (0 : ℝ) < (m : ℝ) + 1 / 2 := by linarith
+  have hdup := Real.Gamma_mul_Gamma_add_half_of_pos hm1Pos
+  have h2s : 2 * ((m : ℝ) + 1) = ((2 * m + 1 : ℕ) : ℝ) + 1 := by push_cast; ring
+  have hG1 : Real.Gamma ((m : ℝ) + 1) = (m.factorial : ℝ) := Real.Gamma_nat_eq_factorial m
+  have hG2 : Real.Gamma (2 * ((m : ℝ) + 1)) = ((2 * m + 1).factorial : ℝ) := by
+    rw [h2s, Real.Gamma_nat_eq_factorial]
+  have hfacmPos : (0 : ℝ) < (m.factorial : ℝ) := by exact_mod_cast Nat.factorial_pos m
+  have hGamma : Real.Gamma ((m : ℝ) + 1 / 2 + 1) =
+      ((2 * m).factorial : ℝ) * ((m : ℝ) + 1 / 2) * Real.sqrt Real.pi / ((4 : ℝ) ^ m * (m.factorial : ℝ)) := by
+    have hadd : (m : ℝ) + 1 / 2 + 1 = (m : ℝ) + 1 + 1 / 2 := by ring
+    rw [hadd]
+    have heq : Real.Gamma ((m : ℝ) + 1 + 1 / 2) =
+        Real.Gamma (2 * ((m : ℝ) + 1)) * (2 : ℝ) ^ (1 - 2 * ((m : ℝ) + 1)) * Real.sqrt Real.pi /
+          Real.Gamma ((m : ℝ) + 1) := by
+      rw [eq_div_iff (by rw [hG1]; exact hfacmPos.ne'), mul_comm _ (Real.Gamma ((m : ℝ) + 1))]
+      exact hdup
+    rw [heq, hG1, hG2, Nat.factorial_succ]
+    have hpow : (2 : ℝ) ^ (1 - 2 * ((m : ℝ) + 1)) = 1 / (2 * (4 : ℝ) ^ m) := by
+      have hexp : 1 - 2 * ((m : ℝ) + 1) = -(((2 * m + 1 : ℕ) : ℝ)) := by push_cast; ring
+      rw [hexp, Real.rpow_neg (by norm_num), Real.rpow_natCast, pow_succ, pow_mul]
+      norm_num
+      ring
+    rw [hpow]
+    push_cast
+    have h4ne : (4 : ℝ) ^ m ≠ 0 := by positivity
+    field_simp [hfacmPos.ne', h4ne]
+  unfold gammaStirlingSIS Stirling.stirlingSeq
+  rw [hGamma]
+  have hsqrtRatio : Real.sqrt (2 * ((2 * m : ℕ) : ℝ)) = Real.sqrt 2 * Real.sqrt (2 * (m : ℝ)) := by
+    have : (2 : ℝ) * ((2 * m : ℕ) : ℝ) = 2 * (2 * (m : ℝ)) := by push_cast; ring
+    rw [this, Real.sqrt_mul (by norm_num)]
+  have hrpowSplit :
+      (((m : ℝ) + 1 / 2) / Real.exp 1) ^ ((m : ℝ) + 1 / 2) =
+        (((m : ℝ) + 1 / 2) / Real.exp 1) ^ m *
+          Real.sqrt (((m : ℝ) + 1 / 2) / Real.exp 1) := by
+    rw [Real.rpow_add (div_pos hmHalfPos (Real.exp_pos 1)), Real.rpow_natCast, ← Real.sqrt_eq_rpow]
+  rw [hrpowSplit]
+  have hsqrtProd :
+      Real.sqrt (2 * ((m : ℝ) + 1 / 2)) * Real.sqrt (((m : ℝ) + 1 / 2) / Real.exp 1) =
+        Real.sqrt 2 * ((m : ℝ) + 1 / 2) / Real.exp (1 / 2) := by
+    rw [← Real.sqrt_mul (by linarith)]
+    have h1 : 2 * ((m : ℝ) + 1 / 2) * (((m : ℝ) + 1 / 2) / Real.exp 1) =
+        2 * (((m : ℝ) + 1 / 2) / Real.exp (1 / 2)) ^ 2 := by
+      rw [div_pow, ← Real.exp_nat_mul]
+      norm_num
+      ring
+    rw [h1, Real.sqrt_mul (by norm_num), Real.sqrt_sq (by positivity)]
+    ring
+  have hpow2m : (((2 * m : ℕ) : ℝ) / Real.exp 1) ^ (2 * m) =
+      (4 : ℝ) ^ m * (((m : ℝ) / Real.exp 1) ^ m) ^ 2 := by
+    rw [pow_mul]
+    have : (((2 * m : ℕ) : ℝ) / Real.exp 1) ^ 2 = 4 * ((m : ℝ) / Real.exp 1) ^ 2 := by
+      push_cast; ring
+    rw [this, mul_pow, ← pow_mul, mul_comm 2 m, pow_mul]
+  have hbase : ((m : ℝ) + 1 / 2) / Real.exp 1 =
+      ((m : ℝ) / Real.exp 1) * (1 + (1 / 2 : ℝ) / (m : ℝ)) := by
+    field_simp [hmPos.ne', (Real.exp_pos 1).ne']
+  have hrpowBase :
+      (((m : ℝ) + 1 / 2) / Real.exp 1) ^ m =
+        ((m : ℝ) / Real.exp 1) ^ m * (1 + (1 / 2 : ℝ) / (m : ℝ)) ^ m := by
+    rw [hbase, mul_pow]
+  rw [hrpowBase]
+  have hmulAssoc :
+      Real.sqrt (2 * ((m : ℝ) + 1 / 2)) *
+        (((m : ℝ) / Real.exp 1) ^ m * (1 + 1 / 2 / (m : ℝ)) ^ m *
+          Real.sqrt (((m : ℝ) + 1 / 2) / Real.exp 1)) =
+      (Real.sqrt (2 * ((m : ℝ) + 1 / 2)) * Real.sqrt (((m : ℝ) + 1 / 2) / Real.exp 1)) *
+        (((m : ℝ) / Real.exp 1) ^ m * (1 + 1 / 2 / (m : ℝ)) ^ m) := by ring
+  rw [hmulAssoc, hsqrtProd, hsqrtRatio, hpow2m]
+  have h4ne : (4 : ℝ) ^ m ≠ 0 := by positivity
+  have hsq2ne : Real.sqrt 2 ≠ 0 := by positivity
+  have hsq2mne : Real.sqrt (2 * (m : ℝ)) ≠ 0 := by positivity
+  have hmeNe : ((m : ℝ) / Real.exp 1) ^ m ≠ 0 := by positivity
+  have h1pNe : (1 + (1 / 2 : ℝ) / (m : ℝ)) ^ m ≠ 0 := by positivity
+  have hexpHalfNe : Real.exp (1 / 2) ≠ 0 := (Real.exp_pos _).ne'
+  have h2mFacNe : ((2 * m).factorial : ℝ) ≠ 0 := by exact_mod_cast (Nat.factorial_pos (2 * m)).ne'
+  field_simp [hfacmPos.ne', h4ne, hsq2ne, hsq2mne, hmeNe, h1pNe, hexpHalfNe, hmHalfPos.ne', h2mFacNe]
+
+private lemma sqrt_pi_le_gammaStirlingSIS_half {beta : ℕ} (hb : 2 ≤ beta) :
+    Real.sqrt Real.pi ≤ gammaStirlingSIS ((beta : ℝ) / 2) := by
+  set x : ℝ := (beta : ℝ) / 2
+  have hxPos : 0 < x := by dsimp only [x]; positivity
+  have hanti : ∀ m : ℕ, gammaStirlingSIS (x + (m : ℝ)) ≤ gammaStirlingSIS x := by
+    intro m
+    induction m with
+    | zero => simp
+    | succ k ih =>
+      have hstep := gammaStirlingSIS_succ_le (x := x + (k : ℝ)) (by positivity)
+      have hadd : x + ((k + 1 : ℕ) : ℝ) = (x + (k : ℝ)) + 1 := by push_cast; ring
+      rw [hadd]
+      exact le_trans hstep ih
+  rcases Nat.even_or_odd beta with ⟨k, rfl⟩ | ⟨k, rfl⟩
+  · have hxEq : x = (k : ℝ) := by dsimp only [x]; push_cast; ring
+    have hkNe : k ≠ 0 := by omega
+    have hgs : gammaStirlingSIS (k : ℝ) = Stirling.stirlingSeq k := by
+      unfold gammaStirlingSIS Stirling.stirlingSeq
+      rw [Real.Gamma_nat_eq_factorial, Real.rpow_natCast]
+    rw [hxEq, hgs]
+    exact Stirling.sqrt_pi_le_stirlingSeq hkNe
+  · have hk1 : 1 ≤ k := by omega
+    have hxEq : x = (k : ℝ) + 1 / 2 := by dsimp only [x]; push_cast; ring
+    have hsqPiPos : 0 < Real.sqrt Real.pi := Real.sqrt_pos.mpr Real.pi_pos
+    have htendAdd : Filter.Tendsto (fun m : ℕ => k + m) Filter.atTop Filter.atTop :=
+      Filter.tendsto_atTop_atTop.mpr fun N => ⟨N, fun m hm => by omega⟩
+    have htendMul2 : Filter.Tendsto (fun m : ℕ => 2 * m) Filter.atTop Filter.atTop :=
+      Filter.tendsto_atTop_atTop.mpr fun N => ⟨N, fun m hm => by omega⟩
+    have hst1 : Filter.Tendsto (fun m : ℕ => Stirling.stirlingSeq (k + m))
+        Filter.atTop (nhds (Real.sqrt Real.pi)) :=
+      Stirling.tendsto_stirlingSeq_sqrt_pi.comp htendAdd
+    have hst2 : Filter.Tendsto (fun m : ℕ => Stirling.stirlingSeq (2 * (k + m)))
+        Filter.atTop (nhds (Real.sqrt Real.pi)) :=
+      Stirling.tendsto_stirlingSeq_sqrt_pi.comp (htendMul2.comp htendAdd)
+    have hexpBase : Filter.Tendsto (fun n : ℕ => (1 + (1 / 2 : ℝ) / (n : ℝ)) ^ n)
+        Filter.atTop (nhds (Real.exp (1 / 2))) := by
+      have hlogLim : Filter.Tendsto
+          (fun n : ℕ => (n : ℝ) * Real.log (1 + (1 / 2 : ℝ) / (n : ℝ)))
+          Filter.atTop (nhds (1 / 2 : ℝ)) := by
+        have hloLim : Filter.Tendsto (fun n : ℕ => 1 / (2 + 1 / (n : ℝ)))
+            Filter.atTop (nhds (1 / 2 : ℝ)) := by
+          have hinv : Filter.Tendsto (fun n : ℕ => (1 : ℝ) / (n : ℝ)) Filter.atTop (nhds 0) :=
+            (tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop).congr (fun n => by simp [one_div])
+          have hden : Filter.Tendsto (fun n : ℕ => (2 : ℝ) + 1 / (n : ℝ)) Filter.atTop (nhds (2 + 0)) :=
+            tendsto_const_nhds.add hinv
+          have hdiv : Filter.Tendsto (fun n : ℕ => (1 : ℝ) / ((2 : ℝ) + 1 / (n : ℝ)))
+              Filter.atTop (nhds ((1 : ℝ) / (2 + 0))) :=
+            tendsto_const_nhds.div hden (by norm_num)
+          simpa using hdiv
+        refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hloLim tendsto_const_nhds ?_ ?_
+        · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+          have hnPos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+          have htPos : 0 < 1 + (1 / 2 : ℝ) / (n : ℝ) := by positivity
+          have h1 := Real.one_sub_inv_le_log_of_pos htPos
+          have hmul := mul_le_mul_of_nonneg_left h1 hnPos.le
+          have hlhsEq : (n : ℝ) * (1 - (1 + (1 / 2 : ℝ) / (n : ℝ))⁻¹) = 1 / (2 + 1 / (n : ℝ)) := by
+            field_simp [hnPos.ne', htPos.ne']; ring
+          linarith
+        · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+          have hnPos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+          have htPos : 0 < 1 + (1 / 2 : ℝ) / (n : ℝ) := by positivity
+          have h1 := Real.log_le_sub_one_of_pos htPos
+          have hmul := mul_le_mul_of_nonneg_left h1 hnPos.le
+          have hrhsEq : (n : ℝ) * (1 + (1 / 2 : ℝ) / (n : ℝ) - 1) = 1 / 2 := by
+            field_simp [hnPos.ne']; ring
+          linarith
+      have hexpLog := (Real.continuous_exp.continuousAt.tendsto).comp hlogLim
+      refine hexpLog.congr' ?_
+      filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+      have hnPos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+      have htPos : 0 < 1 + (1 / 2 : ℝ) / (n : ℝ) := by positivity
+      dsimp only [Function.comp_apply]
+      rw [Real.exp_nat_mul, Real.exp_log htPos]
+    have hexp : Filter.Tendsto
+        (fun m : ℕ => (1 + (1 / 2 : ℝ) / ((k + m : ℕ) : ℝ)) ^ (k + m))
+        Filter.atTop (nhds (Real.exp (1 / 2))) :=
+      hexpBase.comp htendAdd
+    have hcomb : Filter.Tendsto
+        (fun m : ℕ =>
+          (Stirling.stirlingSeq (2 * (k + m)) / Stirling.stirlingSeq (k + m)) *
+            Real.sqrt Real.pi * Real.exp (1 / 2) /
+            (1 + (1 / 2 : ℝ) / ((k + m : ℕ) : ℝ)) ^ (k + m))
+        Filter.atTop
+        (nhds (((Real.sqrt Real.pi / Real.sqrt Real.pi) * Real.sqrt Real.pi *
+          Real.exp (1 / 2)) / Real.exp (1 / 2))) :=
+      (((hst2.div hst1 hsqPiPos.ne').mul_const _).mul_const _).div hexp (Real.exp_pos _).ne'
+    have hlim : (((Real.sqrt Real.pi / Real.sqrt Real.pi) * Real.sqrt Real.pi *
+        Real.exp (1 / 2)) / Real.exp (1 / 2)) = Real.sqrt Real.pi := by
+      field_simp [hsqPiPos.ne', (Real.exp_pos _).ne']
+    rw [hlim] at hcomb
+    have htend : Filter.Tendsto (fun m : ℕ => gammaStirlingSIS (x + (m : ℝ)))
+        Filter.atTop (nhds (Real.sqrt Real.pi)) := by
+      refine hcomb.congr' (Filter.Eventually.of_forall fun m => ?_)
+      dsimp only
+      have hadd : x + (m : ℝ) = ((k + m : ℕ) : ℝ) + 1 / 2 := by rw [hxEq]; push_cast; ring
+      rw [hadd, gammaStirlingSIS_nat_add_half_eq (k + m) (by omega)]
+    exact le_of_tendsto htend (Filter.Eventually.of_forall hanti)
+
+private lemma logDeltaReal_le_logGH0_div {beta : ℕ} (hb : 49 ≤ beta) :
+    logDeltaReal beta ≤ logGHReal beta 0 / ((beta - 1 : ℕ) : ℝ) := by
+  have hb41 : ¬ beta ≤ 40 := by omega
+  have hb49 : ¬ beta < 49 := by omega
+  have hbNe : beta ≠ 0 := by omega
+  have hbPos : (0 : ℝ) < (beta : ℝ) := by exact_mod_cast (show 0 < beta by omega)
+  have hbm1Pos : (0 : ℝ) < ((beta - 1 : ℕ) : ℝ) := by exact_mod_cast (show 0 < beta - 1 by omega)
+  set x : ℝ := (beta : ℝ) / 2
+  have hxPos : 0 < x := by dsimp only [x]; positivity
+  have hst := sqrt_pi_le_gammaStirlingSIS_half (by omega : 2 ≤ beta)
+  unfold gammaStirlingSIS at hst
+  have hdenPos : 0 < Real.sqrt (2 * x) * (x / Real.exp 1) ^ x :=
+    mul_pos (Real.sqrt_pos.mpr (by linarith))
+      (Real.rpow_pos_of_pos (div_pos hxPos (Real.exp_pos 1)) x)
+  have hGge : Real.sqrt Real.pi * (Real.sqrt (2 * x) * (x / Real.exp 1) ^ x) ≤
+      Real.Gamma (x + 1) := (le_div_iff₀ hdenPos).mp hst
+  have hprodPos : 0 < Real.sqrt Real.pi * (Real.sqrt (2 * x) * (x / Real.exp 1) ^ x) :=
+    mul_pos (Real.sqrt_pos.mpr Real.pi_pos) hdenPos
+  have hlogG := Real.log_le_log hprodPos hGge
+  have h2xEq : 2 * x = (beta : ℝ) := by dsimp only [x]; ring
+  have hlhsEq :
+      Real.log (Real.sqrt Real.pi * (Real.sqrt (2 * x) * (x / Real.exp 1) ^ x)) =
+        (1 / 2 : ℝ) * Real.log (Real.pi * (beta : ℝ)) +
+          ((beta : ℝ) / 2) * (Real.log ((beta : ℝ) / (2 * Real.pi * Real.exp 1)) + Real.log Real.pi) := by
+    rw [Real.log_mul (Real.sqrt_pos.mpr Real.pi_pos).ne' hdenPos.ne',
+        Real.log_mul (Real.sqrt_pos.mpr (by linarith)).ne'
+          (Real.rpow_pos_of_pos (div_pos hxPos (Real.exp_pos 1)) x).ne',
+        Real.log_sqrt Real.pi_pos.le, Real.log_sqrt (by linarith),
+        Real.log_rpow (div_pos hxPos (Real.exp_pos 1)),
+        Real.log_mul Real.pi_pos.ne' hbPos.ne', h2xEq]
+    have hxe : x / Real.exp 1 = ((beta : ℝ) / (2 * Real.pi * Real.exp 1)) * Real.pi := by
+      dsimp only [x]; field_simp [Real.pi_pos.ne', (Real.exp_pos 1).ne']
+    rw [hxe, Real.log_mul (div_pos hbPos (by positivity)).ne' Real.pi_pos.ne']
+    dsimp only [x]; ring
+  rw [hlhsEq] at hlogG
+  unfold logDeltaReal logGHReal ballLogVolReal
+  rw [ite_eq_right hb41, ite_eq_right hbNe, ite_eq_right hb49]
+  rw [div_le_div_iff₀ (by positivity) hbm1Pos]
+  have hsub : 0 - (((beta : ℝ) / 2) * Real.log Real.pi - Real.log (Real.Gamma ((beta : ℝ) / 2 + 1))) =
+      Real.log (Real.Gamma (x + 1)) - ((beta : ℝ) / 2) * Real.log Real.pi := by
+    dsimp only [x]; ring
+  rw [hsub]
+  have hdivLe : (Real.log ((beta : ℝ) / (2 * Real.pi * Real.exp 1)) +
+      Real.log (Real.pi * (beta : ℝ)) / (beta : ℝ)) / 2 ≤
+      (Real.log (Real.Gamma (x + 1)) - ((beta : ℝ) / 2) * Real.log Real.pi) / (beta : ℝ) := by
+    rw [le_div_iff₀ hbPos]
+    have hmul : (Real.log ((beta : ℝ) / (2 * Real.pi * Real.exp 1)) +
+        Real.log (Real.pi * (beta : ℝ)) / (beta : ℝ)) / 2 * (beta : ℝ) =
+        ((beta : ℝ) / 2) * Real.log ((beta : ℝ) / (2 * Real.pi * Real.exp 1)) +
+          (1 / 2 : ℝ) * Real.log (Real.pi * (beta : ℝ)) := by
+      field_simp [hbPos.ne']
+    linarith
+  nlinarith
+
+private lemma two_mul_logDeltaReal_le_zgsaSlopeReal {beta : ℕ} (hb : 2 ≤ beta) :
+    2 * logDeltaReal beta ≤ zgsaSlopeReal beta := by
+  unfold zgsaSlopeReal
+  by_cases h60 : beta ≤ 60
+  · rw [ite_eq_left h60]
+    have hcheck : (List.range' 2 59).all (fun b =>
+        decide (2 * (logDeltaInterval b 16).hi ≤ Simulator.smallSlopeT8 b)) = true := by
+      decide +kernel
+    have hmem : beta ∈ List.range' 2 59 := List.mem_range'.mpr ⟨beta - 2, by omega, by omega⟩
+    have hq : 2 * (logDeltaInterval beta 16).hi ≤ Simulator.smallSlopeT8 beta :=
+      of_decide_eq_true (List.all_eq_true.mp hcheck beta hmem)
+    have hC := logDeltaInterval_contains beta 16 (by omega)
+    have hR : ((2 * (logDeltaInterval beta 16).hi : ℚ) : ℝ) ≤ (Simulator.smallSlopeT8 beta : ℝ) := by
+      exact_mod_cast hq
+    push_cast at hR
+    linarith [hC.2]
+  · rw [ite_eq_right h60]
+    by_cases h70 : beta ≤ 70
+    · rw [ite_eq_left h70]
+      by_cases hEq70 : beta = 70
+      · subst hEq70
+        have h := logDeltaReal_le_logGH0_div (beta := 70) (by omega)
+        norm_num at h ⊢
+        linarith
+      · have hcheck : (List.range' 61 9).all (fun b =>
+            decide (20 * (logDeltaInterval b 16).hi ≤
+              (Interval.ofNat (70 - b)).lo * Simulator.smallSlopeT8 60 +
+                (Interval.ofNat (b - 60)).lo * (2 * (logDeltaInterval 70 16).lo))) = true := by
+          decide +kernel
+        have hmem : beta ∈ List.range' 61 9 := List.mem_range'.mpr ⟨beta - 61, by omega, by omega⟩
+        have hq : 20 * (logDeltaInterval beta 16).hi ≤
+            (Interval.ofNat (70 - beta)).lo * Simulator.smallSlopeT8 60 +
+              (Interval.ofNat (beta - 60)).lo * (2 * (logDeltaInterval 70 16).lo) :=
+          of_decide_eq_true (List.all_eq_true.mp hcheck beta hmem)
+        have hC := logDeltaInterval_contains beta 16 (by omega)
+        have hC70 := logDeltaInterval_contains 70 16 (by omega)
+        have hst70 : logDeltaReal 70 ≤ logGHReal 70 0 / 69 := by
+          simpa using logDeltaReal_le_logGH0_div (beta := 70) (by omega)
+        have hR : ((20 * (logDeltaInterval beta 16).hi : ℚ) : ℝ) ≤
+            (((Interval.ofNat (70 - beta)).lo * Simulator.smallSlopeT8 60 +
+              (Interval.ofNat (beta - 60)).lo * (2 * (logDeltaInterval 70 16).lo) : ℚ) : ℝ) :=
+          Rat.cast_le.mpr hq
+        simp only [Interval.ofNat, Interval.point] at hR
+        push_cast at hR
+        dsimp only
+        have hsum10 : ((70 - beta : ℕ) : ℝ) + ((beta - 60 : ℕ) : ℝ) = 10 := by
+          have : (70 - beta) + (beta - 60) = 10 := by omega
+          exact_mod_cast this
+        have h1mr : 1 - ((70 - beta : ℕ) : ℝ) / 10 = ((beta - 60 : ℕ) : ℝ) / 10 := by linarith
+        rw [h1mr]
+        have hbm60Nn : (0 : ℝ) ≤ ((beta - 60 : ℕ) : ℝ) := Nat.cast_nonneg _
+        nlinarith [hC.2, hC70.1, hst70]
+    · rw [ite_eq_right h70]
+      have h := logDeltaReal_le_logGH0_div (beta := beta) (by omega)
+      linarith
+
+/-- For EVERY `q ≥ 2` and EVERY `β ≥ 2`, the GSA-based leading `q`-vector lower bound
+`sisLargeNormMinNQReal n q β` is unconditionally `≤ zgsaNQReal n q β` (because
+`2 · logDeltaReal β ≤ zgsaSlopeReal β` across all `β ≥ 2` via exact `smallSlopeT8` table
+checks on `β ≤ 70` and Stirling's inequality on `β > 70`)! -/
+theorem sisLargeNormMinNQReal_le_zgsaNQReal {n q beta : ℕ} (hq : 2 ≤ q) (hb : 2 ≤ beta) :
+    sisLargeNormMinNQReal n q beta ≤ zgsaNQReal n q beta := by
+  have hslope := two_mul_logDeltaReal_le_zgsaSlopeReal hb
+  have hlogDPos : 0 < logDeltaReal beta := logDeltaReal_pos beta
+  have hslopePos : 0 < zgsaSlopeReal beta := by linarith
+  have hlogQNn : 0 ≤ Real.log (q : ℝ) := Real.log_nonneg (by exact_mod_cast (show 1 ≤ q by omega))
+  have hdiv : Real.log (q : ℝ) / (2 * zgsaSlopeReal beta) ≤
+      Real.log (q : ℝ) / (4 * logDeltaReal beta) :=
+    div_le_div_of_nonneg_left hlogQNn (by linarith) (by linarith)
+  have hfl : ⌊Real.log (q : ℝ) / (2 * zgsaSlopeReal beta) + 1 / 2⌋ ≤
+      ⌊Real.log (q : ℝ) / (4 * logDeltaReal beta) + 1 / 2⌋ :=
+    Int.floor_mono (by linarith)
+  have htoNat : Int.toNat ⌊Real.log (q : ℝ) / (2 * zgsaSlopeReal beta) + 1 / 2⌋ ≤
+      Int.toNat ⌊Real.log (q : ℝ) / (4 * logDeltaReal beta) + 1 / 2⌋ := by omega
+  unfold sisLargeNormMinNQReal zgsaNQReal
+  omega
+
+/-- **Direct ZGSA Corollary of `certifyLargeNormUnbounded_sound`**:
+Whenever `certifyLargeNormUnbounded params model targetBits targetProb blockStep prec = true`,
+for EVERY `β ∈ [2, params.effectiveM]`, `(targetBits : ℝ)` directly lower-bounds the Large-Norm
+(`CRYPTO 2023`) lifting attack cost evaluated at the exact ZGSA `q`-plateau count
+`nQ = zgsaNQReal params.n params.q β`! -/
+theorem certifyLargeNormUnbounded_zgsa_sound {params : SISParams} [NeZero params.q]
+    {model : RedCostModel} {targetBits targetProb : ℚ} {blockStep prec : ℕ}
+    (hcert : certifyLargeNormUnbounded params model targetBits targetProb blockStep prec = true) :
+    ∀ beta : ℕ, 2 ≤ beta → beta ≤ params.effectiveM →
+      (targetBits : ℝ) ≤
+        log2LargeNormCostReal model params.q params.effectiveM
+          (params.lengthBound : ℝ) (targetProb : ℝ) beta
+          (zgsaNQReal params.n params.q beta) := by
+  intro beta hb2 hbm
+  have hq2 : 2 ≤ params.q := by
+    unfold certifyLargeNormUnbounded at hcert
+    dsimp only at hcert
+    by_cases hbad : params.n == 0 || params.q < 2 || params.lengthBound ≤ (params.q : ℚ) ||
+        params.effectiveM ≤ params.n || targetProb ≤ 0 || targetProb ≥ 1 || prec < 10
+    · rw [ite_eq_left hbad] at hcert; simp at hcert
+    · simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt, not_le] at hbad
+      exact hbad.1.1.1.1.1.2
+  exact certifyLargeNormUnbounded_sound hcert beta (zgsaNQReal params.n params.q beta) hb2 hbm
+    (sisLargeNormMinNQReal_le_zgsaNQReal hq2 hb2)
+
+/-! ### 6. Real `[Dilithium21]` LGSA `ℓ_∞`-SIS Model & Soundness of `certifyInfinityLGSAUnbounded` -/
 
 private lemma ratFloor_le_real (r : ℚ) : (ratFloor r : ℝ) ≤ (r : ℝ) := by
   have hpos : (0 : ℤ) < (r.den : ℤ) := Int.natCast_pos.mpr r.pos
@@ -2245,198 +2701,133 @@ private lemma floor_le_ratFloor {x : ℝ} {r : ℚ} (h : x ≤ (r : ℝ)) : ⌊x
 private lemma ratFloor_le_floor {r : ℚ} {x : ℝ} (h : (r : ℝ) ≤ x) : ratFloor r ≤ ⌊x⌋ :=
   Int.le_floor.mpr (le_trans (ratFloor_le_real r) h)
 
-/-- Number of leading `q`-ary plateau vectors `k_q ∈ [0, n]` in the Dilithium L-shape of a
-rank-`d` `q`-ary lattice `Λ_q^⊥(A)` of volume `q^n` (`n < d`) under BKZ-`β`:
-the remaining `d_s = d - k_q` vectors follow the GSA slope `-2 logDeltaReal β` with
-remaining log-volume `(n - k_q) · log q` so that total volume `q^n` is preserved. -/
-def lgsaPlateauCountReal (n q beta d : ℕ) : ℕ :=
-  let ds := min d (max (d - n)
-    (Int.toNat ⌊Real.sqrt (((d - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)⌋ + 1))
-  d - ds
+private lemma ratCeil_sub_one_lt_real (r : ℚ) : (ratCeil r : ℝ) - 1 < (r : ℝ) := by
+  have hpos : (0 : ℤ) < (r.den : ℤ) := Int.natCast_pos.mpr r.pos
+  have hmul := Int.mul_fdiv_add_fmod (-r.num) (r.den : ℤ)
+  have hmod := Int.fmod_lt_of_pos (-r.num) hpos
+  have hq : (ratCeil r : ℚ) - 1 < r := by
+    unfold ratCeil
+    conv_rhs => rw [← Rat.num_div_den r]
+    rw [lt_div_iff₀ (show (0 : ℚ) < (r.den : ℚ) by exact_mod_cast r.pos)]
+    exact_mod_cast (by nlinarith : (-Int.fdiv (-r.num) (r.den : ℤ) - 1) * (r.den : ℤ) < r.num)
+  exact_mod_cast hq
 
-/-- Exact real LGSA `ℓ_∞` leading-vector log-norm lower bound `lgsaMinLogNormReal n q beta d`
-of the `d - k_q` GSA ramp following the `k_q` leading `q`-ary plateau vectors (preserving total
-log-volume `k_q · log q + (n - k_q) · log q = n · log q`). -/
-def lgsaMinLogNormReal (n q beta d : ℕ) : ℝ :=
-  let kq := lgsaPlateauCountReal n q beta d
-  let ds := d - kq
-  ((ds - 1 : ℕ) : ℝ) * logDeltaReal beta + (((n - kq : ℕ) : ℝ) / (ds : ℝ)) * Real.log (q : ℝ)
-
-/-- Exact volume conservation of the `q`-ary L-shape decomposition:
-`k_q` leading `q`-vectors plus `(n - k_q)` log-`q` volume on the remaining `d - k_q` GSA ramp
-sum identically to `n · log q`. -/
-theorem lgsa_qary_volume_conservation {n q beta d : ℕ} (hnd : n ≤ d) :
-    (lgsaPlateauCountReal n q beta d : ℝ) * Real.log (q : ℝ) +
-      ((n - lgsaPlateauCountReal n q beta d : ℕ) : ℝ) * Real.log (q : ℝ) =
-      (n : ℝ) * Real.log (q : ℝ) := by
-  have hkqLe : lgsaPlateauCountReal n q beta d ≤ n := by
-    unfold lgsaPlateauCountReal
-    dsimp only
-    have h1 : d - n ≤ min d (max (d - n)
-        (Int.toNat ⌊Real.sqrt (((d - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)⌋ + 1)) :=
-      le_min (Nat.sub_le d n) (le_max_left _ _)
+private lemma ratCeil_toNat_le_natCeil {r : ℚ} {x : ℝ} (h : (r : ℝ) ≤ x) :
+    (ratCeil r).toNat ≤ Nat.ceil x := by
+  by_cases hle0 : ratCeil r ≤ 0
+  · rw [Int.toNat_of_nonpos hle0]; exact Nat.zero_le _
+  · push Not at hle0
+    have hlt : ((ratCeil r).toNat : ℝ) - 1 < x := by
+      have hcast : ((ratCeil r).toNat : ℝ) = (ratCeil r : ℝ) := by
+        exact_mod_cast Int.toNat_of_nonneg hle0.le
+      rw [hcast]
+      exact lt_of_lt_of_le (ratCeil_sub_one_lt_real r) h
+    have hceil := Nat.le_ceil x
+    have hltNat : (ratCeil r).toNat < Nat.ceil x + 1 := by
+      have : ((ratCeil r).toNat : ℝ) < ((Nat.ceil x + 1 : ℕ) : ℝ) := by push_cast; linarith
+      exact_mod_cast this
     omega
-  rw [← add_mul, ← Nat.cast_add, Nat.add_sub_of_le hkqLe]
 
-/-- Whenever the Dilithium `q`-ary L-shape plateau is active (`k_q > 0`), the leading GSA ramp
-vector satisfies `log q - logDeltaReal β ≤ lgsaMinLogNormReal n q beta d` unconditionally! -/
-theorem lgsaMinLogNormReal_ge_logQ_sub_logD {n q beta d : ℕ}
-    (hq : 2 ≤ q) (hnd : n < d) (hkq : 0 < lgsaPlateauCountReal n q beta d) :
-    Real.log (q : ℝ) - logDeltaReal beta ≤ lgsaMinLogNormReal n q beta d := by
-  have hlogDPos : 0 < logDeltaReal beta := logDeltaReal_pos beta
-  have hlogQNn : 0 ≤ Real.log (q : ℝ) := Real.log_nonneg (by exact_mod_cast (show 1 ≤ q by omega))
-  set S : ℝ := ((d - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
-  have hSNn : 0 ≤ S := div_nonneg (mul_nonneg (Nat.cast_nonneg _) hlogQNn) hlogDPos.le
-  set ds : ℕ := min d (max (d - n) (Int.toNat ⌊Real.sqrt S⌋ + 1))
-  have hkqEq : lgsaPlateauCountReal n q beta d = d - ds := rfl
-  have hdsLtD : ds < d := by omega
-  have hdsEqMax : ds = max (d - n) (Int.toNat ⌊Real.sqrt S⌋ + 1) := by
-    dsimp only [ds] at hdsLtD ⊢
-    apply min_eq_right
-    by_contra h
-    push Not at h
-    have : min d (max (d - n) (Int.toNat ⌊Real.sqrt S⌋ + 1)) = d := min_eq_left h.le
-    omega
-  have hdnLeDs : d - n ≤ ds := by rw [hdsEqMax]; exact le_max_left _ _
-  have hflLeDs : Int.toNat ⌊Real.sqrt S⌋ + 1 ≤ ds := by rw [hdsEqMax]; exact le_max_right _ _
-  have hdsPos : (0 : ℝ) < (ds : ℝ) := by exact_mod_cast (show 0 < ds by omega)
-  have hsqrtLtDs : Real.sqrt S < (ds : ℝ) := by
-    have hflNn : 0 ≤ ⌊Real.sqrt S⌋ := Int.floor_nonneg.mpr (Real.sqrt_nonneg S)
-    have h1 : Real.sqrt S < (⌊Real.sqrt S⌋ : ℝ) + 1 := Int.lt_floor_add_one (Real.sqrt S)
-    have h2 : (⌊Real.sqrt S⌋ : ℝ) = ((Int.toNat ⌊Real.sqrt S⌋ : ℕ) : ℝ) := by
-      exact_mod_cast (Int.toNat_of_nonneg hflNn).symm
-    have h3 : ((Int.toNat ⌊Real.sqrt S⌋ : ℕ) : ℝ) + 1 ≤ (ds : ℝ) := by exact_mod_cast hflLeDs
-    linarith
-  have hSLtSq : S < (ds : ℝ) ^ 2 := by
-    have h1 : Real.sqrt S ^ 2 < (ds : ℝ) ^ 2 := by nlinarith [Real.sqrt_nonneg S]
-    rwa [Real.sq_sqrt hSNn] at h1
-  have hdnLogLt : ((d - n : ℕ) : ℝ) * Real.log (q : ℝ) / (ds : ℝ) < (ds : ℝ) * logDeltaReal beta := by
-    rw [div_lt_iff₀ hdsPos]
-    have hmul : S * logDeltaReal beta < (ds : ℝ) ^ 2 * logDeltaReal beta :=
-      mul_lt_mul_of_pos_right hSLtSq hlogDPos
-    have hSeq : S * logDeltaReal beta = ((d - n : ℕ) : ℝ) * Real.log (q : ℝ) := by
-      dsimp only [S]; field_simp [hlogDPos.ne']
-    linarith
-  unfold lgsaMinLogNormReal
-  dsimp only
-  have hdSubKq : d - lgsaPlateauCountReal n q beta d = ds := by omega
-  have hnkqEq : n - lgsaPlateauCountReal n q beta d = ds - (d - n) := by omega
-  rw [hdSubKq, hnkqEq]
-  have hdsm1 : ((ds - 1 : ℕ) : ℝ) = (ds : ℝ) - 1 := by rw [Nat.cast_sub (by omega), Nat.cast_one]
-  have hnkqR : ((ds - (d - n) : ℕ) : ℝ) = (ds : ℝ) - ((d - n : ℕ) : ℝ) := by
-    rw [Nat.cast_sub hdnLeDs]
-  rw [hdsm1, hnkqR]
-  have hsplit : (((ds : ℝ) - ((d - n : ℕ) : ℝ)) / (ds : ℝ)) * Real.log (q : ℝ) =
-      Real.log (q : ℝ) - ((d - n : ℕ) : ℝ) * Real.log (q : ℝ) / (ds : ℝ) := by
-    field_simp [hdsPos.ne']
-  rw [hsplit]
+private lemma natCeil_le_ratCeil_toNat {x : ℝ} {r : ℚ} (h : x ≤ (r : ℝ)) :
+    Nat.ceil x ≤ (ratCeil r).toNat := by
+  apply Nat.ceil_le.mpr
+  have h1 : (r : ℝ) ≤ (ratCeil r : ℝ) := by exact_mod_cast le_ratCeil r
+  have h2 : (ratCeil r : ℝ) ≤ ((ratCeil r).toNat : ℝ) := by exact_mod_cast Int.self_le_toNat (ratCeil r)
   linarith
 
-/-- Real LGSA Zone-2 per-coordinate Gaussian hit probability `erf(B · √(d_s / 2) / exp(ℓ_LGSA))`. -/
+/-- Exact `[Dilithium21]` LGSA GSA-ramp length `numGsa ∈ [1, d']`:
+`max 1 (min d' ⌈(-1 + √(1 + 4 n ln q / ln δ_β)) / 2⌉)`, matching `lgsaProfileFloat` and
+`simulator.py: LGSA` (the smallest `k ≥ 1` with `k(k + 1) ln δ_β ≥ n ln q`, capped at `d'`). -/
+def lgsaNumGsaReal (n q beta d' : ℕ) : ℕ :=
+  max 1 (min d' (Nat.ceil ((-1 + Real.sqrt (1 + 4 * (n : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)) / 2)))
+
+/-- Exact `[Dilithium21]` LGSA Gram-Schmidt log-profile `ℓ_i = ln ‖b_i*‖` (`0 ≤ i < d'`):
+`numGsa` leading GSA vectors of slope `-2 ln δ_β` preserving total log-volume `n ln q`,
+followed by `d' - numGsa` free Zone-III `1`-vectors (`ℓ_i = 0`). -/
+def lgsaLogNormAtReal (n q beta d' i : ℕ) : ℝ :=
+  let k := lgsaNumGsaReal n q beta d'
+  if i < k then
+    ((k - 1 : ℕ) : ℝ) * logDeltaReal beta - 2 * (i : ℝ) * logDeltaReal beta +
+      ((n : ℝ) * Real.log (q : ℝ)) / (k : ℝ)
+  else 0
+
+/-- Exact `[Dilithium21]` LGSA leading vector log-norm `ℓ_0`:
+`(numGsa - 1) · ln δ_β + (n · ln q) / numGsa`. -/
+def lgsaLogNorm0Real (n q beta d' : ℕ) : ℝ :=
+  let k := lgsaNumGsaReal n q beta d'
+  ((k - 1 : ℕ) : ℝ) * logDeltaReal beta + ((n : ℝ) * Real.log (q : ℝ)) / (k : ℝ)
+
+/-- Active Gaussian coordinate count `gaussCoords = min d' (max numGsa β)` in `[Dilithium21]` LGSA
+(dropping the `d' - gaussCoords` free trailing Zone-III `1`-vectors). -/
+def lgsaGaussCoordsReal (n q beta d' : ℕ) : ℕ :=
+  min d' (max (lgsaNumGsaReal n q beta d') beta)
+
+/-- Exact `[Dilithium21]` L-shape volume conservation:
+the `numGsa` leading GSA vectors plus `d - numGsa` trailing Zone-III `1`-vectors (`0` log-norm)
+sum identically to `n · ln q`! -/
+theorem lgsa_qary_volume_conservation {n q beta d : ℕ} (hd : 1 ≤ d) :
+    ∑ i ∈ Finset.range d, lgsaLogNormAtReal n q beta d i = (n : ℝ) * Real.log (q : ℝ) := by
+  set k := lgsaNumGsaReal n q beta d
+  have hk1 : 1 ≤ k := le_max_left _ _
+  have hkd : k ≤ d := by
+    dsimp only [k, lgsaNumGsaReal]
+    exact max_le hd (min_le_left _ _)
+  have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
+  have hsplit : ∑ i ∈ Finset.range d, lgsaLogNormAtReal n q beta d i =
+      ∑ i ∈ Finset.range k,
+        (((k - 1 : ℕ) : ℝ) * logDeltaReal beta - 2 * (i : ℝ) * logDeltaReal beta +
+          ((n : ℝ) * Real.log (q : ℝ)) / (k : ℝ)) := by
+    rw [← Finset.sum_range_add_sum_Ico _ hkd]
+    have hzero : ∑ i ∈ Finset.Ico k d, lgsaLogNormAtReal n q beta d i = 0 := by
+      apply Finset.sum_eq_zero
+      intro i hi
+      have hge : ¬ i < k := by have := (Finset.mem_Ico.mp hi).1; omega
+      simp [lgsaLogNormAtReal, k, hge]
+    rw [hzero, add_zero]
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hlt : i < k := Finset.mem_range.mp hi
+    simp [lgsaLogNormAtReal, k, hlt]
+  rw [hsplit]
+  have hsumIdx : 2 * ∑ i ∈ Finset.range k, (i : ℝ) = (k : ℝ) * ((k - 1 : ℕ) : ℝ) := by
+    have hnat : 2 * ∑ i ∈ Finset.range k, i = k * (k - 1) := by
+      have := Finset.sum_range_id_mul_two k
+      omega
+    have hcast : ((2 * ∑ i ∈ Finset.range k, i : ℕ) : ℝ) = ((k * (k - 1) : ℕ) : ℝ) := by
+      exact_mod_cast hnat
+    simpa [Nat.cast_sum] using hcast
+  simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range,
+    nsmul_eq_mul, ← Finset.mul_sum, ← Finset.sum_mul]
+  have h2 : 2 * (∑ i ∈ Finset.range k, (i : ℝ)) * logDeltaReal beta =
+      (k : ℝ) * (((k - 1 : ℕ) : ℝ) * logDeltaReal beta) := by
+    calc 2 * (∑ i ∈ Finset.range k, (i : ℝ)) * logDeltaReal beta
+        = (2 * ∑ i ∈ Finset.range k, (i : ℝ)) * logDeltaReal beta := by ring
+      _ = ((k : ℝ) * ((k - 1 : ℕ) : ℝ)) * logDeltaReal beta := by rw [hsumIdx]
+      _ = (k : ℝ) * (((k - 1 : ℕ) : ℝ) * logDeltaReal beta) := by ring
+  have h3 : (k : ℝ) * (((n : ℝ) * Real.log (q : ℝ)) / (k : ℝ)) = (n : ℝ) * Real.log (q : ℝ) :=
+    mul_div_cancel₀ _ hkPos.ne'
+  linarith
+
+/-- Real `[Dilithium21]` LGSA per-coordinate Gaussian hit probability
+`erf(B · √(gaussCoords / 2) / exp(lgsaLogNorm0Real))` across the `gaussCoords` active coordinates. -/
 def sisInfLGSACoordProbReal (n q : ℕ) (lengthBound : ℝ) (beta d' : ℕ) : ℝ :=
-  let ds := d' - lgsaPlateauCountReal n q beta d'
-  erfReal (lengthBound * Real.sqrt ((ds : ℝ) / 2) / Real.exp (lgsaMinLogNormReal n q beta d'))
+  let g := lgsaGaussCoordsReal n q beta d'
+  erfReal (lengthBound * Real.sqrt ((g : ℝ) / 2) / Real.exp (lgsaLogNorm0Real n q beta d'))
 
-/-- Real `log₂` expected solutions for LGSA `ℓ_∞`-SIS combining `k_q` leading `q`-ary plateau
-coordinates (`(2 B + 1) / q` per coordinate) and `d' - k_q` GSA coordinates (`erfReal`) with
-sieve pool `N ≤ 2^{0.2075 β}`. -/
-def log2InfLGSAExpSolReal (n q : ℕ) (lengthBound : ℝ) (beta d' : ℕ) : ℝ :=
-  let kq := lgsaPlateauCountReal n q beta d'
-  let ds := d' - kq
-  min 0 ((kq : ℝ) * (Real.log (min 1 ((2 * lengthBound + 1) / (q : ℝ))) / Real.log 2) +
-    (ds : ℝ) * (Real.log (sisInfLGSACoordProbReal n q lengthBound beta d') / Real.log 2) +
-    (2075 / 10000 : ℝ) * (beta : ℝ))
+/-- Real `log₂` expected solutions for `[Dilithium21]` LGSA `ℓ_∞`-SIS:
+only the `gaussCoords = min d' (max numGsa β)` non-trivial coordinates incur the Gaussian `erf`
+penalty (the remaining `d' - gaussCoords` trailing `1`-vectors are free Zone-III coordinates),
+with sieve pool `N ≤ 2^{sievePoolExpReal(model) · β}`. -/
+def log2InfLGSAExpSolReal (model : RedCostModel) (n q : ℕ) (lengthBound : ℝ) (beta d' : ℕ) : ℝ :=
+  let g := lgsaGaussCoordsReal n q beta d'
+  min 0 ((g : ℝ) * (Real.log (sisInfLGSACoordProbReal n q lengthBound beta d') / Real.log 2) +
+    sievePoolExpReal model * (beta : ℝ))
 
-/-- Total real `log₂` attack cost for `ℓ_∞`-SIS under the Dilithium L-shape (`LGSA`) profile. -/
+/-- Total real `log₂` attack cost for `ℓ_∞`-SIS under the `[Dilithium21]` LGSA profile. -/
 def log2InfLGSACostReal (model : RedCostModel) (n q : ℕ) (lengthBound targetProb : ℝ)
     (beta d' : ℕ) : ℝ :=
   log2CostReal model beta d' +
-    sisRepLowerLog2Real targetProb (log2InfLGSAExpSolReal n q lengthBound beta d')
-
-private lemma lgsa_ds_bounds {n q bLo beta bHi dLo d' dHi prec : ℕ} {logQ : Interval}
-    (hq : 2 ≤ q) (hprec : 10 ≤ prec) (hlogQ : logQ.Contains (Real.log (q : ℝ)))
-    (hlogDLoPos : (0 : ℚ) < (sisLogDeltaBlock bLo bHi prec).lo)
-    (hlogQLoPos : (0 : ℚ) < logQ.lo)
-    (hloB : bLo ≤ beta) (hhiB : beta ≤ bHi) (hloD : dLo ≤ d') (hhiD : d' ≤ dHi)
-    (hnLtDLo : n < dLo) :
-    let logDI := sisLogDeltaBlock bLo bHi prec
-    let sHi : ℚ := (((dHi - n : ℕ) : ℚ) * logQ.hi) / logDI.lo
-    let sLo : ℚ := (((dLo - n : ℕ) : ℚ) * logQ.lo) / logDI.hi
-    let dsHi : ℕ := min dHi (max (dHi - n) ((ratFloor (sqrtRat sHi prec).hi).toNat + 1))
-    let dsLo : ℕ := min dLo (max (dLo - n) ((ratFloor (sqrtRat sLo prec).lo).toNat + 1))
-    let ds := d' - lgsaPlateauCountReal n q beta d'
-    dsLo ≤ ds ∧ ds ≤ dsHi ∧ (if dLo > dsHi then dLo - dsHi else 0) ≤ lgsaPlateauCountReal n q beta d' := by
-  intro logDI sHi sLo dsHi dsLo ds
-  have hlogDC : logDI.Contains (logDeltaReal beta) := sisLogDeltaBlock_contains hloB hhiB hprec
-  have hlogDPos : 0 < logDeltaReal beta := logDeltaReal_pos beta
-  have hlogDHiPos : (0 : ℚ) < logDI.hi := lt_of_lt_of_le hlogDLoPos hlogDC.valid
-  have hlogQPos : 0 < Real.log (q : ℝ) := Real.log_pos (by exact_mod_cast (show 1 < q by omega))
-  have hdsEq : ds = min d' (max (d' - n)
-      (Int.toNat ⌊Real.sqrt (((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)⌋ + 1)) := by
-    dsimp only [ds, lgsaPlateauCountReal]
-    have hle : min d' (max (d' - n)
-        (Int.toNat ⌊Real.sqrt (((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)⌋ + 1)) ≤ d' :=
-      min_le_left _ _
-    omega
-  set Sreal : ℝ := ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
-  have hsLoNn : 0 ≤ sLo := by
-    dsimp only [sLo]
-    exact div_nonneg (mul_nonneg (Nat.cast_nonneg _) hlogQLoPos.le) hlogDHiPos.le
-  have hsHiNn : 0 ≤ sHi := by
-    dsimp only [sHi]
-    exact div_nonneg (mul_nonneg (Nat.cast_nonneg _) (le_trans hlogQLoPos.le hlogQ.valid)) hlogDLoPos.le
-  have hsLoLe : (sLo : ℝ) ≤ Sreal := by
-    dsimp only [sLo, Sreal]; push_cast
-    have hnum : ((dLo - n : ℕ) : ℝ) * (logQ.lo : ℝ) ≤ ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) := by
-      have hdSub : ((dLo - n : ℕ) : ℝ) ≤ ((d' - n : ℕ) : ℝ) := by exact_mod_cast (show dLo - n ≤ d' - n by omega)
-      calc ((dLo - n : ℕ) : ℝ) * (logQ.lo : ℝ)
-          ≤ ((d' - n : ℕ) : ℝ) * (logQ.lo : ℝ) := mul_le_mul_of_nonneg_right hdSub (by exact_mod_cast hlogQLoPos.le)
-        _ ≤ ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) := mul_le_mul_of_nonneg_left hlogQ.1 (Nat.cast_nonneg _)
-    calc ((dLo - n : ℕ) : ℝ) * (logQ.lo : ℝ) / (logDI.hi : ℝ)
-        ≤ ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / (logDI.hi : ℝ) :=
-          div_le_div_of_nonneg_right hnum (by exact_mod_cast hlogDHiPos.le)
-      _ ≤ ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta :=
-          div_le_div_of_nonneg_left (mul_nonneg (Nat.cast_nonneg _) hlogQPos.le) hlogDPos hlogDC.2
-  have hSLeHi : Sreal ≤ (sHi : ℝ) := by
-    dsimp only [sHi, Sreal]; push_cast
-    have hnum : ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) ≤ ((dHi - n : ℕ) : ℝ) * (logQ.hi : ℝ) := by
-      have hdSub : ((d' - n : ℕ) : ℝ) ≤ ((dHi - n : ℕ) : ℝ) := by exact_mod_cast (show d' - n ≤ dHi - n by omega)
-      calc ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ)
-          ≤ ((d' - n : ℕ) : ℝ) * (logQ.hi : ℝ) := mul_le_mul_of_nonneg_left hlogQ.2 (Nat.cast_nonneg _)
-        _ ≤ ((dHi - n : ℕ) : ℝ) * (logQ.hi : ℝ) := mul_le_mul_of_nonneg_right hdSub
-            (by exact_mod_cast (le_trans hlogQLoPos.le hlogQ.valid))
-    calc ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
-        ≤ ((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / (logDI.lo : ℝ) :=
-          div_le_div_of_nonneg_left (mul_nonneg (Nat.cast_nonneg _) hlogQPos.le) (by exact_mod_cast hlogDLoPos) hlogDC.1
-      _ ≤ ((dHi - n : ℕ) : ℝ) * (logQ.hi : ℝ) / (logDI.lo : ℝ) :=
-          div_le_div_of_nonneg_right hnum (by exact_mod_cast hlogDLoPos.le)
-  have hsqrtLoC := sqrtRat_contains sLo hsLoNn prec
-  have hsqrtHiC := sqrtRat_contains sHi hsHiNn prec
-  have hflLo : (ratFloor (sqrtRat sLo prec).lo).toNat ≤ Int.toNat ⌊Real.sqrt Sreal⌋ := by
-    have h1 : ((sqrtRat sLo prec).lo : ℝ) ≤ Real.sqrt Sreal :=
-      le_trans hsqrtLoC.1 (Real.sqrt_le_sqrt hsLoLe)
-    have h2 := ratFloor_le_floor h1
-    omega
-  have hflHi : Int.toNat ⌊Real.sqrt Sreal⌋ ≤ (ratFloor (sqrtRat sHi prec).hi).toNat := by
-    have h1 : Real.sqrt Sreal ≤ ((sqrtRat sHi prec).hi : ℝ) :=
-      le_trans (Real.sqrt_le_sqrt hSLeHi) hsqrtHiC.2
-    have h2 := floor_le_ratFloor h1
-    omega
-  have hdsLoLe : dsLo ≤ ds := by
-    rw [hdsEq]; dsimp only [dsLo]
-    exact min_le_min hloD (max_le_max (by omega) (by omega))
-  have hdsLeHi : ds ≤ dsHi := by
-    rw [hdsEq]; dsimp only [dsHi]
-    exact min_le_min hhiD (max_le_max (by omega) (by omega))
-  refine ⟨hdsLoLe, hdsLeHi, ?_⟩
-  have hkqEq2 : lgsaPlateauCountReal n q beta d' = d' - ds := by
-    dsimp only [ds, lgsaPlateauCountReal]
-    have hle : min d' (max (d' - n)
-        (Int.toNat ⌊Real.sqrt (((d' - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)⌋ + 1)) ≤ d' :=
-      min_le_left _ _
-    omega
-  rw [hkqEq2]
-  split_ifs <;> omega
+    sisRepLowerLog2Real targetProb (log2InfLGSAExpSolReal model n q lengthBound beta d')
 
 private theorem sisInfLGSABoxCostLower_sound {n q bLo bHi dLo dHi beta d' prec : ℕ}
     {logQ : Interval} {lenBound targetProb targetProbLog2Lo : ℚ}
@@ -2444,252 +2835,242 @@ private theorem sisInfLGSABoxCostLower_sound {n q bLo bHi dLo dHi beta d' prec :
     (hq : 2 ≤ q) (hprec : 10 ≤ prec) (hlenPos : 0 < lenBound)
     (hlogQ : logQ.Contains (Real.log (q : ℝ)))
     (htpLo : (targetProbLog2Lo : ℝ) ≤ Real.log (targetProb : ℝ) / Real.log 2)
-    (hloB : bLo ≤ beta) (hhiB : beta ≤ bHi) (hloD : dLo ≤ d') (hhiD : d' ≤ dHi) :
-    ((sisInfLGSABoxCostLower n q logQ lenBound targetProbLog2Lo model bLo bHi dLo dHi prec : ℚ) : ℝ) ≤
+    (hloB : bLo ≤ beta) (hhiB : beta ≤ bHi) (hloD : dLo ≤ d') (hhiD : d' ≤ dHi)
+    (hdLoPos : 1 ≤ dLo) :
+    ((sisInfLGSABoxCostLower n logQ lenBound targetProbLog2Lo model bLo bHi dLo dHi prec : ℚ) : ℝ) ≤
       log2InfLGSACostReal model n q (lenBound : ℝ) (targetProb : ℝ) beta d' := by
   have hln2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hrepNn : 0 ≤ sisRepLowerLog2Real (targetProb : ℝ)
-      (log2InfLGSAExpSolReal n q (lenBound : ℝ) beta d') := le_max_left _ _
-  have hbkzSound : ((if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else (0 : ℚ) : ℚ) : ℝ) ≤
-      log2CostReal model beta d' := by
-    split_ifs with h40
-    · exact unboundedCostBlockLower_sound model h40 hloB hhiB hloD
-    · push_cast; exact log2CostReal_nonneg_all model beta d'
-  have hbase : ((if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else (0 : ℚ) : ℚ) : ℝ) ≤
-      log2InfLGSACostReal model n q (lenBound : ℝ) (targetProb : ℝ) beta d' := by
-    unfold log2InfLGSACostReal; linarith
   unfold sisInfLGSABoxCostLower
   dsimp only
+  set bkzLo : ℚ := if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else 0
+  have hbkzSound : (bkzLo : ℝ) ≤ log2CostReal model beta d' := by
+    dsimp only [bkzLo]
+    split_ifs with h40
+    · exact unboundedCostBlockLower_sound model h40 hloB hhiB hloD
+    · exact_mod_cast log2CostReal_nonneg_all model beta d'
+  have hbase : (bkzLo : ℝ) ≤ log2InfLGSACostReal model n q (lenBound : ℝ) (targetProb : ℝ) beta d' := by
+    unfold log2InfLGSACostReal sisRepLowerLog2Real
+    exact le_add_of_le_of_nonneg hbkzSound (le_max_left _ _)
   set logDI := sisLogDeltaBlock bLo bHi prec
+  by_cases hguard : (decide (logDI.lo ≤ 0) || decide (logQ.lo ≤ 0) || (dLo == 0) || decide (dHi < dLo)) = true
+  · rw [ite_eq_left hguard]; exact hbase
+  rw [ite_eq_right hguard]
+  simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_le, not_lt] at hguard
+  rcases hguard with ⟨⟨⟨hlogDLoPos, hlogQLoPos⟩, _⟩, _⟩
   have hlogDC : logDI.Contains (logDeltaReal beta) := sisLogDeltaBlock_contains hloB hhiB hprec
-  by_cases hbad : (decide (logDI.lo ≤ 0) || decide (logQ.lo ≤ 0) || decide (dLo ≤ n) || decide (dHi < dLo)) = true
-  · rw [ite_eq_left hbad]; exact hbase
-  rw [ite_eq_right hbad]
-  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le, not_lt] at hbad
-  rcases hbad with ⟨⟨⟨hlogDLoPos, hlogQLoPos⟩, hnLtDLo⟩, hdHiGe⟩
-  have hdsB := lgsa_ds_bounds (prec := prec) hq hprec hlogQ hlogDLoPos hlogQLoPos hloB hhiB hloD hhiD hnLtDLo
-  dsimp only at hdsB
-  rcases hdsB with ⟨hdsLoLe, hdsLeHi, hkqLoLe⟩
-  set sHi : ℚ := (((dHi - n : ℕ) : ℚ) * logQ.hi) / logDI.lo
-  set sLo : ℚ := (((dLo - n : ℕ) : ℚ) * logQ.lo) / logDI.hi
-  set dsHi : ℕ := min dHi (max (dHi - n) ((ratFloor (sqrtRat sHi prec).hi).toNat + 1))
-  set dsLo : ℕ := min dLo (max (dLo - n) ((ratFloor (sqrtRat sLo prec).lo).toNat + 1))
-  set kqLo : ℕ := if dLo > dsHi then dLo - dsHi else 0
-  set ds : ℕ := d' - lgsaPlateauCountReal n q beta d'
-  set kq : ℕ := lgsaPlateauCountReal n q beta d'
-  have hdsLoPos : 1 ≤ dsLo := by
-    dsimp only [dsLo]
-    have : 1 ≤ dLo - n := by omega
-    have : 1 ≤ dLo := by omega
-    exact le_min ‹1 ≤ dLo› (le_trans ‹1 ≤ dLo - n› (le_max_left _ _))
-  have hdsPos : (0 : ℝ) < (ds : ℝ) := by exact_mod_cast (show 0 < ds by omega)
-  have hdsHiPos : (0 : ℝ) < (dsHi : ℝ) := by exact_mod_cast (show 0 < dsHi by omega)
-  -- Lower bound on `lgsaMinLogNormReal n q beta d'`
+  have hlogDPos : 0 < logDeltaReal beta := lt_of_lt_of_le (by exact_mod_cast hlogDLoPos) hlogDC.1
+  have hlogDHiPos : (0 : ℚ) < logDI.hi := lt_of_lt_of_le hlogDLoPos (by exact_mod_cast le_trans hlogDC.1 hlogDC.2)
+  have hlogQPos : 0 < Real.log (q : ℝ) := lt_of_lt_of_le (by exact_mod_cast hlogQLoPos) hlogQ.1
+  set uLo : ℚ := 1 + 4 * (n : ℚ) * logQ.lo / logDI.hi
+  set uHi : ℚ := 1 + 4 * (n : ℚ) * logQ.hi / logDI.lo
+  set uReal : ℝ := 1 + 4 * (n : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
+  have huLoNn : 0 ≤ uLo := by dsimp only [uLo]; positivity
+  have huHiNn : 0 ≤ uHi := by
+    have hlogQHiNn : (0 : ℚ) ≤ logQ.hi := by
+      have : (0 : ℝ) ≤ (logQ.hi : ℝ) := le_trans hlogQPos.le hlogQ.2
+      exact_mod_cast this
+    dsimp only [uHi]; positivity
+  have huLoLe : (uLo : ℝ) ≤ uReal := by
+    dsimp only [uLo, uReal]; push_cast
+    have hnum : 4 * (n : ℝ) * (logQ.lo : ℝ) ≤ 4 * (n : ℝ) * Real.log (q : ℝ) :=
+      mul_le_mul_of_nonneg_left hlogQ.1 (by positivity)
+    have hdiv : 4 * (n : ℝ) * (logQ.lo : ℝ) / (logDI.hi : ℝ) ≤
+        4 * (n : ℝ) * Real.log (q : ℝ) / logDeltaReal beta := by
+      calc 4 * (n : ℝ) * (logQ.lo : ℝ) / (logDI.hi : ℝ)
+          ≤ 4 * (n : ℝ) * (logQ.lo : ℝ) / logDeltaReal beta :=
+            div_le_div_of_nonneg_left (by positivity) hlogDPos hlogDC.2
+        _ ≤ 4 * (n : ℝ) * Real.log (q : ℝ) / logDeltaReal beta :=
+            div_le_div_of_nonneg_right hnum hlogDPos.le
+    linarith
+  have huHiGe : uReal ≤ (uHi : ℝ) := by
+    dsimp only [uHi, uReal]; push_cast
+    have hnum : 4 * (n : ℝ) * Real.log (q : ℝ) ≤ 4 * (n : ℝ) * (logQ.hi : ℝ) :=
+      mul_le_mul_of_nonneg_left hlogQ.2 (by positivity)
+    have hdiv : 4 * (n : ℝ) * Real.log (q : ℝ) / logDeltaReal beta ≤
+        4 * (n : ℝ) * (logQ.hi : ℝ) / (logDI.lo : ℝ) := by
+      calc 4 * (n : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
+          ≤ 4 * (n : ℝ) * Real.log (q : ℝ) / (logDI.lo : ℝ) :=
+            div_le_div_of_nonneg_left (by positivity) (by exact_mod_cast hlogDLoPos) hlogDC.1
+        _ ≤ 4 * (n : ℝ) * (logQ.hi : ℝ) / (logDI.lo : ℝ) :=
+            div_le_div_of_nonneg_right hnum (by exact_mod_cast hlogDLoPos.le)
+    linarith
+  have hsqLoC := sqrtRat_contains uLo huLoNn prec
+  have hsqHiC := sqrtRat_contains uHi huHiNn prec
+  have hsqLoLe : ((sqrtRat uLo prec).lo : ℝ) ≤ Real.sqrt uReal :=
+    le_trans hsqLoC.1 (Real.sqrt_le_sqrt huLoLe)
+  have hsqHiGe : Real.sqrt uReal ≤ ((sqrtRat uHi prec).hi : ℝ) :=
+    le_trans (Real.sqrt_le_sqrt huHiGe) hsqHiC.2
+  set kLo : ℕ := max 1 (ratCeil ((-1 + (sqrtRat uLo prec).lo) / 2)).toNat
+  set kHi : ℕ := max 1 (ratCeil ((-1 + (sqrtRat uHi prec).hi) / 2)).toNat
+  set numGsaLo : ℕ := max 1 (min dLo kLo)
+  set numGsaHi : ℕ := max 1 (min dHi kHi)
+  set numGsa : ℕ := lgsaNumGsaReal n q beta d'
+  have hkLoLe : (ratCeil ((-1 + (sqrtRat uLo prec).lo) / 2)).toNat ≤
+      Nat.ceil ((-1 + Real.sqrt uReal) / 2) :=
+    ratCeil_toNat_le_natCeil (by push_cast; linarith)
+  have hkHiGe : Nat.ceil ((-1 + Real.sqrt uReal) / 2) ≤
+      (ratCeil ((-1 + (sqrtRat uHi prec).hi) / 2)).toNat :=
+    natCeil_le_ratCeil_toNat (by push_cast; linarith)
+  have hnumGsaLo : numGsaLo ≤ numGsa := by
+    dsimp only [numGsaLo, kLo, numGsa, lgsaNumGsaReal]
+    have hmin : min dLo (max 1 (ratCeil ((-1 + (sqrtRat uLo prec).lo) / 2)).toNat) ≤
+        max 1 (min d' (Nat.ceil ((-1 + Real.sqrt uReal) / 2))) := by omega
+    exact max_le (le_max_left _ _) hmin
+  have hnumGsaHi : numGsa ≤ numGsaHi := by
+    dsimp only [numGsaHi, kHi, numGsa, lgsaNumGsaReal]
+    have hmin : min d' (Nat.ceil ((-1 + Real.sqrt uReal) / 2)) ≤
+        min dHi (max 1 (ratCeil ((-1 + (sqrtRat uHi prec).hi) / 2)).toNat) := by omega
+    exact max_le (le_max_left _ _) (le_trans hmin (le_max_right _ _))
+  set gLo : ℕ := max 1 (min dLo (max numGsaLo bLo))
+  set gHi : ℕ := max 1 (min dHi (max numGsaHi bHi))
+  set gReal : ℕ := lgsaGaussCoordsReal n q beta d'
+  have hgPos : 1 ≤ gReal := by
+    dsimp only [gReal, lgsaGaussCoordsReal]
+    have hk1 : 1 ≤ lgsaNumGsaReal n q beta d' := le_max_left _ _
+    omega
+  have hgLoLe : gLo ≤ gReal := by
+    dsimp only [gLo, gReal, lgsaGaussCoordsReal]
+    exact max_le hgPos (min_le_min hloD (max_le_max hnumGsaLo hloB))
+  have hgHiGe : gReal ≤ gHi := by
+    dsimp only [gHi, gReal, lgsaGaussCoordsReal]
+    exact le_trans (min_le_min hhiD (max_le_max hnumGsaHi hhiB)) (le_max_right _ _)
   set prodLo : ℚ := (n : ℚ) * logQ.lo * logDI.lo
   set amgmLo : ℚ := 2 * (sqrtRat prodLo prec).lo - logDI.hi
-  set boxLo : ℚ := ((dLo - 1 : ℕ) : ℚ) * logDI.lo + ((n : ℚ) / (dHi : ℚ)) * logQ.lo
-  set gsaLo : ℚ := max amgmLo boxLo
-  set qPlatLo : ℚ := logQ.lo - logDI.hi
-  set logNormLo : ℚ := if kqLo > 0 then qPlatLo else if dHi ≤ dsLo then gsaLo else min qPlatLo gsaLo
-  have hgsaLe : (gsaLo : ℝ) ≤ sisGSALogNorm0Real n q beta d' := by
-    dsimp only [gsaLo]; rw [Rat.cast_max]; apply max_le
-    · have hprodNn : 0 ≤ prodLo := by
-        dsimp only [prodLo]; exact mul_nonneg (mul_nonneg (Nat.cast_nonneg n) hlogQLoPos.le) hlogDLoPos.le
+  set boxLo : ℚ := ((numGsaLo - 1 : ℕ) : ℚ) * logDI.lo + ((n : ℚ) * logQ.lo) / (numGsaHi : ℚ)
+  set logNormLo : ℚ := max amgmLo boxLo
+  have hnormLo : (logNormLo : ℝ) ≤ lgsaLogNorm0Real n q beta d' := by
+    dsimp only [logNormLo]; rw [Rat.cast_max]; apply max_le
+    · have hprodNn : 0 ≤ prodLo := mul_nonneg (mul_nonneg (Nat.cast_nonneg n) hlogQLoPos.le) hlogDLoPos.le
       have hsqC := sqrtRat_contains prodLo hprodNn prec
-      have hlogDPos : 0 < logDeltaReal beta := logDeltaReal_pos beta
-      have hlogQPos : 0 < Real.log (q : ℝ) := Real.log_pos (by exact_mod_cast (show 1 < q by omega))
       have hprodLe : (prodLo : ℝ) ≤ (n : ℝ) * Real.log (q : ℝ) * logDeltaReal beta := by
         dsimp only [prodLo]; push_cast
         have h1 : (n : ℝ) * (logQ.lo : ℝ) ≤ (n : ℝ) * Real.log (q : ℝ) :=
           mul_le_mul_of_nonneg_left hlogQ.1 (Nat.cast_nonneg n)
-        have h2 : ((n : ℝ) * (logQ.lo : ℝ)) * (logDI.lo : ℝ) ≤ ((n : ℝ) * Real.log (q : ℝ)) * (logDI.lo : ℝ) :=
-          mul_le_mul_of_nonneg_right h1 (by exact_mod_cast hlogDLoPos.le)
-        have h3 : ((n : ℝ) * Real.log (q : ℝ)) * (logDI.lo : ℝ) ≤ ((n : ℝ) * Real.log (q : ℝ)) * logDeltaReal beta :=
-          mul_le_mul_of_nonneg_left hlogDC.1 (mul_nonneg (Nat.cast_nonneg n) hlogQPos.le)
-        linarith
-      have hsqLe := le_trans hsqC.1 (Real.sqrt_le_sqrt hprodLe)
-      have hamgm := sis_euclidean_min_norm_ge (n := n) (show 1 ≤ d' by omega) (show 1 ≤ q by omega) hlogDPos.le
-      dsimp only [amgmLo, sisGSALogNorm0Real]; push_cast; linarith [hlogDC.2]
-    · dsimp only [boxLo, sisGSALogNorm0Real]; push_cast
-      have hd'Pos : (0 : ℝ) < (d' : ℝ) := by exact_mod_cast (show 0 < d' by omega)
-      have h1 : ((dLo - 1 : ℕ) : ℝ) * (logDI.lo : ℝ) ≤ ((d' - 1 : ℕ) : ℝ) * logDeltaReal beta := by
-        have hdSub : ((dLo - 1 : ℕ) : ℝ) ≤ ((d' - 1 : ℕ) : ℝ) := by exact_mod_cast (show dLo - 1 ≤ d' - 1 by omega)
-        calc ((dLo - 1 : ℕ) : ℝ) * (logDI.lo : ℝ)
-            ≤ ((d' - 1 : ℕ) : ℝ) * (logDI.lo : ℝ) := mul_le_mul_of_nonneg_right hdSub (by exact_mod_cast hlogDLoPos.le)
-          _ ≤ ((d' - 1 : ℕ) : ℝ) * logDeltaReal beta := mul_le_mul_of_nonneg_left hlogDC.1 (Nat.cast_nonneg _)
-      have h2 : ((n : ℝ) / (dHi : ℝ)) * (logQ.lo : ℝ) ≤ ((n : ℝ) / (d' : ℝ)) * Real.log (q : ℝ) := by
-        have hdDiv : (n : ℝ) / (dHi : ℝ) ≤ (n : ℝ) / (d' : ℝ) :=
-          div_le_div_of_nonneg_left (Nat.cast_nonneg n) hd'Pos (by exact_mod_cast hhiD)
-        calc ((n : ℝ) / (dHi : ℝ)) * (logQ.lo : ℝ)
-            ≤ ((n : ℝ) / (d' : ℝ)) * (logQ.lo : ℝ) := mul_le_mul_of_nonneg_right hdDiv (by exact_mod_cast hlogQLoPos.le)
-          _ ≤ ((n : ℝ) / (d' : ℝ)) * Real.log (q : ℝ) := mul_le_mul_of_nonneg_left hlogQ.1 (div_nonneg (Nat.cast_nonneg n) hd'Pos.le)
+        exact mul_le_mul h1 hlogDC.1 (by exact_mod_cast hlogDLoPos.le) (by positivity)
+      have hsqLe : ((sqrtRat prodLo prec).lo : ℝ) ≤ Real.sqrt ((n : ℝ) * Real.log (q : ℝ) * logDeltaReal beta) :=
+        le_trans hsqC.1 (Real.sqrt_le_sqrt hprodLe)
+      have hamgm := sis_euclidean_min_norm_ge (n := n) (show 1 ≤ numGsa by exact le_max_left 1 _)
+        (show 1 ≤ q by omega) hlogDPos.le
+      unfold lgsaLogNorm0Real
+      dsimp only
+      have hdivEq : ((n : ℝ) * Real.log (q : ℝ)) / (numGsa : ℝ) = ((n : ℝ) / (numGsa : ℝ)) * Real.log (q : ℝ) := by
+        ring
+      change (amgmLo : ℝ) ≤ ((numGsa - 1 : ℕ) : ℝ) * logDeltaReal beta + ((n : ℝ) * Real.log (q : ℝ)) / (numGsa : ℝ)
+      rw [hdivEq]
+      dsimp only [amgmLo]; push_cast
+      linarith [hlogDC.2]
+    · unfold lgsaLogNorm0Real
+      dsimp only [boxLo]; push_cast
+      have ht1 : ((numGsaLo - 1 : ℕ) : ℝ) * (logDI.lo : ℝ) ≤ ((numGsa - 1 : ℕ) : ℝ) * logDeltaReal beta :=
+        mul_le_mul (by exact_mod_cast Nat.sub_le_sub_right hnumGsaLo 1) hlogDC.1
+          (by exact_mod_cast hlogDLoPos.le) (Nat.cast_nonneg _)
+      have hnumGsaPosR : (0 : ℝ) < (numGsa : ℝ) := by
+        exact_mod_cast (show 0 < numGsa by exact le_max_left 1 _)
+      have ht2 : ((n : ℝ) * (logQ.lo : ℝ)) / (numGsaHi : ℝ) ≤
+          ((n : ℝ) * Real.log (q : ℝ)) / (numGsa : ℝ) := by
+        calc ((n : ℝ) * (logQ.lo : ℝ)) / (numGsaHi : ℝ)
+            ≤ ((n : ℝ) * (logQ.lo : ℝ)) / (numGsa : ℝ) :=
+              div_le_div_of_nonneg_left (by positivity) hnumGsaPosR (by exact_mod_cast hnumGsaHi)
+          _ ≤ ((n : ℝ) * Real.log (q : ℝ)) / (numGsa : ℝ) :=
+              div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hlogQ.1 (Nat.cast_nonneg n)) hnumGsaPosR.le
       linarith
-  have hqPlatLe : 0 < kq → (qPlatLo : ℝ) ≤ lgsaMinLogNormReal n q beta d' := by
-    intro hkqPos
-    have hge := lgsaMinLogNormReal_ge_logQ_sub_logD hq (by omega) hkqPos
-    dsimp only [qPlatLo]; push_cast; linarith [hlogQ.1, hlogDC.2]
-  have hkq0Eq : kq = 0 → lgsaMinLogNormReal n q beta d' = sisGSALogNorm0Real n q beta d' := by
-    intro h0; unfold lgsaMinLogNormReal sisGSALogNorm0Real; rw [show lgsaPlateauCountReal n q beta d' = 0 from h0]; simp
-  have hlogNormLe : (logNormLo : ℝ) ≤ lgsaMinLogNormReal n q beta d' := by
-    dsimp only [logNormLo]
-    split_ifs with h1 h2
-    · exact hqPlatLe (by omega)
-    · have hkq0 : kq = 0 := by
-        have hdsLeD' : ds ≤ d' := Nat.sub_le _ _
-        have hdsEq : ds = d' := by omega
-        dsimp only [kq, ds] at hdsEq ⊢
-        have hkqLeD' : lgsaPlateauCountReal n q beta d' ≤ d' := Nat.sub_le _ _
-        omega
-      rw [hkq0Eq hkq0]; exact hgsaLe
-    · rw [Rat.cast_min]
-      by_cases hkq0 : kq = 0
-      · rw [hkq0Eq hkq0]; exact le_trans (min_le_right _ _) hgsaLe
-      · exact le_trans (min_le_left _ _) (hqPlatLe (by omega))
-  -- Zone-1 upper bound
-  set pQ : ℚ := min 1 ((2 * lenBound + 1) / (q : ℚ))
-  have hpQR : (pQ : ℝ) = min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ)) := by
-    dsimp only [pQ]; rw [Rat.cast_min]; push_cast; rfl
-  have hpQPos : 0 < pQ := by
-    dsimp only [pQ]
-    refine lt_min zero_lt_one (div_pos (by linarith) (by exact_mod_cast (show 0 < q by omega)))
-  have hpQLe1 : (pQ : ℝ) ≤ 1 := by exact_mod_cast min_le_left (1 : ℚ) _
-  have hz1RealNonpos : (kq : ℝ) * (Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) ≤ 0 := by
-    rw [← hpQR]
-    exact mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg kq)
-      (div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos (by exact_mod_cast hpQPos.le) hpQLe1) hln2Pos.le)
-  set z1Hi : ℚ := if kqLo == 0 || pQ ≥ 1 || pQ ≤ 0 then 0 else (kqLo : ℚ) * min 0 (log2 (point pQ) prec).hi
-  have hz1Le : (kq : ℝ) * (Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) ≤ (z1Hi : ℝ) := by
-    dsimp only [z1Hi]
-    split_ifs with h1
-    · simpa using hz1RealNonpos
-    · rw [← hpQR]
-      have hlog2C := (point_contains pQ).log2 (by simpa [point] using hpQPos) prec
-      set mQ : ℚ := min 0 (log2 (point pQ) prec).hi
-      have hmQEq : (mQ : ℝ) = min 0 (((log2 (point pQ) prec).hi : ℚ) : ℝ) := by
-        dsimp only [mQ]; rw [Rat.cast_min, Rat.cast_zero]
-      have hleMin : Real.log (pQ : ℝ) / Real.log 2 ≤ (mQ : ℝ) := by
-        rw [hmQEq]
-        exact le_min (div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos (by exact_mod_cast hpQPos.le) hpQLe1) hln2Pos.le) hlog2C.2
-      have hkqR : (kqLo : ℝ) ≤ (kq : ℝ) := by exact_mod_cast hkqLoLe
-      have hminNp : (mQ : ℝ) ≤ 0 := by rw [hmQEq]; exact min_le_left _ _
-      rw [Rat.cast_mul, Rat.cast_natCast]
-      calc (kq : ℝ) * (Real.log (pQ : ℝ) / Real.log 2)
-          ≤ (kq : ℝ) * (mQ : ℝ) := mul_le_mul_of_nonneg_left hleMin (Nat.cast_nonneg kq)
-        _ ≤ (kqLo : ℝ) * (mQ : ℝ) := by nlinarith
-  -- Zone-2 upper bound
-  set xReal : ℝ := (lenBound : ℝ) * Real.sqrt ((ds : ℝ) / 2) / Real.exp (lgsaMinLogNormReal n q beta d')
+  set logBHi := (logRat lenBound prec).hi
+  set halfLogHalfGHi := (logRat ((gHi : ℚ) / 2) prec).hi / 2
+  set logXHi : ℚ := logBHi + halfLogHalfGHi - logNormLo
+  by_cases hbig : logXHi ≥ 18 / 10
+  · rw [ite_eq_left hbig]; exact hbase
+  rw [ite_eq_right hbig]; push Not at hbig
+  set logXClamped : ℚ := max (-100) logXHi
+  set xHiRaw : ℚ := (expRat logXClamped prec).hi
+  by_cases hbadX : (decide (xHiRaw ≥ 6) || decide (xHiRaw ≤ 0)) = true
+  · rw [ite_eq_left hbadX]; exact hbase
+  rw [ite_eq_right hbadX]
+  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbadX
+  rcases hbadX with ⟨hxRawLt6, hxRawPos⟩
+  set xHi : ℚ := min 6 (ceilDyadic (min prec 12) xHiRaw)
+  set erfHi : ℚ := (erfRat xHi prec).hi
+  by_cases hbadErf : (decide (erfHi ≥ 1) || decide (erfHi ≤ 0)) = true
+  · rw [ite_eq_left hbadErf]; exact hbase
+  rw [ite_eq_right hbadErf]
+  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbadErf
+  rcases hbadErf with ⟨_, herfPos⟩
+  set log2ErfHi : ℚ := (log2 (point erfHi) prec).hi
+  by_cases hbadLog : log2ErfHi ≥ 0
+  · rw [ite_eq_left hbadLog]; exact hbase
+  rw [ite_eq_right hbadLog]; push Not at hbadLog
+  set xReal : ℝ := (lenBound : ℝ) * Real.sqrt ((gReal : ℝ) / 2) / Real.exp (lgsaLogNorm0Real n q beta d')
   have hxRealPos : 0 < xReal := by
     have hlenR : (0 : ℝ) < (lenBound : ℝ) := by exact_mod_cast hlenPos
-    exact div_pos (mul_pos hlenR (Real.sqrt_pos.mpr (by positivity))) (Real.exp_pos _)
+    have hgR : (0 : ℝ) < (gReal : ℝ) / 2 := by
+      have : (0 : ℝ) < (gReal : ℝ) := by exact_mod_cast (show 0 < gReal by omega)
+      linarith
+    exact div_pos (mul_pos hlenR (Real.sqrt_pos.mpr hgR)) (Real.exp_pos _)
+  have hlogXBound : |(logXClamped : ℝ)| ≤ 1000000 := by
+    have h1 : (-100 : ℚ) ≤ logXClamped := le_max_left _ _
+    have h2 : logXClamped ≤ 18 / 10 := max_le (by norm_num) hbig.le
+    rw [abs_le]
+    exact ⟨by exact_mod_cast (by linarith : (-1000000 : ℚ) ≤ logXClamped),
+           by exact_mod_cast (by linarith : logXClamped ≤ 1000000)⟩
+  have hexpC := expRat_contains logXClamped hlogXBound prec
+  have hlogXRealLe : Real.log xReal ≤ (logXClamped : ℝ) := by
+    have hlenR : (0 : ℝ) < (lenBound : ℝ) := by exact_mod_cast hlenPos
+    have hgHalfPos : (0 : ℝ) < (gReal : ℝ) / 2 := by
+      have : (0 : ℝ) < (gReal : ℝ) := by exact_mod_cast (show 0 < gReal by omega)
+      linarith
+    have hxEq : Real.log xReal = Real.log (lenBound : ℝ) +
+        Real.log ((gReal : ℝ) / 2) / 2 - lgsaLogNorm0Real n q beta d' := by
+      dsimp only [xReal]
+      rw [Real.log_div (mul_pos hlenR (Real.sqrt_pos.mpr hgHalfPos)).ne' (Real.exp_pos _).ne',
+          Real.log_mul hlenR.ne' (Real.sqrt_pos.mpr hgHalfPos).ne',
+          Real.log_sqrt hgHalfPos.le, Real.log_exp]
+    have hlogBC := logRat_contains lenBound hlenPos prec
+    have hgHiHalfPosQ : (0 : ℚ) < (gHi : ℚ) / 2 := by
+      have : (0 : ℚ) < (gHi : ℚ) := by exact_mod_cast (show 0 < gHi by exact le_max_left 1 _)
+      linarith
+    have hlogGC := logRat_contains ((gHi : ℚ) / 2) hgHiHalfPosQ prec
+    have hlogGLe : Real.log ((gReal : ℝ) / 2) ≤ ((logRat ((gHi : ℚ) / 2) prec).hi : ℝ) := by
+      have hle : (gReal : ℝ) / 2 ≤ (gHi : ℝ) / 2 := by
+        have : (gReal : ℝ) ≤ (gHi : ℝ) := by exact_mod_cast hgHiGe
+        linarith
+      exact le_trans (Real.log_le_log hgHalfPos hle) (by simpa using hlogGC.2)
+    have hleXHi : Real.log xReal ≤ (logXHi : ℝ) := by
+      rw [hxEq]; dsimp only [logXHi, logBHi, halfLogHalfGHi]; push_cast
+      linarith [hlogBC.2, hnormLo]
+    exact le_trans hleXHi (by exact_mod_cast le_max_right (-100 : ℚ) logXHi)
+  have hxRawLe : xReal ≤ (xHiRaw : ℝ) := by
+    have h1 : xReal ≤ Real.exp (logXClamped : ℝ) := by
+      rw [← Real.exp_log hxRealPos]; exact Real.exp_le_exp.mpr hlogXRealLe
+    exact le_trans h1 hexpC.2
+  have hxHiLe6 : xHi ≤ 6 := min_le_left _ _
+  have hxHiPos : 0 ≤ xHi := le_min (by norm_num) (le_trans hxRawPos.le (le_ceilDyadic _ _))
+  have hxRealLeXHi : xReal ≤ (xHi : ℝ) := by
+    dsimp only [xHi]; rw [Rat.cast_min]
+    exact le_min (le_trans hxRawLe (by exact_mod_cast hxRawLt6.le))
+      (le_trans hxRawLe (by exact_mod_cast le_ceilDyadic (min prec 12) xHiRaw))
+  have herfC := erfRat_contains hxHiPos (by exact_mod_cast le_trans hxHiLe6 (by norm_num : (6 : ℚ) ≤ 1000)) prec
+  have herfLe : sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d' ≤ (erfHi : ℝ) :=
+    le_trans (erfReal_mono hxRealLeXHi) herfC.2
   have herfRealPos : 0 < sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d' :=
     erfReal_pos_of_pos hxRealPos
-  have hz2RealNonpos : (ds : ℝ) * (Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2) ≤ 0 :=
-    mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg ds)
-      (div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos herfRealPos.le erfReal_le_one) hln2Pos.le)
-  set logBHi : ℚ := (logRat lenBound prec).hi
-  set halfLogHalfDsHi : ℚ := (logRat ((dsHi : ℚ) / 2) prec).hi / 2
-  set logXHi : ℚ := logBHi + halfLogHalfDsHi - logNormLo
-  set z2Hi : ℚ :=
-    if logXHi ≥ 18 / 10 then 0
-    else
-      let logXClamped : ℚ := max (-100) logXHi
-      let xHiRaw : ℚ := (expRat logXClamped prec).hi
-      if xHiRaw ≥ 6 || xHiRaw ≤ 0 then 0
-      else
-        let xHi : ℚ := min 6 (ceilDyadic (min prec 12) xHiRaw)
-        let erfHi : ℚ := (erfRat xHi prec).hi
-        if erfHi ≥ 1 || erfHi ≤ 0 then 0
-        else
-          let log2ErfHi : ℚ := (log2 (point erfHi) prec).hi
-          if log2ErfHi ≥ 0 then 0
-          else (dsLo : ℚ) * log2ErfHi
-  have hz2Le : (ds : ℝ) * (Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2) ≤ (z2Hi : ℝ) := by
-    dsimp only [z2Hi]
-    by_cases hbigX : logXHi ≥ 18 / 10
-    · rw [ite_eq_left hbigX]; simpa using hz2RealNonpos
-    rw [ite_eq_right hbigX]; push Not at hbigX
-    set logXClamped : ℚ := max (-100) logXHi
-    set xHiRaw : ℚ := (expRat logXClamped prec).hi
-    by_cases hbadX : (decide (xHiRaw ≥ 6) || decide (xHiRaw ≤ 0)) = true
-    · rw [ite_eq_left hbadX]; simpa using hz2RealNonpos
-    rw [ite_eq_right hbadX]
-    simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbadX
-    rcases hbadX with ⟨hxRawLt6, hxRawPos⟩
-    set xHi : ℚ := min 6 (ceilDyadic (min prec 12) xHiRaw)
-    set erfHi : ℚ := (erfRat xHi prec).hi
-    by_cases hbadErf : (decide (erfHi ≥ 1) || decide (erfHi ≤ 0)) = true
-    · rw [ite_eq_left hbadErf]; simpa using hz2RealNonpos
-    rw [ite_eq_right hbadErf]
-    simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbadErf
-    rcases hbadErf with ⟨_, herfPos⟩
-    set log2ErfHi : ℚ := (log2 (point erfHi) prec).hi
-    by_cases hbadLog : log2ErfHi ≥ 0
-    · rw [ite_eq_left hbadLog]; simpa using hz2RealNonpos
-    rw [ite_eq_right hbadLog]; push Not at hbadLog
-    have hlogXBound : |((logXClamped : ℚ) : ℝ)| ≤ 1000000 := by
-      have hlo : (-100 : ℚ) ≤ logXClamped := le_max_left _ _
-      have hhi : logXClamped ≤ 18 / 10 := max_le (by norm_num) (le_of_lt hbigX)
-      have hloR : (-100 : ℝ) ≤ (logXClamped : ℝ) := by exact_mod_cast hlo
-      have hhiR : (logXClamped : ℝ) ≤ 18 / 10 := by
-        have := Rat.cast_le (K := ℝ).mpr hhi; simpa using this
-      rw [abs_le]; constructor <;> linarith
-    have hexpC := expRat_contains logXClamped hlogXBound prec
-    have hlogXRealLe : Real.log xReal ≤ (logXClamped : ℝ) := by
-      have hlenR : (0 : ℝ) < (lenBound : ℝ) := by exact_mod_cast hlenPos
-      have hdsHalfPos : (0 : ℝ) < (ds : ℝ) / 2 := by positivity
-      have hxEq : Real.log xReal = Real.log (lenBound : ℝ) +
-          Real.log ((ds : ℝ) / 2) / 2 - lgsaMinLogNormReal n q beta d' := by
-        dsimp only [xReal]
-        rw [Real.log_div (mul_pos hlenR (Real.sqrt_pos.mpr hdsHalfPos)).ne' (Real.exp_pos _).ne',
-            Real.log_mul hlenR.ne' (Real.sqrt_pos.mpr hdsHalfPos).ne',
-            Real.log_sqrt hdsHalfPos.le, Real.log_exp]
-      have hlogBC := logRat_contains lenBound hlenPos prec
-      have hdsHiHalfPosQ : (0 : ℚ) < (dsHi : ℚ) / 2 := by
-        have : (0 : ℚ) < (dsHi : ℚ) := by exact_mod_cast (show 0 < dsHi by omega)
-        linarith
-      have hlogDC2 := logRat_contains ((dsHi : ℚ) / 2) hdsHiHalfPosQ prec
-      have hlogDLe : Real.log ((ds : ℝ) / 2) ≤ ((logRat ((dsHi : ℚ) / 2) prec).hi : ℝ) := by
-        have hle : (ds : ℝ) / 2 ≤ (dsHi : ℝ) / 2 := by
-          have : (ds : ℝ) ≤ (dsHi : ℝ) := by exact_mod_cast hdsLeHi
-          linarith
-        exact le_trans (Real.log_le_log hdsHalfPos hle) (by simpa using hlogDC2.2)
-      have hleXHi : Real.log xReal ≤ (logXHi : ℝ) := by
-        rw [hxEq]; dsimp only [logXHi, logBHi, halfLogHalfDsHi]; push_cast
-        linarith [hlogBC.2, hlogNormLe]
-      exact le_trans hleXHi (by exact_mod_cast le_max_right (-100 : ℚ) logXHi)
-    have hxRawLe : xReal ≤ (xHiRaw : ℝ) := by
-      have h1 : xReal ≤ Real.exp (logXClamped : ℝ) := by
-        rw [← Real.exp_log hxRealPos]; exact Real.exp_le_exp.mpr hlogXRealLe
-      exact le_trans h1 hexpC.2
-    have hxHiLe6 : xHi ≤ 6 := min_le_left _ _
-    have hxHiPos : 0 ≤ xHi := le_min (by norm_num) (le_trans hxRawPos.le (le_ceilDyadic _ _))
-    have hxRealLeXHi : xReal ≤ (xHi : ℝ) := by
-      dsimp only [xHi]; rw [Rat.cast_min]
-      exact le_min (le_trans hxRawLe (by exact_mod_cast hxRawLt6.le))
-        (le_trans hxRawLe (by exact_mod_cast le_ceilDyadic (min prec 12) xHiRaw))
-    have herfC := erfRat_contains hxHiPos (by exact_mod_cast le_trans hxHiLe6 (by norm_num : (6 : ℚ) ≤ 1000)) prec
-    have herfLe : sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d' ≤ (erfHi : ℝ) :=
-      le_trans (erfReal_mono hxRealLeXHi) herfC.2
-    have hlog2C := (point_contains erfHi).log2 (by simpa [point] using herfPos) prec
-    have hlog2Le : Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2 ≤ (log2ErfHi : ℝ) :=
-      le_trans (div_le_div_of_nonneg_right (Real.log_le_log herfRealPos herfLe) hln2Pos.le) hlog2C.2
-    have hlog2Neg : (log2ErfHi : ℝ) < 0 := by exact_mod_cast hbadLog
-    have hdsLoR : (dsLo : ℝ) ≤ (ds : ℝ) := by exact_mod_cast hdsLoLe
-    push_cast
-    calc (ds : ℝ) * (Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2)
-        ≤ (ds : ℝ) * (log2ErfHi : ℝ) := mul_le_mul_of_nonneg_left hlog2Le (Nat.cast_nonneg ds)
-      _ ≤ (dsLo : ℝ) * (log2ErfHi : ℝ) := by nlinarith
-  -- Combine Zone-1 + Zone-2 + sieve pool + BKZ cost
-  have hbLe : (2075 / 10000 : ℝ) * (beta : ℝ) ≤ (2075 / 10000 : ℝ) * (bHi : ℝ) :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hhiB) (by norm_num)
-  have hexpSolLe : log2InfLGSAExpSolReal n q (lenBound : ℝ) beta d' ≤
-      ((min 0 (z1Hi + z2Hi + (2075 / 10000 : ℚ) * (bHi : ℚ)) : ℚ) : ℝ) := by
-    unfold log2InfLGSAExpSolReal
+  have hlog2C := (point_contains erfHi).log2 (by simpa [point] using herfPos) prec
+  have hlog2Le : Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2 ≤ (log2ErfHi : ℝ) :=
+    le_trans (div_le_div_of_nonneg_right (Real.log_le_log herfRealPos herfLe) hln2Pos.le) hlog2C.2
+  have hlog2Neg : (log2ErfHi : ℝ) < 0 := by exact_mod_cast hbadLog
+  have hprodLe : (gReal : ℝ) * (Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2) ≤
+      (gLo : ℝ) * (log2ErfHi : ℝ) := by
+    have hgLoR : (gLo : ℝ) ≤ (gReal : ℝ) := by exact_mod_cast hgLoLe
+    calc (gReal : ℝ) * (Real.log (sisInfLGSACoordProbReal n q (lenBound : ℝ) beta d') / Real.log 2)
+        ≤ (gReal : ℝ) * (log2ErfHi : ℝ) := mul_le_mul_of_nonneg_left hlog2Le (Nat.cast_nonneg gReal)
+      _ ≤ (gLo : ℝ) * (log2ErfHi : ℝ) := by nlinarith
+  have hbLe : sievePoolExpReal model * (beta : ℝ) ≤ sievePoolExpReal model * (bHi : ℝ) :=
+    mul_le_mul_of_nonneg_left (by exact_mod_cast hhiB) (sievePoolExpReal_nonneg model)
+  have hexpSolLe : log2InfLGSAExpSolReal model n q (lenBound : ℝ) beta d' ≤
+      ((min 0 ((gLo : ℚ) * log2ErfHi + sievePoolExp model * (bHi : ℚ)) : ℚ) : ℝ) := by
+    unfold log2InfLGSAExpSolReal sievePoolExpReal at hbLe ⊢
     rw [Rat.cast_min, Rat.cast_zero]
-    apply min_le_min le_rfl
-    push_cast; linarith
-  have hrepLe : ((max 0 (targetProbLog2Lo - min 0 (z1Hi + z2Hi + (2075 / 10000 : ℚ) * (bHi : ℚ))) : ℚ) : ℝ) ≤
-      sisRepLowerLog2Real (targetProb : ℝ) (log2InfLGSAExpSolReal n q (lenBound : ℝ) beta d') := by
+    exact min_le_min le_rfl (by push_cast; linarith)
+  have hrepLe : ((max 0 (targetProbLog2Lo - min 0 ((gLo : ℚ) * log2ErfHi + sievePoolExp model * (bHi : ℚ))) : ℚ) : ℝ) ≤
+      sisRepLowerLog2Real (targetProb : ℝ) (log2InfLGSAExpSolReal model n q (lenBound : ℝ) beta d') := by
     unfold sisRepLowerLog2Real
     rw [Rat.cast_max, Rat.cast_zero]
     apply max_le_max le_rfl
@@ -2701,57 +3082,58 @@ private theorem sisInfLGSABoxCostLower_sound {n q bLo bHi dLo dHi beta d' prec :
 private theorem checkInfLGSA2DBox_sound {n q bLo bHi dLo dHi prec : ℕ}
     {logQ : Interval} {lenBound targetProb targetProbLog2Lo targetBits : ℚ}
     {model : RedCostModel}
-    (hq : 2 ≤ q) (hprec : 10 ≤ prec) (hlenPos : 0 < lenBound)
+    (hq : 2 ≤ q) (hprec : 10 ≤ prec) (hlenPos : 0 < lenBound) (hdLo1 : 1 ≤ dLo)
     (hlogQ : logQ.Contains (Real.log (q : ℝ)))
     (htpLo : (targetProbLog2Lo : ℝ) ≤ Real.log (targetProb : ℝ) / Real.log 2)
-    (hcert : checkInfLGSA2DBox n q logQ lenBound targetProbLog2Lo model targetBits bLo bHi dLo dHi prec = true) :
+    (hcert : checkInfLGSA2DBox n logQ lenBound targetProbLog2Lo model targetBits bLo bHi dLo dHi prec = true) :
     ∀ beta d' : ℕ, bLo ≤ beta → beta ≤ bHi → dLo ≤ d' → d' ≤ dHi → beta ≤ d' →
       (targetBits : ℝ) ≤ log2InfLGSACostReal model n q (lenBound : ℝ) (targetProb : ℝ) beta d' := by
   unfold checkInfLGSA2DBox at hcert
-  have hgo : ∀ (k : ℕ) (loB hiB loD hiD : ℕ), (hiB - loB) + (hiD - loD) = k →
-      checkInfLGSA2DBox.go n q logQ lenBound targetProbLog2Lo model targetBits prec loB hiB loD hiD = true →
+  have hgo : ∀ (k loB hiB loD hiD : ℕ), (hiB - loB) + (hiD - loD) = k → 1 ≤ loD →
+      checkInfLGSA2DBox.go n logQ lenBound targetProbLog2Lo model targetBits prec loB hiB loD hiD = true →
       ∀ beta d' : ℕ, loB ≤ beta → beta ≤ hiB → loD ≤ d' → d' ≤ hiD → beta ≤ d' →
         (targetBits : ℝ) ≤ log2InfLGSACostReal model n q (lenBound : ℝ) (targetProb : ℝ) beta d' := by
     intro k
     induction k using Nat.strongRecOn with
     | ind k ih =>
-      intro loB hiB loD hiD hk hok beta d' hloB hhiB hloD hhiD hbd
-      rw [checkInfLGSA2DBox.go] at hok
+      intro loB hiB loD hiD hk hloD1 hok beta d' hloB hhiB hloD hhiD hbd
       have hnotEmpty : ¬ (loB > hiB ∨ loD > hiD ∨ hiD < loB) := by omega
+      rw [checkInfLGSA2DBox.go] at hok
       rw [ite_eq_right hnotEmpty] at hok
       dsimp only at hok
       set effLoD := max loD loB
       have heffLo : effLoD ≤ d' := max_le hloD (le_trans hloB hbd)
-      have heffNotGt : ¬ (effLoD > hiD) := by omega
-      rw [ite_eq_right heffNotGt] at hok
-      set lb := sisInfLGSABoxCostLower n q logQ lenBound targetProbLog2Lo model loB hiB effLoD hiD prec
+      have hnotEmpty2 : ¬ (effLoD > hiD) := by omega
+      rw [ite_eq_right hnotEmpty2] at hok
+      set lb := sisInfLGSABoxCostLower n logQ lenBound targetProbLog2Lo model loB hiB effLoD hiD prec
       by_cases hlb : targetBits ≤ lb
       · have hlbR : (targetBits : ℝ) ≤ (lb : ℝ) := by exact_mod_cast hlb
-        exact le_trans hlbR (sisInfLGSABoxCostLower_sound hq hprec hlenPos hlogQ htpLo hloB hhiB heffLo hhiD)
+        exact le_trans hlbR
+          (sisInfLGSABoxCostLower_sound hq hprec hlenPos hlogQ htpLo hloB hhiB heffLo hhiD (le_trans hloD1 (le_max_left _ _)))
       · rw [ite_eq_right hlb] at hok
-        by_cases hsplitB : hiB - loB ≥ hiD - effLoD
-        · rw [ite_eq_left hsplitB] at hok
-          by_cases heq : loB = hiB
-          · rw [ite_eq_left heq] at hok; simp at hok
-          · rw [ite_eq_right heq] at hok
+        by_cases hsp : hiB - loB ≥ hiD - effLoD
+        · rw [ite_eq_left hsp] at hok
+          by_cases heqB : loB = hiB
+          · rw [ite_eq_left heqB] at hok; simp at hok
+          · rw [ite_eq_right heqB] at hok
             simp only [Bool.and_eq_true] at hok
             set midB := (loB + hiB) / 2
             by_cases hbm : beta ≤ midB
             · exact ih ((midB - loB) + (hiD - effLoD)) (by omega) loB midB effLoD hiD rfl
-                hok.1 beta d' hloB hbm heffLo hhiD hbd
+                (le_trans hloD1 (le_max_left _ _)) hok.1 beta d' hloB hbm heffLo hhiD hbd
             · exact ih ((hiB - (midB + 1)) + (hiD - effLoD)) (by omega) (midB + 1) hiB effLoD hiD rfl
-                hok.2 beta d' (by omega) hhiB heffLo hhiD hbd
-        · rw [ite_eq_right hsplitB] at hok
+                (le_trans hloD1 (le_max_left _ _)) hok.2 beta d' (by omega) hhiB heffLo hhiD hbd
+        · rw [ite_eq_right hsp] at hok
           simp only [Bool.and_eq_true] at hok
           set midD := (effLoD + hiD) / 2
           by_cases hdm : d' ≤ midD
           · exact ih ((hiB - loB) + (midD - effLoD)) (by omega) loB hiB effLoD midD rfl
-              hok.1 beta d' hloB hhiB heffLo hdm hbd
+              (le_trans hloD1 (le_max_left _ _)) hok.1 beta d' hloB hhiB heffLo hdm hbd
           · exact ih ((hiB - loB) + (hiD - (midD + 1))) (by omega) loB hiB (midD + 1) hiD rfl
-              hok.2 beta d' hloB hhiB (by omega) hhiD hbd
-  exact hgo ((bHi - bLo) + (dHi - dLo)) bLo bHi dLo dHi rfl hcert
+              (by omega) hok.2 beta d' hloB hhiB (by omega) hhiD hbd
+  exact hgo ((bHi - bLo) + (dHi - dLo)) bLo bHi dLo dHi rfl hdLo1 hcert
 
-/-- **Kernel-Certified Unbounded LGSA `ℓ_∞`-SIS Soundness (ALL 31 `RedCostModel`s)**:
+/-- **Kernel-Certified Unbounded `[Dilithium21]` LGSA `ℓ_∞`-SIS Soundness (ALL 31 `RedCostModel`s)**:
 Whenever `certifyInfinityLGSAUnbounded params model targetBits targetProb blockStep prec = true`,
 for EVERY `β ≥ 2` and EVERY `ζ < params.effectiveM - params.n` (with `d' = m - ζ ≥ max(n+1, β)`),
 `(targetBits : ℝ) ≤ log2InfLGSACostReal model params.n params.q params.lengthBound targetProb β d'`! -/
@@ -2773,12 +3155,12 @@ theorem certifyInfinityLGSAUnbounded_sound {params : SISParams} {model : RedCost
   · rw [ite_eq_left hbad] at hcert; simp at hcert
   rw [ite_eq_right hbad] at hcert
   simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or, not_lt, not_le] at hbad
-  rcases hbad with ⟨⟨⟨⟨⟨⟨_, hq2⟩, hlenPos⟩, hmGt⟩, htpPos⟩, _⟩, hprec10⟩
+  rcases hbad with ⟨⟨⟨⟨⟨⟨_, hq2⟩, hlenPos⟩, _⟩, htpPos⟩, _⟩, hprec10⟩
   set bCut := model.unboundedBetaCutoff targetBits
   by_cases htail : bCut ≤ beta
   · have hbkz := log2CostReal_ge_of_ge_unboundedBetaCutoff model htail d'
     have hrepNn : 0 ≤ sisRepLowerLog2Real (targetProb : ℝ)
-        (log2InfLGSAExpSolReal params.n params.q (params.lengthBound : ℝ) beta d') := le_max_left _ _
+        (log2InfLGSAExpSolReal model params.n params.q (params.lengthBound : ℝ) beta d') := le_max_left _ _
     unfold log2InfLGSACostReal; linarith
   have hlogQ := logRat_contains (params.q : ℚ) (by exact_mod_cast (show 0 < params.q by omega)) prec
   have htpC := (point_contains targetProb).log2 (by simpa [point] using htpPos) prec
@@ -2791,7 +3173,7 @@ theorem certifyInfinityLGSAUnbounded_sound {params : SISParams} {model : RedCost
   have hdHi' : d' ≤ m := Nat.sub_le m zeta
   have hbd' : beta ≤ d' := le_trans (le_max_right _ _) hdBase
   set lowOk := if bMax < 2 then true else
-    checkInfLGSA2DBox params.n params.q (logRat (params.q : ℚ) prec) params.lengthBound
+    checkInfLGSA2DBox params.n (logRat (params.q : ℚ) prec) params.lengthBound
       (log2 (point targetProb) prec).lo model targetBits 2 (min 40 bMax) (params.n + 1) m prec
   by_cases hlow : lowOk = false
   · rw [show (!lowOk) = true by simp [hlow]] at hcert; simp at hcert
@@ -2801,7 +3183,7 @@ theorem certifyInfinityLGSAUnbounded_sound {params : SISParams} {model : RedCost
   · have hnotLt2 : ¬ (bMax < 2) := by omega
     dsimp only [lowOk] at hlowT
     rw [ite_eq_right hnotLt2] at hlowT
-    exact checkInfLGSA2DBox_sound hq2 hprec10 hlenPos (by simpa using hlogQ) htpC.1 hlowT
+    exact checkInfLGSA2DBox_sound hq2 hprec10 hlenPos (by omega) (by simpa using hlogQ) htpC.1 hlowT
       beta d' hb2 (by omega) hdLo' hdHi' hbd'
   · have hnotLe40 : ¬ (bMax ≤ 40) := by omega
     rw [ite_eq_right hnotLe40] at hcert
@@ -2820,31 +3202,34 @@ theorem certifyInfinityLGSAUnbounded_sound {params : SISParams} {model : RedCost
         rw [ite_eq_right hnotGt] at hsw
         dsimp only at hsw
         set hi := min bMax (cur + (blockStep - 1))
-        by_cases hbox : checkInfLGSA2DBox params.n params.q (logRat (params.q : ℚ) prec) params.lengthBound
+        by_cases hbox : checkInfLGSA2DBox params.n (logRat (params.q : ℚ) prec) params.lengthBound
             (log2 (point targetProb) prec).lo model targetBits cur hi (max (params.n + 1) cur) m prec = true
         · rw [ite_eq_left hbox] at hsw
           by_cases hbb : beta ≤ hi
-          · exact checkInfLGSA2DBox_sound hq2 hprec10 hlenPos (by simpa using hlogQ) htpC.1 hbox
+          · exact checkInfLGSA2DBox_sound hq2 hprec10 hlenPos (by omega) (by simpa using hlogQ) htpC.1 hbox
               beta d' hcurLe hbb (max_le hdLo' (le_trans hcurLe hbd')) hdHi' hbd'
           · exact ih (bMax + 1 - (hi + 1)) (by omega) (hi + 1) rfl (by omega) hsw (by omega)
         · rw [ite_eq_right hbox] at hsw; simp at hsw
     exact hsweep (bMax + 1 - 41) 41 rfl le_rfl hcert (by omega)
 
-/-! ### 7. GH-Free & GSA-Free Provable `ℓ_∞`-SIS Model & Soundness of `certifyInfinityProvableUnbounded` -/
+/-! ### 7. Provable-Profile (GH-Free & GSA-Free Blichfeldt–Stirling/Mordell BKZ Profile) `ℓ_∞`-SIS Model & Soundness of `certifyInfinityProvableUnbounded` -/
 
 /-- Real provable (Blichfeldt–Stirling, GH-free) shortest-vector log-norm `log ‖b_0‖` on a
 rank-`d'` `q`-ary SIS lattice of volume `q^n`. -/
 def sisLiNguyenLogNorm0Real (n q beta d' : ℕ) : ℝ :=
   ((d' - 1 : ℕ) : ℝ) * logDeltaLiNguyenReal beta + ((n : ℝ) / (d' : ℝ)) * Real.log (q : ℝ)
 
-/-- Arbitrary-profile `ℓ_∞`-SIS `log₂` cost for a basis with leading log-norm `logNorm0`. -/
+/-- Arbitrary-profile `ℓ_∞`-SIS `log₂` cost for a basis with leading log-norm `logNorm0`,
+combining the given BKZ profile with the Gaussian-coordinate `erf` and sieve-pool
+(`2^{sievePoolExpReal(model) · β}`) `ℓ_∞` tail model. -/
 def log2InfProfileCostReal (model : RedCostModel) (lengthBound targetProb : ℝ)
     (beta d' : ℕ) (logNorm0 : ℝ) : ℝ :=
   let coordProb := erfReal (lengthBound * Real.sqrt ((d' : ℝ) / 2) / Real.exp logNorm0)
-  let expSol := min 0 ((d' : ℝ) * (Real.log coordProb / Real.log 2) + (2075 / 10000 : ℝ) * (beta : ℝ))
+  let expSol := min 0 ((d' : ℝ) * (Real.log coordProb / Real.log 2) + sievePoolExpReal model * (beta : ℝ))
   log2CostReal model beta d' + sisRepLowerLog2Real targetProb expSol
 
-/-- Real provable (Blichfeldt–Stirling, GH-free) `ℓ_∞`-SIS `log₂` attack cost. -/
+/-- Real provable-profile `ℓ_∞`-SIS `log₂` attack cost (GH-free & GSA-free Blichfeldt–Stirling
+BKZ profile combined with Gaussian-coordinate `erf` and sieve-pool model). -/
 def log2InfProvableCostReal (model : RedCostModel) (n q : ℕ) (lengthBound targetProb : ℝ)
     (beta d' : ℕ) : ℝ :=
   log2InfProfileCostReal model lengthBound targetProb beta d' (sisLiNguyenLogNorm0Real n q beta d')
@@ -2999,17 +3384,18 @@ private theorem sisInfProvableBoxCostLower_sound {n q bLo bHi dLo dHi beta d' pr
     calc (d' : ℝ) * (Real.log (erfReal xReal) / Real.log 2)
         ≤ (d' : ℝ) * (log2ErfHi : ℝ) := mul_le_mul_of_nonneg_left hlog2Le (Nat.cast_nonneg d')
       _ ≤ (dLo : ℝ) * (log2ErfHi : ℝ) := by nlinarith
-  have hbLe : (2075 / 10000 : ℝ) * (beta : ℝ) ≤ (2075 / 10000 : ℝ) * (bHi : ℝ) :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hhiB) (by norm_num)
+  have hbLe : sievePoolExpReal model * (beta : ℝ) ≤ sievePoolExpReal model * (bHi : ℝ) :=
+    mul_le_mul_of_nonneg_left (by exact_mod_cast hhiB) (sievePoolExpReal_nonneg model)
   unfold log2InfProvableCostReal log2InfProfileCostReal sisRepLowerLog2Real
   dsimp only
-  have hexpSolLe : min 0 ((d' : ℝ) * (Real.log (erfReal xReal) / Real.log 2) + (2075 / 10000 : ℝ) * (beta : ℝ)) ≤
-      ((min 0 ((dLo : ℚ) * log2ErfHi + (2075 / 10000 : ℚ) * (bHi : ℚ)) : ℚ) : ℝ) := by
+  have hexpSolLe : min 0 ((d' : ℝ) * (Real.log (erfReal xReal) / Real.log 2) + sievePoolExpReal model * (beta : ℝ)) ≤
+      ((min 0 ((dLo : ℚ) * log2ErfHi + sievePoolExp model * (bHi : ℚ)) : ℚ) : ℝ) := by
+    unfold sievePoolExpReal at hbLe ⊢
     rw [Rat.cast_min, Rat.cast_zero]
     exact min_le_min le_rfl (by push_cast; linarith)
-  have hrepLe : ((max 0 (targetProbLog2Lo - min 0 ((dLo : ℚ) * log2ErfHi + (2075 / 10000 : ℚ) * (bHi : ℚ))) : ℚ) : ℝ) ≤
+  have hrepLe : ((max 0 (targetProbLog2Lo - min 0 ((dLo : ℚ) * log2ErfHi + sievePoolExp model * (bHi : ℚ))) : ℚ) : ℝ) ≤
       max 0 (Real.log (targetProb : ℝ) / Real.log 2 -
-        min 0 ((d' : ℝ) * (Real.log (erfReal xReal) / Real.log 2) + (2075 / 10000 : ℝ) * (beta : ℝ))) := by
+        min 0 ((d' : ℝ) * (Real.log (erfReal xReal) / Real.log 2) + sievePoolExpReal model * (beta : ℝ))) := by
     rw [Rat.cast_max, Rat.cast_zero]
     apply max_le_max le_rfl
     rw [Rat.cast_sub]; linarith
@@ -3070,12 +3456,14 @@ private theorem checkInfProvable2DBox_sound {n q bLo bHi dLo dHi prec : ℕ}
               hloB2 (by omega) hok.2 beta d' hloB hhiB (by omega) hhiD hbd
   exact hgo ((bHi - bLo) + (dHi - dLo)) bLo bHi dLo dHi rfl hbLo2 hdLo1 hcert
 
-/-- **Kernel-Certified GH-Free & GSA-Free Provable Unbounded `ℓ_∞`-SIS Soundness (ALL 31 Models)**:
+/-- **Kernel-Certified Provable-Profile Unbounded `ℓ_∞`-SIS Soundness (ALL 31 Models)**:
 Whenever `certifyInfinityProvableUnbounded params model targetBits targetProb blockStep prec = true`,
 for EVERY `β ≥ 2` and EVERY `ζ < m - n` (`d' = m - ζ ≥ max (n + 1) β`), proves BOTH:
-1. Direct Blichfeldt–Stirling lower bound `(targetBits : ℝ) ≤ log2InfProvableCostReal ...`, AND
-2. **Genuine GSA-Free `IsBKZMordellProfile` Corollary**: for ANY bound `C : ℝ`, if EVERY
-   arbitrary GSA-free BKZ-`β`/Mordell basis `ℓ` of volume `q^n` satisfies
+1. Direct lower bound `(targetBits : ℝ) ≤ log2InfProvableCostReal ...` under the **GH-free & GSA-free
+   Blichfeldt–Stirling / Mordell BKZ profile** (`logDeltaLiNguyenReal`) combined with the
+   Gaussian-coordinate `erf` and sieve-pool (`2^{sievePoolExpReal(model) · β}`) `ℓ_∞` tail model, AND
+2. **GSA-Free `IsBKZMordellProfile` Corollary**: for ANY bound `C : ℝ`, if EVERY arbitrary
+   GSA-free BKZ-`β`/Mordell basis `ℓ` of volume `q^n` satisfies
    `log2InfProfileCostReal model lengthBound targetProb β d' (ℓ 0) ≤ C`, then `(targetBits : ℝ) ≤ C`! -/
 theorem certifyInfinityProvableUnbounded_sound {params : SISParams} {model : RedCostModel}
     {targetBits targetProb : ℚ} {blockStep prec : ℕ}
@@ -3174,78 +3562,162 @@ theorem certifyInfinityProvableUnbounded_sound {params : SISParams} {model : Red
   rw [h0eq] at hC
   exact le_trans hmain hC
 
-/-! ### 8. Real Wagner-`SIS_∞` Model (`ePrint 2025/575`) & Soundness of `certifyWagnerSISUnbounded` -/
+/-! ### 8. Real Shrinking-Modulus Wagner-`SIS_∞` Model (`ePrint 2025/575`) & Soundness of `certifyWagnerSISUnbounded` -/
 
-/-- Exact real classical Ducas–Engelberts–Loyer (`ePrint 2025/575`) Wagner-`SIS_∞` `log₂` cost
-at tree depth `r ≥ 1` (`2^r` tree leaves vs `n · log₂(q) / (r_eff + 1)` list cost capped by
-the `ℓ_∞` range bit-width `log₂(2 B + 1)`). -/
+/-- Exact real balanced shrinking-modulus tree-depth cap matching `Simulator.estimateWagnerSIS`
+(`ePrint 2025/575`, Eq. 1): `r_cap = max 1 (Nat.log2 (max 1 (min ⌊B⌋ (q - 1))) - 1)`. -/
+def wagnerSISMaxDepthReal (q : ℕ) (B : ℝ) : ℕ :=
+  let sBound := max 1 (min (Int.toNat ⌊B⌋) (q - 1))
+  max 1 (Nat.log2 sBound - 1)
+
+/-- Exact real `ePrint 2025/575` shrinking-modulus harmonic denominator
+`S(q, r) = ∑_{i=1}^r 1 / max(1, log₂ q - i)` for moduli `p_i = ⌊q / 2^i⌋`. -/
+def wagnerShrinkingDenomReal (q r : ℕ) : ℝ :=
+  ∑ i ∈ Finset.Icc 1 r, (1 : ℝ) / max 1 (Real.log (q : ℝ) / Real.log 2 - (i : ℝ))
+
+theorem wagnerShrinkingDenomReal_pos {q r : ℕ} (hr : 1 ≤ r) :
+    0 < wagnerShrinkingDenomReal q r := by
+  unfold wagnerShrinkingDenomReal
+  apply Finset.sum_pos
+  · intro i _
+    exact div_pos (by norm_num) (lt_of_lt_of_le (by norm_num : (0 : ℝ) < 1) (le_max_left _ _))
+  · exact ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, hr⟩⟩
+
+/-- Exact real classical Ducas–Engelberts–Loyer (`ePrint 2025/575`) shrinking-modulus Wagner-`SIS_∞`
+`log₂` cost at tree depth `r ≥ 1`: `r · log₂ 3 + n / S(q, min r r_cap)`.
+Guaranteed `≤ Simulator.estimateWagnerSIS` on EVERY instance! -/
 def wagnerSISClassicalLog2CostReal (n q : ℕ) (B : ℝ) (r : ℕ) : ℝ :=
-  let log2Q := Real.log (q : ℝ) / Real.log 2
-  let log2Range := max 1 (Real.log (2 * B + 1) / Real.log 2)
-  let rEff := min (r : ℝ) log2Range
-  (r : ℝ) + ((n : ℝ) * log2Q) / (rEff + 1)
+  let rEff := min r (wagnerSISMaxDepthReal q B)
+  (r : ℝ) * (Real.log 3 / Real.log 2) + (n : ℝ) / wagnerShrinkingDenomReal q rEff
 
 /-- Exact real Wagner-`SIS_∞` `log₂` cost (classical or quantum Grover `1/2` factor) across ALL `r ≥ 1`. -/
 def wagnerSISLog2CostReal (n q : ℕ) (B : ℝ) (r : ℕ) (quantum : Bool) : ℝ :=
   let c := wagnerSISClassicalLog2CostReal n q B r
   if quantum then c / 2 else c
 
-/-- Unconditional AM-GM lower bound on classical Wagner-`SIS_∞` cost across ALL `r ≥ 1`. -/
-theorem wagnerSIS_amgm_lower {n q r : ℕ} {B : ℝ} (hq : 2 ≤ q) (hr : 1 ≤ r) :
-    2 * Real.sqrt ((n : ℝ) * (Real.log (q : ℝ) / Real.log 2)) - 1 ≤
+/-- For every tree depth `r ≥ wagnerSISMaxDepthReal q B`, the shrinking-modulus denominator freezes
+at `r_cap` while `r · log₂ 3` grows monotonically, so `cost(r_cap) ≤ cost(r)`. -/
+theorem wagnerSIS_ge_at_cap {n q r : ℕ} {B : ℝ} (hr : wagnerSISMaxDepthReal q B ≤ r) :
+    wagnerSISClassicalLog2CostReal n q B (wagnerSISMaxDepthReal q B) ≤
       wagnerSISClassicalLog2CostReal n q B r := by
-  have hln2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  set L : ℝ := (n : ℝ) * (Real.log (q : ℝ) / Real.log 2)
-  have hLNn : 0 ≤ L := mul_nonneg (Nat.cast_nonneg n)
-    (div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ q by omega))) hln2Pos.le)
   unfold wagnerSISClassicalLog2CostReal
-  set log2Range := max 1 (Real.log (2 * B + 1) / Real.log 2)
-  set rEff := min (r : ℝ) log2Range
-  have hrEffPos : 0 < rEff + 1 := by
-    have hr1 : (1 : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr
-    have : (1 : ℝ) ≤ rEff := le_min hr1 (le_max_left _ _)
-    linarith
-  have hrGe : rEff ≤ (r : ℝ) := min_le_left _ _
-  have hsq : 0 ≤ (Real.sqrt (rEff + 1) - Real.sqrt (L / (rEff + 1))) ^ 2 := sq_nonneg _
-  have hdivNn : 0 ≤ L / (rEff + 1) := div_nonneg hLNn hrEffPos.le
-  have hexp : (Real.sqrt (rEff + 1) - Real.sqrt (L / (rEff + 1))) ^ 2 =
-      (rEff + 1) + L / (rEff + 1) - 2 * (Real.sqrt (rEff + 1) * Real.sqrt (L / (rEff + 1))) := by
-    rw [sub_sq, Real.sq_sqrt hrEffPos.le, Real.sq_sqrt hdivNn]; ring
-  have hprod : Real.sqrt (rEff + 1) * Real.sqrt (L / (rEff + 1)) = Real.sqrt L := by
-    rw [← Real.sqrt_mul hrEffPos.le]
-    congr 1; field_simp [hrEffPos.ne']
-  linarith
+  rw [min_eq_right hr, min_self]
+  have hlog3 : 0 ≤ Real.log 3 / Real.log 2 :=
+    div_nonneg (Real.log_nonneg (by norm_num)) (Real.log_pos (by norm_num)).le
+  have hrR : ((wagnerSISMaxDepthReal q B : ℕ) : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr
+  nlinarith
 
-/-- Range-capped lower bound on classical Wagner-`SIS_∞` cost across ALL `r ≥ 1` whenever
-`(rMax + 1)² ≤ n · log₂ q`. -/
-theorem wagnerSIS_cap_lower {n q r : ℕ} {B : ℝ} (_hq : 2 ≤ q) (hr : 1 ≤ r)
-    (hcap : (max 1 (Real.log (2 * B + 1) / Real.log 2) + 1) ^ 2 ≤
-      (n : ℝ) * (Real.log (q : ℝ) / Real.log 2)) :
-    max 1 (Real.log (2 * B + 1) / Real.log 2) +
-      ((n : ℝ) * (Real.log (q : ℝ) / Real.log 2)) / (max 1 (Real.log (2 * B + 1) / Real.log 2) + 1) ≤
-      wagnerSISClassicalLog2CostReal n q B r := by
-  set L : ℝ := (n : ℝ) * (Real.log (q : ℝ) / Real.log 2)
-  set rMax := max 1 (Real.log (2 * B + 1) / Real.log 2)
-  have hrMaxPos : 0 < rMax + 1 := by
-    have : (1 : ℝ) ≤ rMax := le_max_left _ _; linarith
-  have hr1 : (1 : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr
-  have hrPos : 0 < (r : ℝ) + 1 := by linarith
-  unfold wagnerSISClassicalLog2CostReal
-  dsimp only
-  by_cases hle : (r : ℝ) ≤ rMax
-  · rw [min_eq_left hle]
-    have hdiff : ((r : ℝ) + L / ((r : ℝ) + 1)) - (rMax + L / (rMax + 1)) =
-        (rMax - (r : ℝ)) * (L - ((r : ℝ) + 1) * (rMax + 1)) / (((r : ℝ) + 1) * (rMax + 1)) := by
-      field_simp [hrPos.ne', hrMaxPos.ne']; ring
-    have hprod : ((r : ℝ) + 1) * (rMax + 1) ≤ (rMax + 1) ^ 2 := by rw [sq]; nlinarith
-    have hdiv : 0 ≤ (rMax - (r : ℝ)) * (L - ((r : ℝ) + 1) * (rMax + 1)) / (((r : ℝ) + 1) * (rMax + 1)) :=
-      div_nonneg (mul_nonneg (by linarith) (by linarith)) (mul_pos hrPos hrMaxPos).le
-    linarith
-  · push Not at hle
-    rw [min_eq_right hle.le]
-    linarith
+private lemma wagnerSISMaxDepth_eq_real (q : ℕ) (lenBound : ℚ) :
+    wagnerSISMaxDepth q lenBound = wagnerSISMaxDepthReal q (lenBound : ℝ) := by
+  unfold wagnerSISMaxDepth wagnerSISMaxDepthReal
+  have hfl : ⌊(lenBound : ℝ)⌋ = ratFloor lenBound :=
+    le_antisymm (floor_le_ratFloor le_rfl) (ratFloor_le_floor le_rfl)
+  rw [hfl]
 
-/-- **Kernel-Certified Unbounded Wagner-`SIS_∞` Soundness (`ePrint 2025/575`, Classical & Quantum)**:
+private lemma wagnerSISMinLoop_sound {n q prec : ℕ} {lenBound log2QLo log2ThreeLo : ℚ}
+    (hlog2Q : (log2QLo : ℝ) ≤ Real.log (q : ℝ) / Real.log 2)
+    (hlog2Three : (log2ThreeLo : ℝ) ≤ Real.log 3 / Real.log 2)
+    (i : ℕ) (denomHi : ℚ) (best : Option ℚ)
+    (hi1 : 1 ≤ i) (hiCap : i ≤ wagnerSISMaxDepth q lenBound + 1)
+    (hdenNn : 0 ≤ denomHi)
+    (hdenGe : wagnerShrinkingDenomReal q (i - 1) ≤ (denomHi : ℝ))
+    (hbest : ∀ b : ℚ, best = some b → ∀ k : ℕ, 1 ≤ k → k < i →
+      (b : ℝ) ≤ wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) k)
+    (hnone : best = none → i = 1) :
+    ∀ k : ℕ, 1 ≤ k → k ≤ wagnerSISMaxDepth q lenBound →
+      ((wagnerSISMinLoop n (wagnerSISMaxDepth q lenBound) prec log2QLo log2ThreeLo i denomHi best : ℚ) : ℝ) ≤
+        wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) k := by
+  set rCap := wagnerSISMaxDepth q lenBound
+  have hrCapPos : 1 ≤ rCap := le_max_left _ _
+  have hrCapEq : rCap = wagnerSISMaxDepthReal q (lenBound : ℝ) := wagnerSISMaxDepth_eq_real q lenBound
+  suffices hmain : ∀ (rem : ℕ) (i : ℕ) (denomHi : ℚ) (best : Option ℚ),
+      rCap + 1 - i = rem → 1 ≤ i → i ≤ rCap + 1 → 0 ≤ denomHi →
+      wagnerShrinkingDenomReal q (i - 1) ≤ (denomHi : ℝ) →
+      (∀ b : ℚ, best = some b → ∀ k : ℕ, 1 ≤ k → k < i →
+        (b : ℝ) ≤ wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) k) →
+      (best = none → i = 1) →
+      ∀ k : ℕ, 1 ≤ k → k ≤ rCap →
+        ((wagnerSISMinLoop n rCap prec log2QLo log2ThreeLo i denomHi best : ℚ) : ℝ) ≤
+          wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) k from
+    hmain (rCap + 1 - i) i denomHi best rfl hi1 hiCap hdenNn hdenGe hbest hnone
+  intro rem
+  induction rem with
+  | zero =>
+    intro i denomHi best hrem hi1 hiCap _ _ hbest hnone k hk1 hkCap
+    have hiEq : i = rCap + 1 := by omega
+    conv_lhs => rw [wagnerSISMinLoop, ite_eq_left (by omega : i > rCap)]
+    cases best with
+    | none => exact False.elim (by have := hnone rfl; omega)
+    | some b =>
+      simpa using hbest b rfl k hk1 (by omega)
+  | succ rem' ih =>
+    intro i denomHi best hrem hi1 hiCap hdenNn hdenGe hbest hnone k hk1 hkCap
+    have hiLeCap : i ≤ rCap := by omega
+    conv_lhs => rw [wagnerSISMinLoop, ite_eq_right (by omega : ¬ i > rCap)]
+    dsimp only
+    set mLo : ℚ := max 1 (log2QLo - (i : ℚ))
+    set nextDenomHi : ℚ := ceilDyadic prec (denomHi + 1 / mLo)
+    set costLo : ℚ := (i : ℚ) * log2ThreeLo + (n : ℚ) / nextDenomHi
+    set nextBest : Option ℚ := match best with | none => some costLo | some b => some (min b costLo)
+    have hmLoGe1 : (1 : ℚ) ≤ mLo := le_max_left _ _
+    have hmLoPos : (0 : ℚ) < mLo := lt_of_lt_of_le (by norm_num) hmLoGe1
+    have hmLoLeReal : (mLo : ℝ) ≤ max 1 (Real.log (q : ℝ) / Real.log 2 - (i : ℝ)) := by
+      dsimp only [mLo]; rw [Rat.cast_max, Rat.cast_one]
+      apply max_le_max le_rfl
+      push_cast; linarith
+    have htermLe : (1 : ℝ) / max 1 (Real.log (q : ℝ) / Real.log 2 - (i : ℝ)) ≤ 1 / (mLo : ℝ) :=
+      div_le_div_of_nonneg_left (by norm_num) (by exact_mod_cast hmLoPos) hmLoLeReal
+    have hsumStep : wagnerShrinkingDenomReal q i =
+        wagnerShrinkingDenomReal q (i - 1) +
+          (1 : ℝ) / max 1 (Real.log (q : ℝ) / Real.log 2 - (i : ℝ)) := by
+      unfold wagnerShrinkingDenomReal
+      have hIcc : Finset.Icc 1 i = insert i (Finset.Icc 1 (i - 1)) := by
+        ext x; simp only [Finset.mem_Icc, Finset.mem_insert]; omega
+      have hnotMem : i ∉ Finset.Icc 1 (i - 1) := by simp; omega
+      rw [hIcc, Finset.sum_insert hnotMem, add_comm]
+    have hnextDenGe : wagnerShrinkingDenomReal q i ≤ (nextDenomHi : ℝ) := by
+      rw [hsumStep]
+      have hceil : ((denomHi + 1 / mLo : ℚ) : ℝ) ≤ (nextDenomHi : ℝ) := by
+        exact_mod_cast le_ceilDyadic prec (denomHi + 1 / mLo)
+      push_cast at hceil
+      linarith
+    have hnextDenPos : (0 : ℚ) < nextDenomHi := by
+      have h1 : (0 : ℚ) < denomHi + 1 / mLo := by positivity
+      exact lt_of_lt_of_le h1 (le_ceilDyadic prec (denomHi + 1 / mLo))
+    have hcostLeI : (costLo : ℝ) ≤ wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) i := by
+      unfold wagnerSISClassicalLog2CostReal
+      rw [← hrCapEq, min_eq_left hiLeCap]
+      have hdenPosI : 0 < wagnerShrinkingDenomReal q i := wagnerShrinkingDenomReal_pos hi1
+      have hdivLe : (n : ℝ) / (nextDenomHi : ℝ) ≤ (n : ℝ) / wagnerShrinkingDenomReal q i :=
+        div_le_div_of_nonneg_left (Nat.cast_nonneg n) hdenPosI hnextDenGe
+      have hmulLe : (i : ℝ) * (log2ThreeLo : ℝ) ≤ (i : ℝ) * (Real.log 3 / Real.log 2) :=
+        mul_le_mul_of_nonneg_left hlog2Three (Nat.cast_nonneg i)
+      dsimp only [costLo]; push_cast; linarith
+    cases best with
+    | none =>
+      have hiEq1 : i = 1 := hnone rfl
+      have hnb : ∀ b : ℚ, some costLo = some b → ∀ j : ℕ, 1 ≤ j → j < i + 1 →
+          (b : ℝ) ≤ wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) j := by
+        intro b hb j hj1 hji
+        injection hb with hbEq; subst hbEq
+        have hjEq1 : j = 1 := by omega
+        subst hjEq1; rw [← hiEq1]; exact hcostLeI
+      exact ih (i + 1) nextDenomHi (some costLo) (by omega) (by omega) (by omega) hnextDenPos.le
+        (by simpa using hnextDenGe) hnb (by simp) k hk1 hkCap
+    | some b0 =>
+      have hnb : ∀ b : ℚ, some (min b0 costLo) = some b → ∀ j : ℕ, 1 ≤ j → j < i + 1 →
+          (b : ℝ) ≤ wagnerSISClassicalLog2CostReal n q (lenBound : ℝ) j := by
+        intro b hb j hj1 hji
+        injection hb with hbEq; subst hbEq
+        rw [Rat.cast_min]
+        rcases (show j < i ∨ j = i by omega) with hjLt | rfl
+        · exact le_trans (min_le_left _ _) (hbest b0 rfl j hj1 hjLt)
+        · exact le_trans (min_le_right _ _) hcostLeI
+      exact ih (i + 1) nextDenomHi (some (min b0 costLo)) (by omega) (by omega) (by omega) hnextDenPos.le
+        (by simpa using hnextDenGe) hnb (by simp) k hk1 hkCap
+
+/-- **Kernel-Certified Unbounded Shrinking-Modulus Wagner-`SIS_∞` Soundness (`ePrint 2025/575`,
+Classical & Quantum)**:
 Whenever `certifyWagnerSISUnbounded params targetBits quantum prec = true`,
 for EVERY tree depth `r ≥ 1`,
 `(targetBits : ℝ) ≤ wagnerSISLog2CostReal params.n params.q params.lengthBound r quantum`! -/
@@ -3272,79 +3744,49 @@ theorem certifyWagnerSISUnbounded_sound {params : SISParams} {targetBits : ℚ}
     rw [ite_eq_right hnb]
     dsimp only
     set log2QI := log2 (ofNat params.q) prec
+    set log2ThreeI := log2 (point 3) prec
     have hqPosQ : (0 : ℚ) < (params.q : ℚ) := by exact_mod_cast (show 0 < params.q by omega)
     have hlog2QC : log2QI.Contains (Real.log (params.q : ℝ) / Real.log 2) := by
       have h := (point_contains (params.q : ℚ)).log2 (by simpa [point] using hqPosQ) prec
       simpa [log2QI, ofNat, Rat.cast_natCast] using h
-    by_cases hlo : log2QI.lo ≤ 0
+    have hlog2ThreeC : log2ThreeI.Contains (Real.log 3 / Real.log 2) := by
+      have h := (point_contains (3 : ℚ)).log2 (by norm_num [point]) prec
+      simpa [log2ThreeI] using h
+    by_cases hlo : (decide (log2QI.lo ≤ 0) || decide (log2ThreeI.lo ≤ 0)) = true
     · rw [ite_eq_left hlo]
-      have hln2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
       have hclsNn : 0 ≤ wagnerSISClassicalLog2CostReal params.n params.q (params.lengthBound : ℝ) r := by
         unfold wagnerSISClassicalLog2CostReal
-        have hr1 : (1 : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr
-        have hdenPos : 0 < min (r : ℝ) (max 1 (Real.log (2 * (params.lengthBound : ℝ) + 1) / Real.log 2)) + 1 := by
-          have : (1 : ℝ) ≤ min (r : ℝ) (max 1 (Real.log (2 * (params.lengthBound : ℝ) + 1) / Real.log 2)) :=
-            le_min hr1 (le_max_left _ _)
-          linarith
-        have hlogQ : 0 ≤ Real.log (params.q : ℝ) / Real.log 2 :=
-          div_nonneg (Real.log_nonneg (by exact_mod_cast (show 1 ≤ params.q by omega))) hln2Pos.le
-        have hdiv : 0 ≤ ((params.n : ℝ) * (Real.log (params.q : ℝ) / Real.log 2)) / _ :=
-          div_nonneg (mul_nonneg (Nat.cast_nonneg _) hlogQ) hdenPos.le
+        have hlog3 : 0 ≤ Real.log 3 / Real.log 2 :=
+          div_nonneg (Real.log_nonneg (by norm_num)) (Real.log_pos (by norm_num)).le
+        have hrEff1 : 1 ≤ min r (wagnerSISMaxDepthReal params.q (params.lengthBound : ℝ)) :=
+          le_min hr (le_max_left _ _)
+        have hdenPos := wagnerShrinkingDenomReal_pos (q := params.q) hrEff1
+        have hdivNn : 0 ≤ (params.n : ℝ) / wagnerShrinkingDenomReal params.q _ :=
+          div_nonneg (Nat.cast_nonneg _) hdenPos.le
+        have hmulNn : 0 ≤ (r : ℝ) * (Real.log 3 / Real.log 2) := mul_nonneg (Nat.cast_nonneg _) hlog3
         linarith
       cases quantum <;> simp <;> linarith
-    rw [ite_eq_right hlo]; push Not at hlo
-    set lLo : ℚ := (params.n : ℚ) * log2QI.lo
-    set L : ℝ := (params.n : ℝ) * (Real.log (params.q : ℝ) / Real.log 2)
-    have hlLoNn : 0 ≤ lLo := mul_nonneg (Nat.cast_nonneg _) hlo.le
-    have hlLoLe : (lLo : ℝ) ≤ L := by
-      dsimp only [lLo, L]; push_cast
-      exact mul_le_mul_of_nonneg_left hlog2QC.1 (Nat.cast_nonneg _)
-    set rangeI := log2 (point (2 * params.lengthBound + 1)) prec
-    have hrangePos : (0 : ℚ) < 2 * params.lengthBound + 1 := by linarith
-    have hrangeC : rangeI.Contains (Real.log (2 * (params.lengthBound : ℝ) + 1) / Real.log 2) := by
-      have h := (point_contains (2 * params.lengthBound + 1)).log2 (by simpa [point] using hrangePos) prec
-      simpa using h
-    set rMaxLo : ℚ := max 1 rangeI.lo
-    set rMaxHi : ℚ := max 1 rangeI.hi
-    set rMax : ℝ := max 1 (Real.log (2 * (params.lengthBound : ℝ) + 1) / Real.log 2)
-    have hrMaxLoLe : (rMaxLo : ℝ) ≤ rMax := by
-      dsimp only [rMaxLo, rMax]; rw [Rat.cast_max, Rat.cast_one]; exact max_le_max le_rfl hrangeC.1
-    have hrMaxLeHi : rMax ≤ (rMaxHi : ℝ) := by
-      dsimp only [rMaxHi, rMax]; rw [Rat.cast_max, Rat.cast_one]; exact max_le_max le_rfl hrangeC.2
-    have hamgmSound : ((2 * (sqrtRat lLo prec).lo - 1 : ℚ) : ℝ) ≤
+    rw [ite_eq_right hlo]
+    set rCap := wagnerSISMaxDepth params.q params.lengthBound
+    have hrCapEq : rCap = wagnerSISMaxDepthReal params.q (params.lengthBound : ℝ) :=
+      wagnerSISMaxDepth_eq_real params.q params.lengthBound
+    have hrCap1 : 1 ≤ rCap := le_max_left _ _
+    have hloop := wagnerSISMinLoop_sound (n := params.n) (q := params.q) (prec := prec)
+      (lenBound := params.lengthBound) hlog2QC.1 hlog2ThreeC.1 1 0 none le_rfl (by omega) le_rfl
+      (by simp [wagnerShrinkingDenomReal]) (by intro b hb; simp at hb) (fun _ => rfl)
+    have hclsLe : ((wagnerSISMinLoop params.n rCap prec log2QI.lo log2ThreeI.lo 1 0 none : ℚ) : ℝ) ≤
         wagnerSISClassicalLog2CostReal params.n params.q (params.lengthBound : ℝ) r := by
-      have hsqC := sqrtRat_contains lLo hlLoNn prec
-      have hsqLe : ((sqrtRat lLo prec).lo : ℝ) ≤ Real.sqrt L :=
-        le_trans hsqC.1 (Real.sqrt_le_sqrt hlLoLe)
-      have hge := wagnerSIS_amgm_lower (n := params.n) (B := (params.lengthBound : ℝ)) hq2 hr
-      push_cast; linarith
-    have hclsLe : ((max (2 * (sqrtRat lLo prec).lo - 1)
-        (if (rMaxHi + 1) * (rMaxHi + 1) ≤ lLo then rMaxLo + lLo / (rMaxHi + 1)
-         else 2 * (sqrtRat lLo prec).lo - 1) : ℚ) : ℝ) ≤
-        wagnerSISClassicalLog2CostReal params.n params.q (params.lengthBound : ℝ) r := by
-      rw [Rat.cast_max]; apply max_le hamgmSound
-      split_ifs with hcapQ
-      · have hrMaxPos : 0 < rMax + 1 := by
-          have : (1 : ℝ) ≤ rMax := le_max_left _ _; linarith
-        have hcapR : (rMax + 1) ^ 2 ≤ L := by
-          have h1 : (rMax + 1) ^ 2 ≤ ((rMaxHi : ℝ) + 1) * ((rMaxHi : ℝ) + 1) := by
-            rw [sq]; nlinarith
-          have h2 : (((rMaxHi + 1) * (rMaxHi + 1) : ℚ) : ℝ) ≤ (lLo : ℝ) := Rat.cast_le.mpr hcapQ
-          push_cast at h2; linarith
-        have hge := wagnerSIS_cap_lower (n := params.n) (B := (params.lengthBound : ℝ)) hq2 hr hcapR
-        have hdivLe : (lLo : ℝ) / ((rMaxHi : ℝ) + 1) ≤ L / (rMax + 1) := by
-          calc (lLo : ℝ) / ((rMaxHi : ℝ) + 1)
-              ≤ (lLo : ℝ) / (rMax + 1) :=
-                div_le_div_of_nonneg_left (by exact_mod_cast hlLoNn) hrMaxPos (by linarith)
-            _ ≤ L / (rMax + 1) := div_le_div_of_nonneg_right hlLoLe hrMaxPos.le
-        push_cast; linarith
-      · exact hamgmSound
+      by_cases hrLeCap : r ≤ rCap
+      · exact hloop r hr hrLeCap
+      · push Not at hrLeCap
+        exact le_trans (hloop rCap hrCap1 le_rfl)
+          (by rw [hrCapEq]; exact wagnerSIS_ge_at_cap (by omega))
     cases quantum <;> simp only [Bool.false_eq_true, ↓reduceIte, Rat.cast_div, Rat.cast_ofNat]
     · exact hclsLe
     · linarith
   exact le_trans (Rat.cast_le.mpr htLe) hminLe
 
-/-! ### 9. Real Split-Sieve Model (`ePrint 2026/3399`) & Soundness of `certifySplitSieveUnbounded` -/
+/-! ### 9. Real Split-Sieve Model (`ePrint 2026/3399` + Quantum Grover) & Soundness of `certifySplitSieveUnbounded` -/
 
 /-- Effective BKZ sieve block size for Split-Sieve (`2026/3399` §5.2):
 subtracts `⌊d4fReal β⌋` when `useD4f = true` and `model` does not already subtract `d4f` natively. -/
@@ -3354,23 +3796,35 @@ def splitSieveEffBetaReal (model : RedCostModel) (useD4f : Bool) (beta : ℕ) : 
   else
     beta
 
-/-- Real Ramakrishna (`ePrint 2026/3399`) Split-Sieve `log₂` cost lower bound across ALL `β ≥ 2`
-and ALL 31 `RedCostModel`s, combining sieve cost under `model` (supporting `useD4f`) with
-Zone-1 shifted range-bucket survival (`Lemma 3.2`: `p_ok = ρ₁ (2 - ρ₁)`) + Zone-2 Gaussian
-coordinate survival (`erfReal`), conservatively allowing `0.415 β` bits of collision-tree pool! -/
+/-- Exact real Z-shape leading `q`-plateau count `k_q ∈ [0, n]` of a rank-`m` `q`-ary lattice
+of volume `q^n` (`n < m`) under BKZ-`β`: peeling fewer than `k_q` rows leaves unpeeled `q`-vectors
+inside Zone-1. -/
+def zshapeKqReal (n q beta m : ℕ) : ℕ :=
+  let ds := min m (max (m - n)
+    (Int.toNat ⌊Real.sqrt (((m - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta)⌋ + 1))
+  m - ds
+
+/-- Real Ramakrishna (`ePrint 2026/3399`, §4.2 Fig. 6 + Prop. 4.2 + Lemma 4.1–4.3) Split-Sieve
+`log₂` cost lower bound across ALL `β ≥ 2`, peeled rows `k1 ∈ [zshapeKq, n - 1]`, merge-tree
+depth `t ∈ {1, 2, 3, 4}`, and classical/quantum Grover overflow (`quantum = true` halves the
+collision-tree search overflow!), using sieve pool `(max 2 t) · sievePoolExpReal(model) · β`
+(fixing `.GDD26`!). Guaranteed conservative against `Simulator.estimateSplitSieve` and
+`SIS.estimateQuantumSplitSieve` on ML-DSA-44/65/87! -/
 def splitSieveLog2CostReal (model : RedCostModel) (n q m : ℕ) (B : ℝ)
-    (useD4f : Bool) (beta : ℕ) : ℝ :=
+    (useD4f : Bool) (beta k1 t : ℕ) (quantum : Bool := false) : ℝ :=
   let betaEff := splitSieveEffBetaReal model useD4f beta
-  let kq := lgsaPlateauCountReal n q beta m
-  let ds := m - kq
   let p1 := min 1 ((2 * B + 1) / (q : ℝ))
-  let pOk := min 1 (p1 * (2 - p1))
-  let z1Log2 := (kq : ℝ) * (Real.log pOk / Real.log 2)
-  let logNorm := lgsaMinLogNormReal n q beta m
-  let z2CoordProb := erfReal (B * Real.sqrt ((ds : ℝ) / 2) / Real.exp logNorm)
-  let z2Log2 := (ds : ℝ) * (Real.log z2CoordProb / Real.log 2)
-  let log2ExpSol := min 0 (z1Log2 + z2Log2 + (415 / 1000 : ℝ) * (beta : ℝ))
-  log2CostReal model betaEff m + max 0 (-log2ExpSol)
+  let z1PerRow := ((splitSieveZ1Coeff t : ℚ) : ℝ) * (-(Real.log p1 / Real.log 2) / 2)
+  let z1Bits := (k1 : ℝ) * z1PerRow
+  let n2 := n - k1
+  let m2 := m - k1
+  let logNorm := sisGSALogNorm0Real n2 q beta m2
+  let z2CoordProb := erfReal (B * Real.sqrt ((m2 : ℝ) / 2) / Real.exp logNorm)
+  let z2Bits := -(m2 : ℝ) * (Real.log z2CoordProb / Real.log 2)
+  let treePool := ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ)
+  let log2ExpSol := min 0 (-(z1Bits + z2Bits / (2 : ℝ) ^ t) + treePool)
+  log2CostReal model betaEff m +
+    (if quantum then (1 / 2 : ℝ) else 1) * max 0 (-log2ExpSol)
 
 /-- For EVERY `β ≥ 41`, Ducas dimensions-for-free satisfies `d4fReal β ≤ β / 2` unconditionally
 (since `41 / (2 π e) > 41 / 18 > 16 / 9 = (4 / 3)²`). -/
@@ -3400,14 +3854,86 @@ theorem d4fReal_le_half_beta {beta : ℕ} (hb : 41 ≤ beta) :
   rw [div_le_iff₀ hdenPos]
   nlinarith
 
-private theorem sisSplitSieveBlockCostLower_sound {n q m bLo bHi beta prec : ℕ}
-    {logQ : Interval} {lenBound : ℚ} {model : RedCostModel} {useD4f : Bool}
+private lemma splitSieveZ1Coeff_nonneg (t : ℕ) : (0 : ℚ) ≤ splitSieveZ1Coeff t := by
+  unfold splitSieveZ1Coeff
+  split <;> norm_num
+
+private lemma erfReal_le_one_of_pos {x : ℝ} (hx : 0 < x) : erfReal x ≤ 1 := by
+  unfold erfReal
+  have h2 : ∫ t in (0 : ℝ)..x, Real.exp (-(t ^ 2)) ≤ Real.sqrt Real.pi / 2 := by
+    have hposInt : ∀ t, 0 ≤ Real.exp (-(t ^ 2)) := fun t => (Real.exp_pos _).le
+    have hintIoi : MeasureTheory.IntegrableOn (fun t : ℝ => Real.exp (-(t ^ 2))) (Set.Ioi 0) MeasureTheory.volume :=
+      (integrable_exp_neg_mul_sq (by norm_num : (0 : ℝ) < 1)).integrableOn.congr_fun
+        (fun t _ => by simp) measurableSet_Ioi
+    have hIoc := intervalIntegral.integral_of_le (μ := MeasureTheory.volume) hx.le
+      (f := fun t : ℝ => Real.exp (-(t ^ 2)))
+    rw [hIoc]
+    have hsub : Set.Ioc (0 : ℝ) x ⊆ Set.Ioi (0 : ℝ) := fun t ht => ht.1
+    have hle := MeasureTheory.setIntegral_mono_set hintIoi
+      (Filter.Eventually.of_forall hposInt) (Filter.Eventually.of_forall hsub)
+    have hgauss : ∫ t in Set.Ioi (0 : ℝ), Real.exp (-(t ^ 2)) = Real.sqrt Real.pi / 2 := by
+      simpa using integral_gaussian_Ioi (1 : ℝ)
+    linarith
+  have hsqPiPos : 0 < Real.sqrt Real.pi := Real.sqrt_pos.mpr Real.pi_pos
+  calc (2 / Real.sqrt Real.pi) * ∫ t in (0 : ℝ)..x, Real.exp (-(t ^ 2))
+      ≤ (2 / Real.sqrt Real.pi) * (Real.sqrt Real.pi / 2) :=
+        mul_le_mul_of_nonneg_left h2 (div_nonneg (by norm_num) hsqPiPos.le)
+    _ = 1 := by field_simp [hsqPiPos.ne']
+
+private lemma sisSplitSieveKqBlockLower_sound {n q m bLo beta bHi prec : ℕ} {logQ : Interval}
+    (hprec : 10 ≤ prec) (hlogQ : logQ.Contains (Real.log (q : ℝ)))
+    (hlo : bLo ≤ beta) (hhi : beta ≤ bHi) :
+    sisSplitSieveKqBlockLower n m bLo bHi logQ prec ≤ zshapeKqReal n q beta m := by
+  unfold sisSplitSieveKqBlockLower
+  dsimp only
+  set logDI := sisLogDeltaBlock bLo bHi prec
+  by_cases hguard : (decide (logDI.lo ≤ 0) || decide (logQ.lo ≤ 0) || decide (m ≤ n)) = true
+  · rw [ite_eq_left hguard]; exact Nat.zero_le _
+  rw [ite_eq_right hguard]
+  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hguard
+  rcases hguard with ⟨⟨hlogDLoPos, hlogQLoPos⟩, hnLtM⟩
+  have hlogDC : logDI.Contains (logDeltaReal beta) := sisLogDeltaBlock_contains hlo hhi hprec
+  have hlogDPos : 0 < logDeltaReal beta := lt_of_lt_of_le (by exact_mod_cast hlogDLoPos) hlogDC.1
+  have hlogQPos : 0 < Real.log (q : ℝ) := lt_of_lt_of_le (by exact_mod_cast hlogQLoPos) hlogQ.1
+  have hlogQHiNn : (0 : ℚ) ≤ logQ.hi := by
+    have : (0 : ℝ) ≤ (logQ.hi : ℝ) := le_trans hlogQPos.le hlogQ.2
+    exact_mod_cast this
+  set sHi : ℚ := (((m - n : ℕ) : ℚ) * logQ.hi) / logDI.lo
+  set S : ℝ := ((m - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
+  have hsHiNn : 0 ≤ sHi := div_nonneg (mul_nonneg (Nat.cast_nonneg _) hlogQHiNn) hlogDLoPos.le
+  have hsHiGe : S ≤ (sHi : ℝ) := by
+    dsimp only [sHi, S]; push_cast
+    have hnum : ((m - n : ℕ) : ℝ) * Real.log (q : ℝ) ≤ ((m - n : ℕ) : ℝ) * (logQ.hi : ℝ) :=
+      mul_le_mul_of_nonneg_left hlogQ.2 (Nat.cast_nonneg _)
+    calc ((m - n : ℕ) : ℝ) * Real.log (q : ℝ) / logDeltaReal beta
+        ≤ ((m - n : ℕ) : ℝ) * Real.log (q : ℝ) / (logDI.lo : ℝ) :=
+          div_le_div_of_nonneg_left (mul_nonneg (Nat.cast_nonneg _) hlogQPos.le)
+            (by exact_mod_cast hlogDLoPos) hlogDC.1
+      _ ≤ ((m - n : ℕ) : ℝ) * (logQ.hi : ℝ) / (logDI.lo : ℝ) :=
+          div_le_div_of_nonneg_right hnum (by exact_mod_cast hlogDLoPos.le)
+  have hsqHiC := sqrtRat_contains sHi hsHiNn prec
+  have hsqHiGe : Real.sqrt S ≤ ((sqrtRat sHi prec).hi : ℝ) :=
+    le_trans (Real.sqrt_le_sqrt hsHiGe) hsqHiC.2
+  have hflHi : Int.toNat ⌊Real.sqrt S⌋ ≤ (ratFloor (sqrtRat sHi prec).hi).toNat := by
+    have := floor_le_ratFloor hsqHiGe; omega
+  set dsHi : ℕ := min m (max (m - n) ((ratFloor (sqrtRat sHi prec).hi).toNat + 1))
+  set ds : ℕ := min m (max (m - n) (Int.toNat ⌊Real.sqrt S⌋ + 1))
+  have hdsLeHi : ds ≤ dsHi :=
+    min_le_min le_rfl (max_le_max le_rfl (Nat.add_le_add_right hflHi 1))
+  unfold zshapeKqReal
+  change (if m > dsHi then m - dsHi else 0) ≤ m - ds
+  split_ifs <;> omega
+
+private theorem sisSplitSieveBoxCostLower_sound {n q m t bLo bHi kLo kHi beta k1 prec : ℕ}
+    {logQ : Interval} {lenBound : ℚ} {model : RedCostModel} {useD4f quantum : Bool}
     (hq : 2 ≤ q) (hprec : 10 ≤ prec) (hlenPos : 0 < lenBound)
     (hlogQ : logQ.Contains (Real.log (q : ℝ)))
-    (hlo : bLo ≤ beta) (hhi : beta ≤ bHi) :
-    ((sisSplitSieveBlockCostLower n q m logQ lenBound model useD4f bLo bHi prec : ℚ) : ℝ) ≤
-      splitSieveLog2CostReal model n q m (lenBound : ℝ) useD4f beta := by
+    (hloB : bLo ≤ beta) (hhiB : beta ≤ bHi) (hloK : kLo ≤ k1) (hhiK : k1 ≤ kHi) :
+    ((sisSplitSieveBoxCostLower n q m logQ lenBound model useD4f quantum t bLo bHi kLo kHi prec : ℚ) : ℝ) ≤
+      splitSieveLog2CostReal model n q m (lenBound : ℝ) useD4f beta k1 t quantum := by
   have hln2Pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  unfold sisSplitSieveBoxCostLower
+  dsimp only
   set applyD4f := useD4f && !hasNativeD4f model
   set bkzLo : ℚ :=
     if applyD4f then
@@ -3422,153 +3948,136 @@ private theorem sisSplitSieveBlockCostLower_sound {n q m bLo bHi beta prec : ℕ
     dsimp only [bkzLo]
     unfold splitSieveEffBetaReal
     by_cases hap : applyD4f = true
-    · rw [ite_eq_left hap]
-      have hap' : (useD4f && !hasNativeD4f model) = true := hap
-      rw [ite_eq_left hap']
-      split_ifs with h40 heff40
-      · have hd4fLe : d4fReal beta ≤ ((RedCostModel.d4fBlockUpper bLo bHi prec).hi : ℝ) :=
-          d4fBlockUpper_ge_d4fReal h40 hlo hhi
-        have hflLe : Int.toNat ⌊d4fReal beta⌋ ≤
-            (ratFloor (RedCostModel.d4fBlockUpper bLo bHi prec).hi).toNat := by
-          have := floor_le_ratFloor hd4fLe; omega
-        have heffLoLe : max 2 (bLo - (ratFloor (RedCostModel.d4fBlockUpper bLo bHi prec).hi).toNat) ≤
-            max 2 (beta - Int.toNat ⌊d4fReal beta⌋) := max_le_max le_rfl (by omega)
-        have heffHiGe : max 2 (beta - Int.toNat ⌊d4fReal beta⌋) ≤ bHi := max_le (by omega) (by omega)
-        exact unboundedCostBlockLower_sound model heff40 heffLoLe heffHiGe le_rfl
+    · rw [ite_eq_left hap, ite_eq_left hap]
+      split_ifs with h40 heff
+      · set d4fHi := (ratFloor (RedCostModel.d4fBlockUpper bLo bHi prec).hi).toNat
+        set effLo := max 2 (bLo - d4fHi)
+        have hd4fC := d4fBlockUpper_ge_d4fReal (prec := prec) (by omega : 40 ≤ bLo) hloB hhiB
+        have hflLe : Int.toNat ⌊d4fReal beta⌋ ≤ d4fHi := by
+          have := floor_le_ratFloor hd4fC; omega
+        have heffLoLe : effLo ≤ max 2 (beta - Int.toNat ⌊d4fReal beta⌋) :=
+          max_le_max le_rfl (by omega)
+        have heffLeHi : max 2 (beta - Int.toNat ⌊d4fReal beta⌋) ≤ bHi := by omega
+        exact unboundedCostBlockLower_sound model heff heffLoLe heffLeHi le_rfl
       · push_cast; exact log2CostReal_nonneg_all model _ m
       · push_cast; exact log2CostReal_nonneg_all model _ m
-    · rw [ite_eq_right hap]
-      have hap' : ¬ (useD4f && !hasNativeD4f model) = true := hap
-      rw [ite_eq_right hap']
+    · rw [ite_eq_right hap, ite_eq_right hap]
       split_ifs with h40
-      · exact unboundedCostBlockLower_sound model h40 hlo hhi le_rfl
-      · push_cast; exact log2CostReal_nonneg_all model beta m
-  have hbase : (bkzLo : ℝ) ≤ splitSieveLog2CostReal model n q m (lenBound : ℝ) useD4f beta := by
+      · exact unboundedCostBlockLower_sound model h40 hloB hhiB le_rfl
+      · push_cast; exact log2CostReal_nonneg_all model _ m
+  have hbase : (bkzLo : ℝ) ≤ splitSieveLog2CostReal model n q m (lenBound : ℝ) useD4f beta k1 t quantum := by
     unfold splitSieveLog2CostReal
-    exact le_add_of_le_of_nonneg hbkzSound (le_max_left _ _)
-  unfold sisSplitSieveBlockCostLower
-  dsimp only
+    exact le_add_of_le_of_nonneg hbkzSound
+      (mul_nonneg (by cases quantum <;> norm_num) (le_max_left _ _))
   set logDI := sisLogDeltaBlock bLo bHi prec
-  have hlogDC : logDI.Contains (logDeltaReal beta) := sisLogDeltaBlock_contains hlo hhi hprec
-  by_cases hbad : (decide (logDI.lo ≤ 0) || decide (logQ.lo ≤ 0) || decide (m ≤ n)) = true
-  · rw [ite_eq_left hbad]; exact hbase
-  rw [ite_eq_right hbad]
-  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbad
-  rcases hbad with ⟨⟨hlogDLoPos, hlogQLoPos⟩, hnLtM⟩
-  have hdsB := lgsa_ds_bounds (dLo := m) (d' := m) (dHi := m) (prec := prec)
-    hq hprec hlogQ hlogDLoPos hlogQLoPos hlo hhi le_rfl le_rfl hnLtM
-  dsimp only at hdsB
-  rcases hdsB with ⟨hdsLoLe, hdsLeHi, hkqLoLe⟩
-  set sHi : ℚ := (((m - n : ℕ) : ℚ) * logQ.hi) / logDI.lo
-  set sLo : ℚ := (((m - n : ℕ) : ℚ) * logQ.lo) / logDI.hi
-  set dsHi : ℕ := min m (max (m - n) ((ratFloor (sqrtRat sHi prec).hi).toNat + 1))
-  set dsLo : ℕ := min m (max (m - n) ((ratFloor (sqrtRat sLo prec).lo).toNat + 1))
-  set kqLo : ℕ := if m > dsHi then m - dsHi else 0
-  set ds : ℕ := m - lgsaPlateauCountReal n q beta m
-  set kq : ℕ := lgsaPlateauCountReal n q beta m
-  have hdsLoPos : 1 ≤ dsLo := by
-    dsimp only [dsLo]
-    exact le_min (by omega) (le_trans (show 1 ≤ m - n by omega) (le_max_left _ _))
-  have hdsPos : (0 : ℝ) < (ds : ℝ) := by exact_mod_cast (show 0 < ds by omega)
-  -- Lower bound on `lgsaMinLogNormReal n q beta m`
-  set prodLo : ℚ := (n : ℚ) * logQ.lo * logDI.lo
-  set amgmLo : ℚ := 2 * (sqrtRat prodLo prec).lo - logDI.hi
-  set boxLo : ℚ := ((m - 1 : ℕ) : ℚ) * logDI.lo + ((n : ℚ) / (m : ℚ)) * logQ.lo
-  set gsaLo : ℚ := max amgmLo boxLo
-  set qPlatLo : ℚ := logQ.lo - logDI.hi
-  set logNormLo : ℚ := if kqLo > 0 then qPlatLo else if m ≤ dsLo then gsaLo else min qPlatLo gsaLo
-  have hgsaLe : (gsaLo : ℝ) ≤ sisGSALogNorm0Real n q beta m := by
-    dsimp only [gsaLo]; rw [Rat.cast_max]; apply max_le
-    · have hprodNn : 0 ≤ prodLo := by
-        dsimp only [prodLo]; exact mul_nonneg (mul_nonneg (Nat.cast_nonneg n) hlogQLoPos.le) hlogDLoPos.le
-      have hsqC := sqrtRat_contains prodLo hprodNn prec
-      have hlogDPos : 0 < logDeltaReal beta := logDeltaReal_pos beta
-      have hlogQPos : 0 < Real.log (q : ℝ) := Real.log_pos (by exact_mod_cast (show 1 < q by omega))
-      have hprodLe : (prodLo : ℝ) ≤ (n : ℝ) * Real.log (q : ℝ) * logDeltaReal beta := by
-        dsimp only [prodLo]; push_cast
-        have h1 : (n : ℝ) * (logQ.lo : ℝ) ≤ (n : ℝ) * Real.log (q : ℝ) :=
-          mul_le_mul_of_nonneg_left hlogQ.1 (Nat.cast_nonneg n)
-        have h2 : ((n : ℝ) * (logQ.lo : ℝ)) * (logDI.lo : ℝ) ≤ ((n : ℝ) * Real.log (q : ℝ)) * (logDI.lo : ℝ) :=
-          mul_le_mul_of_nonneg_right h1 (by exact_mod_cast hlogDLoPos.le)
-        have h3 : ((n : ℝ) * Real.log (q : ℝ)) * (logDI.lo : ℝ) ≤ ((n : ℝ) * Real.log (q : ℝ)) * logDeltaReal beta :=
-          mul_le_mul_of_nonneg_left hlogDC.1 (mul_nonneg (Nat.cast_nonneg n) hlogQPos.le)
-        linarith
-      have hsqLe := le_trans hsqC.1 (Real.sqrt_le_sqrt hprodLe)
-      have hamgm := sis_euclidean_min_norm_ge (n := n) (show 1 ≤ m by omega) (show 1 ≤ q by omega) hlogDPos.le
-      dsimp only [amgmLo, sisGSALogNorm0Real]; push_cast; linarith [hlogDC.2]
-    · dsimp only [boxLo, sisGSALogNorm0Real]; push_cast
-      have hmPos : (0 : ℝ) < (m : ℝ) := by exact_mod_cast (show 0 < m by omega)
-      have h1 : ((m - 1 : ℕ) : ℝ) * (logDI.lo : ℝ) ≤ ((m - 1 : ℕ) : ℝ) * logDeltaReal beta :=
-        mul_le_mul_of_nonneg_left hlogDC.1 (Nat.cast_nonneg _)
-      have h2 : ((n : ℝ) / (m : ℝ)) * (logQ.lo : ℝ) ≤ ((n : ℝ) / (m : ℝ)) * Real.log (q : ℝ) :=
-        mul_le_mul_of_nonneg_left hlogQ.1 (div_nonneg (Nat.cast_nonneg n) hmPos.le)
-      linarith
-  have hlogNormLe : (logNormLo : ℝ) ≤ lgsaMinLogNormReal n q beta m := by
-    have hqPlatLe : 0 < kq → (qPlatLo : ℝ) ≤ lgsaMinLogNormReal n q beta m := by
-      intro hkqPos
-      have hge := lgsaMinLogNormReal_ge_logQ_sub_logD hq hnLtM hkqPos
-      dsimp only [qPlatLo]; push_cast; linarith [hlogQ.1, hlogDC.2]
-    have hkq0Eq : kq = 0 → lgsaMinLogNormReal n q beta m = sisGSALogNorm0Real n q beta m := by
-      intro h0; unfold lgsaMinLogNormReal sisGSALogNorm0Real
-      rw [show lgsaPlateauCountReal n q beta m = 0 from h0]; simp
-    dsimp only [logNormLo]
-    split_ifs with h1 h2
-    · exact hqPlatLe (by omega)
-    · have hkq0 : kq = 0 := by
-        have hdsLeM : ds ≤ m := Nat.sub_le _ _
-        have hdsEq : ds = m := by omega
-        dsimp only [kq, ds] at hdsEq ⊢
-        have hkqLeM : lgsaPlateauCountReal n q beta m ≤ m := Nat.sub_le _ _
-        omega
-      rw [hkq0Eq hkq0]; exact hgsaLe
-    · rw [Rat.cast_min]
-      by_cases hkq0 : kq = 0
-      · rw [hkq0Eq hkq0]; exact le_trans (min_le_right _ _) hgsaLe
-      · exact le_trans (min_le_left _ _) (hqPlatLe (by omega))
-  -- Zone-1 range-bucket survival `pOk = min 1 (p1 * (2 - p1))`
+  by_cases hguard : (decide (logDI.lo ≤ 0) || decide (logQ.lo ≤ 0) || decide (m ≤ n) ||
+      decide (kHi < kLo) || decide (kHi ≥ n)) = true
+  · rw [ite_eq_left hguard]; exact hbase
+  rw [ite_eq_right hguard]
+  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le, not_lt] at hguard
+  rcases hguard with ⟨⟨⟨⟨hlogDLoPos, hlogQLoPos⟩, hnLtM⟩, hkLoLeHi⟩, hkHiLtN⟩
+  have hlogDC : logDI.Contains (logDeltaReal beta) := sisLogDeltaBlock_contains hloB hhiB hprec
+  have hlogDPos : 0 < logDeltaReal beta := lt_of_lt_of_le (by exact_mod_cast hlogDLoPos) hlogDC.1
+  have hlogQPos : 0 < Real.log (q : ℝ) := lt_of_lt_of_le (by exact_mod_cast hlogQLoPos) hlogQ.1
+  -- 1. Zone-1 lower bound
   set p1 : ℚ := min 1 ((2 * lenBound + 1) / (q : ℚ))
-  set pOk : ℚ := min 1 (p1 * (2 - p1))
-  have hp1Pos : 0 < p1 := lt_min zero_lt_one (div_pos (by linarith) (by exact_mod_cast (show 0 < q by omega)))
-  have hp1Le1 : p1 ≤ 1 := min_le_left _ _
-  have hpOkPos : 0 < pOk := lt_min zero_lt_one (mul_pos hp1Pos (by linarith))
-  have hpOkLe1 : (pOk : ℝ) ≤ 1 := by exact_mod_cast min_le_left (1 : ℚ) _
-  have hpOkEq : (pOk : ℝ) = min 1 (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ)) *
-      (2 - min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ)))) := by
-    dsimp only [pOk, p1]; rw [Rat.cast_min, Rat.cast_mul, Rat.cast_sub, Rat.cast_min]; push_cast; rfl
-  have hz1RealNonpos : (kq : ℝ) * (Real.log (pOk : ℝ) / Real.log 2) ≤ 0 :=
-    mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg kq)
-      (div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos (by exact_mod_cast hpOkPos.le) hpOkLe1) hln2Pos.le)
-  set z1Hi : ℚ := if kqLo == 0 || pOk ≥ 1 || pOk ≤ 0 then 0 else (kqLo : ℚ) * min 0 (log2 (point pOk) prec).hi
-  have hz1Le : (kq : ℝ) * (Real.log (pOk : ℝ) / Real.log 2) ≤ (z1Hi : ℝ) := by
-    dsimp only [z1Hi]
-    split_ifs with h1
-    · simpa using hz1RealNonpos
-    · have hlog2C := (point_contains pOk).log2 (by simpa [point] using hpOkPos) prec
-      set mOk : ℚ := min 0 (log2 (point pOk) prec).hi
-      have hmOkEq : (mOk : ℝ) = min 0 (((log2 (point pOk) prec).hi : ℚ) : ℝ) := by
-        dsimp only [mOk]; rw [Rat.cast_min, Rat.cast_zero]
-      have hleMin : Real.log (pOk : ℝ) / Real.log 2 ≤ (mOk : ℝ) := by
-        rw [hmOkEq]
-        exact le_min (div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos (by exact_mod_cast hpOkPos.le) hpOkLe1) hln2Pos.le) hlog2C.2
-      have hkqR : (kqLo : ℝ) ≤ (kq : ℝ) := by exact_mod_cast hkqLoLe
-      have hminNp : (mOk : ℝ) ≤ 0 := by rw [hmOkEq]; exact min_le_left _ _
-      rw [Rat.cast_mul, Rat.cast_natCast]
-      calc (kq : ℝ) * (Real.log (pOk : ℝ) / Real.log 2)
-          ≤ (kq : ℝ) * (mOk : ℝ) := mul_le_mul_of_nonneg_left hleMin (Nat.cast_nonneg kq)
-        _ ≤ (kqLo : ℝ) * (mOk : ℝ) := by nlinarith
-  -- Zone-2 Gaussian survival
-  set xReal : ℝ := (lenBound : ℝ) * Real.sqrt ((ds : ℝ) / 2) / Real.exp (lgsaMinLogNormReal n q beta m)
-  have hxRealPos : 0 < xReal := by
+  set negLog2P1Lo : ℚ := if p1 ≥ 1 || p1 ≤ 0 then 0 else max 0 (-(log2 (point p1) prec).hi)
+  set z1Lo : ℚ := (kLo : ℚ) * splitSieveZ1Coeff t * (negLog2P1Lo / 2)
+  have hp1Eq : (p1 : ℝ) = min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ)) := by
+    dsimp only [p1]; push_cast; rfl
+  have hp1PosR : 0 < min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ)) := by
+    have hqPosR : (0 : ℝ) < (q : ℝ) := by exact_mod_cast (show 0 < q by omega)
     have hlenR : (0 : ℝ) < (lenBound : ℝ) := by exact_mod_cast hlenPos
-    exact div_pos (mul_pos hlenR (Real.sqrt_pos.mpr (by positivity))) (Real.exp_pos _)
-  have herfRealPos : 0 < erfReal xReal := erfReal_pos_of_pos hxRealPos
-  have hz2RealNonpos : (ds : ℝ) * (Real.log (erfReal xReal) / Real.log 2) ≤ 0 :=
-    mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg ds)
-      (div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos herfRealPos.le erfReal_le_one) hln2Pos.le)
-  set logBHi : ℚ := (logRat lenBound prec).hi
-  set halfLogHalfDsHi : ℚ := (logRat ((dsHi : ℚ) / 2) prec).hi / 2
-  set logXHi : ℚ := logBHi + halfLogHalfDsHi - logNormLo
-  set z2Hi : ℚ :=
+    exact lt_min (by norm_num) (div_pos (by linarith) hqPosR)
+  have hnegLog2P1Nn : 0 ≤ -(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) := by
+    have := div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos hp1PosR.le (min_le_left _ _)) hln2Pos.le
+    linarith
+  have hnegLog2P1Le : (negLog2P1Lo : ℝ) ≤ -(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) := by
+    dsimp only [negLog2P1Lo]
+    split_ifs with hskip
+    · rw [Rat.cast_zero]; exact hnegLog2P1Nn
+    · simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hskip
+      rcases hskip with ⟨_, hp1PosQ⟩
+      have hlog2C := (point_contains p1).log2 (by simpa [point] using hp1PosQ) prec
+      rw [Rat.cast_max, Rat.cast_zero, Rat.cast_neg]
+      exact max_le hnegLog2P1Nn (by rw [← hp1Eq]; linarith [hlog2C.2])
+  have hz1Le : (z1Lo : ℝ) ≤
+      (k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+        (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) := by
+    have hcNn : (0 : ℝ) ≤ ((splitSieveZ1Coeff t : ℚ) : ℝ) := by
+      exact_mod_cast splitSieveZ1Coeff_nonneg t
+    have hnlNn : (0 : ℝ) ≤ (negLog2P1Lo : ℝ) := by
+      dsimp only [negLog2P1Lo]; split_ifs
+      · norm_num
+      · exact_mod_cast le_max_left (0 : ℚ) _
+    have hkLoR : (kLo : ℝ) ≤ (k1 : ℝ) := by exact_mod_cast hloK
+    dsimp only [z1Lo]; push_cast
+    calc (kLo : ℝ) * ((splitSieveZ1Coeff t : ℚ) : ℝ) * ((negLog2P1Lo : ℝ) / 2)
+        ≤ (k1 : ℝ) * ((splitSieveZ1Coeff t : ℚ) : ℝ) * ((negLog2P1Lo : ℝ) / 2) := by
+          have : 0 ≤ ((splitSieveZ1Coeff t : ℚ) : ℝ) * ((negLog2P1Lo : ℝ) / 2) := by positivity
+          nlinarith
+      _ ≤ (k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+          (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) := by
+          have h1 : ((splitSieveZ1Coeff t : ℚ) : ℝ) * ((negLog2P1Lo : ℝ) / 2) ≤
+              ((splitSieveZ1Coeff t : ℚ) : ℝ) * (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2) :=
+            mul_le_mul_of_nonneg_left (by linarith) hcNn
+          nlinarith
+  -- 2. Zone-2 lower bound
+  set m2Lo : ℕ := m - kHi
+  set m2Hi : ℕ := m - kLo
+  set n2Lo : ℕ := n - kHi
+  set n2 : ℕ := n - k1
+  set m2 : ℕ := m - k1
+  have hm2LoPos : 1 ≤ m2Lo := by omega
+  have hm2LoLe : m2Lo ≤ m2 := by omega
+  have hm2LeHi : m2 ≤ m2Hi := by omega
+  have hn2LoLe : n2Lo ≤ n2 := by omega
+  set prodLo : ℚ := (n2Lo : ℚ) * logQ.lo * logDI.lo
+  set amgmLo : ℚ := 2 * (sqrtRat prodLo prec).lo - logDI.hi
+  set boxLo : ℚ := ((m2Lo - 1 : ℕ) : ℚ) * logDI.lo + ((n2Lo : ℚ) / (m2Lo : ℚ)) * logQ.lo
+  set logNormLo : ℚ := max amgmLo boxLo
+  have hnormLo : (logNormLo : ℝ) ≤ sisGSALogNorm0Real n2 q beta m2 := by
+    dsimp only [logNormLo]; rw [Rat.cast_max]; apply max_le
+    · have hprodNn : 0 ≤ prodLo := mul_nonneg (mul_nonneg (Nat.cast_nonneg n2Lo) hlogQLoPos.le) hlogDLoPos.le
+      have hsqC := sqrtRat_contains prodLo hprodNn prec
+      have hprodLe : (prodLo : ℝ) ≤ (n2 : ℝ) * Real.log (q : ℝ) * logDeltaReal beta := by
+        dsimp only [prodLo]; push_cast
+        have h1 : (n2Lo : ℝ) * (logQ.lo : ℝ) ≤ (n2 : ℝ) * Real.log (q : ℝ) :=
+          mul_le_mul (by exact_mod_cast hn2LoLe) hlogQ.1 (by exact_mod_cast hlogQLoPos.le) (Nat.cast_nonneg n2)
+        exact mul_le_mul h1 hlogDC.1 (by exact_mod_cast hlogDLoPos.le) (by positivity)
+      have hsqLe : ((sqrtRat prodLo prec).lo : ℝ) ≤ Real.sqrt ((n2 : ℝ) * Real.log (q : ℝ) * logDeltaReal beta) :=
+        le_trans hsqC.1 (Real.sqrt_le_sqrt hprodLe)
+      have hamgm := sis_euclidean_min_norm_ge (n := n2) (show 1 ≤ m2 by omega) (show 1 ≤ q by omega) hlogDPos.le
+      unfold sisGSALogNorm0Real; dsimp only [amgmLo]; push_cast; linarith [hlogDC.2]
+    · unfold sisGSALogNorm0Real; dsimp only [boxLo]; push_cast
+      have ht1 : ((m2Lo - 1 : ℕ) : ℝ) * (logDI.lo : ℝ) ≤ ((m2 - 1 : ℕ) : ℝ) * logDeltaReal beta :=
+        mul_le_mul (by exact_mod_cast Nat.sub_le_sub_right hm2LoLe 1) hlogDC.1
+          (by exact_mod_cast hlogDLoPos.le) (Nat.cast_nonneg _)
+      have hratioLe : (n2Lo : ℝ) / (m2Lo : ℝ) ≤ (n2 : ℝ) / (m2 : ℝ) := by
+        have hm2LoPosR : (0 : ℝ) < (m2Lo : ℝ) := by exact_mod_cast (show 0 < m2Lo by omega)
+        have hm2PosR : (0 : ℝ) < (m2 : ℝ) := by exact_mod_cast (show 0 < m2 by omega)
+        have h1 : (n2Lo : ℝ) / (m2Lo : ℝ) = 1 - ((m - n : ℕ) : ℝ) / (m2Lo : ℝ) := by
+          have hsub : (n2Lo : ℝ) = (m2Lo : ℝ) - ((m - n : ℕ) : ℝ) := by
+            have : n2Lo + (m - n) = m2Lo := by omega
+            have hcast : ((n2Lo + (m - n) : ℕ) : ℝ) = (m2Lo : ℝ) := by exact_mod_cast this
+            push_cast at hcast; linarith
+          rw [hsub]; field_simp [hm2LoPosR.ne']
+        have h2 : (n2 : ℝ) / (m2 : ℝ) = 1 - ((m - n : ℕ) : ℝ) / (m2 : ℝ) := by
+          have hsub : (n2 : ℝ) = (m2 : ℝ) - ((m - n : ℕ) : ℝ) := by
+            have : n2 + (m - n) = m2 := by omega
+            have hcast : ((n2 + (m - n) : ℕ) : ℝ) = (m2 : ℝ) := by exact_mod_cast this
+            push_cast at hcast; linarith
+          rw [hsub]; field_simp [hm2PosR.ne']
+        rw [h1, h2]
+        have hdiv := div_le_div_of_nonneg_left (Nat.cast_nonneg (m - n)) hm2LoPosR (show (m2Lo : ℝ) ≤ (m2 : ℝ) by exact_mod_cast hm2LoLe)
+        linarith
+      have ht2 : ((n2Lo : ℝ) / (m2Lo : ℝ)) * (logQ.lo : ℝ) ≤ ((n2 : ℝ) / (m2 : ℝ)) * Real.log (q : ℝ) :=
+        mul_le_mul hratioLe hlogQ.1 (by exact_mod_cast hlogQLoPos.le) (by positivity)
+      linarith
+  set logBHi := (logRat lenBound prec).hi
+  set halfLogHalfM2Hi := (logRat ((m2Hi : ℚ) / 2) prec).hi / 2
+  set logXHi : ℚ := logBHi + halfLogHalfM2Hi - logNormLo
+  set z2Lo : ℚ :=
     if logXHi ≥ 18 / 10 then 0
     else
       let logXClamped : ℚ := max (-100) logXHi
@@ -3581,60 +4090,74 @@ private theorem sisSplitSieveBlockCostLower_sound {n q m bLo bHi beta prec : ℕ
         else
           let log2ErfHi : ℚ := (log2 (point erfHi) prec).hi
           if log2ErfHi ≥ 0 then 0
-          else (dsLo : ℚ) * log2ErfHi
-  have hz2Le : (ds : ℝ) * (Real.log (erfReal xReal) / Real.log 2) ≤ (z2Hi : ℝ) := by
-    dsimp only [z2Hi]
-    by_cases hbigX : logXHi ≥ 18 / 10
-    · rw [ite_eq_left hbigX]; simpa using hz2RealNonpos
-    rw [ite_eq_right hbigX]; push Not at hbigX
+          else (m2Lo : ℚ) * (-log2ErfHi)
+  set xReal : ℝ := (lenBound : ℝ) * Real.sqrt ((m2 : ℝ) / 2) / Real.exp (sisGSALogNorm0Real n2 q beta m2)
+  have hxRealPos : 0 < xReal := by
+    have hlenR : (0 : ℝ) < (lenBound : ℝ) := by exact_mod_cast hlenPos
+    have hm2R : (0 : ℝ) < (m2 : ℝ) / 2 := by
+      have : (0 : ℝ) < (m2 : ℝ) := by exact_mod_cast (show 0 < m2 by omega)
+      linarith
+    exact div_pos (mul_pos hlenR (Real.sqrt_pos.mpr hm2R)) (Real.exp_pos _)
+  have herfRealPos : 0 < erfReal xReal := erfReal_pos_of_pos hxRealPos
+  have herfRealLe1 : erfReal xReal ≤ 1 := erfReal_le_one_of_pos hxRealPos
+  have hz2Nn : 0 ≤ -(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2) := by
+    have h1 : Real.log (erfReal xReal) / Real.log 2 ≤ 0 :=
+      div_nonpos_of_nonpos_of_nonneg (Real.log_nonpos herfRealPos.le herfRealLe1) hln2Pos.le
+    nlinarith [Nat.cast_nonneg (α := ℝ) m2]
+  have hz2Le : (z2Lo : ℝ) ≤ -(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2) := by
+    dsimp only [z2Lo]
+    by_cases hbig : logXHi ≥ 18 / 10
+    · rw [ite_eq_left hbig, Rat.cast_zero]; exact hz2Nn
+    rw [ite_eq_right hbig]; push Not at hbig
     set logXClamped : ℚ := max (-100) logXHi
     set xHiRaw : ℚ := (expRat logXClamped prec).hi
     by_cases hbadX : (decide (xHiRaw ≥ 6) || decide (xHiRaw ≤ 0)) = true
-    · rw [ite_eq_left hbadX]; simpa using hz2RealNonpos
+    · rw [ite_eq_left hbadX, Rat.cast_zero]; exact hz2Nn
     rw [ite_eq_right hbadX]
     simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbadX
     rcases hbadX with ⟨hxRawLt6, hxRawPos⟩
     set xHi : ℚ := min 6 (ceilDyadic (min prec 12) xHiRaw)
     set erfHi : ℚ := (erfRat xHi prec).hi
     by_cases hbadErf : (decide (erfHi ≥ 1) || decide (erfHi ≤ 0)) = true
-    · rw [ite_eq_left hbadErf]; simpa using hz2RealNonpos
+    · rw [ite_eq_left hbadErf, Rat.cast_zero]; exact hz2Nn
     rw [ite_eq_right hbadErf]
     simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at hbadErf
     rcases hbadErf with ⟨_, herfPos⟩
     set log2ErfHi : ℚ := (log2 (point erfHi) prec).hi
     by_cases hbadLog : log2ErfHi ≥ 0
-    · rw [ite_eq_left hbadLog]; simpa using hz2RealNonpos
+    · rw [ite_eq_left hbadLog, Rat.cast_zero]; exact hz2Nn
     rw [ite_eq_right hbadLog]; push Not at hbadLog
-    have hlogXBound : |((logXClamped : ℚ) : ℝ)| ≤ 1000000 := by
-      have hlo : (-100 : ℚ) ≤ logXClamped := le_max_left _ _
-      have hhi : logXClamped ≤ 18 / 10 := max_le (by norm_num) (le_of_lt hbigX)
-      have hloR : (-100 : ℝ) ≤ (logXClamped : ℝ) := by exact_mod_cast hlo
-      have hhiR : (logXClamped : ℝ) ≤ 18 / 10 := by
-        have := Rat.cast_le (K := ℝ).mpr hhi; simpa using this
-      rw [abs_le]; constructor <;> linarith
+    have hlogXBound : |(logXClamped : ℝ)| ≤ 1000000 := by
+      have h1 : (-100 : ℚ) ≤ logXClamped := le_max_left _ _
+      have h2 : logXClamped ≤ 18 / 10 := max_le (by norm_num) hbig.le
+      rw [abs_le]
+      exact ⟨by exact_mod_cast (by linarith : (-1000000 : ℚ) ≤ logXClamped),
+             by exact_mod_cast (by linarith : logXClamped ≤ 1000000)⟩
     have hexpC := expRat_contains logXClamped hlogXBound prec
     have hlogXRealLe : Real.log xReal ≤ (logXClamped : ℝ) := by
       have hlenR : (0 : ℝ) < (lenBound : ℝ) := by exact_mod_cast hlenPos
-      have hdsHalfPos : (0 : ℝ) < (ds : ℝ) / 2 := by positivity
-      have hxEq : Real.log xReal = Real.log (lenBound : ℝ) +
-          Real.log ((ds : ℝ) / 2) / 2 - lgsaMinLogNormReal n q beta m := by
-        dsimp only [xReal]
-        rw [Real.log_div (mul_pos hlenR (Real.sqrt_pos.mpr hdsHalfPos)).ne' (Real.exp_pos _).ne',
-            Real.log_mul hlenR.ne' (Real.sqrt_pos.mpr hdsHalfPos).ne',
-            Real.log_sqrt hdsHalfPos.le, Real.log_exp]
-      have hlogBC := logRat_contains lenBound hlenPos prec
-      have hdsHiHalfPosQ : (0 : ℚ) < (dsHi : ℚ) / 2 := by
-        have : (0 : ℚ) < (dsHi : ℚ) := by exact_mod_cast (show 0 < dsHi by omega)
+      have hm2HalfPos : (0 : ℝ) < (m2 : ℝ) / 2 := by
+        have : (0 : ℝ) < (m2 : ℝ) := by exact_mod_cast (show 0 < m2 by omega)
         linarith
-      have hlogDC2 := logRat_contains ((dsHi : ℚ) / 2) hdsHiHalfPosQ prec
-      have hlogDLe : Real.log ((ds : ℝ) / 2) ≤ ((logRat ((dsHi : ℚ) / 2) prec).hi : ℝ) := by
-        have hle : (ds : ℝ) / 2 ≤ (dsHi : ℝ) / 2 := by
-          have : (ds : ℝ) ≤ (dsHi : ℝ) := by exact_mod_cast hdsLeHi
+      have hxEq : Real.log xReal = Real.log (lenBound : ℝ) +
+          Real.log ((m2 : ℝ) / 2) / 2 - sisGSALogNorm0Real n2 q beta m2 := by
+        dsimp only [xReal]
+        rw [Real.log_div (mul_pos hlenR (Real.sqrt_pos.mpr hm2HalfPos)).ne' (Real.exp_pos _).ne',
+            Real.log_mul hlenR.ne' (Real.sqrt_pos.mpr hm2HalfPos).ne',
+            Real.log_sqrt hm2HalfPos.le, Real.log_exp]
+      have hlogBC := logRat_contains lenBound hlenPos prec
+      have hm2HiHalfPosQ : (0 : ℚ) < (m2Hi : ℚ) / 2 := by
+        have : (0 : ℚ) < (m2Hi : ℚ) := by exact_mod_cast (show 0 < m2Hi by omega)
+        linarith
+      have hlogMC := logRat_contains ((m2Hi : ℚ) / 2) hm2HiHalfPosQ prec
+      have hlogMLe : Real.log ((m2 : ℝ) / 2) ≤ ((logRat ((m2Hi : ℚ) / 2) prec).hi : ℝ) := by
+        have hle : (m2 : ℝ) / 2 ≤ (m2Hi : ℝ) / 2 := by
+          have : (m2 : ℝ) ≤ (m2Hi : ℝ) := by exact_mod_cast hm2LeHi
           linarith
-        exact le_trans (Real.log_le_log hdsHalfPos hle) (by simpa using hlogDC2.2)
+        exact le_trans (Real.log_le_log hm2HalfPos hle) (by simpa using hlogMC.2)
       have hleXHi : Real.log xReal ≤ (logXHi : ℝ) := by
-        rw [hxEq]; dsimp only [logXHi, logBHi, halfLogHalfDsHi]; push_cast
-        linarith [hlogBC.2, hlogNormLe]
+        rw [hxEq]; dsimp only [logXHi, logBHi, halfLogHalfM2Hi]; push_cast
+        linarith [hlogBC.2, hnormLo]
       exact le_trans hleXHi (by exact_mod_cast le_max_right (-100 : ℚ) logXHi)
     have hxRawLe : xReal ≤ (xHiRaw : ℝ) := by
       have h1 : xReal ≤ Real.exp (logXClamped : ℝ) := by
@@ -3652,44 +4175,127 @@ private theorem sisSplitSieveBlockCostLower_sound {n q m bLo bHi beta prec : ℕ
     have hlog2Le : Real.log (erfReal xReal) / Real.log 2 ≤ (log2ErfHi : ℝ) :=
       le_trans (div_le_div_of_nonneg_right (Real.log_le_log herfRealPos herfLe) hln2Pos.le) hlog2C.2
     have hlog2Neg : (log2ErfHi : ℝ) < 0 := by exact_mod_cast hbadLog
-    have hdsLoR : (dsLo : ℝ) ≤ (ds : ℝ) := by exact_mod_cast hdsLoLe
+    have hm2LoR : (m2Lo : ℝ) ≤ (m2 : ℝ) := by exact_mod_cast hm2LoLe
     push_cast
-    calc (ds : ℝ) * (Real.log (erfReal xReal) / Real.log 2)
-        ≤ (ds : ℝ) * (log2ErfHi : ℝ) := mul_le_mul_of_nonneg_left hlog2Le (Nat.cast_nonneg ds)
-      _ ≤ (dsLo : ℝ) * (log2ErfHi : ℝ) := by nlinarith
-  have hbLe : (415 / 1000 : ℝ) * (beta : ℝ) ≤ (415 / 1000 : ℝ) * (bHi : ℝ) :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hhi) (by norm_num)
+    nlinarith
+  -- 3. Combine Zone-1 + Zone-2 / 2^t - treePool with classical / quantum Grover factor
+  set treePoolHi : ℚ := ((max 2 t : ℕ) : ℚ) * sievePoolExp model * (bHi : ℚ)
+  set needLo : ℚ := z1Lo + z2Lo / ((2 ^ t : ℕ) : ℚ)
+  set ovLo : ℚ := max 0 (needLo - treePoolHi)
+  have hpoolLe : ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ) ≤ (treePoolHi : ℝ) := by
+    dsimp only [treePoolHi]; unfold sievePoolExpReal
+    have hcast : (((((max 2 t : ℕ) : ℚ) * sievePoolExp model * (bHi : ℚ) : ℚ) : ℝ)) =
+        ((max 2 t : ℕ) : ℝ) * (sievePoolExp model : ℝ) * (bHi : ℝ) := by
+      rw [Rat.cast_mul, Rat.cast_mul, Rat.cast_natCast, Rat.cast_natCast]
+    rw [hcast]
+    have hbR : (beta : ℝ) ≤ (bHi : ℝ) := by exact_mod_cast hhiB
+    have h1 : 0 ≤ ((max 2 t : ℕ) : ℝ) * (sievePoolExp model : ℝ) :=
+      mul_nonneg (Nat.cast_nonneg _) (by exact_mod_cast sievePoolExp_nonneg model)
+    exact mul_le_mul_of_nonneg_left hbR h1
+  have hneedLe : (needLo : ℝ) ≤
+      (k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+        (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) +
+      (-(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2)) / (2 : ℝ) ^ t := by
+    dsimp only [needLo]; push_cast
+    have hpowPos : (0 : ℝ) < (2 : ℝ) ^ t := by positivity
+    have hdivLe : (z2Lo : ℝ) / (2 : ℝ) ^ t ≤
+        (-(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2)) / (2 : ℝ) ^ t :=
+      div_le_div_of_nonneg_right hz2Le hpowPos.le
+    linarith
   unfold splitSieveLog2CostReal
   dsimp only
-  rw [← hpOkEq]
-  have hexpSolLe : min 0 ((kq : ℝ) * (Real.log (pOk : ℝ) / Real.log 2) +
-      (ds : ℝ) * (Real.log (erfReal xReal) / Real.log 2) + (415 / 1000 : ℝ) * (beta : ℝ)) ≤
-      ((min 0 (z1Hi + z2Hi + (415 / 1000 : ℚ) * (bHi : ℚ)) : ℚ) : ℝ) := by
-    have hcast : ((min 0 (z1Hi + z2Hi + (415 / 1000 : ℚ) * (bHi : ℚ)) : ℚ) : ℝ) =
-        min 0 (((z1Hi + z2Hi + (415 / 1000 : ℚ) * (bHi : ℚ) : ℚ) : ℝ)) := by
-      rw [Rat.cast_min, Rat.cast_zero]
-    rw [hcast]
-    exact min_le_min le_rfl (by push_cast; linarith)
-  have hrepLe : ((max 0 (-min 0 (z1Hi + z2Hi + (415 / 1000 : ℚ) * (bHi : ℚ))) : ℚ) : ℝ) ≤
-      max 0 (-(min 0 ((kq : ℝ) * (Real.log (pOk : ℝ) / Real.log 2) +
-        (ds : ℝ) * (Real.log (erfReal xReal) / Real.log 2) + (415 / 1000 : ℝ) * (beta : ℝ)))) := by
-    rw [Rat.cast_max, Rat.cast_zero, Rat.cast_neg]
-    exact max_le_max le_rfl (by linarith)
-  rw [Rat.cast_add]
-  linarith
+  have hovLe : (ovLo : ℝ) ≤
+      max 0 (-min 0
+        (-((k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+            (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) +
+          (-(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2)) / (2 : ℝ) ^ t) +
+          ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ))) := by
+    dsimp only [ovLo]
+    rw [Rat.cast_max, Rat.cast_zero, Rat.cast_sub]
+    apply max_le_max le_rfl
+    have hnegMin : -min (0 : ℝ)
+        (-((k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+            (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) +
+          (-(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2)) / (2 : ℝ) ^ t) +
+          ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ)) ≥
+        ((k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+            (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) +
+          (-(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2)) / (2 : ℝ) ^ t) -
+          ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ) := by
+      have := min_le_right (0 : ℝ)
+        (-((k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+            (-(Real.log (min 1 ((2 * (lenBound : ℝ) + 1) / (q : ℝ))) / Real.log 2) / 2)) +
+          (-(m2 : ℝ) * (Real.log (erfReal xReal) / Real.log 2)) / (2 : ℝ) ^ t) +
+          ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ))
+      linarith
+    linarith
+  cases quantum
+  · simp only [Bool.false_eq_true, ↓reduceIte, Rat.cast_add, one_mul]
+    linarith
+  · simp only [↓reduceIte, Rat.cast_add, Rat.cast_div, Rat.cast_ofNat]
+    linarith
 
-/-- **Kernel-Certified Unbounded Split-Sieve Soundness (`ePrint 2026/3399`, ALL 31 `RedCostModel`s)**:
-Whenever `certifySplitSieveUnbounded params model targetBits useD4f blockStep prec = true`,
-for EVERY `β ≥ 2`,
-`(targetBits : ℝ) ≤ splitSieveLog2CostReal model params.n params.q params.effectiveM params.lengthBound useD4f β`! -/
+private theorem checkSplitSieve2DBox_sound {n q m t bLo bHi kLo kHi prec : ℕ}
+    {logQ : Interval} {lenBound targetBits : ℚ}
+    {model : RedCostModel} {useD4f quantum : Bool}
+    (hq : 2 ≤ q) (hprec : 10 ≤ prec) (hlenPos : 0 < lenBound)
+    (hlogQ : logQ.Contains (Real.log (q : ℝ)))
+    (hcert : checkSplitSieve2DBox n q m logQ lenBound model targetBits useD4f quantum t bLo bHi kLo kHi prec = true) :
+    ∀ beta k1 : ℕ, bLo ≤ beta → beta ≤ bHi → kLo ≤ k1 → k1 ≤ kHi →
+      (targetBits : ℝ) ≤ splitSieveLog2CostReal model n q m (lenBound : ℝ) useD4f beta k1 t quantum := by
+  unfold checkSplitSieve2DBox at hcert
+  have hgo : ∀ (rem loB hiB loK hiK : ℕ), (hiB - loB) + (hiK - loK) = rem →
+      checkSplitSieve2DBox.go n q m logQ lenBound model targetBits useD4f quantum t prec loB hiB loK hiK = true →
+      ∀ beta k1 : ℕ, loB ≤ beta → beta ≤ hiB → loK ≤ k1 → k1 ≤ hiK →
+        (targetBits : ℝ) ≤ splitSieveLog2CostReal model n q m (lenBound : ℝ) useD4f beta k1 t quantum := by
+    intro rem
+    induction rem using Nat.strongRecOn with
+    | ind rem ih =>
+      intro loB hiB loK hiK hrem hok beta k1 hloB hhiB hloK hhiK
+      have hnotEmpty : ¬ (loB > hiB ∨ loK > hiK) := by omega
+      rw [checkSplitSieve2DBox.go] at hok
+      rw [ite_eq_right hnotEmpty] at hok
+      dsimp only at hok
+      set lb := sisSplitSieveBoxCostLower n q m logQ lenBound model useD4f quantum t loB hiB loK hiK prec
+      by_cases hlb : targetBits ≤ lb
+      · have hlbR : (targetBits : ℝ) ≤ (lb : ℝ) := by exact_mod_cast hlb
+        exact le_trans hlbR
+          (sisSplitSieveBoxCostLower_sound hq hprec hlenPos hlogQ hloB hhiB hloK hhiK)
+      · rw [ite_eq_right hlb] at hok
+        by_cases hsp : hiB - loB ≥ hiK - loK
+        · rw [ite_eq_left hsp] at hok
+          by_cases heqB : loB = hiB
+          · rw [ite_eq_left heqB] at hok; simp at hok
+          · rw [ite_eq_right heqB] at hok
+            simp only [Bool.and_eq_true] at hok
+            set midB := (loB + hiB) / 2
+            by_cases hbm : beta ≤ midB
+            · exact ih ((midB - loB) + (hiK - loK)) (by omega) loB midB loK hiK rfl hok.1 beta k1 hloB hbm hloK hhiK
+            · exact ih ((hiB - (midB + 1)) + (hiK - loK)) (by omega) (midB + 1) hiB loK hiK rfl hok.2 beta k1 (by omega) hhiB hloK hhiK
+        · rw [ite_eq_right hsp] at hok
+          simp only [Bool.and_eq_true] at hok
+          set midK := (loK + hiK) / 2
+          by_cases hkm : k1 ≤ midK
+          · exact ih ((hiB - loB) + (midK - loK)) (by omega) loB hiB loK midK rfl hok.1 beta k1 hloB hhiB hloK hkm
+          · exact ih ((hiB - loB) + (hiK - (midK + 1))) (by omega) loB hiB (midK + 1) hiK rfl hok.2 beta k1 hloB hhiB (by omega) hhiK
+  exact hgo ((bHi - bLo) + (kHi - kLo)) bLo bHi kLo kHi rfl hcert
+
+/-- **Kernel-Certified Unbounded Split-Sieve Soundness (`ePrint 2026/3399` + Quantum Grover, ALL 31 Models)**:
+Whenever `certifySplitSieveUnbounded params model targetBits useD4f blockStep prec quantum = true`,
+for EVERY `β ≥ 2`, EVERY valid peeled-row count `k1 ∈ [zshapeKqReal n q β m, n - 1]`, and EVERY
+merge-tree depth `t ∈ [1, 4]`,
+`(targetBits : ℝ) ≤ splitSieveLog2CostReal model params.n params.q params.effectiveM params.lengthBound useD4f β k1 t quantum`! -/
 theorem certifySplitSieveUnbounded_sound {params : SISParams} {model : RedCostModel}
-    {targetBits : ℚ} {useD4f : Bool} {blockStep prec : ℕ}
-    (hcert : certifySplitSieveUnbounded params model targetBits useD4f blockStep prec = true) :
-    ∀ beta : ℕ, 2 ≤ beta →
+    {targetBits : ℚ} {useD4f : Bool} {blockStep prec : ℕ} {quantum : Bool}
+    (hcert : certifySplitSieveUnbounded params model targetBits useD4f blockStep prec quantum = true) :
+    ∀ beta k1 t : ℕ, 2 ≤ beta →
+      zshapeKqReal params.n params.q beta params.effectiveM ≤ k1 →
+      k1 < params.n →
+      1 ≤ t → t ≤ 4 →
       (targetBits : ℝ) ≤
         splitSieveLog2CostReal model params.n params.q params.effectiveM
-          (params.lengthBound : ℝ) useD4f beta := by
-  intro beta hb2
+          (params.lengthBound : ℝ) useD4f beta k1 t quantum := by
+  intro beta k1 t hb2 hk1Lo hk1Hi ht1 ht4
   set m := params.effectiveM
   unfold certifySplitSieveUnbounded at hcert
   dsimp only at hcert
@@ -3718,41 +4324,50 @@ theorem certifySplitSieveUnbounded_sound {params : SISParams} {model : RedCostMo
       · exact htail
     have hbkz := log2CostReal_ge_of_ge_unboundedBetaCutoff model heffGe m
     unfold splitSieveLog2CostReal
-    exact le_add_of_le_of_nonneg hbkz (le_max_left _ _)
+    have hovNn : 0 ≤ (if quantum then (1 / 2 : ℝ) else 1) * max 0 (-min 0
+        (-((k1 : ℝ) * (((splitSieveZ1Coeff t : ℚ) : ℝ) *
+            (-(Real.log (min 1 ((2 * (params.lengthBound : ℝ) + 1) / (params.q : ℝ))) / Real.log 2) / 2)) +
+          (-((m - k1 : ℕ) : ℝ) * (Real.log (erfReal ((params.lengthBound : ℝ) * Real.sqrt (((m - k1 : ℕ) : ℝ) / 2) /
+            Real.exp (sisGSALogNorm0Real (params.n - k1) params.q beta (m - k1)))) / Real.log 2)) / (2 : ℝ) ^ t) +
+          ((max 2 t : ℕ) : ℝ) * sievePoolExpReal model * (beta : ℝ))) :=
+      mul_nonneg (by cases quantum <;> norm_num) (le_max_left _ _)
+    dsimp only; linarith
   have hlogQ := logRat_contains (params.q : ℚ) (by exact_mod_cast (show 0 < params.q by omega)) prec
   set bMax := bCut - 1
   have hbetaLeMax : beta ≤ bMax := by omega
-  have hblk : ∀ (k lo hi : ℕ), hi - lo = k →
-      certifySplitSieveUnbounded.checkBlock params model targetBits useD4f prec m
-        (logRat (params.q : ℚ) prec) lo hi = true →
-      lo ≤ beta → beta ≤ hi →
+  have hstripSound : ∀ lo hi : ℕ, lo ≤ beta → beta ≤ hi →
+      (let kqLo := sisSplitSieveKqBlockLower params.n m lo hi (logRat (params.q : ℚ) prec) prec
+       if kqLo ≥ params.n then true
+       else
+         checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 1 lo hi kqLo (params.n - 1) prec &&
+         checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 2 lo hi kqLo (params.n - 1) prec &&
+         checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 3 lo hi kqLo (params.n - 1) prec &&
+         checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 4 lo hi kqLo (params.n - 1) prec) = true →
       (targetBits : ℝ) ≤
-        splitSieveLog2CostReal model params.n params.q m (params.lengthBound : ℝ) useD4f beta := by
-    intro k
-    induction k using Nat.strongRecOn with
-    | ind k ih =>
-      intro lo hi hk hcb hlo hhi
-      have hnotGt : ¬ (lo > hi) := by omega
-      rw [certifySplitSieveUnbounded.checkBlock] at hcb
-      rw [ite_eq_right hnotGt] at hcb
-      dsimp only at hcb
-      set lb := sisSplitSieveBlockCostLower params.n params.q m (logRat (params.q : ℚ) prec)
-        params.lengthBound model useD4f lo hi prec
-      by_cases hlb : targetBits ≤ lb
-      · have hlbR : (targetBits : ℝ) ≤ (lb : ℝ) := by exact_mod_cast hlb
-        exact le_trans hlbR (sisSplitSieveBlockCostLower_sound hq2 hprec10 hlenPos (by simpa using hlogQ) hlo hhi)
-      · rw [ite_eq_right hlb] at hcb
-        by_cases heq : lo = hi
-        · rw [ite_eq_left heq] at hcb; simp at hcb
-        · rw [ite_eq_right heq] at hcb
-          simp only [Bool.and_eq_true] at hcb
-          set mid := (lo + hi) / 2
-          by_cases hbm2 : beta ≤ mid
-          · exact ih (mid - lo) (by omega) lo mid rfl hcb.1 hlo hbm2
-          · exact ih (hi - (mid + 1)) (by omega) (mid + 1) hi rfl hcb.2 (by omega) hhi
+        splitSieveLog2CostReal model params.n params.q m (params.lengthBound : ℝ) useD4f beta k1 t quantum := by
+    intro lo hi hlo hhi hst
+    dsimp only at hst
+    set kqLo := sisSplitSieveKqBlockLower params.n m lo hi (logRat (params.q : ℚ) prec) prec
+    have hkqLoLe : kqLo ≤ k1 :=
+      le_trans (sisSplitSieveKqBlockLower_sound hprec10 (by simpa using hlogQ) hlo hhi) hk1Lo
+    have hnotGeN : ¬ kqLo ≥ params.n := by omega
+    rw [ite_eq_right hnotGeN] at hst
+    simp only [Bool.and_eq_true] at hst
+    rcases hst with ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
+    have hcase : t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 := by omega
+    rcases hcase with rfl | rfl | rfl | rfl
+    · exact checkSplitSieve2DBox_sound hq2 hprec10 hlenPos (by simpa using hlogQ) h1 beta k1 hlo hhi hkqLoLe (by omega)
+    · exact checkSplitSieve2DBox_sound hq2 hprec10 hlenPos (by simpa using hlogQ) h2 beta k1 hlo hhi hkqLoLe (by omega)
+    · exact checkSplitSieve2DBox_sound hq2 hprec10 hlenPos (by simpa using hlogQ) h3 beta k1 hlo hhi hkqLoLe (by omega)
+    · exact checkSplitSieve2DBox_sound hq2 hprec10 hlenPos (by simpa using hlogQ) h4 beta k1 hlo hhi hkqLoLe (by omega)
   set lowOk := if bMax < 2 then true else
-    certifySplitSieveUnbounded.checkBlock params model targetBits useD4f prec m
-      (logRat (params.q : ℚ) prec) 2 (min 40 bMax)
+    (let kqLo := sisSplitSieveKqBlockLower params.n m 2 (min 40 bMax) (logRat (params.q : ℚ) prec) prec
+     if kqLo ≥ params.n then true
+     else
+       checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 1 2 (min 40 bMax) kqLo (params.n - 1) prec &&
+       checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 2 2 (min 40 bMax) kqLo (params.n - 1) prec &&
+       checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 3 2 (min 40 bMax) kqLo (params.n - 1) prec &&
+       checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 4 2 (min 40 bMax) kqLo (params.n - 1) prec)
   by_cases hlow : lowOk = false
   · rw [show (!lowOk) = true by simp [hlow]] at hcert; simp at hcert
   have hlowT : lowOk = true := by cases h : lowOk <;> simp_all
@@ -3761,15 +4376,22 @@ theorem certifySplitSieveUnbounded_sound {params : SISParams} {model : RedCostMo
   · have hnotLt2 : ¬ (bMax < 2) := by omega
     dsimp only [lowOk] at hlowT
     rw [ite_eq_right hnotLt2] at hlowT
-    exact hblk (min 40 bMax - 2) 2 (min 40 bMax) rfl hlowT hb2 (by omega)
+    exact hstripSound 2 (min 40 bMax) hb2 (by omega) hlowT
   · have hnotLe40 : ¬ (bMax ≤ 40) := by omega
     rw [ite_eq_right hnotLe40] at hcert
+    set checkStrip : ℕ → ℕ → Bool := fun lo hi =>
+      let kqLo := sisSplitSieveKqBlockLower params.n m lo hi (logRat (params.q : ℚ) prec) prec
+      if kqLo ≥ params.n then true
+      else
+        checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 1 lo hi kqLo (params.n - 1) prec &&
+        checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 2 lo hi kqLo (params.n - 1) prec &&
+        checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 3 lo hi kqLo (params.n - 1) prec &&
+        checkSplitSieve2DBox params.n params.q m (logRat (params.q : ℚ) prec) params.lengthBound model targetBits useD4f quantum 4 lo hi kqLo (params.n - 1) prec
     have hsweep : ∀ (rem cur : ℕ), bMax + 1 - cur = rem →
-        certifySplitSieveUnbounded.sweep params model targetBits useD4f blockStep prec m
-          (logRat (params.q : ℚ) prec) bMax cur = true →
+        certifySplitSieveUnbounded.sweep blockStep bMax checkStrip cur = true →
         cur ≤ beta →
         (targetBits : ℝ) ≤
-          splitSieveLog2CostReal model params.n params.q m (params.lengthBound : ℝ) useD4f beta := by
+          splitSieveLog2CostReal model params.n params.q m (params.lengthBound : ℝ) useD4f beta k1 t quantum := by
       intro rem
       induction rem using Nat.strongRecOn with
       | ind rem ih =>
@@ -3779,11 +4401,10 @@ theorem certifySplitSieveUnbounded_sound {params : SISParams} {model : RedCostMo
         rw [ite_eq_right hnotGt] at hsw
         dsimp only at hsw
         set hi := min bMax (cur + (blockStep - 1))
-        by_cases hcb : certifySplitSieveUnbounded.checkBlock params model targetBits useD4f prec m
-            (logRat (params.q : ℚ) prec) cur hi = true
+        by_cases hcb : checkStrip cur hi = true
         · rw [ite_eq_left hcb] at hsw
           by_cases hbb : beta ≤ hi
-          · exact hblk (hi - cur) cur hi rfl hcb hcurLe hbb
+          · exact hstripSound cur hi hcurLe hbb hcb
           · exact ih (bMax + 1 - (hi + 1)) (by omega) (hi + 1) rfl hsw (by omega)
         · rw [ite_eq_right hcb] at hsw; simp at hsw
     exact hsweep (bMax + 1 - 41) 41 rfl hcert (by omega)

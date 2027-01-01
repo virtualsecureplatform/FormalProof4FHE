@@ -9,6 +9,7 @@ module
 public import FormalProof4FHE.LWE.Estimator.LPNReductions
 public import FormalProof4FHE.LWE.Estimator.IntervalSoundness
 public import FormalProof4FHE.LWE.Estimator.ReductionTheory
+public import FormalProof4FHE.LWE.Estimator.ParametersTheory
 public import Mathlib.Probability.ProbabilityMassFunction.Basic
 public import Mathlib.Probability.ProbabilityMassFunction.Monad
 public import Mathlib.Probability.ProbabilityMassFunction.Constructions
@@ -16,6 +17,8 @@ public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import Mathlib.LinearAlgebra.Projection
+public import Mathlib.LinearAlgebra.Dimension.Finrank
+public import Mathlib.LinearAlgebra.Dimension.RankNullity
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Tactic.Linarith
@@ -665,6 +668,301 @@ theorem secret_leak_one_unknown_pmf (R : Type*) [CommRing R] [Fintype R] [Decida
   unfold leakySecretAdv plainAdvRand noisyAdvRand
   rw [hreal, hunif]
 
+/-- Systematic `k × (n + k)` secret-hint matrix `[C | I_k]` (`000063` Theorem 5.1). -/
+def secretLeakHintMatrix {R : Type*} [CommRing R] {k n : ℕ}
+    (C : Matrix (Fin k) (Fin n) R) : Matrix (Fin k) (Fin (n + k)) R :=
+  fun i => Fin.append (C i) (Pi.single i (1 : R))
+
+/-- Real instance distribution of `Plain_R(n + k, m, χ)` with `k` exact secret equations
+`[C | I_k] *ᵥ s'`. -/
+def leakySecretKRealDist (R : Type*) [CommRing R] [Fintype R] (n m k : ℕ)
+    (C : Matrix (Fin k) (Fin n) R) (χ : PMF (Fin m → R)) :
+    PMF (Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R)) :=
+  (unifPMF (Matrix (Fin m) (Fin (n + k)) R)).bind fun A' =>
+    (unifPMF (Fin (n + k) → R)).bind fun s' =>
+      χ.map fun e => (A', A' *ᵥ s' + e, secretLeakHintMatrix C *ᵥ s')
+
+/-- Random instance distribution of `Plain_R(n + k, m, χ)` with `k` exact secret equations
+`[C | I_k] *ᵥ s'`. -/
+def leakySecretKUnifDist (R : Type*) [CommRing R] [Fintype R] (n m k : ℕ)
+    (C : Matrix (Fin k) (Fin n) R) :
+    PMF (Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R)) :=
+  (unifPMF (Matrix (Fin m) (Fin (n + k)) R)).bind fun A' =>
+    (unifPMF (Fin (n + k) → R)).bind fun s' =>
+      (unifPMF (Fin m → R)).map fun b => (A', b, secretLeakHintMatrix C *ᵥ s')
+
+/-- Distinguishing advantage of a randomized solver `W` on `Plain_R(n + k, m, χ)` with `k`
+leaked secret equations `[C | I_k] *ᵥ s'`. -/
+def leakySecretKAdvRand (R : Type*) [CommRing R] [Fintype R] (n m k : ℕ)
+    (C : Matrix (Fin k) (Fin n) R) (χ : PMF (Fin m → R))
+    (W : Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → PMF Bool) : ℝ :=
+  |((leakySecretKRealDist R n m k C χ).bind W true).toReal -
+   ((leakySecretKUnifDist R n m k C).bind W true).toReal|
+
+/-- Distinguishing advantage of a deterministic distinguisher `D` on `Plain_R(n + k, m, χ)`
+with `k` leaked secret equations `[C | I_k] *ᵥ s'`. -/
+def leakySecretKAdv (R : Type*) [CommRing R] [Fintype R] (n m k : ℕ)
+    (C : Matrix (Fin k) (Fin n) R) (χ : PMF (Fin m → R))
+    (D : Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → Bool) : ℝ :=
+  leakySecretKAdvRand R n m k C χ (fun x => PMF.pure (D x))
+
+/-- Inductive `k`-equation secret-leakage reduction (`000063` Theorem 5.1):
+peels off one row of `[C | I_k]` per step via `secretLeakMatrix`, losing `0` advantage! -/
+def secretLeakKRed {R : Type*} [CommRing R] [Fintype R] {n m : ℕ} :
+    {k : ℕ} → (C : Matrix (Fin k) (Fin n) R) →
+    (Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → PMF Bool) →
+    (Matrix (Fin m) (Fin n) R × (Fin m → R) → PMF Bool)
+  | 0, _, W => fun (A, b) => W (A, b, Fin.elim0)
+  | k + 1, C, W =>
+    let Ctop : Matrix (Fin k) (Fin n) R := fun i => C (Fin.castSucc i)
+    let cExt : Fin (n + k) → R := Fin.append (C (Fin.last k)) (fun _ : Fin k => (0 : R))
+    let Wprev : Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → PMF Bool :=
+      fun (Aprev, bprev, hprev) =>
+        (unifPMF (Fin m → R)).bind fun u =>
+          (unifPMF R).bind fun t =>
+            W (secretLeakMatrix cExt Aprev u, fun i => bprev i + t * u i,
+              Fin.snoc (α := fun _ => R) hprev t)
+    secretLeakKRed Ctop Wprev
+
+private theorem secretLeakHintMatrix_snoc {R : Type*} [CommRing R] {n k : ℕ}
+    (C : Matrix (Fin (k + 1)) (Fin n) R) (s : Fin (n + k) → R) (t : R) :
+    let Ctop : Matrix (Fin k) (Fin n) R := fun i => C (Fin.castSucc i)
+    let cExt : Fin (n + k) → R := Fin.append (C (Fin.last k)) (fun _ : Fin k => (0 : R))
+    secretLeakHintMatrix C *ᵥ Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s) =
+      Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t := by
+  intro Ctop cExt
+  have hsumCast : ∀ f : Fin (n + (k + 1)) → R,
+      (∑ j : Fin (n + (k + 1)), f j) =
+      (∑ j : Fin (n + k), f (Fin.castSucc j)) + f (Fin.last (n + k)) :=
+    fun f => Fin.sum_univ_castSucc f
+  funext i
+  refine Fin.lastCases ?_ ?_ i
+  · simp only [Fin.snoc_last, Matrix.mulVec, dotProduct, secretLeakHintMatrix]
+    rw [hsumCast]
+    change (∑ j : Fin (n + k),
+          Fin.append (fun j => C (Fin.last k) j) (Pi.single (Fin.last k) (1 : R)) (Fin.castSucc j) *
+            Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s) (Fin.castSucc j)) +
+        Fin.append (fun j => C (Fin.last k) j) (Pi.single (Fin.last k) (1 : R)) (Fin.last (n + k)) *
+          Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s) (Fin.last (n + k)) = t
+    rw [Fin.snoc_last]
+    have hlast : Fin.append (fun j => C (Fin.last k) j) (Pi.single (Fin.last k) (1 : R)) (Fin.last (n + k)) = 1 := by
+      have hidx : (Fin.last (n + k) : Fin (n + (k + 1))) = Fin.natAdd n (Fin.last k) := by
+        ext; simp
+      rw [hidx, Fin.append_right, Pi.single_eq_same]
+    have hprefix :
+        (∑ j : Fin (n + k),
+          Fin.append (fun j => C (Fin.last k) j) (Pi.single (Fin.last k) (1 : R)) (Fin.castSucc j) *
+            Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s) (Fin.castSucc j)) =
+        cExt ⬝ᵥ s := by
+      simp only [Fin.snoc_castSucc, dotProduct]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      congr 1
+      refine Fin.addCases ?_ ?_ j
+      · intro j₀
+        have h1 : Fin.castSucc (Fin.castAdd k j₀) = Fin.castAdd (k + 1) j₀ := by ext; simp
+        rw [h1, Fin.append_left]
+        dsimp only [cExt]
+        rw [Fin.append_left]
+      · intro j₁
+        have h1 : Fin.castSucc (Fin.natAdd n j₁) = Fin.natAdd n (Fin.castSucc j₁) := by
+          ext; simp
+        rw [h1, Fin.append_right]
+        dsimp only [cExt]
+        rw [Fin.append_right, Pi.single_eq_of_ne (Fin.castSucc_ne_last j₁)]
+    rw [hlast, hprefix]
+    ring
+  · intro i₀
+    simp only [Fin.snoc_castSucc, Matrix.mulVec, dotProduct, secretLeakHintMatrix]
+    rw [hsumCast]
+    have hlast : Fin.append (fun j => C (Fin.castSucc i₀) j) (Pi.single (Fin.castSucc i₀) (1 : R)) (Fin.last (n + k)) = 0 := by
+      have hidx : (Fin.last (n + k) : Fin (n + (k + 1))) = Fin.natAdd n (Fin.last k) := by
+        ext; simp
+      rw [hidx, Fin.append_right, Pi.single_eq_of_ne (Fin.castSucc_ne_last i₀).symm]
+    change (∑ j : Fin (n + k),
+          Fin.append (fun j => C (Fin.castSucc i₀) j) (Pi.single (Fin.castSucc i₀) (1 : R)) (Fin.castSucc j) *
+            Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s) (Fin.castSucc j)) +
+        Fin.append (fun j => C (Fin.castSucc i₀) j) (Pi.single (Fin.castSucc i₀) (1 : R)) (Fin.last (n + k)) *
+          Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s) (Fin.last (n + k)) =
+      ∑ j : Fin (n + k), Fin.append (fun j => Ctop i₀ j) (Pi.single i₀ (1 : R)) j * s j
+    rw [hlast, zero_mul, add_zero]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    simp only [Fin.snoc_castSucc]
+    congr 1
+    refine Fin.addCases ?_ ?_ j
+    · intro j₀
+      have h1 : Fin.castSucc (Fin.castAdd k j₀) = Fin.castAdd (k + 1) j₀ := by ext; simp
+      rw [h1, Fin.append_left, Fin.append_left]
+    · intro j₁
+      have h1 : Fin.castSucc (Fin.natAdd n j₁) = Fin.natAdd n (Fin.castSucc j₁) := by
+        ext; simp
+      rw [h1, Fin.append_right, Fin.append_right]
+      by_cases hji : j₁ = i₀
+      · subst hji; simp
+      · have hne : Fin.castSucc j₁ ≠ Fin.castSucc i₀ := fun h => hji (Fin.castSucc_injective k h)
+        simp [Pi.single_eq_of_ne hji, Pi.single_eq_of_ne hne]
+
+private theorem secret_leak_k_unknowns_step (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (n m k : ℕ) (C : Matrix (Fin (k + 1)) (Fin n) R) (χ : PMF (Fin m → R))
+    (W : Matrix (Fin m) (Fin (n + (k + 1))) R × (Fin m → R) × (Fin (k + 1) → R) → PMF Bool) :
+    let Ctop : Matrix (Fin k) (Fin n) R := fun i => C (Fin.castSucc i)
+    let cExt : Fin (n + k) → R := Fin.append (C (Fin.last k)) (fun _ : Fin k => (0 : R))
+    let Wprev : Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → PMF Bool :=
+      fun (Aprev, bprev, hprev) =>
+        (unifPMF (Fin m → R)).bind fun u =>
+          (unifPMF R).bind fun t =>
+            W (secretLeakMatrix cExt Aprev u, fun i => bprev i + t * u i,
+              Fin.snoc (α := fun _ => R) hprev t)
+    leakySecretKAdvRand R n m (k + 1) C χ W = leakySecretKAdvRand R n m k Ctop χ Wprev := by
+  intro Ctop cExt Wprev
+  have hAunif : (prodPMF (unifPMF (Matrix (Fin m) (Fin (n + k)) R)) (unifPMF (Fin m → R))).map
+      (fun Au => secretLeakMatrix cExt Au.1 Au.2) =
+      unifPMF (Matrix (Fin m) (Fin (n + (k + 1))) R) := by
+    rw [prodPMF_unif]
+    exact unifPMF_map_bijective _ (secretLeakMatrix_bijective cExt)
+  have hsunif : (prodPMF (unifPMF (Fin (n + k) → R)) (unifPMF R)).map
+      (fun st => Fin.snoc (α := fun _ => R) st.1 (st.2 - cExt ⬝ᵥ st.1)) =
+      unifPMF (Fin (n + (k + 1)) → R) := by
+    rw [prodPMF_unif]
+    exact unifPMF_map_bijective _ (secretLeakSecret_bijective cExt)
+  have hreal :
+      (leakySecretKRealDist R n m k Ctop χ).bind Wprev =
+      (leakySecretKRealDist R n m (k + 1) C χ).bind W := by
+    rw [leakySecretKRealDist, leakySecretKRealDist, ← hAunif, ← hsunif]
+    simp only [Wprev, prodPMF, PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    refine congrArg _ (funext fun A => ?_)
+    have h1 :
+        ((unifPMF (Fin (n + k) → R)).bind fun s =>
+          χ.bind fun e =>
+            (unifPMF (Fin m → R)).bind fun u =>
+              (unifPMF R).bind fun t =>
+                W (secretLeakMatrix cExt A u, fun i => (A *ᵥ s + e) i + t * u i,
+                  Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) =
+        ((unifPMF (Fin (n + k) → R)).bind fun s =>
+          (unifPMF (Fin m → R)).bind fun u =>
+            χ.bind fun e =>
+              (unifPMF R).bind fun t =>
+                W (secretLeakMatrix cExt A u, fun i => (A *ᵥ s + e) i + t * u i,
+                  Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) := by
+      refine congrArg _ (funext fun s => ?_)
+      exact PMF.bind_comm χ (unifPMF (Fin m → R)) _
+    rw [h1, PMF.bind_comm (unifPMF (Fin (n + k) → R)) (unifPMF (Fin m → R))]
+    refine congrArg _ (funext fun u => ?_)
+    refine congrArg _ (funext fun s => ?_)
+    rw [PMF.bind_comm χ (unifPMF R)]
+    refine congrArg _ (funext fun t => ?_)
+    refine congrArg _ (funext fun e => ?_)
+    rw [secretLeakMatrix_mulVec, secretLeakHintMatrix_snoc]
+    congr 1
+    refine Prod.ext rfl (Prod.ext ?_ rfl)
+    funext i
+    simp only [Pi.add_apply]
+    ring
+  have hunif :
+      (leakySecretKUnifDist R n m k Ctop).bind Wprev =
+      (leakySecretKUnifDist R n m (k + 1) C).bind W := by
+    rw [leakySecretKUnifDist, leakySecretKUnifDist, ← hAunif, ← hsunif]
+    simp only [Wprev, prodPMF, PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    refine congrArg _ (funext fun A => ?_)
+    have h1 :
+        ((unifPMF (Fin (n + k) → R)).bind fun s =>
+          (unifPMF (Fin m → R)).bind fun b =>
+            (unifPMF (Fin m → R)).bind fun u =>
+              (unifPMF R).bind fun t =>
+                W (secretLeakMatrix cExt A u, fun i => b i + t * u i,
+                  Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) =
+        ((unifPMF (Fin m → R)).bind fun u =>
+          (unifPMF (Fin (n + k) → R)).bind fun s =>
+            (unifPMF R).bind fun t =>
+              (unifPMF (Fin m → R)).bind fun b =>
+                W (secretLeakMatrix cExt A u, fun i => b i + t * u i,
+                  Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) := by
+      have hcommB : ∀ s : Fin (n + k) → R,
+          ((unifPMF (Fin m → R)).bind fun b =>
+            (unifPMF (Fin m → R)).bind fun u =>
+              (unifPMF R).bind fun t =>
+                W (secretLeakMatrix cExt A u, fun i => b i + t * u i,
+                  Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) =
+          ((unifPMF (Fin m → R)).bind fun u =>
+            (unifPMF R).bind fun t =>
+              (unifPMF (Fin m → R)).bind fun b =>
+                W (secretLeakMatrix cExt A u, fun i => b i + t * u i,
+                  Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) := by
+        intro s
+        rw [PMF.bind_comm (unifPMF (Fin m → R)) (unifPMF (Fin m → R))]
+        refine congrArg _ (funext fun u => ?_)
+        exact PMF.bind_comm (unifPMF (Fin m → R)) (unifPMF R) _
+      simp_rw [hcommB]
+      exact PMF.bind_comm (unifPMF (Fin (n + k) → R)) (unifPMF (Fin m → R)) _
+    rw [h1]
+    refine congrArg _ (funext fun u => ?_)
+    refine congrArg _ (funext fun s => ?_)
+    refine congrArg _ (funext fun t => ?_)
+    have hsnoc := secretLeakHintMatrix_snoc C s t
+    change ((unifPMF (Fin m → R)).bind fun b =>
+        W (secretLeakMatrix cExt A u, fun i => b i + t * u i,
+          Fin.snoc (α := fun _ => R) (secretLeakHintMatrix Ctop *ᵥ s) t)) =
+      ((unifPMF (Fin m → R)).bind fun b =>
+        W (secretLeakMatrix cExt A u, b,
+          secretLeakHintMatrix C *ᵥ Fin.snoc (α := fun _ => R) s (t - cExt ⬝ᵥ s)))
+    rw [hsnoc]
+    have hbshift : (unifPMF (Fin m → R)).map (fun b : Fin m → R => b + fun i => t * u i) =
+        unifPMF (Fin m → R) := unifPMF_map_add_right _
+    conv_rhs => rw [← hbshift, PMF.bind_map]
+    rfl
+  unfold leakySecretKAdvRand
+  rw [hreal, hunif]
+
+/-- **Leaked `k` Linear Equations on the Secret Cost `k` Unknowns with ZERO Advantage Loss (`000063` Theorem 5.1)**:
+For any finite commutative ring `R`, any `k × n` matrix `C` defining `k` linearly independent
+secret equations `[C | I_k] *ᵥ s'`, and ANY error distribution `χ`, `k`-step induction on
+`secret_leak_one_unknown_pmf` reduces `Plain_R(n, m, χ)` to `Plain_R(n + k, m, χ)` with exact
+secret hints `[C | I_k] *ᵥ s'` and **EXACTLY ZERO advantage loss**:
+  `leakySecretKAdv R n m k C χ D = plainAdvRand R n m χ (secretLeakKRed C (fun x => PMF.pure (D x)))`! -/
+theorem secret_leak_k_unknowns_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (n m k : ℕ) (C : Matrix (Fin k) (Fin n) R) (χ : PMF (Fin m → R))
+    (D : Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → Bool) :
+    leakySecretKAdv R n m k C χ D =
+      plainAdvRand R n m χ (secretLeakKRed C (fun x => PMF.pure (D x))) := by
+  suffices hgen : ∀ (k : ℕ) (C : Matrix (Fin k) (Fin n) R)
+      (W : Matrix (Fin m) (Fin (n + k)) R × (Fin m → R) × (Fin k → R) → PMF Bool),
+      leakySecretKAdvRand R n m k C χ W = plainAdvRand R n m χ (secretLeakKRed C W) from
+    hgen k C (fun x => PMF.pure (D x))
+  intro k
+  induction k with
+  | zero =>
+    intro C W
+    have hreal :
+        (leakySecretKRealDist R n m 0 C χ).bind W =
+        (noisyDist (unifPMF (Matrix (Fin m) (Fin n) R)) (unifPMF (Fin n → R)) χ).bind
+          (secretLeakKRed C W) := by
+      unfold leakySecretKRealDist noisyDist secretLeakKRed
+      simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+      refine congrArg _ (funext fun A => ?_)
+      refine congrArg _ (funext fun s => ?_)
+      refine congrArg _ (funext fun e => ?_)
+      congr 1; refine Prod.ext rfl (Prod.ext rfl ?_)
+      exact Subsingleton.elim _ _
+    have hunif :
+        (leakySecretKUnifDist R n m 0 C).bind W =
+        (unifInstanceDist (unifPMF (Matrix (Fin m) (Fin n) R))).bind (secretLeakKRed C W) := by
+      unfold leakySecretKUnifDist unifInstanceDist secretLeakKRed
+      simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+      refine congrArg _ (funext fun A => ?_)
+      have hconst : ∀ s : Fin n → R,
+          ((unifPMF (Fin m → R)).bind fun b => W (A, b, secretLeakHintMatrix C *ᵥ s)) =
+          ((unifPMF (Fin m → R)).bind fun b => W (A, b, Fin.elim0)) := by
+        intro s
+        refine congrArg _ (funext fun b => ?_)
+        congr 1; refine Prod.ext rfl (Prod.ext rfl ?_)
+        exact Subsingleton.elim _ _
+      exact (congrArg _ (funext hconst)).trans (PMF.bind_const _ _)
+    unfold leakySecretKAdvRand plainAdvRand noisyAdvRand
+    rw [hreal, hunif]
+  | succ k ih =>
+    intro C W
+    rw [secret_leak_k_unknowns_step R n m k C χ W]
+    exact ih _ _
+
 /-! ### 4. Leaked Linear Equations on the Error over a Finite Field (`000063` Thm 5.2) -/
 
 /-- Real instance distribution of `Plain_F(n, m, χ)` together with error hint `Z *ᵥ e`. -/
@@ -926,13 +1224,13 @@ private theorem exists_left_ker_of_not_surj {F : Type*} [Field F] {k n : ℕ}
 
 /-- Over a finite field `F`, for any surjective `Z : Matrix (Fin k) (Fin m) F`, a uniform
 matrix `A : Matrix (Fin m) (Fin n) F` fails to make `Z * A` surjective with probability at most
-`|F|^k / |F|^n` (`000063` Theorem 5.2 rank-deficiency bound). -/
+`(|F|^k - 1) / |F|^n` (`000063` Theorem 5.2 exact rank-deficiency bound). -/
 theorem prob_not_surj_ZA_le {F : Type*} [Field F] [Fintype F] [DecidableEq F] {n m k : ℕ}
     (Z : Matrix (Fin k) (Fin m) F) (hZ : Function.Surjective (Matrix.mulVec Z)) :
     ∑ A : Matrix (Fin m) (Fin n) F,
         (unifPMF (Matrix (Fin m) (Fin n) F) A).toReal *
           @ite ℝ (¬ Function.Surjective (Matrix.mulVec (Z * A))) (Classical.propDecidable _) 1 0 ≤
-      ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n) := by
+      ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := by
   classical
   let mulZ : Matrix (Fin m) (Fin n) F →+ Matrix (Fin k) (Fin n) F :=
     { toFun := fun A => Z * A
@@ -1060,14 +1358,14 @@ theorem prob_not_surj_ZA_le {F : Type*} [Field F] [Fintype F] [DecidableEq F] {n
         refine Finset.sum_congr rfl fun u hu => hperU u (Finset.mem_erase.mp hu).1
     _ = ((Finset.univ.erase (0 : Fin k → F)).card : ℝ) * ((Fintype.card F : ℝ) ^ n)⁻¹ := by
         simp [Finset.sum_const, nsmul_eq_mul]
-    _ ≤ ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n) := by
+    _ = ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := by
         rw [div_eq_mul_inv]
-        have hcardLe : ((Finset.univ.erase (0 : Fin k → F)).card : ℝ) ≤ (Fintype.card F : ℝ) ^ k := by
-          have h1 : (Finset.univ.erase (0 : Fin k → F)).card ≤ Fintype.card (Fin k → F) :=
-            Finset.card_le_univ _
-          rw [Fintype.card_fun, Fintype.card_fin] at h1
-          exact_mod_cast h1
-        exact mul_le_mul_of_nonneg_right hcardLe (by positivity)
+        congr 1
+        have hcardEq : (Finset.univ.erase (0 : Fin k → F)).card = Fintype.card F ^ k - 1 := by
+          rw [Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ,
+            Fintype.card_fun, Fintype.card_fin]
+        have hge1 : 1 ≤ Fintype.card F ^ k := one_le_pow₀ (Nat.succ_le_of_lt Fintype.card_pos)
+        rw [hcardEq, Nat.cast_sub hge1, Nat.cast_pow, Nat.cast_one]
 
 /-- Per-hint/per-error gap for `error_leak_field_pmf`. -/
 private def leakyErrorGap {F : Type*} [CommRing F] [Fintype F] {n m k : ℕ}
@@ -1079,7 +1377,7 @@ private def leakyErrorGap {F : Type*} [CommRing F] [Fintype F] {n m k : ℕ}
       (unifPMF (Fin m → F)).map fun b => D (A, b, y)) true).toReal
 
 /-- Key single-guess estimate for `000063` Theorem 5.2: for every guess `y : Fin k → F`, the
-signed distinguishing gap of `errorLeakGuessRed Z y D` is within `|F|^k / |F|^n` of
+signed distinguishing gap of `errorLeakGuessRed Z y D` is within `(|F|^k - 1) / |F|^n` of
 `∑_{e : Z *ᵥ e = y} χ(e) · gap(y, e)`. -/
 private theorem errorLeakGuessRed_signed_gap {F : Type*} [Field F] [Fintype F] [DecidableEq F]
     {n m k : ℕ} (Z : Matrix (Fin k) (Fin m) F) (hZ : Function.Surjective (Matrix.mulVec Z))
@@ -1092,7 +1390,7 @@ private theorem errorLeakGuessRed_signed_gap {F : Type*} [Field F] [Fintype F] [
       (errorLeakGuessRed Z y D) true).toReal
     |(pReal - pUnif) -
       ∑ e : Fin m → F, if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0| ≤
-      ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n) := by
+      ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := by
   classical
   intro pReal pUnif
   -- 1. Random side: for every `V_cols`, `(A, b) ↦ (A + V Z A, b + V(Z b - y))` is a bijection.
@@ -1245,7 +1543,7 @@ private theorem errorLeakGuessRed_signed_gap {F : Type*} [Field F] [Fintype F] [
     rw [hre]; rfl
   have hcaseNe : ∀ e : Fin m → F, Z *ᵥ e ≠ y →
       |((realForE e) true).toReal - (unifDistY true).toReal| ≤
-        ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n) := by
+        ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := by
     intro e he
     have hd : Z *ᵥ e - y ≠ 0 := sub_ne_zero.mpr he
     have hreV : realForE e =
@@ -1324,7 +1622,7 @@ private theorem errorLeakGuessRed_signed_gap {F : Type*} [Field F] [Fintype F] [
               @ite ℝ (¬ Function.Surjective (Matrix.mulVec (Z * A'))) (Classical.propDecidable _) 1 0 := by
           refine Finset.sum_le_sum fun A' _ => ?_
           convert hperA A'
-      _ ≤ ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n) := prob_not_surj_ZA_le Z hZ
+      _ ≤ ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := prob_not_surj_ZA_le Z hZ
   -- 4. Combine across `e : Fin m → F`.
   have hdiff : pReal - pUnif =
       ∑ e : Fin m → F, (χ e).toReal * (((realForE e) true).toReal - (unifDistY true).toReal) := by
@@ -1335,6 +1633,10 @@ private theorem errorLeakGuessRed_signed_gap {F : Type*} [Field F] [Fintype F] [
     rw [hpR, hpU, ← Finset.sum_sub_distrib]
     refine Finset.sum_congr rfl fun e _ => by ring
   rw [hdiff, ← Finset.sum_sub_distrib]
+  have hfracNn : (0 : ℝ) ≤ ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := by
+    have h1 : (1 : ℝ) ≤ (Fintype.card F : ℝ) ^ k :=
+      one_le_pow₀ (by exact_mod_cast Nat.succ_le_of_lt Fintype.card_pos)
+    exact div_nonneg (by linarith) (by positivity)
   calc
     |∑ e : Fin m → F,
         ((χ e).toReal * (((realForE e) true).toReal - (unifDistY true).toReal) -
@@ -1343,14 +1645,14 @@ private theorem errorLeakGuessRed_signed_gap {F : Type*} [Field F] [Fintype F] [
           |(χ e).toReal * (((realForE e) true).toReal - (unifDistY true).toReal) -
            if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0| :=
         Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ e : Fin m → F, (χ e).toReal * (((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+    _ ≤ ∑ e : Fin m → F, (χ e).toReal * (((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
         refine Finset.sum_le_sum fun e _ => ?_
         by_cases he : Z *ᵥ e = y
         · rw [ite_eq_left he, hcaseEq e he, sub_self, abs_zero]
-          exact mul_nonneg (pmf_toReal_nonneg _ _) (by positivity)
+          exact mul_nonneg (pmf_toReal_nonneg _ _) hfracNn
         · rw [ite_eq_right he, sub_zero, abs_mul, abs_of_nonneg (pmf_toReal_nonneg _ _)]
           exact mul_le_mul_of_nonneg_left (hcaseNe e he) (pmf_toReal_nonneg _ _)
-    _ = ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n) := by
+    _ = ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n) := by
         rw [← Finset.sum_mul, pmf_sum_toReal_eq_one, one_mul]
 
 private theorem leakyErrorAdv_eq_sum_gap {F : Type*} [CommRing F] [Fintype F]
@@ -1415,14 +1717,14 @@ private theorem leakyErrorAdv_eq_sum_gap {F : Type*} [CommRing F] [Fintype F]
 For any finite field `F`, surjective `Z : Matrix (Fin k) (Fin m) F`, hint subset
 `S : Finset (Fin k → F)`, and error distribution `χ`, if every guess reduction `W_y^D` (`y ∈ S`)
 has advantage at most `ε`, then:
-  `leakyErrorAdv F n m k Z χ D ≤ |S| · (ε + |F|^k / |F|^n) + Pr_{e ← χ}[Z *ᵥ e ∉ S]`. -/
+  `leakyErrorAdv F n m k Z χ D ≤ |S| · (ε + (|F|^k - 1) / |F|^n) + Pr_{e ← χ}[Z *ᵥ e ∉ S]`. -/
 theorem error_leak_field_pmf_subset (F : Type*) [Field F] [Fintype F] [DecidableEq F]
     (n m k : ℕ) (Z : Matrix (Fin k) (Fin m) F) (hZ : Function.Surjective (Matrix.mulVec Z))
     (S : Finset (Fin k → F)) (χ : PMF (Fin m → F))
     (D : Matrix (Fin m) (Fin n) F × (Fin m → F) × (Fin k → F) → Bool)
     (ε : ℝ) (hε : ∀ y ∈ S, plainAdvRand F n m χ (errorLeakGuessRed Z y D) ≤ ε) :
     leakyErrorAdv F n m k Z χ D ≤
-      (S.card : ℝ) * (ε + ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) +
+      (S.card : ℝ) * (ε + ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) +
       ∑ e : Fin m → F, if Z *ᵥ e ∉ S then (χ e).toReal else 0 := by
   rw [leakyErrorAdv_eq_sum_gap]
   have hsplit :
@@ -1462,12 +1764,12 @@ theorem error_leak_field_pmf_subset (F : Type*) [Field F] [Fintype F] [Decidable
     rw [abs_le]; constructor <;> linarith
   have hinS :
       |∑ y ∈ S, ∑ e : Fin m → F, if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0| ≤
-      (S.card : ℝ) * (ε + ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+      (S.card : ℝ) * (ε + ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
     calc
       |∑ y ∈ S, ∑ e : Fin m → F, if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0|
         ≤ ∑ y ∈ S, |∑ e : Fin m → F, if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0| :=
           Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ y ∈ S, (ε + ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+      _ ≤ ∑ y ∈ S, (ε + ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
           refine Finset.sum_le_sum fun y hy => ?_
           have hguess := errorLeakGuessRed_signed_gap Z hZ χ D y
           have hadvY : plainAdvRand F n m χ (errorLeakGuessRed Z y D) ≤ ε := hε y hy
@@ -1482,7 +1784,7 @@ theorem error_leak_field_pmf_subset (F : Type*) [Field F] [Fintype F] [Decidable
             rw [abs_sub_comm lhs rhs] at this
             exact this
           linarith
-      _ = (S.card : ℝ) * (ε + ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+      _ = (S.card : ℝ) * (ε + ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
           rw [Finset.sum_const, nsmul_eq_mul]
   have houtS :
       |∑ e : Fin m → F, if Z *ᵥ e ∉ S then (χ e).toReal * leakyErrorGap D (Z *ᵥ e) e else 0| ≤
@@ -1505,7 +1807,7 @@ theorem error_leak_field_pmf_subset (F : Type*) [Field F] [Fintype F] [Decidable
 For any finite field `F` and `k` linearly independent equations `Z : Matrix (Fin k) (Fin m) F`
 leaked on the error `e`, there exists a single-call randomized reduction `W` on `Plain_F(n, m, χ)`
 (guessing `y ← U(F^k)` with optimal sign flip) such that:
-  `leakyErrorAdv F n m k Z χ D ≤ |F|^k · (plainAdvRand F n m χ W + |F|^k / |F|^n)`. -/
+  `leakyErrorAdv F n m k Z χ D ≤ |F|^k · (plainAdvRand F n m χ W + (|F|^k - 1) / |F|^n)`. -/
 theorem error_leak_field_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
     (n m k : ℕ) (Z : Matrix (Fin k) (Fin m) F) (hZ : Function.Surjective (Matrix.mulVec Z))
     (χ : PMF (Fin m → F))
@@ -1514,7 +1816,7 @@ theorem error_leak_field_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
       leakyErrorAdv F n m k Z χ D ≤
         ((Fintype.card F : ℝ) ^ k) *
           (plainAdvRand F n m χ (errorLeakRandRed Z σ D) +
-            ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+            ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
   classical
   let diffY (y : Fin k → F) : ℝ :=
     ((noisyDist (unifPMF (Matrix (Fin m) (Fin n) F)) (unifPMF (Fin n → F)) χ).bind
@@ -1587,7 +1889,7 @@ theorem error_leak_field_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
     exact abs_of_nonneg (mul_nonneg (by positivity) (Finset.sum_nonneg fun _ _ => abs_nonneg _))
   have hboundSum :
       leakyErrorAdv F n m k Z χ D ≤
-        ∑ y : Fin k → F, (|diffY y| + ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+        ∑ y : Fin k → F, (|diffY y| + ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
     rw [leakyErrorAdv_eq_sum_gap]
     have hgroup :
         (∑ e : Fin m → F, (χ e).toReal * leakyErrorGap D (Z *ᵥ e) e) =
@@ -1606,7 +1908,7 @@ theorem error_leak_field_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
         ≤ ∑ y : Fin k → F, |∑ e : Fin m → F,
             if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0| :=
           Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ y : Fin k → F, (|diffY y| + ((Fintype.card F : ℝ) ^ k) / ((Fintype.card F : ℝ) ^ n)) := by
+      _ ≤ ∑ y : Fin k → F, (|diffY y| + ((Fintype.card F : ℝ) ^ k - 1) / ((Fintype.card F : ℝ) ^ n)) := by
           refine Finset.sum_le_sum fun y _ => ?_
           have hg := errorLeakGuessRed_signed_gap Z hZ χ D y
           set lhs := ∑ e : Fin m → F, if Z *ᵥ e = y then (χ e).toReal * leakyErrorGap D y e else 0
@@ -1622,6 +1924,801 @@ theorem error_leak_field_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
   rw [← mul_assoc, mul_inv_cancel₀ hFkPos.ne', one_mul]
   rw [Finset.sum_add_distrib] at hboundSum
   simpa [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin, nsmul_eq_mul] using hboundSum
+
+/-! ### 4b. Random-Matrix Primal-LPN ↔ Dual-LPN over Finite Fields (`000063` Thm 4.4) -/
+
+/-- Over a field `F`, `Matrix.mulVec A` is injective iff `Matrix.mulVec Aᵀ` is surjective. -/
+private theorem mulVec_injective_iff_transpose_surjective {F : Type*} [Field F] {m n : ℕ}
+    (A : Matrix (Fin m) (Fin n) F) :
+    Function.Injective (Matrix.mulVec A) ↔ Function.Surjective (Matrix.mulVec Aᵀ) := by
+  have hvecT : ∀ u : Fin n → F, u ᵥ* Aᵀ = A *ᵥ u := by
+    intro u; funext i
+    simp only [Matrix.vecMul, Matrix.mulVec, dotProduct, Matrix.transpose_apply]
+    exact Finset.sum_congr rfl fun j _ => mul_comm _ _
+  have hmulT : ∀ v : Fin m → F, Aᵀ *ᵥ v = v ᵥ* A := by
+    intro v; funext j
+    simp only [Matrix.vecMul, Matrix.mulVec, dotProduct, Matrix.transpose_apply]
+    exact Finset.sum_congr rfl fun i _ => mul_comm _ _
+  constructor
+  · intro hinj
+    by_contra hns
+    rcases exists_left_ker_of_not_surj Aᵀ hns with ⟨u, hu0, huA⟩
+    rw [hvecT] at huA
+    have h0 : A *ᵥ u = A *ᵥ 0 := by rw [huA, Matrix.mulVec_zero]
+    exact hu0 (hinj h0)
+  · intro hsurj s₁ s₂ hEq
+    have hdiff : A *ᵥ (s₁ - s₂) = 0 := by rw [Matrix.mulVec_sub, hEq, sub_self]
+    by_contra hne
+    have hs0 : s₁ - s₂ ≠ 0 := sub_ne_zero.mpr hne
+    have hex : ∃ j₀ : Fin n, (s₁ - s₂) j₀ ≠ 0 := by
+      by_contra hall; push Not at hall; exact hs0 (funext hall)
+    rcases hex with ⟨j₀, hj₀⟩
+    rcases hsurj (Pi.single j₀ (1 : F)) with ⟨v, hv⟩
+    have hdot1 : v ⬝ᵥ (A *ᵥ (s₁ - s₂)) = 0 := by rw [hdiff, dotProduct_zero]
+    have hdot2 : v ⬝ᵥ (A *ᵥ (s₁ - s₂)) = (Aᵀ *ᵥ v) ⬝ᵥ (s₁ - s₂) := by
+      rw [hmulT, Matrix.dotProduct_mulVec]
+    rw [hdot2, hv] at hdot1
+    have hsingle : (Pi.single j₀ (1 : F) : Fin n → F) ⬝ᵥ (s₁ - s₂) = (s₁ - s₂) j₀ := by
+      simp [dotProduct, Pi.single_apply]
+    rw [hsingle] at hdot1
+    exact hj₀ hdot1
+
+/-- Tight finite-field full-row-rank failure bound: a uniform `r × m` matrix over `F` fails to
+have surjective `mulVec` with probability at most `(|F|^r - 1) / ((|F| - 1) · |F|^m)`.
+When `m = n + r`, this is at most `|F|^{-n} / (|F| - 1)` (`000063` Eq. (4.2)). -/
+theorem prob_not_surj_matrix_le (F : Type*) [Field F] [Fintype F] [DecidableEq F] (r m : ℕ) :
+    ∑ M : Matrix (Fin r) (Fin m) F,
+        (unifPMF (Matrix (Fin r) (Fin m) F) M).toReal *
+          @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0 ≤
+      ((Fintype.card F : ℝ) ^ r - 1) / (((Fintype.card F : ℝ) - 1) * (Fintype.card F : ℝ) ^ m) := by
+  classical
+  have hcard2 : 2 ≤ Fintype.card F := Fintype.one_lt_card
+  have hFsubPos : (0 : ℝ) < (Fintype.card F : ℝ) - 1 := by
+    have : (2 : ℝ) ≤ (Fintype.card F : ℝ) := by exact_mod_cast hcard2
+    linarith
+  -- Every non-surjective `M` has at least `|F| - 1` nonzero left-kernel vectors `c • u₀` (`c ≠ 0`).
+  have hpt : ∀ M : Matrix (Fin r) (Fin m) F,
+      ((Fintype.card F : ℝ) - 1) *
+        @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0 ≤
+      ∑ u ∈ Finset.univ.erase (0 : Fin r → F), (if u ᵥ* M = 0 then (1 : ℝ) else 0) := by
+    intro M
+    by_cases hns : ¬ Function.Surjective (Matrix.mulVec M)
+    · rw [ite_eq_left hns, mul_one]
+      rcases exists_left_ker_of_not_surj M hns with ⟨u₀, hu₀ne, hu₀M⟩
+      have hex : ∃ i₀ : Fin r, u₀ i₀ ≠ 0 := by
+        by_contra hall; push Not at hall; exact hu₀ne (funext hall)
+      rcases hex with ⟨i₀, hi₀⟩
+      let S : Finset (Fin r → F) := (Finset.univ.erase (0 : F)).image (fun c : F => c • u₀)
+      have hSsub : S ⊆ Finset.univ.erase (0 : Fin r → F) := by
+        intro v hv
+        rcases Finset.mem_image.mp hv with ⟨c, hc, rfl⟩
+        have hc0 : c ≠ 0 := (Finset.mem_erase.mp hc).1
+        refine Finset.mem_erase.mpr ⟨?_, Finset.mem_univ _⟩
+        intro h0
+        have hi := congrFun h0 i₀
+        simp only [Pi.smul_apply, smul_eq_mul, Pi.zero_apply, mul_eq_zero] at hi
+        exact hi.elim hc0 hi₀
+      have hScard : S.card = Fintype.card F - 1 := by
+        rw [Finset.card_image_of_injective]
+        · rw [Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]
+        · intro c₁ c₂ hEq
+          have hi := congrFun hEq i₀
+          simp only [Pi.smul_apply, smul_eq_mul] at hi
+          exact mul_right_cancel₀ hi₀ hi
+      have hSinKer : ∀ v ∈ S, v ᵥ* M = 0 := by
+        intro v hv
+        rcases Finset.mem_image.mp hv with ⟨c, _, rfl⟩
+        rw [Matrix.smul_vecMul, hu₀M, smul_zero]
+      have hsumS : ∑ v ∈ S, (if v ᵥ* M = 0 then (1 : ℝ) else 0) = (Fintype.card F : ℝ) - 1 := by
+        have h1 : ∀ v ∈ S, (if v ᵥ* M = 0 then (1 : ℝ) else 0) = 1 := fun v hv =>
+          ite_eq_left (hSinKer v hv)
+        rw [Finset.sum_congr rfl h1, Finset.sum_const, hScard, nsmul_eq_mul, mul_one,
+          Nat.cast_sub (by omega : 1 ≤ Fintype.card F), Nat.cast_one]
+      rw [← hsumS]
+      exact Finset.sum_le_sum_of_subset_of_nonneg hSsub fun _ _ _ => by split_ifs <;> norm_num
+    · rw [ite_eq_right hns, mul_zero]
+      exact Finset.sum_nonneg fun _ _ => by split_ifs <;> norm_num
+  -- Per nonzero `u`, `Pr_M[u ᵥ* M = 0] = |F|^{-m}`.
+  have hperU : ∀ u : Fin r → F, u ≠ 0 →
+      (∑ M : Matrix (Fin r) (Fin m) F,
+        (unifPMF (Matrix (Fin r) (Fin m) F) M).toReal * (if u ᵥ* M = 0 then (1 : ℝ) else 0)) =
+      ((Fintype.card F : ℝ) ^ m)⁻¹ := by
+    intro u hu
+    let ψ : Matrix (Fin r) (Fin m) F →+ (Fin m → F) :=
+      { toFun := fun M => u ᵥ* M
+        map_zero' := Matrix.vecMul_zero u
+        map_add' := fun M₁ M₂ => Matrix.vecMul_add M₁ M₂ u }
+    have hψ_surj : Function.Surjective ψ := by
+      have hex : ∃ i₀ : Fin r, u i₀ ≠ 0 := by
+        by_contra hall; push Not at hall; exact hu (funext hall)
+      rcases hex with ⟨i₀, hi₀⟩
+      intro w
+      refine ⟨fun i j => if i = i₀ then (u i₀)⁻¹ * w j else 0, ?_⟩
+      ext j
+      simp only [ψ, AddMonoidHom.coe_mk, ZeroHom.coe_mk, Matrix.vecMul, dotProduct]
+      rw [Finset.sum_eq_single i₀]
+      · simp only [↓reduceIte]; rw [mul_inv_cancel_left₀ hi₀]
+      · intro i _ hi; simp [hi]
+      · intro hn; exact absurd (Finset.mem_univ i₀) hn
+    have hmapU := unifPMF_map_surjective_addMonoidHom ψ hψ_surj
+    have h0 := congrArg (fun p : PMF (Fin m → F) => (p 0).toReal) hmapU
+    rw [unifPMF_toReal, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow] at h0
+    rw [← h0, PMF.map_apply, tsum_fintype, ENNReal.toReal_sum]
+    · refine Finset.sum_congr rfl fun M _ => ?_
+      by_cases hM : u ᵥ* M = 0
+      · simp [ψ, hM]
+      · simp [ψ, hM, eq_comm]
+    · intro M _; split_ifs
+      · exact pmf_ne_top _ _
+      · exact ENNReal.zero_ne_top
+  have hmulBound :
+      ((Fintype.card F : ℝ) - 1) *
+        ∑ M : Matrix (Fin r) (Fin m) F,
+          (unifPMF (Matrix (Fin r) (Fin m) F) M).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0 ≤
+      ((Fintype.card F : ℝ) ^ r - 1) / (Fintype.card F : ℝ) ^ m := by
+    rw [Finset.mul_sum]
+    calc
+      ∑ M : Matrix (Fin r) (Fin m) F,
+          ((Fintype.card F : ℝ) - 1) *
+            ((unifPMF (Matrix (Fin r) (Fin m) F) M).toReal *
+              @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0)
+        = ∑ M : Matrix (Fin r) (Fin m) F,
+            (unifPMF (Matrix (Fin r) (Fin m) F) M).toReal *
+              (((Fintype.card F : ℝ) - 1) *
+                @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0) :=
+          Finset.sum_congr rfl fun _ _ => by ring
+      _ ≤ ∑ M : Matrix (Fin r) (Fin m) F,
+            (unifPMF (Matrix (Fin r) (Fin m) F) M).toReal *
+              ∑ u ∈ Finset.univ.erase (0 : Fin r → F), (if u ᵥ* M = 0 then (1 : ℝ) else 0) :=
+          Finset.sum_le_sum fun M _ =>
+            mul_le_mul_of_nonneg_left (hpt M) (pmf_toReal_nonneg _ _)
+      _ = ∑ u ∈ Finset.univ.erase (0 : Fin r → F),
+            ∑ M : Matrix (Fin r) (Fin m) F,
+              (unifPMF (Matrix (Fin r) (Fin m) F) M).toReal * (if u ᵥ* M = 0 then (1 : ℝ) else 0) := by
+          simp_rw [Finset.mul_sum]; exact Finset.sum_comm
+      _ = ∑ _u ∈ Finset.univ.erase (0 : Fin r → F), ((Fintype.card F : ℝ) ^ m)⁻¹ :=
+          Finset.sum_congr rfl fun u hu => hperU u (Finset.mem_erase.mp hu).1
+      _ = ((Fintype.card F : ℝ) ^ r - 1) / (Fintype.card F : ℝ) ^ m := by
+          rw [Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv]
+          congr 1
+          have hcardEq : (Finset.univ.erase (0 : Fin r → F)).card = Fintype.card F ^ r - 1 := by
+            rw [Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ,
+              Fintype.card_fun, Fintype.card_fin]
+          have hge1 : 1 ≤ Fintype.card F ^ r := one_le_pow₀ (Nat.succ_le_of_lt Fintype.card_pos)
+          rw [hcardEq, Nat.cast_sub hge1, Nat.cast_pow, Nat.cast_one]
+  rw [mul_comm (((Fintype.card F : ℝ) - 1)), ← div_div, le_div_iff₀' hFsubPos]
+  exact hmulBound
+
+/-- Fiber cardinality lemma for random-matrix Primal↔Dual (`000063` Thm 4.4):
+for EVERY full-column-rank matrix `A : Matrix (Fin (n + r)) (Fin n) F`, the set of full-row-rank
+parity-check matrices `H : Matrix (Fin r) (Fin (n + r)) F` satisfying `H * A = 0` is in bijection
+with the invertible `r × r` matrices `{ P : Matrix (Fin r) (Fin r) F // Surjective (mulVec P) }`,
+hence is nonempty and has the exact same cardinality independent of `A`! -/
+private theorem exists_equiv_fullRow_orth {F : Type*} [Field F] [Fintype F] [DecidableEq F]
+    {n r : ℕ} (A : Matrix (Fin (n + r)) (Fin n) F) (hA : Function.Injective (Matrix.mulVec A)) :
+    Nonempty ({ H : Matrix (Fin r) (Fin (n + r)) F //
+        H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } ≃
+      { P : Matrix (Fin r) (Fin r) F // Function.Surjective (Matrix.mulVec P) }) := by
+  let W_A := LinearMap.ker (Matrix.mulVecLin Aᵀ)
+  have hATsurj : Function.Surjective (Matrix.mulVec Aᵀ) :=
+    (mulVec_injective_iff_transpose_surjective A).mp hA
+  have hrange : LinearMap.range (Matrix.mulVecLin Aᵀ) = ⊤ :=
+    LinearMap.range_eq_top.mpr hATsurj
+  have hrank : Module.finrank F W_A = r := by
+    have hrn := LinearMap.finrank_range_add_finrank_ker (Matrix.mulVecLin Aᵀ)
+    rw [hrange, finrank_top, Module.finrank_fin_fun, Module.finrank_fin_fun] at hrn
+    change n + Module.finrank F W_A = n + r at hrn
+    omega
+  let e : (Fin r → F) ≃ₗ[F] W_A :=
+    LinearEquiv.ofFinrankEq (Fin r → F) W_A (by rw [Module.finrank_fin_fun, hrank])
+  let H₀ : Matrix (Fin r) (Fin (n + r)) F := fun i j => (e (Pi.single i 1)).1 j
+  have hH₀_row_mem : ∀ i : Fin r, H₀ i ∈ W_A := fun i => (e (Pi.single i 1)).2
+  have hH₀_vecMul : ∀ u : Fin r → F, u ᵥ* H₀ = (e u).1 := by
+    intro u
+    have hu : u = ∑ i : Fin r, u i • Pi.single i (1 : F) := by
+      ext k; simp [Finset.sum_apply, Pi.single_apply]
+    conv_rhs => rw [hu, map_sum]
+    simp only [map_smul, Submodule.coe_sum, Submodule.coe_smul_of_tower]
+    funext j
+    simp only [Matrix.vecMul, dotProduct, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, H₀]
+  have hH₀A : H₀ * A = 0 := by
+    ext i j
+    have hmem := hH₀_row_mem i
+    rw [LinearMap.mem_ker] at hmem
+    have hj := congrFun hmem j
+    simp only [Matrix.mulVecLin_apply, Matrix.mulVec, dotProduct, Matrix.transpose_apply,
+      Pi.zero_apply] at hj
+    simp only [Matrix.mul_apply, Matrix.zero_apply]
+    simpa [mul_comm] using hj
+  have hH₀surj : Function.Surjective (Matrix.mulVec H₀) := by
+    rw [← Matrix.transpose_transpose H₀, ← mulVec_injective_iff_transpose_surjective]
+    intro u₁ u₂ hEq
+    have h1 : H₀ᵀ *ᵥ u₁ = u₁ ᵥ* H₀ := by
+      funext j; simp only [Matrix.mulVec, Matrix.vecMul, dotProduct, Matrix.transpose_apply]
+      exact Finset.sum_congr rfl fun i _ => mul_comm _ _
+    have h2 : H₀ᵀ *ᵥ u₂ = u₂ ᵥ* H₀ := by
+      funext j; simp only [Matrix.mulVec, Matrix.vecMul, dotProduct, Matrix.transpose_apply]
+      exact Finset.sum_congr rfl fun i _ => mul_comm _ _
+    rw [h1, h2, hH₀_vecMul, hH₀_vecMul] at hEq
+    exact e.injective (Subtype.ext hEq)
+  refine ⟨Equiv.symm ?_⟩
+  refine Equiv.ofBijective
+    (fun P : { P : Matrix (Fin r) (Fin r) F // Function.Surjective (Matrix.mulVec P) } =>
+      ⟨P.1 * H₀,
+        by rw [Matrix.mul_assoc, hH₀A, Matrix.mul_zero],
+        by
+          intro y
+          rcases P.2 y with ⟨z, hz⟩
+          rcases hH₀surj z with ⟨x, hx⟩
+          exact ⟨x, by rw [← Matrix.mulVec_mulVec, hx, hz]⟩⟩)
+    ⟨?_, ?_⟩
+  · intro P₁ P₂ hEq
+    have hM : P₁.1 * H₀ = P₂.1 * H₀ := congrArg Subtype.val hEq
+    apply Subtype.ext
+    ext i j
+    rcases hH₀surj (Pi.single j 1) with ⟨x, hx⟩
+    have h1 := congrFun (congrArg (fun M => M *ᵥ x) hM) i
+    rw [← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec, hx] at h1
+    simpa [Matrix.mulVec, dotProduct, Pi.single_apply] using h1
+  · rintro ⟨H, hHA, hHsurj⟩
+    have hrowMem : ∀ i : Fin r, H i ∈ W_A := by
+      intro i
+      rw [LinearMap.mem_ker]
+      funext j
+      have hij := congrFun (congrFun hHA i) j
+      simp only [Matrix.mul_apply, Matrix.zero_apply] at hij
+      simp only [Matrix.mulVecLin_apply, Matrix.mulVec, dotProduct, Matrix.transpose_apply,
+        Pi.zero_apply]
+      simpa [mul_comm] using hij
+    let P : Matrix (Fin r) (Fin r) F := fun i => e.symm ⟨H i, hrowMem i⟩
+    have hPH₀ : P * H₀ = H := by
+      ext i j
+      have hrow : P i ᵥ* H₀ = H i := by
+        rw [hH₀_vecMul]
+        change (e (e.symm ⟨H i, hrowMem i⟩)).1 = H i
+        rw [e.apply_symm_apply]
+      have hj := congrFun hrow j
+      simpa [Matrix.mul_apply, Matrix.vecMul, dotProduct] using hj
+    have hPsurj : Function.Surjective (Matrix.mulVec P) := by
+      intro y
+      rcases hHsurj y with ⟨x, hx⟩
+      refine ⟨H₀ *ᵥ x, ?_⟩
+      rw [Matrix.mulVec_mulVec, hPH₀, hx]
+    exact ⟨⟨P, hPsurj⟩, Subtype.ext hPH₀⟩
+
+/-- Concrete randomized Primal→Dual reduction over any finite field `F` (`000063` Theorem 4.4):
+given `(A, b) ∈ F^{(n+r) × n} × F^{n+r}`, if `A` has full column rank, samples a uniform
+full-row-rank parity-check matrix `H` with `H * A = 0` and outputs `D(H, H *ᵥ b)`; otherwise
+outputs `false`. -/
+def primalToDualFieldRed {F : Type*} [Field F] [Fintype F] [DecidableEq F] {n r : ℕ}
+    (D : Matrix (Fin r) (Fin (n + r)) F × (Fin r → F) → Bool) :
+    Matrix (Fin (n + r)) (Fin n) F × (Fin (n + r) → F) → PMF Bool :=
+  fun (A, b) =>
+    if hA : Function.Injective (Matrix.mulVec A) then
+      haveI : Nonempty { H : Matrix (Fin r) (Fin (n + r)) F //
+          H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } := by
+        rcases exists_equiv_fullRow_orth A hA with ⟨e⟩
+        exact ⟨e.symm ⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+      (unifPMF { H : Matrix (Fin r) (Fin (n + r)) F //
+          H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).map fun H =>
+        D (H.1, H.1 *ᵥ b)
+    else
+      PMF.pure false
+
+/-- **Random-Matrix Primal-LPN ↔ Dual-LPN Equivalence over Any Finite Field (`000063` Theorem 4.4)**:
+For any finite field `F`, dimensions `n, r` with `r ≥ 1` (`m = n + r`), error distribution `χ`,
+and Dual-LPN distinguisher `D`:
+  `syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) F)) χ D ≤`
+  `(1 / (1 - |F|^{-r} / (|F| - 1))) · plainAdvRand F n (n + r) χ (primalToDualFieldRed D) + |F|^{-n} / (|F| - 1)`.
+In particular, whenever `11 ≤ r`, the factor is `≤ 1001 / 1000 = 1.001`! -/
+theorem primal_dual_random_field_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    (n r : ℕ) (hr : 1 ≤ r) (χ : PMF (Fin (n + r) → F))
+    (D : Matrix (Fin r) (Fin (n + r)) F × (Fin r → F) → Bool) :
+    syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) F)) χ D ≤
+      (1 / (1 - (Fintype.card F : ℝ) ^ (-(r : ℤ)) / ((Fintype.card F : ℝ) - 1))) *
+        plainAdvRand F n (n + r) χ (primalToDualFieldRed D) +
+      (Fintype.card F : ℝ) ^ (-(n : ℤ)) / ((Fintype.card F : ℝ) - 1) := by
+  classical
+  let qR : ℝ := (Fintype.card F : ℝ)
+  have hcard2 : 2 ≤ Fintype.card F := Fintype.one_lt_card
+  have hqR2 : (2 : ℝ) ≤ qR := by dsimp only [qR]; exact_mod_cast hcard2
+  have hqRpos : 0 < qR := by linarith
+  have hqRm1 : 0 < qR - 1 := by linarith
+  let FullCol : Finset (Matrix (Fin (n + r)) (Fin n) F) :=
+    Finset.univ.filter (fun A => Function.Injective (Matrix.mulVec A))
+  let FullRow : Finset (Matrix (Fin r) (Fin (n + r)) F) :=
+    Finset.univ.filter (fun H => Function.Surjective (Matrix.mulVec H))
+  let synGap (H : Matrix (Fin r) (Fin (n + r)) F) : ℝ :=
+    ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+    (((unifPMF (Fin r → F)).map fun y => D (H, y)) true).toReal
+  let cH : ℕ := Fintype.card { P : Matrix (Fin r) (Fin r) F // Function.Surjective (Matrix.mulVec P) }
+  let cA : ℕ := Fintype.card { P : Matrix (Fin n) (Fin n) F // Function.Surjective (Matrix.mulVec P) }
+  have hcHpos : 0 < cH := Fintype.card_pos_iff.mpr ⟨⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+  have hcApos : 0 < cA := Fintype.card_pos_iff.mpr ⟨⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+  -- Fiber cardinality of `H` given `A ∈ FullCol` is `cH`.
+  have hfibH : ∀ A ∈ FullCol,
+      (FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F))).card = cH := by
+    intro A hA
+    have hAinj : Function.Injective (Matrix.mulVec A) := (Finset.mem_filter.mp hA).2
+    rcases exists_equiv_fullRow_orth A hAinj with ⟨e⟩
+    have h1 : (FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F))).card =
+        Fintype.card { H : Matrix (Fin r) (Fin (n + r)) F //
+          H * A = (0 : Matrix (Fin r) (Fin n) F) ∧ Function.Surjective (Matrix.mulVec H) } := by
+      rw [Fintype.card_subtype]
+      congr 1; ext H; simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and, and_comm]
+    rw [h1, Fintype.card_congr e]
+  -- Fiber cardinality of `A` given `H ∈ FullRow` is `cA` (by transpose symmetry!).
+  have hfibA : ∀ H ∈ FullRow,
+      (FullCol.filter (fun A => H * A = (0 : Matrix (Fin r) (Fin n) F))).card = cA := by
+    intro H hH
+    have hHsurj : Function.Surjective (Matrix.mulVec H) := (Finset.mem_filter.mp hH).2
+    have hHTinj : Function.Injective (Matrix.mulVec Hᵀ) := by
+      rw [mulVec_injective_iff_transpose_surjective, Matrix.transpose_transpose]
+      exact hHsurj
+    -- Cast `n + r = r + n` via `Fin.cast (Nat.add_comm n r)` on rows of `Hᵀ`.
+    let eCast : Fin (n + r) ≃ Fin (r + n) := finCongr (Nat.add_comm n r)
+    let HT' : Matrix (Fin (r + n)) (Fin r) F := Matrix.of (fun i j => Hᵀ (eCast.symm i) j)
+    have hHT'inj : Function.Injective (Matrix.mulVec HT') := by
+      intro x₁ x₂ hEq
+      apply hHTinj
+      funext i
+      have hi := congrFun hEq (eCast i)
+      simpa [HT', Matrix.mulVec, dotProduct] using hi
+    rcases exists_equiv_fullRow_orth HT' hHT'inj with ⟨e⟩
+    have hbij :
+        { A : Matrix (Fin (n + r)) (Fin n) F // H * A = 0 ∧ Function.Injective (Matrix.mulVec A) } ≃
+        { B : Matrix (Fin n) (Fin (r + n)) F // B * HT' = 0 ∧ Function.Surjective (Matrix.mulVec B) } :=
+      { toFun := fun A =>
+          ⟨Matrix.of (fun i j => A.1 (eCast.symm j) i),
+            by
+              ext i k
+              have hik := congrFun (congrFun A.2.1 k) i
+              simp only [Matrix.mul_apply, Matrix.zero_apply] at hik ⊢
+              change (∑ j : Fin (r + n), A.1 (eCast.symm j) i * HT' j k) = 0
+              have hsum : ∑ j : Fin (r + n), A.1 (eCast.symm j) i * HT' j k =
+                  ∑ j : Fin (n + r), H k j * A.1 j i := by
+                refine Fintype.sum_bijective eCast.symm eCast.symm.bijective _ _ fun j => ?_
+                simp [HT', Matrix.transpose_apply, mul_comm]
+              rw [hsum, hik],
+            by
+              have hATs := (mulVec_injective_iff_transpose_surjective A.1).mp A.2.2
+              intro y
+              rcases hATs y with ⟨x, hx⟩
+              refine ⟨fun j => x (eCast.symm j), ?_⟩
+              funext i
+              have hi := congrFun hx i
+              simp only [Matrix.mulVec, dotProduct, Matrix.transpose_apply] at hi ⊢
+              change (∑ j : Fin (r + n), A.1 (eCast.symm j) i * x (eCast.symm j)) = y i
+              have hsum : ∑ j : Fin (r + n), A.1 (eCast.symm j) i * x (eCast.symm j) =
+                  ∑ j : Fin (n + r), A.1 j i * x j :=
+                Fintype.sum_bijective eCast.symm eCast.symm.bijective _ _ fun _ => rfl
+              rw [hsum, hi]⟩
+        invFun := fun B =>
+          ⟨Matrix.of (fun i j => B.1 j (eCast i)),
+            by
+              ext k i
+              have hik := congrFun (congrFun B.2.1 i) k
+              simp only [Matrix.mul_apply, Matrix.zero_apply] at hik ⊢
+              change (∑ j : Fin (n + r), H k j * B.1 i (eCast j)) = 0
+              have hsum : ∑ j : Fin (n + r), H k j * B.1 i (eCast j) =
+                  ∑ j : Fin (r + n), B.1 i j * HT' j k := by
+                refine Fintype.sum_bijective eCast eCast.bijective _ _ fun j => ?_
+                simp [HT', Matrix.transpose_apply, mul_comm]
+              rw [hsum, hik],
+            by
+              have hsurjT : Function.Surjective (Matrix.mulVec (Matrix.of (fun i j => B.1 j (eCast i)))ᵀ) := by
+                intro y
+                rcases B.2.2 y with ⟨x, hx⟩
+                refine ⟨fun j => x (eCast j), ?_⟩
+                funext i
+                have hi := congrFun hx i
+                simp only [Matrix.mulVec, dotProduct, Matrix.transpose_apply] at hi ⊢
+                change (∑ j : Fin (n + r), B.1 i (eCast j) * x (eCast j)) = y i
+                have hsum : ∑ j : Fin (n + r), B.1 i (eCast j) * x (eCast j) =
+                    ∑ j : Fin (r + n), B.1 i j * x j :=
+                  Fintype.sum_bijective eCast eCast.bijective _ _ fun _ => rfl
+                rw [hsum, hi]
+              exact (mulVec_injective_iff_transpose_surjective _).mpr hsurjT⟩
+        left_inv := fun A => by apply Subtype.ext; ext i j; simp
+        right_inv := fun B => by apply Subtype.ext; ext i j; simp }
+    have h1 : (FullCol.filter (fun A => H * A = (0 : Matrix (Fin r) (Fin n) F))).card =
+        Fintype.card { A : Matrix (Fin (n + r)) (Fin n) F //
+          H * A = (0 : Matrix (Fin r) (Fin n) F) ∧ Function.Injective (Matrix.mulVec A) } := by
+      rw [Fintype.card_subtype]
+      congr 1; ext A; simp only [FullCol, Finset.mem_filter, Finset.mem_univ, true_and, and_comm]
+    rw [h1, Fintype.card_congr hbij, Fintype.card_congr e]
+  -- Double counting identity: `∑_{A ∈ FullCol} ∑_{H ∈ FullRow, HA=0} f H = cA * ∑_{H ∈ FullRow} f H`.
+  have hdouble : ∀ f : Matrix (Fin r) (Fin (n + r)) F → ℝ,
+      (∑ A ∈ FullCol, ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)), f H) =
+      (cA : ℝ) * ∑ H ∈ FullRow, f H := by
+    intro f
+    have hswap :
+        (∑ A ∈ FullCol, ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)), f H) =
+        ∑ H ∈ FullRow, ∑ A ∈ FullCol.filter (fun A => H * A = (0 : Matrix (Fin r) (Fin n) F)), f H := by
+      simp_rw [Finset.sum_filter]
+      exact Finset.sum_comm
+    rw [hswap, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun H hH => ?_
+    rw [Finset.sum_const, hfibA H hH, nsmul_eq_mul]
+  -- In particular, `|FullCol| * cH = |FullRow| * cA`!
+  have hcardRel : (FullCol.card : ℝ) * (cH : ℝ) = (FullRow.card : ℝ) * (cA : ℝ) := by
+    have h1 := hdouble (fun _ => (1 : ℝ))
+    have hlhs : (∑ A ∈ FullCol, ∑ _H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)), (1 : ℝ)) =
+        (FullCol.card : ℝ) * (cH : ℝ) := by
+      have hper : ∀ A ∈ FullCol,
+          (∑ _H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)), (1 : ℝ)) = (cH : ℝ) := by
+        intro A hA; rw [Finset.sum_const, hfibH A hA, nsmul_eq_mul, mul_one]
+      rw [Finset.sum_congr rfl hper, Finset.sum_const, nsmul_eq_mul]
+    rw [hlhs, Finset.sum_const, nsmul_eq_mul, mul_one] at h1
+    linarith
+  -- Compute exact probabilities `pCol = |FullCol| / |A_all|` and `pRow = |FullRow| / |H_all|`.
+  let N_A : ℝ := (Fintype.card (Matrix (Fin (n + r)) (Fin n) F) : ℝ)
+  let N_H : ℝ := (Fintype.card (Matrix (Fin r) (Fin (n + r)) F) : ℝ)
+  have hNApos : 0 < N_A := by dsimp only [N_A]; exact_mod_cast Fintype.card_pos (α := Matrix (Fin (n + r)) (Fin n) F)
+  have hNHpos : 0 < N_H := by dsimp only [N_H]; exact_mod_cast Fintype.card_pos (α := Matrix (Fin r) (Fin (n + r)) F)
+  let pCol : ℝ := (FullCol.card : ℝ) / N_A
+  let pRow : ℝ := (FullRow.card : ℝ) / N_H
+  -- Bound `1 - pRow ≤ qR^{-n} / (qR - 1)` and `1 - pCol ≤ qR^{-r} / (qR - 1)`.
+  have h1subRow : 1 - pRow ≤ qR ^ (-(n : ℤ)) / (qR - 1) := by
+    have hfail := prob_not_surj_matrix_le F r (n + r)
+    have hcompl :
+        ∑ H : Matrix (Fin r) (Fin (n + r)) F,
+          (unifPMF (Matrix (Fin r) (Fin (n + r)) F) H).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec H)) (Classical.propDecidable _) 1 0 =
+        1 - pRow := by
+      have hcardC : (Finset.univ.filter (fun H : Matrix (Fin r) (Fin (n + r)) F =>
+          ¬ Function.Surjective (Matrix.mulVec H))).card =
+          Fintype.card (Matrix (Fin r) (Fin (n + r)) F) - FullRow.card := by
+        have hsum := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+          (p := fun H : Matrix (Fin r) (Fin (n + r)) F => Function.Surjective (Matrix.mulVec H))
+        rw [Finset.card_univ] at hsum
+        dsimp only [FullRow]; omega
+      have hle : FullRow.card ≤ Fintype.card (Matrix (Fin r) (Fin (n + r)) F) := Finset.card_le_univ _
+      have hfilt :
+          (∑ H : Matrix (Fin r) (Fin (n + r)) F,
+            (unifPMF (Matrix (Fin r) (Fin (n + r)) F) H).toReal *
+              @ite ℝ (¬ Function.Surjective (Matrix.mulVec H)) (Classical.propDecidable _) 1 0) =
+          ((Finset.univ.filter (fun H : Matrix (Fin r) (Fin (n + r)) F =>
+            ¬ Function.Surjective (Matrix.mulVec H))).card : ℝ) / N_H := by
+        dsimp only [N_H]
+        simp_rw [unifPMF_toReal, mul_ite, mul_one, mul_zero, ← Finset.sum_filter,
+          Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv]
+      rw [hfilt, hcardC, Nat.cast_sub hle]
+      dsimp only [pRow, N_H]; field_simp [hNHpos.ne']
+    rw [← hcompl]
+    have hpowEq : qR ^ r / ((qR - 1) * qR ^ (n + r)) = qR ^ (-(n : ℤ)) / (qR - 1) := by
+      rw [_root_.zpow_neg, zpow_natCast, pow_add]
+      field_simp [hqRpos.ne', hqRm1.ne']
+    calc _ ≤ (qR ^ r - 1) / ((qR - 1) * qR ^ (n + r)) := hfail
+      _ ≤ qR ^ r / ((qR - 1) * qR ^ (n + r)) :=
+          div_le_div_of_nonneg_right (by linarith) (by positivity)
+      _ = qR ^ (-(n : ℤ)) / (qR - 1) := hpowEq
+  have h1subCol : 1 - pCol ≤ qR ^ (-(r : ℤ)) / (qR - 1) := by
+    have hfail := prob_not_surj_matrix_le F n (n + r)
+    have hcompl :
+        ∑ M : Matrix (Fin n) (Fin (n + r)) F,
+          (unifPMF (Matrix (Fin n) (Fin (n + r)) F) M).toReal *
+            @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0 =
+        1 - pCol := by
+      have hcardT : (Finset.univ.filter (fun M : Matrix (Fin n) (Fin (n + r)) F =>
+          Function.Surjective (Matrix.mulVec M))).card = FullCol.card := by
+        refine Finset.card_bij (fun M _ => Mᵀ) ?_ ?_ ?_
+        · intro M hM
+          simp only [FullCol, Finset.mem_filter, Finset.mem_univ, true_and] at hM ⊢
+          rw [mulVec_injective_iff_transpose_surjective, Matrix.transpose_transpose]
+          exact hM
+        · intro M₁ _ M₂ _ hEq
+          simpa using congrArg Matrix.transpose hEq
+        · intro A hA
+          simp only [FullCol, Finset.mem_filter, Finset.mem_univ, true_and] at hA
+          refine ⟨Aᵀ, ?_, Matrix.transpose_transpose A⟩
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+          exact (mulVec_injective_iff_transpose_surjective A).mp hA
+      have hcardMatEq : Fintype.card (Matrix (Fin n) (Fin (n + r)) F) =
+          Fintype.card (Matrix (Fin (n + r)) (Fin n) F) :=
+        Fintype.card_congr ⟨Matrix.transpose, Matrix.transpose, Matrix.transpose_transpose,
+          Matrix.transpose_transpose⟩
+      have hcardC : (Finset.univ.filter (fun M : Matrix (Fin n) (Fin (n + r)) F =>
+          ¬ Function.Surjective (Matrix.mulVec M))).card =
+          Fintype.card (Matrix (Fin (n + r)) (Fin n) F) - FullCol.card := by
+        have hsum := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+          (p := fun M : Matrix (Fin n) (Fin (n + r)) F => Function.Surjective (Matrix.mulVec M))
+        rw [Finset.card_univ, hcardT, hcardMatEq] at hsum
+        omega
+      have hle : FullCol.card ≤ Fintype.card (Matrix (Fin (n + r)) (Fin n) F) := Finset.card_le_univ _
+      have hfilt :
+          (∑ M : Matrix (Fin n) (Fin (n + r)) F,
+            (unifPMF (Matrix (Fin n) (Fin (n + r)) F) M).toReal *
+              @ite ℝ (¬ Function.Surjective (Matrix.mulVec M)) (Classical.propDecidable _) 1 0) =
+          ((Finset.univ.filter (fun M : Matrix (Fin n) (Fin (n + r)) F =>
+            ¬ Function.Surjective (Matrix.mulVec M))).card : ℝ) / N_A := by
+        dsimp only [N_A]
+        simp_rw [unifPMF_toReal, hcardMatEq, mul_ite, mul_one, mul_zero, ← Finset.sum_filter,
+          Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv]
+      rw [hfilt, hcardC, Nat.cast_sub hle]
+      dsimp only [pCol, N_A]; field_simp [hNApos.ne']
+    rw [← hcompl]
+    have hpowEq : qR ^ n / ((qR - 1) * qR ^ (n + r)) = qR ^ (-(r : ℤ)) / (qR - 1) := by
+      rw [_root_.zpow_neg, zpow_natCast, pow_add]
+      field_simp [hqRpos.ne', hqRm1.ne']
+    calc _ ≤ (qR ^ n - 1) / ((qR - 1) * qR ^ (n + r)) := hfail
+      _ ≤ qR ^ n / ((qR - 1) * qR ^ (n + r)) :=
+          div_le_div_of_nonneg_right (by linarith) (by positivity)
+      _ = qR ^ (-(r : ℤ)) / (qR - 1) := hpowEq
+  have hdenomPos : 0 < 1 - qR ^ (-(r : ℤ)) / (qR - 1) := by
+    have hr1 : (2 : ℝ) ≤ qR ^ r := by
+      calc (2 : ℝ) ≤ qR := hqR2
+        _ = qR ^ 1 := (pow_one _).symm
+        _ ≤ qR ^ r := pow_le_pow_right₀ (by linarith) hr
+    have hlt1 : qR ^ (-(r : ℤ)) / (qR - 1) ≤ 1 / 2 := by
+      rw [_root_.zpow_neg, zpow_natCast, inv_eq_one_div, div_div,
+        div_le_div_iff₀ (by positivity) (by norm_num)]
+      have h1 : (1 : ℝ) ≤ qR - 1 := by linarith
+      nlinarith
+    linarith
+  have hpColPos : 0 < pCol := by linarith
+  have hpRowLe1 : pRow ≤ 1 := by
+    dsimp only [pRow]
+    rw [div_le_one hNHpos]
+    dsimp only [N_H]
+    exact_mod_cast Finset.card_le_univ FullRow
+  have hpRowNn : 0 ≤ pRow := div_nonneg (Nat.cast_nonneg _) hNHpos.le
+  have hFullRowPos : (0 : ℝ) < (FullRow.card : ℝ) := by
+    have hColCardPos : (0 : ℝ) < (FullCol.card : ℝ) := by
+      dsimp only [pCol] at hpColPos
+      exact (div_pos_iff_of_pos_right hNApos).mp hpColPos
+    have : (0 : ℝ) < (FullCol.card : ℝ) * (cH : ℝ) := mul_pos hColCardPos (by exact_mod_cast hcHpos)
+    rw [hcardRel] at this
+    exact (mul_pos_iff_of_pos_right (by exact_mod_cast hcApos)).mp this
+  -- Compute exact advantage of `primalToDualFieldRed D` on `Plain_F(n, n + r, χ)`.
+  have hredDiff :
+      ((noisyDist (unifPMF (Matrix (Fin (n + r)) (Fin n) F)) (unifPMF (Fin n → F)) χ).bind
+        (primalToDualFieldRed D) true).toReal -
+      ((unifInstanceDist (unifPMF (Matrix (Fin (n + r)) (Fin n) F))).bind
+        (primalToDualFieldRed D) true).toReal =
+      (pCol / pRow) * ((1 / N_H) * ∑ H ∈ FullRow, synGap H) := by
+    have hreal :
+        ((noisyDist (unifPMF (Matrix (Fin (n + r)) (Fin n) F)) (unifPMF (Fin n → F)) χ).bind
+          (primalToDualFieldRed D) true).toReal =
+        (1 / N_A) * ∑ A ∈ FullCol, ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+          ((χ.map fun e => D (H, H *ᵥ e)) true).toReal) := by
+      unfold noisyDist
+      rw [PMF.bind_bind, pmf_bind_toReal]
+      have hperA : ∀ A : Matrix (Fin (n + r)) (Fin n) F,
+          (((unifPMF (Fin n → F)).bind fun s => χ.bind fun e =>
+            primalToDualFieldRed D (A, A *ᵥ s + e)) true).toReal =
+          if A ∈ FullCol then
+            (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal
+          else 0 := by
+        intro A
+        by_cases hA : Function.Injective (Matrix.mulVec A)
+        · have hmem : A ∈ FullCol := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hA⟩
+          rw [ite_eq_left hmem]
+          have : Nonempty { H : Matrix (Fin r) (Fin (n + r)) F //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } := by
+            rcases exists_equiv_fullRow_orth A hA with ⟨e⟩
+            exact ⟨e.symm ⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+          have hstep :
+              ((unifPMF (Fin n → F)).bind fun s => χ.bind fun e =>
+                primalToDualFieldRed D (A, A *ᵥ s + e)) =
+              (unifPMF { H : Matrix (Fin r) (Fin (n + r)) F //
+                  H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).bind fun H =>
+                χ.map fun e => D (H.1, H.1 *ᵥ e) := by
+            unfold primalToDualFieldRed
+            simp only [dite_eq_left hA]
+            have h1 : ∀ s : Fin n → F,
+                (χ.bind fun e => (unifPMF { H : Matrix (Fin r) (Fin (n + r)) F //
+                    H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).map fun H =>
+                    D (H.1, H.1 *ᵥ (A *ᵥ s + e))) =
+                (unifPMF { H : Matrix (Fin r) (Fin (n + r)) F //
+                    H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).bind fun H =>
+                  χ.map fun e => D (H.1, H.1 *ᵥ e) := by
+              intro s
+              rw [pmf_bind_map_comm]
+              refine congrArg _ (funext fun H => ?_)
+              congr 1; funext e
+              rw [parity_check_cancels_secret H.1 A H.2.1 s e]
+            simp_rw [h1, PMF.bind_const]
+          rw [hstep, pmf_bind_toReal]
+          have hcardSub : Fintype.card { H : Matrix (Fin r) (Fin (n + r)) F //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } = cH := by
+            rcases exists_equiv_fullRow_orth A hA with ⟨e⟩
+            exact Fintype.card_congr e
+          simp_rw [unifPMF_toReal, hcardSub, ← Finset.mul_sum]
+          congr 1
+          refine Finset.sum_bij (fun H _ => H.1) ?_ ?_ ?_ ?_
+          · intro H _
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and]
+            exact ⟨H.2.2, H.2.1⟩
+          · intro H₁ _ H₂ _ hEq; exact Subtype.ext hEq
+          · intro H hH
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and] at hH
+            exact ⟨⟨H, hH.2, hH.1⟩, Finset.mem_univ _, rfl⟩
+          · intro _ _; rfl
+        · have hmem : A ∉ FullCol := by simp [FullCol, hA]
+          rw [ite_eq_right hmem]
+          unfold primalToDualFieldRed
+          simp only [dite_eq_right hA, PMF.bind_const, PMF.pure_apply]
+          simp
+      simp_rw [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+      have hrewrite :
+          (∑ A : Matrix (Fin (n + r)) (Fin n) F,
+            (unifPMF (Matrix (Fin (n + r)) (Fin n) F) A).toReal *
+              (((unifPMF (Fin n → F)).bind fun s => χ.bind fun e =>
+                primalToDualFieldRed D (A, A *ᵥ s + e)) true).toReal) =
+          (1 / N_A) * ∑ A ∈ FullCol, ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+            ((χ.map fun e => D (H, H *ᵥ e)) true).toReal) := by
+        dsimp only [N_A]
+        simp_rw [hperA, unifPMF_toReal, mul_ite, mul_zero, ← Finset.sum_filter,
+          Finset.filter_mem_eq_inter, Finset.univ_inter, ← Finset.mul_sum, one_div]
+      exact hrewrite
+    have hunif :
+        ((unifInstanceDist (unifPMF (Matrix (Fin (n + r)) (Fin n) F))).bind
+          (primalToDualFieldRed D) true).toReal =
+        (1 / N_A) * ∑ A ∈ FullCol, ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+          (((unifPMF (Fin r → F)).map fun y => D (H, y)) true).toReal) := by
+      unfold unifInstanceDist
+      rw [PMF.bind_bind, pmf_bind_toReal]
+      have hperA : ∀ A : Matrix (Fin (n + r)) (Fin n) F,
+          (((unifPMF (Fin (n + r) → F)).bind fun b =>
+            primalToDualFieldRed D (A, b)) true).toReal =
+          if A ∈ FullCol then
+            (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+              (((unifPMF (Fin r → F)).map fun y => D (H, y)) true).toReal
+          else 0 := by
+        intro A
+        by_cases hA : Function.Injective (Matrix.mulVec A)
+        · have hmem : A ∈ FullCol := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hA⟩
+          rw [ite_eq_left hmem]
+          have : Nonempty { H : Matrix (Fin r) (Fin (n + r)) F //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } := by
+            rcases exists_equiv_fullRow_orth A hA with ⟨e⟩
+            exact ⟨e.symm ⟨1, fun y => ⟨y, Matrix.one_mulVec y⟩⟩⟩
+          have hstep :
+              ((unifPMF (Fin (n + r) → F)).bind fun b =>
+                primalToDualFieldRed D (A, b)) =
+              (unifPMF { H : Matrix (Fin r) (Fin (n + r)) F //
+                  H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) }).bind fun H =>
+                (unifPMF (Fin r → F)).map fun y => D (H.1, y) := by
+            unfold primalToDualFieldRed
+            simp only [dite_eq_left hA]
+            rw [pmf_bind_map_comm]
+            refine congrArg _ (funext fun H => ?_)
+            let φ : (Fin (n + r) → F) →+ (Fin r → F) :=
+              { toFun := Matrix.mulVec H.1
+                map_zero' := Matrix.mulVec_zero H.1
+                map_add' := Matrix.mulVec_add H.1 }
+            have hHhom := unifPMF_map_surjective_addMonoidHom φ H.2.2
+            have hcomp : ((unifPMF (Fin (n + r) → F)).map fun b => D (H.1, H.1 *ᵥ b)) =
+                ((unifPMF (Fin (n + r) → F)).map φ).map fun y => D (H.1, y) := by
+              rw [PMF.map_comp]; rfl
+            rw [hcomp, hHhom]
+          rw [hstep, pmf_bind_toReal]
+          have hcardSub : Fintype.card { H : Matrix (Fin r) (Fin (n + r)) F //
+              H * A = 0 ∧ Function.Surjective (Matrix.mulVec H) } = cH := by
+            rcases exists_equiv_fullRow_orth A hA with ⟨e⟩
+            exact Fintype.card_congr e
+          simp_rw [unifPMF_toReal, hcardSub, ← Finset.mul_sum]
+          congr 1
+          refine Finset.sum_bij (fun H _ => H.1) ?_ ?_ ?_ ?_
+          · intro H _
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and]
+            exact ⟨H.2.2, H.2.1⟩
+          · intro H₁ _ H₂ _ hEq; exact Subtype.ext hEq
+          · intro H hH
+            simp only [FullRow, Finset.mem_filter, Finset.mem_univ, true_and] at hH
+            exact ⟨⟨H, hH.2, hH.1⟩, Finset.mem_univ _, rfl⟩
+          · intro _ _; rfl
+        · have hmem : A ∉ FullCol := by simp [FullCol, hA]
+          rw [ite_eq_right hmem]
+          unfold primalToDualFieldRed
+          simp only [dite_eq_right hA, PMF.bind_const, PMF.pure_apply]
+          simp
+      simp_rw [PMF.bind_map, Function.comp_def]
+      dsimp only [N_A]
+      simp_rw [hperA, unifPMF_toReal, mul_ite, mul_zero, ← Finset.sum_filter,
+        Finset.filter_mem_eq_inter, Finset.univ_inter, ← Finset.mul_sum, one_div]
+    rw [hreal, hunif, ← mul_sub, ← Finset.sum_sub_distrib]
+    have hsubA :
+        (∑ A ∈ FullCol,
+          ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+           (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+              (((unifPMF (Fin r → F)).map fun y => D (H, y)) true).toReal)) =
+        (cH : ℝ)⁻¹ * ((cA : ℝ) * ∑ H ∈ FullRow, synGap H) := by
+      have h1 : ∀ A ∈ FullCol,
+          ((cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+           (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)),
+              (((unifPMF (Fin r → F)).map fun y => D (H, y)) true).toReal) =
+          (cH : ℝ)⁻¹ * ∑ H ∈ FullRow.filter (fun H => H * A = (0 : Matrix (Fin r) (Fin n) F)), synGap H := by
+        intro A _
+        rw [← mul_sub, ← Finset.sum_sub_distrib]
+      rw [Finset.sum_congr rfl h1, ← Finset.mul_sum, hdouble synGap]
+    rw [hsubA]
+    have hcoeff : (1 / N_A) * ((cH : ℝ)⁻¹ * (cA : ℝ)) = (pCol / pRow) * (1 / N_H) := by
+      have hcHne : (cH : ℝ) ≠ 0 := by exact_mod_cast hcHpos.ne'
+      have hpRowPos : 0 < pRow := div_pos hFullRowPos hNHpos
+      dsimp only [pCol, pRow]
+      field_simp [hNApos.ne', hNHpos.ne', hcHne, hFullRowPos.ne']
+      linarith [hcardRel]
+    calc (1 / N_A) * ((cH : ℝ)⁻¹ * ((cA : ℝ) * ∑ H ∈ FullRow, synGap H))
+        = ((1 / N_A) * ((cH : ℝ)⁻¹ * (cA : ℝ))) * ∑ H ∈ FullRow, synGap H := by ring
+      _ = ((pCol / pRow) * (1 / N_H)) * ∑ H ∈ FullRow, synGap H := by rw [hcoeff]
+      _ = (pCol / pRow) * ((1 / N_H) * ∑ H ∈ FullRow, synGap H) := by ring
+  -- Express `syndromeAdv` as `|(1 / N_H) * ∑_{H ∈ FullRow} synGap H + (1 / N_H) * ∑_{H ∉ FullRow} synGap H|`.
+  have hsynEq :
+      syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) F)) χ D =
+      |(1 / N_H) * ∑ H ∈ FullRow, synGap H +
+       (1 / N_H) * ∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)),
+         synGap H| := by
+    unfold syndromeAdv syndromeDist unifSyndromeDist
+    simp only [PMF.map_bind, PMF.map_comp, Function.comp_def]
+    rw [pmf_bind_toReal, pmf_bind_toReal, ← Finset.sum_sub_distrib]
+    have h1 :
+        (∑ H : Matrix (Fin r) (Fin (n + r)) F,
+          ((unifPMF (Matrix (Fin r) (Fin (n + r)) F) H).toReal *
+              ((χ.map fun e => D (H, H *ᵥ e)) true).toReal -
+           (unifPMF (Matrix (Fin r) (Fin (n + r)) F) H).toReal *
+              (((unifPMF (Fin r → F)).map fun y => D (H, y)) true).toReal)) =
+        (1 / N_H) * ∑ H : Matrix (Fin r) (Fin (n + r)) F, synGap H := by
+      dsimp only [N_H, synGap]
+      simp_rw [unifPMF_toReal, ← mul_sub, ← Finset.mul_sum, one_div]
+    rw [h1, ← mul_add]
+    congr 2
+    exact (Finset.sum_filter_add_sum_filter_not Finset.univ
+      (fun H : Matrix (Fin r) (Fin (n + r)) F => Function.Surjective (Matrix.mulVec H)) synGap).symm
+  have hgapLe1 : ∀ H : Matrix (Fin r) (Fin (n + r)) F, |synGap H| ≤ 1 := by
+    intro H
+    dsimp only [synGap]
+    have ha0 := pmf_toReal_nonneg (χ.map fun e => D (H, H *ᵥ e)) true
+    have ha1 := pmf_toReal_le_one (χ.map fun e => D (H, H *ᵥ e)) true
+    have hb0 := pmf_toReal_nonneg ((unifPMF (Fin r → F)).map fun y => D (H, y)) true
+    have hb1 := pmf_toReal_le_one ((unifPMF (Fin r → F)).map fun y => D (H, y)) true
+    rw [abs_le]; constructor <;> linarith
+  have hbadTerm :
+      |(1 / N_H) * ∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)),
+        synGap H| ≤ 1 - pRow := by
+    rw [abs_mul, abs_of_nonneg (by positivity)]
+    have hcardC : (Finset.univ.filter (fun H : Matrix (Fin r) (Fin (n + r)) F =>
+        ¬ Function.Surjective (Matrix.mulVec H))).card =
+        Fintype.card (Matrix (Fin r) (Fin (n + r)) F) - FullRow.card := by
+      have hsum := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+        (p := fun H : Matrix (Fin r) (Fin (n + r)) F => Function.Surjective (Matrix.mulVec H))
+      rw [Finset.card_univ] at hsum; dsimp only [FullRow]; omega
+    have hle : FullRow.card ≤ Fintype.card (Matrix (Fin r) (Fin (n + r)) F) := Finset.card_le_univ _
+    calc (1 / N_H) * |∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)), synGap H|
+        ≤ (1 / N_H) * ∑ H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)), |synGap H| :=
+          mul_le_mul_of_nonneg_left (Finset.abs_sum_le_sum_abs _ _) (by positivity)
+      _ ≤ (1 / N_H) * ∑ _H ∈ Finset.univ.filter (fun H => ¬ Function.Surjective (Matrix.mulVec H)), (1 : ℝ) :=
+          mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun H _ => hgapLe1 H) (by positivity)
+      _ = 1 - pRow := by
+          rw [Finset.sum_const, hcardC, nsmul_eq_mul, mul_one, Nat.cast_sub hle]
+          dsimp only [pRow, N_H]; field_simp [hNHpos.ne']
+  have hgoodTerm :
+      |(1 / N_H) * ∑ H ∈ FullRow, synGap H| ≤
+      (1 / (1 - qR ^ (-(r : ℤ)) / (qR - 1))) *
+        plainAdvRand F n (n + r) χ (primalToDualFieldRed D) := by
+    have hpRowPos : 0 < pRow := div_pos hFullRowPos hNHpos
+    have hEq : (1 / N_H) * ∑ H ∈ FullRow, synGap H =
+        (pRow / pCol) *
+          (((noisyDist (unifPMF (Matrix (Fin (n + r)) (Fin n) F)) (unifPMF (Fin n → F)) χ).bind
+              (primalToDualFieldRed D) true).toReal -
+           ((unifInstanceDist (unifPMF (Matrix (Fin (n + r)) (Fin n) F))).bind
+              (primalToDualFieldRed D) true).toReal) := by
+      rw [hredDiff]
+      field_simp [hpColPos.ne', hpRowPos.ne']
+    rw [hEq, abs_mul, abs_of_nonneg (div_nonneg hpRowNn hpColPos.le)]
+    change (pRow / pCol) * plainAdvRand F n (n + r) χ (primalToDualFieldRed D) ≤ _
+    have hratio : pRow / pCol ≤ 1 / (1 - qR ^ (-(r : ℤ)) / (qR - 1)) := by
+      calc pRow / pCol ≤ 1 / pCol := div_le_div_of_nonneg_right hpRowLe1 hpColPos.le
+        _ ≤ 1 / (1 - qR ^ (-(r : ℤ)) / (qR - 1)) :=
+            one_div_le_one_div_of_le hdenomPos (by linarith)
+    exact mul_le_mul_of_nonneg_right hratio (abs_nonneg _)
+  rw [hsynEq]
+  exact le_trans (abs_add_le _ _) (add_le_add hgoodTerm (le_trans hbadTerm h1subRow))
 
 /-! ### 5. Hybrid LWE+LPN & `F_2`-LPN → `Z_{2^λ}`-LPN (`000063` Thm 6.1 & `LWYY24` Thm 5) -/
 
@@ -4016,6 +5113,1086 @@ theorem cheap_sampler_signed_decomp_pmf (R : Type*) [CommRing R] [Fintype R] [De
         (L + β * (θ - 1)) ^ m / θ ^ (J + 1) :=
         add_le_add (mul_le_mul_of_nonneg_right hℓmLe hredNn) hchernoff
 
+/-! ### 7b. Error-Free Samples (`000063` Lemma 6.2(a) & 6.2(b)) & Closed `OtherLaw` / `CheapSampler` -/
+
+/-- Number of non-units in a finite commutative ring `R`. -/
+def nonUnitCount (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] : ℕ :=
+  have : DecidablePred (fun x : R => ¬ IsUnit x) := Classical.decPred _
+  (Finset.univ.filter (fun x : R => ¬ IsUnit x)).card
+
+/-- Non-unit fraction `ν(R) = |{x ∈ R : ¬ IsUnit x}| / |R|` of a finite commutative ring `R`. -/
+def nonUnitFrac (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] : ℝ :=
+  (nonUnitCount R : ℝ) / (Fintype.card R : ℝ)
+
+theorem nonUnitFrac_nonneg (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] :
+    0 ≤ nonUnitFrac R :=
+  div_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _)
+
+theorem nonUnitFrac_le_one (R : Type*) [CommRing R] [Fintype R] [DecidableEq R] :
+    nonUnitFrac R ≤ 1 := by
+  classical
+  unfold nonUnitFrac nonUnitCount
+  have hpos : (0 : ℝ) < (Fintype.card R : ℝ) := by exact_mod_cast Fintype.card_pos (α := R)
+  rw [div_le_one hpos]
+  exact_mod_cast Finset.card_le_univ _
+
+theorem nonUnitCount_eq (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    [DecidablePred (fun x : R => ¬ IsUnit x)] :
+    nonUnitCount R = (Finset.univ.filter (fun x : R => ¬ IsUnit x)).card := by
+  unfold nonUnitCount
+  apply congrArg Finset.card
+  ext x; simp
+
+theorem nonUnitFrac_lt_one_of_card_gt_one (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (_hcard : 1 < Fintype.card R) :
+    nonUnitFrac R < 1 := by
+  classical
+  unfold nonUnitFrac
+  rw [nonUnitCount_eq]
+  have hpos : (0 : ℝ) < (Fintype.card R : ℝ) := by exact_mod_cast Fintype.card_pos (α := R)
+  rw [div_lt_one hpos]
+  have hssub : (Finset.univ.filter (fun x : R => ¬ IsUnit x)) ⊂ Finset.univ := by
+    rw [Finset.ssubset_iff_subset_ne]
+    refine ⟨Finset.subset_univ _, fun hEq => ?_⟩
+    have h1mem : (1 : R) ∈ Finset.univ.filter (fun x : R => ¬ IsUnit x) := by
+      rw [hEq]; exact Finset.mem_univ _
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at h1mem
+    exact h1mem isUnit_one
+  exact_mod_cast Finset.card_lt_card hssub
+
+/-- Append a row `z : Fin (n + 1) → R` to an `m × (n + 1)` matrix `Atop` as row `Fin.last m`. -/
+def matSnocRow {R : Type*} {m n : ℕ} (Atop : Matrix (Fin m) (Fin (n + 1)) R)
+    (z : Fin (n + 1) → R) : Matrix (Fin (m + 1)) (Fin (n + 1)) R :=
+  Matrix.of (Fin.snoc (α := fun _ => Fin (n + 1) → R) (fun i => Atop i) z)
+
+@[simp]
+private theorem matSnocRow_last {R : Type*} {m n : ℕ} (Atop : Matrix (Fin m) (Fin (n + 1)) R)
+    (z : Fin (n + 1) → R) (j : Fin (n + 1)) :
+    matSnocRow Atop z (Fin.last m) j = z j := by
+  simp [matSnocRow]
+
+@[simp]
+private theorem matSnocRow_castSucc {R : Type*} {m n : ℕ} (Atop : Matrix (Fin m) (Fin (n + 1)) R)
+    (z : Fin (n + 1) → R) (i : Fin m) (j : Fin (n + 1)) :
+    matSnocRow Atop z (Fin.castSucc i) j = Atop i j := by
+  simp [matSnocRow]
+
+/-- One-step concrete randomized reduction for `000063` Lemma 6.2 (`errorFreeSample`):
+lifts `Plain_R(n, m, χ)` to `Plain_R(n + 1, m + 1, extendZeroPMF m 1 χ)` by drawing a uniform
+new row `z ∈ R^{n+1}`, pivoting on a unit coordinate `j₀` of `z` (when one exists), and
+filling column `j₀` with a uniform mask `c ∈ R^m` and label `t ∈ R`; outputs `false` if `z`
+has no unit entry (probability `(nonUnitFrac R)^(n + 1)`). -/
+def errorFreeOneSampleRed {R : Type*} [CommRing R] [Fintype R] [DecidableEq R] {n m : ℕ}
+    (W : Matrix (Fin (m + 1)) (Fin (n + 1)) R × (Fin (m + 1) → R) → PMF Bool) :
+    Matrix (Fin m) (Fin n) R × (Fin m → R) → PMF Bool :=
+  fun (A, b) =>
+    (unifPMF (Fin (n + 1) → R)).bind fun z =>
+      if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+        let j₀ : Fin (n + 1) := Classical.choose h
+        let u : Rˣ := (Classical.choose_spec h).unit
+        (unifPMF (Fin m → R)).bind fun c =>
+          (unifPMF R).bind fun t =>
+            let Atop : Matrix (Fin m) (Fin (n + 1)) R :=
+              Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))
+            let A' : Matrix (Fin (m + 1)) (Fin (n + 1)) R := matSnocRow Atop z
+            let b' : Fin (m + 1) → R :=
+              Fin.snoc (α := fun _ => R) (fun i => b i + c i * ((u⁻¹ : Rˣ) : R) * t) t
+            W (A', b')
+      else
+        PMF.pure false
+
+private theorem errorFreeTopMat_bijective {R : Type*} [CommRing R] {m n : ℕ}
+    (j₀ : Fin (n + 1)) (u : Rˣ) (z : Fin (n + 1) → R) :
+    Function.Bijective (fun Ac : Matrix (Fin m) (Fin n) R × (Fin m → R) =>
+      Matrix.of (fun i => Fin.insertNth (α := fun _ => R) j₀ (Ac.2 i)
+        (fun j => Ac.1 i j + Ac.2 i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j)))) := by
+  refine ⟨?_, ?_⟩
+  · rintro ⟨A₁, c₁⟩ ⟨A₂, c₂⟩ hEq
+    have hc : c₁ = c₂ := by
+      ext i
+      have hi := congrFun (congrFun hEq i) j₀
+      simpa [Fin.insertNth_apply_same] using hi
+    subst hc
+    have hA : A₁ = A₂ := by
+      ext i j
+      have hij := congrFun (congrFun hEq i) (j₀.succAbove j)
+      simp only [Matrix.of_apply, Fin.insertNth_apply_succAbove] at hij
+      exact add_right_cancel hij
+    exact Prod.ext hA rfl
+  · intro Atop
+    let c : Fin m → R := fun i => Atop i j₀
+    let A : Matrix (Fin m) (Fin n) R :=
+      Matrix.of fun i j => Atop i (j₀.succAbove j) - c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j)
+    refine ⟨(A, c), ?_⟩
+    ext i k
+    refine Fin.succAboveCases j₀ ?_ ?_ k
+    · simp [c]
+    · intro j; simp [A]
+
+private theorem errorFreeSecret_bijective {R : Type*} [CommRing R] {n : ℕ}
+    (j₀ : Fin (n + 1)) (u : Rˣ) (z : Fin (n + 1) → R) (hu : (u : R) = z j₀) :
+    Function.Bijective (fun st : (Fin n → R) × R =>
+      Fin.insertNth (α := fun _ => R) j₀
+        (((u⁻¹ : Rˣ) : R) * (st.2 - ∑ j : Fin n, z (j₀.succAbove j) * st.1 j)) st.1) := by
+  refine ⟨?_, ?_⟩
+  · rintro ⟨s₁, t₁⟩ ⟨s₂, t₂⟩ hEq
+    have hs : s₁ = s₂ := by
+      ext j
+      have hj := congrFun hEq (j₀.succAbove j)
+      simpa [Fin.insertNth_apply_succAbove] using hj
+    subst hs
+    have h0 := congrFun hEq j₀
+    simp only [Fin.insertNth_apply_same] at h0
+    have hmul := congrArg (fun x => (u : R) * x) h0
+    simp only [← mul_assoc, Units.mul_inv, one_mul] at hmul
+    exact Prod.ext rfl (sub_left_inj.mp hmul)
+  · intro s'
+    let s : Fin n → R := fun j => s' (j₀.succAbove j)
+    let t : R := z ⬝ᵥ s'
+    refine ⟨(s, t), ?_⟩
+    ext k
+    refine Fin.succAboveCases j₀ ?_ ?_ k
+    · simp only [Fin.insertNth_apply_same, t, dotProduct, s]
+      rw [Fin.sum_univ_succAbove _ j₀, add_sub_cancel_right, ← hu, ← mul_assoc,
+        Units.inv_mul, one_mul]
+    · intro j; simp [s]
+
+private theorem errorFreeSplitMat_bijective {R : Type*} {m n : ℕ} :
+    Function.Bijective (fun A' : Matrix (Fin (m + 1)) (Fin (n + 1)) R =>
+      ((fun i => A' (Fin.castSucc i) : Matrix (Fin m) (Fin (n + 1)) R), A' (Fin.last m))) := by
+  refine ⟨?_, ?_⟩
+  · intro A₁ A₂ hEq
+    rcases Prod.mk.inj hEq with ⟨htop, hlast⟩
+    ext i j
+    refine Fin.lastCases ?_ ?_ i
+    · exact congrFun hlast j
+    · intro i₀; exact congrFun (congrFun htop i₀) j
+  · rintro ⟨Atop, z⟩
+    refine ⟨Fin.snoc (α := fun _ => Fin (n + 1) → R) Atop z, ?_⟩
+    exact Prod.ext (by ext i j; simp) (by ext j; simp)
+
+private theorem errorFreeSplitVec_bijective {R : Type*} {m : ℕ} :
+    Function.Bijective (fun b' : Fin (m + 1) → R =>
+      ((fun i => b' (Fin.castSucc i) : Fin m → R), b' (Fin.last m))) := by
+  refine ⟨?_, ?_⟩
+  · intro b₁ b₂ hEq
+    rcases Prod.mk.inj hEq with ⟨htop, hlast⟩
+    ext i
+    refine Fin.lastCases ?_ ?_ i
+    · exact hlast
+    · intro i₀; exact congrFun htop i₀
+  · rintro ⟨btop, t⟩
+    refine ⟨Fin.snoc (α := fun _ => R) btop t, ?_⟩
+    exact Prod.ext (by ext i; simp) (by simp)
+
+private theorem extendZeroPMF_one_eq_snoc {R : Type*} [Zero R] {m : ℕ} (e : Fin m → R) :
+    Fin.append e (fun _ : Fin 1 => (0 : R)) = Fin.snoc (α := fun _ => R) e 0 := by
+  funext i
+  refine Fin.lastCases ?_ ?_ i
+  · have hidx : (Fin.last m : Fin (m + 1)) = Fin.natAdd m 0 := by ext; simp
+    conv_lhs => rw [hidx, Fin.append_right]
+    simp [Fin.snoc_last]
+  · intro i₀
+    have hidx : (Fin.castSucc i₀ : Fin (m + 1)) = Fin.castAdd 1 i₀ := by ext; simp
+    conv_lhs => rw [hidx, Fin.append_left]
+    simp [Fin.snoc_castSucc]
+
+private theorem extendZeroPMF_succ {R : Type*} [Zero R] (m J : ℕ) (χ : PMF (Fin m → R)) :
+    extendZeroPMF (m + J) 1 (extendZeroPMF m J χ) = extendZeroPMF m (J + 1) χ := by
+  unfold extendZeroPMF
+  rw [PMF.map_comp]
+  congr 1; funext e i
+  dsimp only [Function.comp_def]
+  by_cases hi : i.val < m
+  · have h1 : i = Fin.castAdd (J + 1) ⟨i.val, hi⟩ := by ext; rfl
+    have h2 : i = Fin.castAdd 1 (Fin.castAdd J ⟨i.val, hi⟩) := by ext; rfl
+    conv_rhs => rw [h1, Fin.append_left]
+    conv_lhs => rw [h2, Fin.append_left, Fin.append_left]
+  · have hge : m ≤ i.val := not_lt.mp hi
+    have hilt : i.val < m + (J + 1) := i.isLt
+    have h1 : i = Fin.natAdd m (⟨i.val - m, by omega⟩ : Fin (J + 1)) := by ext; simp; omega
+    conv_rhs => rw [h1, Fin.append_right]
+    by_cases hi2 : i.val < m + J
+    · have h2 : i = Fin.castAdd 1 (Fin.natAdd m (⟨i.val - m, by omega⟩ : Fin J)) := by
+        ext; simp; omega
+      conv_lhs => rw [h2, Fin.append_left, Fin.append_right]
+    · have h2 : i = Fin.natAdd (m + J) (⟨0, by omega⟩ : Fin 1) := by ext; simp; omega
+      conv_lhs => rw [h2, Fin.append_right]
+
+private theorem extendZeroPMF_zero {R : Type*} [Zero R] (m : ℕ) (χ : PMF (Fin m → R)) :
+    extendZeroPMF m 0 χ = χ := by
+  unfold extendZeroPMF
+  have hfn : (fun e : Fin m → R => Fin.append e (fun _ : Fin 0 => (0 : R))) = id := by
+    funext e i
+    have hi : i = Fin.castAdd 0 i := by ext; rfl
+    conv_lhs => rw [hi, Fin.append_left]
+    rfl
+  rw [hfn, PMF.map_id]
+
+/-- **One-Step Error-Free Sample Reduction (`000063` Lemma 6.2)**:
+For ANY finite commutative ring `R` and any randomized solver `W` on
+`Plain_R(n + 1, m + 1, extendZeroPMF m 1 χ)`, the concrete single-call randomized reduction
+`errorFreeOneSampleRed W` satisfies:
+  `plainAdvRand R (n + 1) (m + 1) (extendZeroPMF m 1 χ) W ≤ plainAdvRand R n m χ (errorFreeOneSampleRed W) + (nonUnitFrac R) ^ (n + 1)`! -/
+theorem error_free_one_sample_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (n m : ℕ) (χ : PMF (Fin m → R))
+    (W : Matrix (Fin (m + 1)) (Fin (n + 1)) R × (Fin (m + 1) → R) → PMF Bool) :
+    plainAdvRand R (n + 1) (m + 1) (extendZeroPMF m 1 χ) W ≤
+      plainAdvRand R n m χ (errorFreeOneSampleRed W) + (nonUnitFrac R) ^ (n + 1) := by
+  classical
+  let unifZ := unifPMF (Fin (n + 1) → R)
+  let unifAtop := unifPMF (Matrix (Fin m) (Fin (n + 1)) R)
+  let unifS' := unifPMF (Fin (n + 1) → R)
+  let unifBtop := unifPMF (Fin m → R)
+  let unifT := unifPMF R
+  -- Split `unifPMF (Matrix (Fin (m+1)) (Fin (n+1)) R)` into `(Atop, z)` and `unifPMF (Fin (m+1) → R)` into `(btop, t)`.
+  have hsplitA :
+      (prodPMF unifZ unifAtop).map (fun zA => matSnocRow zA.2 zA.1) =
+      unifPMF (Matrix (Fin (m + 1)) (Fin (n + 1)) R) := by
+    rw [prodPMF_unif]
+    refine unifPMF_map_bijective _ ?_
+    exact Function.bijective_iff_has_inverse.mpr
+      ⟨fun A' => (A' (Fin.last m), Matrix.of fun i => A' (Fin.castSucc i)),
+        fun ⟨z, Atop⟩ => Prod.ext (by ext j; simp) (by ext i j; simp),
+        fun A' => by ext i j; refine Fin.lastCases (by simp) (fun i₀ => by simp) i⟩
+  have hsplitB :
+      (prodPMF unifBtop unifT).map (fun bt => Fin.snoc (α := fun _ => R) bt.1 bt.2) =
+      unifPMF (Fin (m + 1) → R) := by
+    rw [prodPMF_unif]
+    exact Function.bijective_iff_has_inverse.mpr
+      ⟨fun b' => (fun i => b' (Fin.castSucc i), b' (Fin.last m)),
+        fun ⟨btop, t⟩ => by simp,
+        fun b' => by ext i; refine Fin.lastCases (by simp) (fun i₀ => by simp) i⟩
+      |> unifPMF_map_bijective _
+  -- Conditional real & uniform probabilities given last row `z`:
+  let condReal (z : Fin (n + 1) → R) : PMF Bool :=
+    unifAtop.bind fun Atop => unifS'.bind fun s' => χ.bind fun e =>
+      W (matSnocRow Atop z,
+         Fin.snoc (α := fun _ => R) (Atop *ᵥ s' + e) (z ⬝ᵥ s'))
+  let condUnif (z : Fin (n + 1) → R) : PMF Bool :=
+    unifAtop.bind fun Atop => unifBtop.bind fun btop => unifT.bind fun t =>
+      W (matSnocRow Atop z,
+         Fin.snoc (α := fun _ => R) btop t)
+  -- Express target Real and Unif distributions as `unifZ.bind condReal` and `unifZ.bind condUnif`!
+  have hTargetReal :
+      (noisyDist (unifPMF (Matrix (Fin (m + 1)) (Fin (n + 1)) R)) unifS' (extendZeroPMF m 1 χ)).bind W =
+      unifZ.bind condReal := by
+    unfold noisyDist extendZeroPMF condReal
+    rw [← hsplitA]
+    simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+    simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    refine congrArg _ (funext fun z => ?_)
+    refine congrArg _ (funext fun Atop => ?_)
+    refine congrArg _ (funext fun s' => ?_)
+    refine congrArg _ (funext fun e => ?_)
+    congr 1
+    refine Prod.ext rfl ?_
+    rw [extendZeroPMF_one_eq_snoc]
+    funext i
+    refine Fin.lastCases ?_ ?_ i
+    · simp [Matrix.mulVec, dotProduct]
+    · intro i₀; simp [Matrix.mulVec, dotProduct]
+  have hTargetUnif :
+      (unifInstanceDist (unifPMF (Matrix (Fin (m + 1)) (Fin (n + 1)) R))).bind W =
+      unifZ.bind condUnif := by
+    unfold unifInstanceDist condUnif
+    rw [← hsplitA, ← hsplitB]
+    simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+    simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+  -- Express reduction Real and Unif distributions as `unifZ.bind (fun z => if hasUnit z then cond* z else pure false)`!
+  have hRedReal :
+      (noisyDist (unifPMF (Matrix (Fin m) (Fin n) R)) (unifPMF (Fin n → R)) χ).bind
+        (errorFreeOneSampleRed W) =
+      unifZ.bind fun z => if ∃ j : Fin (n + 1), IsUnit (z j) then condReal z else PMF.pure false := by
+    unfold noisyDist errorFreeOneSampleRed
+    simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    have hcomm1 : ∀ A : Matrix (Fin m) (Fin n) R,
+        ((unifPMF (Fin n → R)).bind fun s => χ.bind fun e => unifZ.bind fun z =>
+          if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+            let j₀ := Classical.choose h
+            let u := (Classical.choose_spec h).unit
+            (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+              W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                    (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                 Fin.snoc (α := fun _ => R)
+                  (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+          else PMF.pure false) =
+        (unifZ.bind fun z => (unifPMF (Fin n → R)).bind fun s => χ.bind fun e =>
+          if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+            let j₀ := Classical.choose h
+            let u := (Classical.choose_spec h).unit
+            (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+              W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                    (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                 Fin.snoc (α := fun _ => R)
+                  (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+          else PMF.pure false) := by
+      intro A
+      have h2 : ∀ s : Fin n → R,
+          (χ.bind fun e => unifZ.bind fun z =>
+            if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+              let j₀ := Classical.choose h
+              let u := (Classical.choose_spec h).unit
+              (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R)
+                    (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+            else PMF.pure false) =
+          (unifZ.bind fun z => χ.bind fun e =>
+            if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+              let j₀ := Classical.choose h
+              let u := (Classical.choose_spec h).unit
+              (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R)
+                    (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+            else PMF.pure false) :=
+        fun s => PMF.bind_comm χ unifZ _
+      simp_rw [h2]
+      exact PMF.bind_comm (unifPMF (Fin n → R)) unifZ _
+    have hpullZ :
+        ((unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+          (unifPMF (Fin n → R)).bind fun s => χ.bind fun e => unifZ.bind fun z =>
+            if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+              let j₀ := Classical.choose h
+              let u := (Classical.choose_spec h).unit
+              (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R)
+                    (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+            else PMF.pure false) =
+        (unifZ.bind fun z =>
+          (unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+            (unifPMF (Fin n → R)).bind fun s => χ.bind fun e =>
+              if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+                let j₀ := Classical.choose h
+                let u := (Classical.choose_spec h).unit
+                (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                  W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                        (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                     Fin.snoc (α := fun _ => R)
+                      (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+              else PMF.pure false) := by
+      refine (congrArg _ (funext fun A => hcomm1 A)).trans ?_
+      exact PMF.bind_comm (unifPMF (Matrix (Fin m) (Fin n) R)) unifZ _
+    exact hpullZ.trans (congrArg _ (funext fun z => by
+      by_cases h : ∃ j : Fin (n + 1), IsUnit (z j)
+      · simp only [dite_eq_left h, ite_eq_left h]
+        set j₀ : Fin (n + 1) := Classical.choose h
+        set u : Rˣ := (Classical.choose_spec h).unit
+        have hu : (u : R) = z j₀ := (Classical.choose_spec h).unit_spec
+        -- Commute `c` next to `A` and `t` next to `s`, then apply both bijections!
+        have hAtopBij :
+            (prodPMF (unifPMF (Matrix (Fin m) (Fin n) R)) (unifPMF (Fin m → R))).map
+              (fun Ac => Matrix.of (fun i => Fin.insertNth (α := fun _ => R) j₀ (Ac.2 i)
+                (fun j => Ac.1 i j + Ac.2 i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j)))) = unifAtop := by
+          rw [prodPMF_unif]
+          exact unifPMF_map_bijective _ (errorFreeTopMat_bijective j₀ u z)
+        have hSbij :
+            (prodPMF (unifPMF (Fin n → R)) (unifPMF R)).map
+              (fun st => Fin.insertNth (α := fun _ => R) j₀
+                (((u⁻¹ : Rˣ) : R) * (st.2 - ∑ j : Fin n, z (j₀.succAbove j) * st.1 j)) st.1) =
+            unifS' := by
+          rw [prodPMF_unif]
+          exact unifPMF_map_bijective _ (errorFreeSecret_bijective j₀ u z hu)
+        -- Key algebraic identity for `(A, c, s, t, e)`:
+        have halg : ∀ (A : Matrix (Fin m) (Fin n) R) (c : Fin m → R) (s : Fin n → R) (t : R) (e : Fin m → R),
+            let Atop : Matrix (Fin m) (Fin (n + 1)) R :=
+              Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))
+            let s' : Fin (n + 1) → R :=
+              Fin.insertNth (α := fun _ => R) j₀
+                (((u⁻¹ : Rˣ) : R) * (t - ∑ j : Fin n, z (j₀.succAbove j) * s j)) s
+            (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) = Atop *ᵥ s' + e ∧
+            t = z ⬝ᵥ s' := by
+          intro A c s t e Atop s'
+          constructor
+          · funext i
+            simp only [Pi.add_apply, Matrix.mulVec, dotProduct, Atop, Matrix.of_apply, s']
+            rw [Fin.sum_univ_succAbove _ j₀, Fin.insertNth_apply_same, Fin.insertNth_apply_same]
+            simp_rw [Fin.insertNth_apply_succAbove]
+            have hsum : ∑ j : Fin n, (A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j)) * s j =
+                (∑ j : Fin n, A i j * s j) +
+                c i * ((u⁻¹ : Rˣ) : R) * (∑ j : Fin n, z (j₀.succAbove j) * s j) := by
+              rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+              refine Finset.sum_congr rfl fun j _ => by ring
+            rw [hsum]; ring
+          · simp only [dotProduct, s']
+            rw [Fin.sum_univ_succAbove _ j₀, Fin.insertNth_apply_same]
+            simp_rw [Fin.insertNth_apply_succAbove]
+            rw [← hu, ← mul_assoc, Units.mul_inv, one_mul, sub_add_cancel]
+        -- Reorder binds on LHS to `(A, c) → (s, t) → e`:
+        have hreord :
+            ((unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+              (unifPMF (Fin n → R)).bind fun s => χ.bind fun e =>
+                (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                  W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                        (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                     Fin.snoc (α := fun _ => R)
+                      (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) =
+            ((unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+              (unifPMF (Fin m → R)).bind fun c =>
+                (unifPMF (Fin n → R)).bind fun s => (unifPMF R).bind fun t => χ.bind fun e =>
+                  W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                        (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                     Fin.snoc (α := fun _ => R)
+                      (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) := by
+          refine congrArg _ (funext fun A => ?_)
+          have h1 : ∀ s : Fin n → R,
+              (χ.bind fun e => (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R)
+                    (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) =
+              ((unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t => χ.bind fun e =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R)
+                    (fun i => (A *ᵥ s + e) i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) := by
+            intro s
+            rw [PMF.bind_comm χ (unifPMF (Fin m → R))]
+            refine congrArg _ (funext fun c => ?_)
+            exact PMF.bind_comm χ (unifPMF R) _
+          simp_rw [h1]
+          exact PMF.bind_comm (unifPMF (Fin n → R)) (unifPMF (Fin m → R)) _
+        rw [hreord]
+        unfold condReal
+        rw [← hAtopBij, ← hSbij]
+        simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+        simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+        refine congrArg _ (funext fun A => ?_)
+        refine congrArg _ (funext fun c => ?_)
+        refine congrArg _ (funext fun s => ?_)
+        refine congrArg _ (funext fun t => ?_)
+        refine congrArg _ (funext fun e => ?_)
+        rcases halg A c s t e with ⟨h1, h2⟩
+        rw [h1, ← h2]
+      · simp only [dite_eq_right h, ite_eq_right h, PMF.bind_const]))
+  have hRedUnif :
+      (unifInstanceDist (unifPMF (Matrix (Fin m) (Fin n) R))).bind (errorFreeOneSampleRed W) =
+      unifZ.bind fun z => if ∃ j : Fin (n + 1), IsUnit (z j) then condUnif z else PMF.pure false := by
+    unfold unifInstanceDist errorFreeOneSampleRed
+    simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    have hcomm1 : ∀ A : Matrix (Fin m) (Fin n) R,
+        ((unifPMF (Fin m → R)).bind fun b => unifZ.bind fun z =>
+          if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+            let j₀ := Classical.choose h
+            let u := (Classical.choose_spec h).unit
+            (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+              W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                    (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                 Fin.snoc (α := fun _ => R)
+                  (fun i => b i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+          else PMF.pure false) =
+        (unifZ.bind fun z => (unifPMF (Fin m → R)).bind fun b =>
+          if h : ∃ j : Fin (n + 1), IsUnit (z j) then
+            let j₀ := Classical.choose h
+            let u := (Classical.choose_spec h).unit
+            (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+              W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                    (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                 Fin.snoc (α := fun _ => R)
+                  (fun i => b i + c i * ((u⁻¹ : Rˣ) : R) * t) t)
+          else PMF.pure false) :=
+      fun A => PMF.bind_comm (unifPMF (Fin m → R)) unifZ _
+    refine (congrArg _ (funext fun A => hcomm1 A)).trans ?_
+    rw [PMF.bind_comm (unifPMF (Matrix (Fin m) (Fin n) R)) unifZ]
+    refine congrArg _ (funext fun z => ?_)
+    by_cases h : ∃ j : Fin (n + 1), IsUnit (z j)
+    · simp only [dite_eq_left h, ite_eq_left h]
+      set j₀ : Fin (n + 1) := Classical.choose h
+      set u : Rˣ := (Classical.choose_spec h).unit
+      have hAtopBij :
+          (prodPMF (unifPMF (Matrix (Fin m) (Fin n) R)) (unifPMF (Fin m → R))).map
+            (fun Ac => Matrix.of (fun i => Fin.insertNth (α := fun _ => R) j₀ (Ac.2 i)
+              (fun j => Ac.1 i j + Ac.2 i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j)))) = unifAtop := by
+        rw [prodPMF_unif]
+        exact unifPMF_map_bijective _ (errorFreeTopMat_bijective j₀ u z)
+      have hreord :
+          ((unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+            (unifPMF (Fin m → R)).bind fun b =>
+              (unifPMF (Fin m → R)).bind fun c => (unifPMF R).bind fun t =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R) (fun i => b i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) =
+          ((unifPMF (Matrix (Fin m) (Fin n) R)).bind fun A =>
+            (unifPMF (Fin m → R)).bind fun c =>
+              (unifPMF R).bind fun t => (unifPMF (Fin m → R)).bind fun b =>
+                W (matSnocRow (Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+                      (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))) z,
+                   Fin.snoc (α := fun _ => R) (fun i => b i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) := by
+        refine congrArg _ (funext fun A => ?_)
+        rw [PMF.bind_comm (unifPMF (Fin m → R)) (unifPMF (Fin m → R))]
+        refine congrArg _ (funext fun c => ?_)
+        exact PMF.bind_comm (unifPMF (Fin m → R)) (unifPMF R) _
+      rw [hreord]
+      unfold condUnif
+      rw [← hAtopBij]
+      simp only [prodPMF, PMF.map_bind, PMF.map_comp, Function.comp_def]
+      simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+      refine congrArg _ (funext fun A => ?_)
+      refine congrArg _ (funext fun c => ?_)
+      rw [PMF.bind_comm unifBtop unifT]
+      refine congrArg _ (funext fun t => ?_)
+      have hbsh := unifPMF_map_add_right (G := Fin m → R) (fun i => c i * ((u⁻¹ : Rˣ) : R) * t)
+      set Atop_cur : Matrix (Fin m) (Fin (n + 1)) R :=
+        Matrix.of fun i => Fin.insertNth (α := fun _ => R) j₀ (c i)
+          (fun j => A i j + c i * ((u⁻¹ : Rˣ) : R) * z (j₀.succAbove j))
+      change ((unifPMF (Fin m → R)).bind fun b =>
+          W (matSnocRow Atop_cur z, Fin.snoc (α := fun _ => R) (fun i => b i + c i * ((u⁻¹ : Rˣ) : R) * t) t)) =
+        ((unifPMF (Fin m → R)).bind fun a => W (matSnocRow Atop_cur z, Fin.snoc (α := fun _ => R) a t))
+      conv_rhs => rw [← hbsh, PMF.bind_map]
+      rfl
+    · simp only [dite_eq_right h, ite_eq_right h, PMF.bind_const]
+  -- Compute exact probability of bad event `¬ ∃ j, IsUnit (z j)` = `(nonUnitFrac R) ^ (n + 1)`!
+  have hbadProb :
+      (∑ z : Fin (n + 1) → R, (unifZ z).toReal *
+        if ¬ ∃ j : Fin (n + 1), IsUnit (z j) then (1 : ℝ) else 0) =
+      (nonUnitFrac R) ^ (n + 1) := by
+    have hcard :
+        (Finset.univ.filter (fun z : Fin (n + 1) → R => ¬ ∃ j : Fin (n + 1), IsUnit (z j))).card =
+        (nonUnitCount R) ^ (n + 1) := by
+      have hset : Finset.univ.filter (fun z : Fin (n + 1) → R => ¬ ∃ j : Fin (n + 1), IsUnit (z j)) =
+          Fintype.piFinset (fun _ : Fin (n + 1) => Finset.univ.filter (fun x : R => ¬ IsUnit x)) := by
+        ext z
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fintype.mem_piFinset, not_exists]
+      rw [hset, Fintype.card_piFinset, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
+        nonUnitCount_eq]
+    simp_rw [unifZ, unifPMF_toReal, mul_ite, mul_one, mul_zero, ← Finset.sum_filter,
+      Finset.sum_const, hcard, nsmul_eq_mul, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
+    unfold nonUnitFrac
+    rw [div_pow, div_eq_mul_inv]
+  -- Combine via triangle inequality!
+  unfold plainAdvRand noisyAdvRand
+  rw [hTargetReal, hTargetUnif, hRedReal, hRedUnif]
+  rw [pmf_bind_toReal, pmf_bind_toReal, pmf_bind_toReal, pmf_bind_toReal]
+  rw [← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
+  set tgtDiff := ∑ z : Fin (n + 1) → R,
+    ((unifZ z).toReal * (condReal z true).toReal - (unifZ z).toReal * (condUnif z true).toReal)
+  set redDiff := ∑ z : Fin (n + 1) → R,
+    ((unifZ z).toReal * ((if ∃ j : Fin (n + 1), IsUnit (z j) then condReal z else PMF.pure false) true).toReal -
+     (unifZ z).toReal * ((if ∃ j : Fin (n + 1), IsUnit (z j) then condUnif z else PMF.pure false) true).toReal)
+  have hdiffBound : |tgtDiff - redDiff| ≤ (nonUnitFrac R) ^ (n + 1) := by
+    rw [← hbadProb]
+    dsimp only [tgtDiff, redDiff]
+    rw [← Finset.sum_sub_distrib]
+    calc
+      |∑ z : Fin (n + 1) → R, _|
+        ≤ ∑ z : Fin (n + 1) → R, |_| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ z : Fin (n + 1) → R, (unifZ z).toReal *
+            if ¬ ∃ j : Fin (n + 1), IsUnit (z j) then (1 : ℝ) else 0 := by
+          refine Finset.sum_le_sum fun z _ => ?_
+          by_cases h : ∃ j : Fin (n + 1), IsUnit (z j)
+          · simp only [h, ↓reduceIte, not_true_eq_false, mul_zero, sub_self, abs_zero, le_refl]
+          · simp only [h, ↓reduceIte, not_false_eq_true, mul_one, PMF.pure_apply,
+              Bool.true_eq_false, ENNReal.toReal_zero, mul_zero, sub_self, sub_zero]
+            rw [← mul_sub, abs_mul, abs_of_nonneg (pmf_toReal_nonneg _ _)]
+            have h1 : |(condReal z true).toReal - (condUnif z true).toReal| ≤ 1 := by
+              have ha0 := pmf_toReal_nonneg (condReal z) true
+              have ha1 := pmf_toReal_le_one (condReal z) true
+              have hb0 := pmf_toReal_nonneg (condUnif z) true
+              have hb1 := pmf_toReal_le_one (condUnif z) true
+              rw [abs_le]; constructor <;> linarith
+            calc (unifZ z).toReal * |(condReal z true).toReal - (condUnif z true).toReal|
+                ≤ (unifZ z).toReal * 1 := mul_le_mul_of_nonneg_left h1 (pmf_toReal_nonneg _ _)
+              _ = (unifZ z).toReal := mul_one _
+  have htri := abs_sub_abs_le_abs_sub tgtDiff redDiff
+  linarith
+
+/-- Iterated `J`-step error-free sample reduction (`000063` Lemma 6.2):
+reduces `Plain_R(nSrc + J, m + J, extendZeroPMF m J χ)` to plain `Plain_R(nSrc, m, χ)`. -/
+def errorFreeIterRed {R : Type*} [CommRing R] [Fintype R] [DecidableEq R] {nSrc m : ℕ} :
+    (J : ℕ) →
+    (Matrix (Fin (m + J)) (Fin (nSrc + J)) R × (Fin (m + J) → R) → PMF Bool) →
+    (Matrix (Fin m) (Fin nSrc) R × (Fin m → R) → PMF Bool)
+  | 0, W => W
+  | J + 1, W => errorFreeIterRed J (errorFreeOneSampleRed W)
+
+/-- Exact geometric-sum error-free sample reduction (`000063` Lemma 6.2):
+for ANY finite commutative ring `R`, `nSrc m J : ℕ`, `χ`, and `W`:
+  `plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J χ) W ≤ plainAdvRand R nSrc m χ (errorFreeIterRed J W) + ∑ j ∈ Finset.range J, (nonUnitFrac R) ^ (nSrc + j + 1)`. -/
+theorem error_free_samples_exact_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (nSrc m J : ℕ) (χ : PMF (Fin m → R))
+    (W : Matrix (Fin (m + J)) (Fin (nSrc + J)) R × (Fin (m + J) → R) → PMF Bool) :
+    plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J χ) W ≤
+      plainAdvRand R nSrc m χ (errorFreeIterRed J W) +
+      ∑ j ∈ Finset.range J, (nonUnitFrac R) ^ (nSrc + j + 1) := by
+  induction J with
+  | zero =>
+    simp [errorFreeIterRed, extendZeroPMF_zero]
+  | succ J ih =>
+    have hstep := error_free_one_sample_pmf R (nSrc + J) (m + J) (extendZeroPMF m J χ) W
+    rw [extendZeroPMF_succ] at hstep
+    have hih := ih (errorFreeOneSampleRed W)
+    rw [Finset.sum_range_succ]
+    dsimp only [errorFreeIterRed]
+    exact le_trans hstep (by linarith)
+
+/-- **General-Ring Error-Free Sample Reduction (`000063` Lemma 6.2(b))**:
+for ANY finite commutative ring `R`, `nSrc m J : ℕ`, `χ`, and `W`:
+  `plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J χ) W ≤ plainAdvRand R nSrc m χ (errorFreeIterRed J W) + 2 * J * (nonUnitFrac R) ^ nSrc`! -/
+theorem error_free_samples_general_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (nSrc m J : ℕ) (χ : PMF (Fin m → R))
+    (W : Matrix (Fin (m + J)) (Fin (nSrc + J)) R × (Fin (m + J) → R) → PMF Bool) :
+    plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J χ) W ≤
+      plainAdvRand R nSrc m χ (errorFreeIterRed J W) +
+      2 * (J : ℝ) * (nonUnitFrac R) ^ nSrc := by
+  have hex := error_free_samples_exact_pmf R nSrc m J χ W
+  have hnu0 := nonUnitFrac_nonneg R
+  have hnu1 := nonUnitFrac_le_one R
+  have hsumLe :
+      ∑ j ∈ Finset.range J, (nonUnitFrac R) ^ (nSrc + j + 1) ≤
+      2 * (J : ℝ) * (nonUnitFrac R) ^ nSrc := by
+    calc ∑ j ∈ Finset.range J, (nonUnitFrac R) ^ (nSrc + j + 1)
+        ≤ ∑ _j ∈ Finset.range J, (nonUnitFrac R) ^ nSrc := by
+          refine Finset.sum_le_sum fun j _ => ?_
+          exact pow_le_pow_of_le_one hnu0 hnu1 (by omega)
+      _ = (J : ℝ) * (nonUnitFrac R) ^ nSrc := by simp [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ 2 * (J : ℝ) * (nonUnitFrac R) ^ nSrc := by
+          have hnn : 0 ≤ (J : ℝ) * (nonUnitFrac R) ^ nSrc := mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hnu0 _)
+          linarith
+  linarith
+
+/-- **Local-Ring Error-Free Sample Reduction (`000063` Lemma 6.2(a))**:
+for ANY finite commutative ring `R` whose non-unit fraction satisfies `nonUnitFrac R ≤ 1 / ρ`
+(`ρ ≥ 2`, e.g., any finite local ring with residue field size `ρ`), for ALL `nSrc m J : ℕ`:
+  `plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J χ) W ≤ plainAdvRand R nSrc m χ (errorFreeIterRed J W) + ρ^{-nSrc} / (ρ - 1)`! -/
+theorem error_free_samples_local_ring_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (nSrc m J rho : ℕ) (hrho : 2 ≤ rho) (hnu : nonUnitFrac R ≤ 1 / (rho : ℝ))
+    (χ : PMF (Fin m → R))
+    (W : Matrix (Fin (m + J)) (Fin (nSrc + J)) R × (Fin (m + J) → R) → PMF Bool) :
+    plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J χ) W ≤
+      plainAdvRand R nSrc m χ (errorFreeIterRed J W) +
+      (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1) := by
+  have hex := error_free_samples_exact_pmf R nSrc m J χ W
+  have hnu0 := nonUnitFrac_nonneg R
+  have hrho2R : (2 : ℝ) ≤ (rho : ℝ) := by exact_mod_cast hrho
+  have hrhoPos : (0 : ℝ) < (rho : ℝ) := by linarith
+  have hrhoM1Pos : (0 : ℝ) < (rho : ℝ) - 1 := by linarith
+  set r : ℝ := (rho : ℝ)⁻¹
+  have hrPos : 0 < r := inv_pos.mpr hrhoPos
+  have hrLt1 : r < 1 := by
+    dsimp only [r]; rw [inv_lt_one_iff₀]; exact Or.inr (by linarith)
+  have hsumLe :
+      ∑ j ∈ Finset.range J, (nonUnitFrac R) ^ (nSrc + j + 1) ≤
+      (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1) := by
+    calc ∑ j ∈ Finset.range J, (nonUnitFrac R) ^ (nSrc + j + 1)
+        ≤ ∑ j ∈ Finset.range J, r ^ (nSrc + j + 1) := by
+          refine Finset.sum_le_sum fun j _ => pow_le_pow_left₀ hnu0 (by simpa [r, one_div] using hnu) _
+      _ = r ^ (nSrc + 1) * ∑ j ∈ Finset.range J, r ^ j := by
+          rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl fun j _ => by
+            rw [← pow_add]; congr 1; omega
+      _ = r ^ (nSrc + 1) * ((1 - r ^ J) / (1 - r)) := by
+          rw [geom_sum_eq hrLt1.ne]
+          congr 1
+          have h1mr : 1 - r ≠ 0 := by linarith
+          have hrm1 : r - 1 ≠ 0 := by linarith
+          field_simp [h1mr, hrm1]; ring
+      _ ≤ r ^ (nSrc + 1) * (1 / (1 - r)) := by
+          refine mul_le_mul_of_nonneg_left ?_ (pow_nonneg hrPos.le _)
+          exact div_le_div_of_nonneg_right (by linarith [pow_nonneg hrPos.le J]) (by linarith)
+      _ = (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1) := by
+          dsimp only [r]
+          rw [_root_.zpow_neg, zpow_natCast, pow_succ]
+          field_simp [hrhoPos.ne', hrhoM1Pos.ne']
+          rw [one_div, inv_pow, inv_mul_cancel₀ (pow_ne_zero _ hrhoPos.ne')]
+  linarith
+
+/-- **Closed End-to-End `OtherLaw` Rényi-2 Decision Transfer (`000063` Thm 6.4 + Lemma 6.2(a))**:
+ZERO `extendZeroPMF` hypothesis! Composes `other_law_renyi2_decision_pmf` +
+`error_free_samples_local_ring_pmf` (`J = 2`) directly from plain `Plain_R(nSrc, m, χ)` to
+`Noisy(U, σ, χ')` at target dimension `nSrc + 2`:
+  `Adv_{σ, χ'}(D) ≤ √(2 · R₂(χ' ‖ χ) · R₂(σ ‖ U) · (plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) + ρ^{-nSrc} / (ρ - 1)))`! -/
+theorem other_law_renyi2_closed_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (nSrc m rho : ℕ) (hrho : 2 ≤ rho) (hnu : nonUnitFrac R ≤ 1 / (rho : ℝ))
+    (σ : PMF (Fin (nSrc + 2) → R)) (χ χ' : PMF (Fin m → R))
+    (habs : ∀ e : Fin m → R, χ' e ≠ 0 → χ e ≠ 0)
+    (D : Matrix (Fin m) (Fin (nSrc + 2)) R × (Fin m → R) → Bool) :
+    noisyAdvRand (unifPMF (Matrix (Fin m) (Fin (nSrc + 2)) R)) σ χ' (fun x => PMF.pure (D x)) ≤
+      Real.sqrt (2 * renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) *
+        (plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) +
+          (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1))) := by
+  have h1 := other_law_renyi2_decision_pmf R (nSrc + 2) m σ χ χ' habs D
+  have h2 := error_free_samples_local_ring_pmf R nSrc m 2 rho hrho hnu χ (twoCallRankOneRed D)
+  have hcoeffNn : 0 ≤ 2 * renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) :=
+    mul_nonneg (mul_nonneg (by norm_num) (renyi2_nonneg _ _)) (renyi2_nonneg _ _)
+  exact le_trans h1 (Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_left h2 hcoeffNn))
+
+/-- **Closed End-to-End `OtherLaw` Rényi-2 Decision Transfer (General Ring, `000063` Thm 6.4 + Lemma 6.2(b))**:
+Composes `other_law_renyi2_decision_pmf` + `error_free_samples_general_pmf` (`J = 2`) directly
+from plain `Plain_R(nSrc, m, χ)` over ANY finite commutative ring `R`! -/
+theorem other_law_renyi2_closed_general_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (nSrc m : ℕ) (σ : PMF (Fin (nSrc + 2) → R)) (χ χ' : PMF (Fin m → R))
+    (habs : ∀ e : Fin m → R, χ' e ≠ 0 → χ e ≠ 0)
+    (D : Matrix (Fin m) (Fin (nSrc + 2)) R × (Fin m → R) → Bool) :
+    noisyAdvRand (unifPMF (Matrix (Fin m) (Fin (nSrc + 2)) R)) σ χ' (fun x => PMF.pure (D x)) ≤
+      Real.sqrt (2 * renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) *
+        (plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) +
+          4 * (nonUnitFrac R) ^ nSrc)) := by
+  have h1 := other_law_renyi2_decision_pmf R (nSrc + 2) m σ χ χ' habs D
+  have h2 := error_free_samples_general_pmf R nSrc m 2 χ (twoCallRankOneRed D)
+  have hcoeffNn : 0 ≤ 2 * renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) :=
+    mul_nonneg (mul_nonneg (by norm_num) (renyi2_nonneg _ _)) (renyi2_nonneg _ _)
+  have h2' : plainAdvRand R (nSrc + 2) (m + 2) (extendZeroPMF m 2 χ) (twoCallRankOneRed D) ≤
+      plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) +
+        4 * (nonUnitFrac R) ^ nSrc := by
+    have h4 : 2 * ((2 : ℕ) : ℝ) * (nonUnitFrac R) ^ nSrc = 4 * (nonUnitFrac R) ^ nSrc := by
+      push_cast; ring
+    linarith
+  exact le_trans h1 (Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_left h2' hcoeffNn))
+
+/-- **Closed End-to-End `CheapSampler` Reduction (`000063` Thm 6.5 + Lemma 6.2(b))**:
+ZERO `extendZeroPMF` hypothesis! Composes `cheap_sampler_signed_decomp_pmf` +
+`error_free_samples_general_pmf` (`J`) directly from plain `Plain_R(nSrc, m, prodVecPMF m ψ)` to
+`Plain_R(nSrc + J, m, prodVecPMF m ψ')` with explicit `nonUnitFrac R ≤ ν`:
+  `plainAdv R (nSrc + J) m (prodVecPMF m ψ') D ≤ L^m · (plainAdvRand R nSrc m (prodVecPMF m ψ) (errorFreeIterRed J (cheapSamplerRed ψ ψ' μ D)) + 2 J ν^{nSrc}) + (L + β(θ - 1))^m / θ^{J + 1}`! -/
+theorem cheap_sampler_closed_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    (nSrc m J : ℕ) (ψ ψ' : PMF R) (μ : R → ℝ) (ν β L θ : ℝ)
+    (hnu : nonUnitFrac R ≤ ν)
+    (hβ : ∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal| ≤ β)
+    (hL : (∑ t : R, |μ t|) + β ≤ L)
+    (hθ : 1 ≤ θ)
+    (D : Matrix (Fin m) (Fin (nSrc + J)) R × (Fin m → R) → Bool) :
+    plainAdv R (nSrc + J) m (prodVecPMF m ψ') D ≤
+      L ^ m * (plainAdvRand R nSrc m (prodVecPMF m ψ)
+          (errorFreeIterRed J (cheapSamplerRed ψ ψ' μ D)) +
+        2 * (J : ℝ) * ν ^ nSrc) +
+      (L + β * (θ - 1)) ^ m / θ ^ (J + 1) := by
+  have h1 := cheap_sampler_signed_decomp_pmf R (nSrc + J) m J ψ ψ' μ β L θ hβ hL hθ D
+  have h2 := error_free_samples_general_pmf R nSrc m J (prodVecPMF m ψ) (cheapSamplerRed ψ ψ' μ D)
+  have hpowNu : (nonUnitFrac R) ^ nSrc ≤ ν ^ nSrc :=
+    pow_le_pow_left₀ (nonUnitFrac_nonneg R) hnu nSrc
+  have hLnn : 0 ≤ L := by
+    have h1L := one_le_cheapL1Norm ψ ψ' μ
+    have hsum : cheapL1Norm ψ ψ' μ = (∑ t : R, |μ t|) + ∑ x : R, |cheapTermWeight ψ ψ' μ (.inr x)| := by
+      unfold cheapL1Norm; rw [Fintype.sum_sum_type]; rfl
+    have hβ' : ∑ x : R, |cheapTermWeight ψ ψ' μ (.inr x)| ≤ β := hβ
+    linarith [h1L, hsum, hβ', hL]
+  have h2' :
+      plainAdvRand R (nSrc + J) (m + J) (extendZeroPMF m J (prodVecPMF m ψ))
+        (cheapSamplerRed ψ ψ' μ D) ≤
+      plainAdvRand R nSrc m (prodVecPMF m ψ)
+        (errorFreeIterRed J (cheapSamplerRed ψ ψ' μ D)) + 2 * (J : ℝ) * ν ^ nSrc := by
+    have hmul : 2 * (J : ℝ) * (nonUnitFrac R) ^ nSrc ≤ 2 * (J : ℝ) * ν ^ nSrc :=
+      mul_le_mul_of_nonneg_left hpowNu (by positivity)
+    linarith
+  exact le_trans h1 (add_le_add (mul_le_mul_of_nonneg_left h2' (pow_nonneg hLnn m)) le_rfl)
+
+/-! ### 7c. Discrete Gaussian Tail Bound & Truncated Distribution Signed Decomposition -/
+
+/-- Exact discrete Gaussian tail probability `Pr_{X ← D_{ℤ, σ}}[|X| > B]`:
+`1 - (∑ k ∈ [-B, B], exp(-k² / (2σ²))) / (∑' k : ℤ, exp(-k² / (2σ²)))`. -/
+def discreteGaussianTailProbReal (σ : ℝ) (B : ℕ) : ℝ :=
+  1 - (∑ k ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), Real.exp (-(k : ℝ) ^ 2 / (2 * σ ^ 2))) /
+    (∑' k : ℤ, Real.exp (-(k : ℝ) ^ 2 / (2 * σ ^ 2)))
+
+/-- **Soundness of `LPNReductions.discreteGaussianTailUpper`**:
+For EVERY `sigma : ℚ` with `0 < sigma`, EVERY tail-cut radius `B : ℕ`, and EVERY precision `prec : ℕ`:
+  `discreteGaussianTailProbReal (sigma : ℝ) B ≤ (discreteGaussianTailUpper sigma B prec : ℝ)`!
+Combines Poisson summation (`gaussian_integer_partition_ge_sqrt_two_pi_sigma`), exact geometric
+decay `((B + 1 + n)² ≥ (B + 1)² + (2B + 3) n)`, and certified `Interval.expRat` / `sqrtTwoPi` bounds. -/
+theorem discreteGaussianTailUpper_sound {sigma : ℚ} (hσ : 0 < sigma) (B prec : ℕ) :
+    discreteGaussianTailProbReal (sigma : ℝ) B ≤ (discreteGaussianTailUpper sigma B prec : ℝ) := by
+  have hσR : (0 : ℝ) < (sigma : ℝ) := by exact_mod_cast hσ
+  obtain ⟨hSumZ, hPartZ, _⟩ := gaussian_integer_partition_ge_sqrt_two_pi_sigma hσR
+  set w : ℤ → ℝ := fun k => Real.exp (-(k : ℝ) ^ 2 / (2 * (sigma : ℝ) ^ 2))
+  set Z : ℝ := ∑' k : ℤ, w k
+  have hZge1 : 1 ≤ Z := le_trans (le_max_left _ _) hPartZ
+  have hZgeSqrt : Real.sqrt (2 * Real.pi) * (sigma : ℝ) ≤ Z := le_trans (le_max_right _ _) hPartZ
+  have hZpos : 0 < Z := lt_of_lt_of_le zero_lt_one hZge1
+  have htailLe1 : discreteGaussianTailProbReal (sigma : ℝ) B ≤ 1 := by
+    unfold discreteGaussianTailProbReal
+    have hnn : 0 ≤ (∑ k ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), w k) / Z :=
+      div_nonneg (Finset.sum_nonneg fun _ _ => (Real.exp_pos _).le) hZpos.le
+    linarith
+  -- Step 1: Express `Z - ∑_{k ∈ [-B, B]} w k = 2 * ∑' n : ℕ, w (B + 1 + n)`!
+  have hSumNat : Summable (fun n : ℕ => w (n : ℤ)) :=
+    hSumZ.comp_injective Int.ofNat_injective
+  have hSumTail : Summable (fun n : ℕ => w ((B + 1 + n : ℕ) : ℤ)) :=
+    hSumNat.comp_injective (fun a b h => by omega)
+  have hTailSplit : Z - ∑ k ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), w k =
+      2 * ∑' n : ℕ, w ((B + 1 + n : ℕ) : ℤ) := by
+    have hZint : Z = w 0 + 2 * ∑' n : ℕ, w ((n + 1 : ℕ) : ℤ) := by
+      have hneg : Summable (fun n : ℕ => w (-((n + 1 : ℕ) : ℤ))) :=
+        hSumZ.comp_injective (fun a b h => by omega)
+      have heven : ∀ n : ℕ, w (-((n + 1 : ℕ) : ℤ)) = w ((n + 1 : ℕ) : ℤ) := by
+        intro n; dsimp only [w]; congr 1; push_cast; ring
+      have hneg' : Summable (fun n : ℕ => w (-(n + 1 : ℤ))) := by
+        simpa [Nat.cast_add, Nat.cast_one] using hneg
+      have hts := tsum_of_nat_of_neg_add_one (f := w) hSumNat hneg'
+      rw [hSumNat.tsum_eq_zero_add] at hts
+      have heven' : (∑' n : ℕ, w (-(n + 1 : ℤ))) = ∑' n : ℕ, w ((n + 1 : ℕ) : ℤ) := by
+        refine tsum_congr fun n => ?_
+        simpa [Nat.cast_add, Nat.cast_one] using heven n
+      rw [heven'] at hts
+      simp only [Nat.cast_zero] at hts
+      dsimp only [Z]
+      linarith
+    have hIcc : ∑ k ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), w k =
+        w 0 + 2 * ∑ j ∈ Finset.range B, w ((j + 1 : ℕ) : ℤ) := by
+      have hcard : Finset.Icc (-(B : ℤ)) (B : ℤ) =
+          ({0} ∪ (Finset.range B).image (fun j : ℕ => ((j + 1 : ℕ) : ℤ))) ∪
+          (Finset.range B).image (fun j : ℕ => -((j + 1 : ℕ) : ℤ)) := by
+        ext k
+        simp only [Finset.mem_Icc, Finset.mem_union, Finset.mem_singleton, Finset.mem_image,
+          Finset.mem_range]
+        constructor
+        · intro ⟨hlo, hhi⟩
+          rcases lt_trichotomy k 0 with hlt | rfl | hgt
+          · right; refine ⟨(-k - 1).toNat, ?_, ?_⟩ <;> omega
+          · left; left; rfl
+          · left; right; refine ⟨(k - 1).toNat, ?_, ?_⟩ <;> omega
+        · rintro ((rfl | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩) <;> omega
+      have hd1 : Disjoint ({0} : Finset ℤ) ((Finset.range B).image (fun j : ℕ => ((j + 1 : ℕ) : ℤ))) := by
+        rw [Finset.disjoint_singleton_left]; simp; omega
+      have hd2 : Disjoint ({0} ∪ (Finset.range B).image (fun j : ℕ => ((j + 1 : ℕ) : ℤ)))
+          ((Finset.range B).image (fun j : ℕ => -((j + 1 : ℕ) : ℤ))) := by
+        rw [Finset.disjoint_left]
+        intro x hx1 hx2
+        simp only [Finset.mem_union, Finset.mem_singleton, Finset.mem_image, Finset.mem_range] at hx1 hx2
+        rcases hx2 with ⟨j₂, _, rfl⟩
+        rcases hx1 with h0 | ⟨j₁, _, hEq⟩ <;> omega
+      rw [hcard, Finset.sum_union hd2, Finset.sum_union hd1, Finset.sum_singleton]
+      rw [Finset.sum_image (fun a _ b _ h => by omega),
+          Finset.sum_image (fun a _ b _ h => by omega)]
+      have heven : ∑ j ∈ Finset.range B, w (-((j + 1 : ℕ) : ℤ)) =
+          ∑ j ∈ Finset.range B, w ((j + 1 : ℕ) : ℤ) :=
+        Finset.sum_congr rfl fun j _ => by dsimp only [w]; congr 1; push_cast; ring
+      rw [heven]; ring
+    have hshift :
+        ∑' n : ℕ, w ((n + 1 : ℕ) : ℤ) =
+        (∑ j ∈ Finset.range B, w ((j + 1 : ℕ) : ℤ)) +
+        ∑' n : ℕ, w ((B + 1 + n : ℕ) : ℤ) := by
+      have hpos : Summable (fun n : ℕ => w ((n + 1 : ℕ) : ℤ)) :=
+        hSumNat.comp_injective (fun a b h => by omega)
+      have h := (hpos.sum_add_tsum_nat_add B).symm
+      simpa only [show ∀ n : ℕ, n + B + 1 = B + 1 + n from fun n => by omega] using h
+    linarith
+  -- Step 2: Geometric series bound `w (B + 1 + n) ≤ exp(-(B+1)²/(2σ²)) * r^n`!
+  set twoSig2 : ℚ := 2 * sigma * sigma
+  have h2sig2Qpos : (0 : ℚ) < twoSig2 := by dsimp only [twoSig2]; positivity
+  have h2sig2R : (twoSig2 : ℝ) = 2 * (sigma : ℝ) ^ 2 := by
+    dsimp only [twoSig2]; push_cast; ring
+  set numExpRaw : ℚ := -(((B + 1) * (B + 1) : ℕ) : ℚ) / twoSig2
+  set stepExpRaw : ℚ := -((2 * B + 3 : ℕ) : ℚ) / twoSig2
+  set numExp : ℚ := max (-1000000) numExpRaw
+  set stepExp : ℚ := max (-1000000) stepExpRaw
+  have hnumRawLe : numExpRaw ≤ numExp := le_max_right _ _
+  have hstepRawLe : stepExpRaw ≤ stepExp := le_max_right _ _
+  have hnumAbs : |(numExp : ℝ)| ≤ 1000000 := by
+    have hrawNonpos : numExpRaw ≤ 0 :=
+      div_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (Nat.cast_nonneg _)) h2sig2Qpos.le
+    have hlo : (-1000000 : ℚ) ≤ numExp := le_max_left _ _
+    have hhi : numExp ≤ 1000000 := le_trans (max_le (by norm_num) hrawNonpos) (by norm_num)
+    rw [abs_le]
+    exact ⟨by exact_mod_cast hlo, by exact_mod_cast hhi⟩
+  have hstepAbs : |(stepExp : ℝ)| ≤ 1000000 := by
+    have hrawNonpos : stepExpRaw ≤ 0 :=
+      div_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (Nat.cast_nonneg _)) h2sig2Qpos.le
+    have hlo : (-1000000 : ℚ) ≤ stepExp := le_max_left _ _
+    have hhi : stepExp ≤ 1000000 := le_trans (max_le (by norm_num) hrawNonpos) (by norm_num)
+    rw [abs_le]
+    exact ⟨by exact_mod_cast hlo, by exact_mod_cast hhi⟩
+  have htail0C : (Interval.expRat numExp prec).Contains (Real.exp (numExp : ℝ)) :=
+    Interval.expRat_contains numExp hnumAbs prec
+  have hrIC : (Interval.expRat stepExp prec).Contains (Real.exp (stepExp : ℝ)) :=
+    Interval.expRat_contains stepExp hstepAbs prec
+  unfold discreteGaussianTailUpper
+  have hnotLe0 : ¬ sigma ≤ 0 := not_le.mpr hσ
+  rw [ite_eq_right hnotLe0]
+  dsimp only
+  -- Handle early-exit guards returning `1`:
+  by_cases hrGe1 : (Interval.expRat stepExp prec).hi ≥ 1
+  · rw [ite_eq_left hrGe1]; simpa using htailLe1
+  · rw [ite_eq_right hrGe1]
+    set denom := Interval.mulRound
+      (Interval.sub (Interval.point 1) (Interval.expRat stepExp prec))
+      (Interval.mulRound Interval.sqrtTwoPi (Interval.point sigma) prec) prec
+    by_cases hdenLe0 : denom.lo ≤ 0
+    · rw [ite_eq_left hdenLe0]; simpa using htailLe1
+    · rw [ite_eq_right hdenLe0]
+      have hdenPos : (0 : ℚ) < denom.lo := lt_of_not_ge hdenLe0
+      have hrExpLt1 : Real.exp (stepExp : ℝ) < 1 := by
+        have hlt1 : ((Interval.expRat stepExp prec).hi : ℝ) < 1 := by
+          exact_mod_cast (lt_of_not_ge hrGe1)
+        exact lt_of_le_of_lt hrIC.2 hlt1
+      have hgeomSum :
+          ∑' n : ℕ, w ((B + 1 + n : ℕ) : ℤ) ≤
+          Real.exp (numExp : ℝ) / (1 - Real.exp (stepExp : ℝ)) := by
+        have hpt : ∀ n : ℕ, w ((B + 1 + n : ℕ) : ℤ) ≤
+            Real.exp (numExp : ℝ) * (Real.exp (stepExp : ℝ)) ^ n := by
+          intro n
+          rw [← Real.exp_nat_mul, ← Real.exp_add]
+          apply Real.exp_le_exp.mpr
+          have h1 : (numExpRaw : ℝ) ≤ (numExp : ℝ) := by exact_mod_cast hnumRawLe
+          have h2 : (stepExpRaw : ℝ) ≤ (stepExp : ℝ) := by exact_mod_cast hstepRawLe
+          have hquad : -(((B + 1 + n : ℕ) : ℝ) ^ 2) / (2 * (sigma : ℝ) ^ 2) ≤
+              (numExpRaw : ℝ) + (n : ℝ) * (stepExpRaw : ℝ) := by
+            dsimp only [numExpRaw, stepExpRaw]
+            push_cast
+            rw [h2sig2R]
+            rw [mul_div_assoc', ← add_div]
+            refine div_le_div_of_nonneg_right ?_ (by positivity)
+            have hnSq : (n : ℝ) ≤ (n : ℝ) ^ 2 := by
+              cases n with
+              | zero => simp
+              | succ k =>
+                have hk1 : (1 : ℝ) ≤ ((k + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos k
+                nlinarith
+            nlinarith
+          have hmul2 : (n : ℝ) * (stepExpRaw : ℝ) ≤ (n : ℝ) * (stepExp : ℝ) :=
+            mul_le_mul_of_nonneg_left h2 (Nat.cast_nonneg n)
+          push_cast at hquad ⊢
+          linarith
+        have hsumGeom : Summable (fun n : ℕ => Real.exp (numExp : ℝ) * (Real.exp (stepExp : ℝ)) ^ n) :=
+          (summable_geometric_of_lt_one (Real.exp_pos _).le hrExpLt1).mul_left _
+        calc ∑' n : ℕ, w ((B + 1 + n : ℕ) : ℤ)
+            ≤ ∑' n : ℕ, Real.exp (numExp : ℝ) * (Real.exp (stepExp : ℝ)) ^ n :=
+              hSumTail.tsum_le_tsum hpt hsumGeom
+          _ = Real.exp (numExp : ℝ) * (1 - Real.exp (stepExp : ℝ))⁻¹ := by
+              rw [tsum_mul_left, tsum_geometric_of_lt_one (Real.exp_pos _).le hrExpLt1]
+          _ = Real.exp (numExp : ℝ) / (1 - Real.exp (stepExp : ℝ)) := by rw [div_eq_mul_inv]
+      have hprobBound :
+          discreteGaussianTailProbReal (sigma : ℝ) B ≤
+          (2 * Real.exp (numExp : ℝ)) /
+            ((1 - Real.exp (stepExp : ℝ)) * (Real.sqrt (2 * Real.pi) * (sigma : ℝ))) := by
+        unfold discreteGaussianTailProbReal
+        have hrew : 1 - (∑ k ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), w k) / Z =
+            (Z - ∑ k ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), w k) / Z := by
+          field_simp [hZpos.ne']
+        rw [hrew, hTailSplit]
+        calc (2 * ∑' n : ℕ, w ((B + 1 + n : ℕ) : ℤ)) / Z
+            ≤ (2 * (Real.exp (numExp : ℝ) / (1 - Real.exp (stepExp : ℝ)))) / Z :=
+              div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hgeomSum (by norm_num)) hZpos.le
+          _ = (2 * Real.exp (numExp : ℝ)) / ((1 - Real.exp (stepExp : ℝ)) * Z) := by
+              rw [mul_div_assoc', div_div]
+          _ ≤ (2 * Real.exp (numExp : ℝ)) /
+                ((1 - Real.exp (stepExp : ℝ)) * (Real.sqrt (2 * Real.pi) * (sigma : ℝ))) := by
+              refine div_le_div_of_nonneg_left (by positivity)
+                (mul_pos (by linarith) (by positivity))
+                (mul_le_mul_of_nonneg_left hZgeSqrt (by linarith))
+      have hnumC : (Interval.scaleNonneg 2 (Interval.expRat numExp prec)).Contains
+          (2 * Real.exp (numExp : ℝ)) := by
+        simpa using htail0C.scaleNonneg (by norm_num : (0 : ℚ) ≤ 2)
+      have hdenC : denom.Contains ((1 - Real.exp (stepExp : ℝ)) * (Real.sqrt (2 * Real.pi) * (sigma : ℝ))) := by
+        simpa [denom] using ((point_contains 1).sub hrIC).mulRound
+          (Interval.sqrtTwoPi_contains.mulRound (point_contains sigma) prec) prec
+      have hdivC := hnumC.divPos hdenC hdenPos prec
+      have hminCast : ((min 1 (Interval.divPos (Interval.scaleNonneg 2 (Interval.expRat numExp prec)) denom prec).hi : ℚ) : ℝ) =
+          min (1 : ℝ) ((Interval.divPos (Interval.scaleNonneg 2 (Interval.expRat numExp prec)) denom prec).hi : ℝ) := by
+        push_cast; rfl
+      rw [hminCast]
+      exact le_min htailLe1 (le_trans hprobBound hdivC.2)
+
+/-- Tail mass `δ = ∑_{x ∉ S} ψ(x)` of a finite-ring distribution `ψ` outside `S : Finset R`. -/
+def truncatedTailMass {R : Type*} [Fintype R] [DecidableEq R] (ψ : PMF R) (S : Finset R) : ℝ :=
+  ∑ x : R, if x ∉ S then (ψ x).toReal else 0
+
+theorem truncatedTailMass_nonneg {R : Type*} [Fintype R] [DecidableEq R] (ψ : PMF R) (S : Finset R) :
+    0 ≤ truncatedTailMass ψ S :=
+  Finset.sum_nonneg fun x _ => by
+    by_cases hx : x ∉ S
+    · simp only [hx]; exact pmf_toReal_nonneg _ _
+    · simp only [hx]; exact le_rfl
+
+/-- Conditioned / truncated `PMF` supported on `S : Finset R` whenever `truncatedTailMass ψ S < 1`:
+`ψ'(x) = ψ(x) / (1 - δ)` for `x ∈ S` and `0` otherwise. -/
+def truncatedPMF {R : Type*} [Fintype R] [DecidableEq R] (ψ : PMF R) (S : Finset R)
+    (hδ : truncatedTailMass ψ S < 1) : PMF R :=
+  let δ := truncatedTailMass ψ S
+  PMF.ofFintype (fun x => if x ∈ S then ENNReal.ofReal ((ψ x).toReal / (1 - δ)) else 0) <| by
+    have h1mPos : 0 < 1 - δ := by linarith
+    have hsumIn : (∑ x : R, if x ∈ S then (ψ x).toReal else 0) = 1 - δ := by
+      have htot := pmf_sum_toReal_eq_one ψ
+      have hsplit : (∑ x : R, (ψ x).toReal) =
+          (∑ x : R, if x ∈ S then (ψ x).toReal else 0) +
+          (∑ x : R, if x ∉ S then (ψ x).toReal else 0) := by
+        rw [← Finset.sum_add_distrib]
+        refine Finset.sum_congr rfl fun x _ => by by_cases hx : x ∈ S <;> simp [hx]
+      dsimp only [δ, truncatedTailMass] at *; linarith
+    have hcast :
+        (∑ x : R, if x ∈ S then ENNReal.ofReal ((ψ x).toReal / (1 - δ)) else 0) =
+        ∑ x : R, ENNReal.ofReal (if x ∈ S then (ψ x).toReal / (1 - δ) else 0) :=
+      Finset.sum_congr rfl fun x _ => by by_cases hx : x ∈ S <;> simp [hx]
+    rw [hcast, ← ENNReal.ofReal_sum_of_nonneg (fun x _ => by
+      split_ifs
+      · exact div_nonneg (pmf_toReal_nonneg _ _) h1mPos.le
+      · exact le_rfl)]
+    have hdivSum :
+        (∑ x : R, if x ∈ S then (ψ x).toReal / (1 - δ) else 0) =
+        (∑ x : R, if x ∈ S then (ψ x).toReal else 0) / (1 - δ) := by
+      rw [Finset.sum_div]
+      refine Finset.sum_congr rfl fun x _ => by by_cases hx : x ∈ S <;> simp [hx]
+    rw [hdivSum, hsumIn, div_self h1mPos.ne', ENNReal.ofReal_one]
+
+/-- **Truncated-Distribution Signed-Shift Decomposition (`000063` §6.4)**:
+For ANY finite commutative ring `R`, ANY distribution `ψ : PMF R`, ANY support `S : Finset R`
+with tail mass `δ = truncatedTailMass ψ S ≤ δ_ub < 1`, setting `ψ' = truncatedPMF ψ S _` and
+`μ = Pi.single 0 (1 / (1 - δ))` discharges BOTH signed-decomposition bounds for `CheapSampler`:
+1. `∑ x, |(ψ' x).toReal - ∑ t, μ t * (ψ (x - t)).toReal| ≤ δ_ub / (1 - δ_ub)` (discharging `hβ`),
+2. `(∑ t, |μ t|) + δ_ub / (1 - δ_ub) ≤ (1 + δ_ub) / (1 - δ_ub)` (discharging `hL`)! -/
+theorem truncated_distribution_signed_decomp {R : Type*} [CommRing R] [Fintype R] [DecidableEq R]
+    (ψ : PMF R) (S : Finset R) {δ_ub : ℝ}
+    (hδ_le : truncatedTailMass ψ S ≤ δ_ub) (hδ_lt1 : δ_ub < 1) :
+    let δ := truncatedTailMass ψ S
+    let ψ' := truncatedPMF ψ S (lt_of_le_of_lt hδ_le hδ_lt1)
+    let μ : R → ℝ := Pi.single 0 (1 / (1 - δ))
+    (∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal|) ≤ δ_ub / (1 - δ_ub) ∧
+    (∑ t : R, |μ t|) + δ_ub / (1 - δ_ub) ≤ (1 + δ_ub) / (1 - δ_ub) := by
+  intro δ ψ' μ
+  have hδnn : 0 ≤ δ := truncatedTailMass_nonneg ψ S
+  have hδlt1 : δ < 1 := lt_of_le_of_lt hδ_le hδ_lt1
+  have h1mPos : 0 < 1 - δ := by linarith
+  have h1mUbPos : 0 < 1 - δ_ub := by linarith
+  have hconv : ∀ x : R, (∑ t : R, μ t * (ψ (x - t)).toReal) = (ψ x).toReal / (1 - δ) := by
+    intro x
+    rw [Finset.sum_eq_single (0 : R)]
+    · simp [μ, div_eq_mul_inv, mul_comm]
+    · intro t _ ht; simp [μ, Pi.single_eq_of_ne ht]
+    · intro hn; exact absurd (Finset.mem_univ _) hn
+  have hremEq :
+      (∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal|) = δ / (1 - δ) := by
+    have hpt : ∀ x : R,
+        |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal| =
+        if x ∉ S then (ψ x).toReal / (1 - δ) else 0 := by
+      intro x
+      rw [hconv x]
+      by_cases hx : x ∈ S
+      · have hψ' : (ψ' x).toReal = (ψ x).toReal / (1 - δ) := by
+          simp only [ψ', truncatedPMF, PMF.ofFintype_apply, ite_eq_left hx]
+          exact ENNReal.toReal_ofReal (div_nonneg (pmf_toReal_nonneg _ _) h1mPos.le)
+        simp [hx, hψ']
+      · have hψ' : (ψ' x).toReal = 0 := by
+          simp only [ψ', truncatedPMF, PMF.ofFintype_apply, ite_eq_right hx, ENNReal.toReal_zero]
+        rw [hψ', ite_eq_left hx, zero_sub, abs_neg,
+          abs_of_nonneg (div_nonneg (pmf_toReal_nonneg _ _) h1mPos.le)]
+    simp_rw [hpt]
+    have hsum : (∑ x : R, if x ∉ S then (ψ x).toReal / (1 - δ) else 0) =
+        (∑ x : R, if x ∉ S then (ψ x).toReal else 0) / (1 - δ) := by
+      rw [Finset.sum_div]
+      refine Finset.sum_congr rfl fun x _ => by by_cases hx : x ∉ S <;> simp [hx]
+    exact hsum
+  have hmuL1 : (∑ t : R, |μ t|) = 1 / (1 - δ) := by
+    rw [Finset.sum_eq_single (0 : R)]
+    · simp only [μ, Pi.single_eq_same, abs_of_pos (div_pos zero_lt_one h1mPos)]
+    · intro t _ ht; simp [μ, Pi.single_eq_of_ne ht]
+    · intro hn; exact absurd (Finset.mem_univ _) hn
+  have hmono1 : 1 / (1 - δ) ≤ 1 / (1 - δ_ub) :=
+    one_div_le_one_div_of_le h1mUbPos (by linarith)
+  have hmonoβ : δ / (1 - δ) ≤ δ_ub / (1 - δ_ub) := by
+    rw [div_le_div_iff₀ h1mPos h1mUbPos]
+    nlinarith
+  constructor
+  · rw [hremEq]; exact hmonoβ
+  · rw [hmuL1]
+    have heq : 1 / (1 - δ_ub) + δ_ub / (1 - δ_ub) = (1 + δ_ub) / (1 - δ_ub) := by ring
+    linarith
+
 /-! ### 8. Certified Interval-Soundness Theorems for `LPNReductions.lean` -/
 
 private theorem two_rpow_log2_eq {x : ℝ} (hx : 0 < x) :
@@ -4075,14 +6252,14 @@ theorem localRingOverheadLog2_contains {n rho prec : ℕ} (hrho : 2 ≤ rho) :
   rw [hlogEq]
   exact hcomb
 
-/-- Soundness of `LPNReductions.errorFreeSampleOverheadLog2` (local-ring case `rho ≥ 2`). -/
-theorem errorFreeSampleOverheadLog2_sound {n j rho prec : ℕ} (hrho : 2 ≤ rho) :
-    (rho : ℝ) ^ (-(n : ℤ)) / ((rho : ℝ) - 1) ≤
-      (2 : ℝ) ^ ((errorFreeSampleOverheadLog2 n j rho prec).hi : ℝ) := by
+/-- Soundness of `LPNReductions.errorFreeSampleOverheadLog2` (local-ring case `rho ≥ 2`, on `nSrc`). -/
+theorem errorFreeSampleOverheadLog2_sound {nSrc j rho prec : ℕ} (hrho : 2 ≤ rho) :
+    (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1) ≤
+      (2 : ℝ) ^ ((errorFreeSampleOverheadLog2 nSrc j rho prec).hi : ℝ) := by
   unfold errorFreeSampleOverheadLog2
   rw [ite_eq_left hrho]
-  have hcont := localRingOverheadLog2_contains (n := n) (prec := prec) hrho
-  have hpos : 0 < (rho : ℝ) ^ (-(n : ℤ)) / ((rho : ℝ) - 1) := by
+  have hcont := localRingOverheadLog2_contains (n := nSrc) (prec := prec) hrho
+  have hpos : 0 < (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1) := by
     have hrhoPos : (0 : ℝ) < (rho : ℝ) := by positivity
     have hrhoM1 : (0 : ℝ) < (rho : ℝ) - 1 := by
       have : (2 : ℝ) ≤ (rho : ℝ) := by exact_mod_cast hrho
@@ -4090,15 +6267,39 @@ theorem errorFreeSampleOverheadLog2_sound {n j rho prec : ℕ} (hrho : 2 ≤ rho
     exact div_pos (zpow_pos hrhoPos _) hrhoM1
   exact two_rpow_neg_log2_le hpos hcont.2
 
-/-- Soundness of `LPNReductions.errorFreeSampleGeneralOverheadLog2` (`000063` Lemma 6.2(b)). -/
-theorem errorFreeSampleGeneralOverheadLog2_contains {n j prec : ℕ} {nu : ℚ}
-    (hj1 : 1 ≤ j) (hjn : j ≤ n) (hnu : 0 < nu) :
-    (errorFreeSampleGeneralOverheadLog2 n j nu prec).Contains
-      (Real.log (2 * (j : ℝ) * (nu : ℝ) ^ (n - j + 1)) / Real.log 2) := by
+/-- Soundness of `LPNReductions.errorFreeSampleOverheadLog2` (general-ring fallback `rho < 2, j ≥ 1`,
+at `ν = 1/2` on `nSrc`): `2 j · (1/2)^{nSrc} ≤ 2^{(errorFreeSampleOverheadLog2 nSrc j rho prec).hi}`! -/
+theorem errorFreeSampleOverheadLog2_fallback_sound {nSrc j rho prec : ℕ}
+    (hrho : rho < 2) (hj1 : 1 ≤ j) :
+    2 * (j : ℝ) * (1 / 2 : ℝ) ^ nSrc ≤
+      (2 : ℝ) ^ ((errorFreeSampleOverheadLog2 nSrc j rho prec).hi : ℝ) := by
+  unfold errorFreeSampleOverheadLog2
+  rw [ite_eq_right (by omega : ¬ rho ≥ 2), ite_eq_left hj1]
+  have h1 : (Interval.log2 (Interval.ofNat (2 * j)) prec).Contains
+      (Real.log ((2 * j : ℕ) : ℝ) / Real.log 2) :=
+    (ofNat_contains (2 * j)).log2 (ofNat_lo_pos (by omega)) prec
+  have hcomb := h1.sub (ofNat_contains nSrc)
+  have hpos : 0 < 2 * (j : ℝ) * (1 / 2 : ℝ) ^ nSrc := by positivity
+  have hlogEq :
+      Real.log (2 * (j : ℝ) * (1 / 2 : ℝ) ^ nSrc) / Real.log 2 =
+      Real.log ((2 * j : ℕ) : ℝ) / Real.log 2 - (nSrc : ℝ) := by
+    have hln2 : Real.log 2 ≠ 0 := (Real.log_pos (by norm_num)).ne'
+    have h2jPos : (0 : ℝ) < 2 * (j : ℝ) := by positivity
+    rw [Real.log_mul h2jPos.ne' (by positivity), Real.log_pow, one_div, Real.log_inv]
+    push_cast
+    field_simp [hln2]; ring
+  rw [← hlogEq] at hcomb
+  exact two_rpow_neg_log2_le hpos hcomb.2
+
+/-- Soundness of `LPNReductions.errorFreeSampleGeneralOverheadLog2` (`000063` Lemma 6.2(b) on `nSrc`). -/
+theorem errorFreeSampleGeneralOverheadLog2_contains {nSrc j prec : ℕ} {nu : ℚ}
+    (hj1 : 1 ≤ j) (hnu : 0 < nu) :
+    (errorFreeSampleGeneralOverheadLog2 nSrc j nu prec).Contains
+      (Real.log (2 * (j : ℝ) * (nu : ℝ) ^ nSrc) / Real.log 2) := by
   unfold errorFreeSampleGeneralOverheadLog2
-  have hcond : ¬ (j == 0 || j > n || nu ≤ 0) = true := by
+  have hcond : ¬ (j == 0 || nu ≤ 0) = true := by
     simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or]
-    exact ⟨⟨by omega, by omega⟩, not_le.mpr hnu⟩
+    exact ⟨by omega, not_le.mpr hnu⟩
   rw [ite_eq_right hcond]
   have hnuR : (0 : ℝ) < (nu : ℝ) := by exact_mod_cast hnu
   have h1 : (Interval.log2 (Interval.ofNat (2 * j)) prec).Contains
@@ -4106,11 +6307,11 @@ theorem errorFreeSampleGeneralOverheadLog2_contains {n j prec : ℕ} {nu : ℚ}
     (ofNat_contains (2 * j)).log2 (ofNat_lo_pos (by omega)) prec
   have h2 : (Interval.log2 (Interval.point nu) prec).Contains (Real.log (nu : ℝ) / Real.log 2) :=
     (point_contains nu).log2 hnu prec
-  have hcomb := h1.add (h2.scaleNonneg (Nat.cast_nonneg (n - j + 1)))
+  have hcomb := h1.add (h2.scaleNonneg (Nat.cast_nonneg nSrc))
   have hlogEq :
-      Real.log (2 * (j : ℝ) * (nu : ℝ) ^ (n - j + 1)) / Real.log 2 =
+      Real.log (2 * (j : ℝ) * (nu : ℝ) ^ nSrc) / Real.log 2 =
       Real.log ((2 * j : ℕ) : ℝ) / Real.log 2 +
-        (((n - j + 1 : ℕ) : ℚ) : ℝ) * (Real.log (nu : ℝ) / Real.log 2) := by
+        ((nSrc : ℚ) : ℝ) * (Real.log (nu : ℝ) / Real.log 2) := by
     have h2jPos : (0 : ℝ) < 2 * (j : ℝ) := by positivity
     rw [Real.log_mul h2jPos.ne' (pow_ne_zero _ hnuR.ne'), Real.log_pow]
     push_cast
@@ -4175,6 +6376,113 @@ theorem certifyPrimalToDualSecurity_sound {srcBits targetBits : ℚ} {n r rho pr
         Real.rpow_le_rpow_of_exponent_le (by norm_num) hsum.2
     _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
         Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
+
+/-- **Single-Branch Soundness of `LPNReductions.certifyHybridFromLWE` (`000063` Thm 6.1(a))**:
+Requires ONLY the LWE bound `hLWE` and `hRedLWE` — ZERO LPN hypothesis! -/
+theorem certifyHybridFromLWE_sound {lweBits targetBits : ℚ} {ε_LWE advHybrid : ℝ}
+    (hcert : certifyHybridFromLWE lweBits targetBits = true)
+    (hLWE : ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ)))
+    (hRedLWE : advHybrid ≤ ε_LWE) :
+    advHybrid ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  unfold certifyHybridFromLWE translateHybridFromLWEBits at hcert
+  simp only [decide_eq_true_eq] at hcert
+  have hleR : (targetBits : ℝ) ≤ (lweBits : ℝ) := by exact_mod_cast hcert
+  calc advHybrid ≤ ε_LWE := hRedLWE
+    _ ≤ (2 : ℝ) ^ (-(lweBits : ℝ)) := hLWE
+    _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+        Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
+
+/-- **Single-Branch Soundness of `LPNReductions.certifyHybridFromLPN` (`000063` Thm 6.1(b) & `LWYY24` Thm 5)**:
+Requires ONLY the binary-LPN bound `hLPN` and `hRedLPN` — ZERO LWE hypothesis! -/
+theorem certifyHybridFromLPN_sound {lpnBits targetBits : ℚ} {kBits prec : ℕ}
+    {ε_LPN advHybrid : ℝ}
+    (hcert : certifyHybridFromLPN lpnBits targetBits kBits prec = true)
+    (hLPN : ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))
+    (hRedLPN : advHybrid ≤ (kBits : ℝ) * ε_LPN) :
+    advHybrid ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  unfold certifyHybridFromLPN translateHybridFromLPNBits at hcert
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+  rcases hcert with ⟨hk1, hle⟩
+  have hkNe0 : (kBits == 0) = false := beq_false_of_ne (by omega)
+  simp only [hkNe0, Bool.false_eq_true, ↓reduceIte] at hle
+  have hlogK := (ofNat_contains kBits).log2 (ofNat_lo_pos (by omega)) prec
+  have hkPos : (0 : ℝ) < (kBits : ℝ) := by positivity
+  have hkLe : (kBits : ℝ) ≤ (2 : ℝ) ^ ((Interval.log2 (Interval.ofNat kBits) prec).hi : ℝ) :=
+    two_rpow_neg_log2_le hkPos hlogK.2
+  have hleR : (targetBits : ℝ) ≤ (lpnBits : ℝ) - ((Interval.log2 (Interval.ofNat kBits) prec).hi : ℝ) := by
+    exact_mod_cast hle
+  calc advHybrid ≤ (kBits : ℝ) * ε_LPN := hRedLPN
+    _ ≤ (kBits : ℝ) * (2 : ℝ) ^ (-(lpnBits : ℝ)) :=
+        mul_le_mul_of_nonneg_left hLPN hkPos.le
+    _ ≤ (2 : ℝ) ^ ((Interval.log2 (Interval.ofNat kBits) prec).hi : ℝ) * (2 : ℝ) ^ (-(lpnBits : ℝ)) :=
+        mul_le_mul_of_nonneg_right hkLe (by positivity)
+    _ = (2 : ℝ) ^ (((Interval.log2 (Interval.ofNat kBits) prec).hi : ℝ) - (lpnBits : ℝ)) := by
+        rw [← Real.rpow_add (by norm_num), sub_eq_add_neg]
+    _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+        Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
+
+/-- **True Hedged Disjunction Soundness of `LPNReductions.certifyHybridLWELPNHedged` (`000063` Thm 6.1)**:
+Whenever `certifyHybridLWELPNHedged lweBits lpnBits targetBits kBits prec = true`, if **EITHER**
+LWE is secure (`advHyb ≤ ε_LWE ∧ ε_LWE ≤ 2^{-lweBits}`) **OR** binary LPN is secure
+(`advHyb ≤ kBits · ε_LPN ∧ ε_LPN ≤ 2^{-lpnBits}`), then `advHyb ≤ 2^{-targetBits}`! -/
+theorem certifyHybridLWELPNHedged_sound {lweBits lpnBits targetBits : ℚ} {kBits prec : ℕ}
+    {ε_LWE ε_LPN advHyb : ℝ}
+    (hcert : certifyHybridLWELPNHedged lweBits lpnBits targetBits kBits prec = true)
+    (hDisj : (advHyb ≤ ε_LWE ∧ ε_LWE ≤ (2 : ℝ) ^ (-(lweBits : ℝ))) ∨
+             (advHyb ≤ (kBits : ℝ) * ε_LPN ∧ ε_LPN ≤ (2 : ℝ) ^ (-(lpnBits : ℝ)))) :
+    advHyb ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  unfold certifyHybridLWELPNHedged at hcert
+  simp only [Bool.and_eq_true] at hcert
+  rcases hDisj with ⟨hRedLWE, hLWE⟩ | ⟨hRedLPN, hLPN⟩
+  · exact certifyHybridFromLWE_sound hcert.1 hLWE hRedLWE
+  · exact certifyHybridFromLPN_sound hcert.2 hLPN hRedLPN
+
+/-- **End-to-End Finite-PMF True-Hedged Hybrid LWE+LPN Security Theorem (`000063` Thm 6.1)**:
+Composes `hybrid_lwe_lpn_from_lwe_pmf`, `hybrid_lwe_lpn_from_lpn_pmf`, and
+`certifyHybridLWELPNHedged_sound`: if **EITHER** the LWE reduction has advantage `≤ 2^{-lweBits}`
+**OR** every binary-LPN bit-plane reduction has advantage `≤ 2^{-lpnBits}`, then the Hybrid
+LWE+LPN instance over `ZMod (w * 2 ^ kBits)` has advantage `≤ 2^{-targetBits}`! -/
+theorem hybrid_lwe_lpn_hedged_pmf_security {w kBits n m prec : ℕ} [NeZero w] [NeZero (w * 2 ^ kBits)]
+    {lweBits lpnBits targetBits : ℚ}
+    (hw : 0 < w) (a : ℤ)
+    (χ₂ : PMF (Fin m → ZMod 2))
+    (D : Matrix (Fin m) (Fin n) (ZMod (w * 2 ^ kBits)) × (Fin m → ZMod (w * 2 ^ kBits)) → Bool)
+    (hcert : certifyHybridLWELPNHedged lweBits lpnBits targetBits kBits prec = true)
+    (hDisj :
+      plainAdvRand (ZMod (w * 2 ^ kBits)) n m
+        (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+        (hybridFromLWERed (sparseLayerErrPMF w kBits χ₂ kBits) D) ≤ (2 : ℝ) ^ (-(lweBits : ℝ)) ∨
+      ∀ j : Fin kBits,
+        plainAdvRand (ZMod 2) n m χ₂ (hybridFromLPNStepRed w kBits a χ₂ j D) ≤
+          (2 : ℝ) ^ (-(lpnBits : ℝ))) :
+    plainAdv (ZMod (w * 2 ^ kBits)) n m
+      (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+        (sparseLayerErrPMF w kBits χ₂ kBits)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hkPos : 0 < kBits := by
+    unfold certifyHybridLWELPNHedged certifyHybridFromLPN at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    omega
+  refine certifyHybridLWELPNHedged_sound
+    (ε_LWE := (2 : ℝ) ^ (-(lweBits : ℝ)))
+    (ε_LPN := (2 : ℝ) ^ (-(lpnBits : ℝ))) hcert ?_
+  rcases hDisj with hLWE | hLPN
+  · left
+    refine ⟨?_, le_rfl⟩
+    rw [hybrid_lwe_lpn_from_lwe_pmf]
+    exact hLWE
+  · right
+    refine ⟨?_, le_rfl⟩
+    calc plainAdv (ZMod (w * 2 ^ kBits)) n m
+          (addPMF (prodVecPMF m (uniformIntervalPMF w (w * 2 ^ kBits) a))
+            (sparseLayerErrPMF w kBits χ₂ kBits)) D
+        ≤ ∑ j : Fin kBits,
+            plainAdvRand (ZMod 2) n m χ₂ (hybridFromLPNStepRed w kBits a χ₂ j D) :=
+          hybrid_lwe_lpn_from_lpn_pmf hw hkPos a χ₂ D
+      _ ≤ ∑ _j : Fin kBits, (2 : ℝ) ^ (-(lpnBits : ℝ)) :=
+          Finset.sum_le_sum fun j _ => hLPN j
+      _ = (kBits : ℝ) * (2 : ℝ) ^ (-(lpnBits : ℝ)) := by
+          simp [Finset.sum_const, nsmul_eq_mul]
 
 /-- **Certified Soundness of `LPNReductions.certifyHybridLWELPNSecurity` (`000063` Thm 6.1 & `LWYY24` Thm 5)**:
 Whenever `certifyHybridLWELPNSecurity lweBits lpnBits targetBits kBits prec = true`, if an
@@ -4419,25 +6727,25 @@ theorem certifyOtherLawSecurity_sound {srcBits log2KL targetBits : ℚ} {n rho p
     _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
         Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
 
-/-- **Certified Soundness of `LPNReductions.certifyCheapSamplerSecurity` (`000063` Thm 6.5)**:
-Whenever `certifyCheapSamplerSecurity srcBits targetBits n m J nu L beta theta prec = true`,
+/-- **Certified Soundness of `LPNReductions.certifyCheapSamplerSecurity` (`000063` Thm 6.5 on `nSrc`)**:
+Whenever `certifyCheapSamplerSecurity srcBits targetBits nSrc m J nu L beta theta prec = true`,
 if `ε ≤ 2^{-srcBits}` and
-`advTarget ≤ L^m · (ε + 2 J ν^{n - J + 1}) + (L + β (θ - 1))^m / θ^{J + 1}`, then
+`advTarget ≤ L^m · (ε + 2 J ν^{nSrc}) + (L + β (θ - 1))^m / θ^{J + 1}`, then
 `advTarget ≤ 2^{-targetBits}`! -/
-theorem certifyCheapSamplerSecurity_sound {srcBits targetBits : ℚ} {n m J prec : ℕ}
+theorem certifyCheapSamplerSecurity_sound {srcBits targetBits : ℚ} {nSrc m J prec : ℕ}
     {nu L beta theta : ℚ} {ε advTarget : ℝ}
-    (hcert : certifyCheapSamplerSecurity srcBits targetBits n m J nu L beta theta prec = true)
+    (hcert : certifyCheapSamplerSecurity srcBits targetBits nSrc m J nu L beta theta prec = true)
     (hε : ε ≤ (2 : ℝ) ^ (-(srcBits : ℝ)))
     (hRed : advTarget ≤
-      (L : ℝ) ^ m * (ε + 2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1)) +
+      (L : ℝ) ^ m * (ε + 2 * (J : ℝ) * (nu : ℝ) ^ nSrc) +
       ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) ^ m / (theta : ℝ) ^ (J + 1)) :
     advTarget ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
   unfold certifyCheapSamplerSecurity translateCheapSamplerBits cheapSamplerBounds at hcert
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
-  rcases hcert with ⟨⟨⟨⟨⟨hJn, hnu0⟩, hLpos⟩, hβ0⟩, hθ1⟩, hle⟩
-  have hnotBad : ¬ (J > n || L ≤ 0 || beta < 0 || theta < 1 || nu < 0) = true := by
+  rcases hcert with ⟨⟨⟨⟨hnu0, hLpos⟩, hβ0⟩, hθ1⟩, hle⟩
+  have hnotBad : ¬ (L ≤ 0 || beta < 0 || theta < 1 || nu < 0) = true := by
     simp only [Bool.or_eq_true, decide_eq_true_eq, not_or]
-    exact ⟨⟨⟨⟨by omega, not_le.mpr hLpos⟩, not_lt.mpr hβ0⟩, not_lt.mpr hθ1⟩, not_lt.mpr hnu0⟩
+    exact ⟨⟨⟨not_le.mpr hLpos, not_lt.mpr hβ0⟩, not_lt.mpr hθ1⟩, not_lt.mpr hnu0⟩
   simp only [hnotBad, Bool.false_eq_true, ↓reduceIte] at hle
   have hLR : (0 : ℝ) < (L : ℝ) := by exact_mod_cast hLpos
   have hβR : (0 : ℝ) ≤ (beta : ℝ) := by exact_mod_cast hβ0
@@ -4447,14 +6755,11 @@ theorem certifyCheapSamplerSecurity_sound {srcBits targetBits : ℚ} {n m J prec
     have : 0 ≤ beta * (theta - 1) := mul_nonneg hβ0 (sub_nonneg.mpr hθ1)
     linarith
   have hbaseR : (0 : ℝ) < (L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1) := by exact_mod_cast hbaseQ
-  -- Enclosure of `log₂(L^m)` = `m * log₂ L`:
   have hlogL := (point_contains L).log2 hLpos prec
   have hlogLm := hlogL.scaleNonneg (Nat.cast_nonneg m)
   have hLmEq : (L : ℝ) ^ m = (2 : ℝ) ^ ((m : ℝ) * (Real.log (L : ℝ) / Real.log 2)) :=
     pow_eq_two_rpow_log2 hLR m
-  -- Enclosure of `log₂(L^m * 2^{-srcBits})`:
   have hsrcScaled := hlogLm.sub (point_contains srcBits)
-  -- Enclosure of Chernoff term `T₂ = (L + β(θ - 1))^m / θ^{J + 1}`:
   have hlogBase : (Interval.log2 (Interval.point (L + beta * (theta - 1))) prec).Contains
       (Real.log ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) / Real.log 2) := by
     simpa using (point_contains (L + beta * (theta - 1))).log2 hbaseQ prec
@@ -4472,14 +6777,13 @@ theorem certifyCheapSamplerSecurity_sound {srcBits targetBits : ℚ} {n m J prec
         (2 : ℝ) ^ ((((J + 1 : ℕ) : ℚ) : ℝ) * (Real.log (theta : ℝ) / Real.log 2)) := by
       simpa using pow_eq_two_rpow_log2 hθPos (J + 1)
     rw [hnum, hden, ← Real.rpow_sub (by norm_num)]
-  -- Case split on `J == 0 || nu == 0` vs `J ≥ 1 ∧ nu > 0`:
-  by_cases htriv : (J == 0 || nu == 0) = true
+  by_cases htriv : (J == 0 || (nu == 0 && nSrc > 0)) = true
   · simp only [htriv, ↓reduceIte] at hle
-    have hT1zero : (L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1)) = 0 := by
-      simp only [Bool.or_eq_true, beq_iff_eq] at htriv
-      rcases htriv with rfl | rfl
+    have hT1zero : (L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ nSrc) = 0 := by
+      simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at htriv
+      rcases htriv with rfl | ⟨rfl, hnPos⟩
       · simp
-      · simp [zero_pow (Nat.succ_ne_zero _)]
+      · simp [zero_pow (by omega : nSrc ≠ 0)]
     have hnegNeg : Interval.neg (Interval.neg
         (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point (L + beta * (theta - 1))) prec))
           (Interval.scaleNonneg ((J + 1 : ℕ) : ℚ) (Interval.log2 (Interval.point theta) prec)))) =
@@ -4517,58 +6821,353 @@ theorem certifyCheapSamplerSecurity_sound {srcBits targetBits : ℚ} {n m J prec
       by_contra h0
       have hJ0 : J = 0 := by omega
       exact htriv (by simp [hJ0])
-    have hnuPos : 0 < nu := by
-      by_contra hle0
-      have hnuEq0 : nu = 0 := le_antisymm (not_lt.mp hle0) hnu0
-      exact htriv (by simp [hnuEq0])
-    have hnonInv := errorFreeSampleGeneralOverheadLog2_contains hJ1 hJn hnuPos (prec := prec)
-    have ht1Log := hlogLm.add hnonInv
-    have haddTail := log2Add_contains ht1Log hlogChern prec
     have hnegNeg : ∀ I : Interval, Interval.neg (Interval.neg I) = I := fun ⟨a, b⟩ => by
       simp [Interval.neg]
-    rw [hnegNeg] at hle
-    have htot := log2Add_contains hsrcScaled haddTail prec
-    have hnuR : (0 : ℝ) < (nu : ℝ) := by exact_mod_cast hnuPos
-    have hT1Eq :
-        (L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1)) =
-        (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) +
-          Real.log (2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1)) / Real.log 2) := by
-      have hpos : 0 < 2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1) := by positivity
-      conv_lhs => rw [hLmEq, ← two_rpow_log2_eq hpos]
-      rw [← Real.rpow_add (by norm_num)]
-      push_cast; rfl
-    have hleR : (targetBits : ℝ) ≤ -((RedCostModel.log2Add
-        (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point L) prec)) (Interval.point srcBits))
-        (RedCostModel.log2Add
-          (Interval.add (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point L) prec))
-            (errorFreeSampleGeneralOverheadLog2 n J nu prec))
-          (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point (L + beta * (theta - 1))) prec))
-            (Interval.scaleNonneg ((J + 1 : ℕ) : ℚ) (Interval.log2 (Interval.point theta) prec))) prec)
-        prec).hi : ℝ) := by exact_mod_cast hle
-    calc advTarget
-        ≤ (L : ℝ) ^ m * ε +
-          ((L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1)) +
-           ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) ^ m / (theta : ℝ) ^ (J + 1)) := by
-          linarith [hRed]
-      _ ≤ (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) - (srcBits : ℝ)) +
-          (2 : ℝ) ^ (log2AddReal
-            (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) +
-              Real.log (2 * (J : ℝ) * (nu : ℝ) ^ (n - J + 1)) / Real.log 2)
-            (((m : ℚ) : ℝ) * (Real.log ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) / Real.log 2) -
-              (((J + 1 : ℕ) : ℚ) : ℝ) * (Real.log (theta : ℝ) / Real.log 2))) := by
-          rw [← log2AddReal_two_rpow_sum, ← hT1Eq, ← hT2Eq]
-          refine add_le_add ?_ le_rfl
-          calc (L : ℝ) ^ m * ε
-              ≤ (L : ℝ) ^ m * (2 : ℝ) ^ (-(srcBits : ℝ)) :=
-                mul_le_mul_of_nonneg_left hε (pow_nonneg hLR.le m)
-            _ = (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) - (srcBits : ℝ)) := by
-                rw [hLmEq, ← Real.rpow_add (by norm_num)]
-                push_cast; rw [sub_eq_add_neg]
-      _ = (2 : ℝ) ^ (log2AddReal _ _) := log2AddReal_two_rpow_sum _ _
-      _ ≤ (2 : ℝ) ^ ((RedCostModel.log2Add _ _ prec).hi : ℝ) :=
-          Real.rpow_le_rpow_of_exponent_le (by norm_num) htot.2
-      _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
-          Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
+    by_cases hnuZero : (nu == 0) = true
+    · simp only [hnuZero, ↓reduceIte] at hle
+      have hnuEq0 : nu = 0 := beq_iff_eq.mp hnuZero
+      have hnSrc0 : nSrc = 0 := by
+        by_contra hne0
+        have hnPos : nSrc > 0 := by omega
+        exact htriv (by simp [hnuEq0, hnPos])
+      subst hnSrc0
+      rw [hnegNeg] at hle
+      have hlog2J : (Interval.log2 (Interval.ofNat (2 * J)) prec).Contains
+          (Real.log ((2 * J : ℕ) : ℝ) / Real.log 2) :=
+        (ofNat_contains (2 * J)).log2 (ofNat_lo_pos (by omega)) prec
+      have ht1Log := hlogLm.add hlog2J
+      have haddTail := log2Add_contains ht1Log hlogChern prec
+      have htot := log2Add_contains hsrcScaled haddTail prec
+      have hT1Eq :
+          (L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ 0) =
+          (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) +
+            Real.log ((2 * J : ℕ) : ℝ) / Real.log 2) := by
+        have hpos : (0 : ℝ) < ((2 * J : ℕ) : ℝ) := by positivity
+        conv_lhs =>
+          rw [pow_zero, mul_one, show (2 : ℝ) * (J : ℝ) = ((2 * J : ℕ) : ℝ) by push_cast; ring,
+            hLmEq, ← two_rpow_log2_eq hpos]
+        rw [← Real.rpow_add (by norm_num)]
+        push_cast; rfl
+      have hleR : (targetBits : ℝ) ≤ -((RedCostModel.log2Add
+          (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point L) prec)) (Interval.point srcBits))
+          (RedCostModel.log2Add
+            (Interval.add (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point L) prec))
+              (Interval.log2 (Interval.ofNat (2 * J)) prec))
+            (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point (L + beta * (theta - 1))) prec))
+              (Interval.scaleNonneg ((J + 1 : ℕ) : ℚ) (Interval.log2 (Interval.point theta) prec))) prec)
+          prec).hi : ℝ) := by exact_mod_cast hle
+      calc advTarget
+          ≤ (L : ℝ) ^ m * ε +
+            ((L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ 0) +
+             ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) ^ m / (theta : ℝ) ^ (J + 1)) := by
+            linarith [hRed]
+        _ ≤ (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) - (srcBits : ℝ)) +
+            (2 : ℝ) ^ (log2AddReal
+              (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) +
+                Real.log ((2 * J : ℕ) : ℝ) / Real.log 2)
+              (((m : ℚ) : ℝ) * (Real.log ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) / Real.log 2) -
+                (((J + 1 : ℕ) : ℚ) : ℝ) * (Real.log (theta : ℝ) / Real.log 2))) := by
+            rw [← log2AddReal_two_rpow_sum, ← hT1Eq, ← hT2Eq]
+            refine add_le_add ?_ le_rfl
+            calc (L : ℝ) ^ m * ε
+                ≤ (L : ℝ) ^ m * (2 : ℝ) ^ (-(srcBits : ℝ)) :=
+                  mul_le_mul_of_nonneg_left hε (pow_nonneg hLR.le m)
+              _ = (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) - (srcBits : ℝ)) := by
+                  rw [hLmEq, ← Real.rpow_add (by norm_num)]
+                  push_cast; rw [sub_eq_add_neg]
+        _ = (2 : ℝ) ^ (log2AddReal _ _) := log2AddReal_two_rpow_sum _ _
+        _ ≤ (2 : ℝ) ^ ((RedCostModel.log2Add _ _ prec).hi : ℝ) :=
+            Real.rpow_le_rpow_of_exponent_le (by norm_num) htot.2
+        _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+            Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
+    · simp only [hnuZero, Bool.false_eq_true, ↓reduceIte] at hle
+      have hnuPos : 0 < nu := by
+        by_contra hle0
+        have hnuEq0 : nu = 0 := le_antisymm (not_lt.mp hle0) hnu0
+        exact hnuZero (by simp [hnuEq0])
+      have hnonInv := errorFreeSampleGeneralOverheadLog2_contains (nSrc := nSrc) hJ1 hnuPos (prec := prec)
+      have ht1Log := hlogLm.add hnonInv
+      have haddTail := log2Add_contains ht1Log hlogChern prec
+      rw [hnegNeg] at hle
+      have htot := log2Add_contains hsrcScaled haddTail prec
+      have hnuR : (0 : ℝ) < (nu : ℝ) := by exact_mod_cast hnuPos
+      have hT1Eq :
+          (L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ nSrc) =
+          (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) +
+            Real.log (2 * (J : ℝ) * (nu : ℝ) ^ nSrc) / Real.log 2) := by
+        have hpos : 0 < 2 * (J : ℝ) * (nu : ℝ) ^ nSrc := by positivity
+        conv_lhs => rw [hLmEq, ← two_rpow_log2_eq hpos]
+        rw [← Real.rpow_add (by norm_num)]
+        push_cast; rfl
+      have hleR : (targetBits : ℝ) ≤ -((RedCostModel.log2Add
+          (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point L) prec)) (Interval.point srcBits))
+          (RedCostModel.log2Add
+            (Interval.add (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point L) prec))
+              (errorFreeSampleGeneralOverheadLog2 nSrc J nu prec))
+            (Interval.sub (Interval.scaleNonneg (m : ℚ) (Interval.log2 (Interval.point (L + beta * (theta - 1))) prec))
+              (Interval.scaleNonneg ((J + 1 : ℕ) : ℚ) (Interval.log2 (Interval.point theta) prec))) prec)
+          prec).hi : ℝ) := by exact_mod_cast hle
+      calc advTarget
+          ≤ (L : ℝ) ^ m * ε +
+            ((L : ℝ) ^ m * (2 * (J : ℝ) * (nu : ℝ) ^ nSrc) +
+             ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) ^ m / (theta : ℝ) ^ (J + 1)) := by
+            linarith [hRed]
+        _ ≤ (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) - (srcBits : ℝ)) +
+            (2 : ℝ) ^ (log2AddReal
+              (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) +
+                Real.log (2 * (J : ℝ) * (nu : ℝ) ^ nSrc) / Real.log 2)
+              (((m : ℚ) : ℝ) * (Real.log ((L : ℝ) + (beta : ℝ) * ((theta : ℝ) - 1)) / Real.log 2) -
+                (((J + 1 : ℕ) : ℚ) : ℝ) * (Real.log (theta : ℝ) / Real.log 2))) := by
+            rw [← log2AddReal_two_rpow_sum, ← hT1Eq, ← hT2Eq]
+            refine add_le_add ?_ le_rfl
+            calc (L : ℝ) ^ m * ε
+                ≤ (L : ℝ) ^ m * (2 : ℝ) ^ (-(srcBits : ℝ)) :=
+                  mul_le_mul_of_nonneg_left hε (pow_nonneg hLR.le m)
+              _ = (2 : ℝ) ^ (((m : ℚ) : ℝ) * (Real.log (L : ℝ) / Real.log 2) - (srcBits : ℝ)) := by
+                  rw [hLmEq, ← Real.rpow_add (by norm_num)]
+                  push_cast; rw [sub_eq_add_neg]
+        _ = (2 : ℝ) ^ (log2AddReal _ _) := log2AddReal_two_rpow_sum _ _
+        _ ≤ (2 : ℝ) ^ ((RedCostModel.log2Add _ _ prec).hi : ℝ) :=
+            Real.rpow_le_rpow_of_exponent_le (by norm_num) htot.2
+        _ ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+            Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
+
+/-! ### 9. Closed End-to-End Finite-PMF + Kernel-Certificate Compositions -/
+
+/-- **Closed End-to-End Error-Leakage Certificate Theorem (`000063` Thm 5.2)**:
+Directly composes `error_leak_field_pmf` + `certifyLeakySecurityFull_sound` over any finite
+field `F`: if `certifyLeakySecurityFull srcBits targetBits n (Fintype.card F) k prec = true`
+and every sign-flipped single-call reduction on `Plain_F(n, m, χ)` has advantage `≤ 2^{-srcBits}`,
+then `leakyErrorAdv F n m k Z χ D ≤ 2^{-targetBits}`! -/
+theorem error_leak_field_cert_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {srcBits targetBits : ℚ} {n m k prec : ℕ}
+    (Z : Matrix (Fin k) (Fin m) F) (hZ : Function.Surjective (Matrix.mulVec Z))
+    (χ : PMF (Fin m → F))
+    (D : Matrix (Fin m) (Fin n) F × (Fin m → F) × (Fin k → F) → Bool)
+    (hcert : certifyLeakySecurityFull srcBits targetBits n (Fintype.card F) k prec = true)
+    (hSrc : ∀ σ : (Fin k → F) → Bool,
+      plainAdvRand F n m χ (errorLeakRandRed Z σ D) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    leakyErrorAdv F n m k Z χ D ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  rcases error_leak_field_pmf F n m k Z hZ χ D with ⟨σ, hred⟩
+  exact certifyLeakySecurityFull_sound hcert (hSrc σ) hred
+
+/-- **Closed End-to-End Random-Matrix Primal↔Dual Certificate Theorem (`000063` Thm 4.4)**:
+Directly composes `primal_dual_random_field_pmf` + `certifyPrimalToDualSecurity_sound` over any
+finite field `F`: whenever `certifyPrimalToDualSecurity srcBits targetBits n r (Fintype.card F) prec = true`
+and `plainAdvRand F n (n + r) χ (primalToDualFieldRed D) ≤ 2^{-srcBits}`, then
+`syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) F)) χ D ≤ 2^{-targetBits}`! -/
+theorem primal_dual_random_field_cert_pmf (F : Type*) [Field F] [Fintype F] [DecidableEq F]
+    {srcBits targetBits : ℚ} {n r prec : ℕ}
+    (χ : PMF (Fin (n + r) → F))
+    (D : Matrix (Fin r) (Fin (n + r)) F × (Fin r → F) → Bool)
+    (hcert : certifyPrimalToDualSecurity srcBits targetBits n r (Fintype.card F) prec = true)
+    (hSrc : plainAdvRand F n (n + r) χ (primalToDualFieldRed D) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) F)) χ D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hr11 : 11 ≤ r := by
+    unfold certifyPrimalToDualSecurity at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    exact hcert.1.1
+  have hred := primal_dual_random_field_pmf F n r (by omega) χ D
+  have hqR2 : (2 : ℝ) ≤ (Fintype.card F : ℝ) := by exact_mod_cast Fintype.one_lt_card (α := F)
+  have hfactorLe :
+      1 / (1 - (Fintype.card F : ℝ) ^ (-(r : ℤ)) / ((Fintype.card F : ℝ) - 1)) ≤
+      (1001 / 1000 : ℝ) := by
+    have hpow : (2048 : ℝ) ≤ (Fintype.card F : ℝ) ^ r := by
+      calc (2048 : ℝ) = (2 : ℝ) ^ (11 : ℕ) := by norm_num
+        _ ≤ (Fintype.card F : ℝ) ^ (11 : ℕ) := pow_le_pow_left₀ (by norm_num) hqR2 11
+        _ ≤ (Fintype.card F : ℝ) ^ r := pow_le_pow_right₀ (by linarith) hr11
+    have hfrac : (Fintype.card F : ℝ) ^ (-(r : ℤ)) / ((Fintype.card F : ℝ) - 1) ≤ 1 / 2048 := by
+      have hdenP : (0 : ℝ) < (Fintype.card F : ℝ) ^ r * ((Fintype.card F : ℝ) - 1) :=
+        mul_pos (by positivity) (by linarith)
+      rw [_root_.zpow_neg, zpow_natCast, inv_eq_one_div, div_div,
+        div_le_div_iff₀ hdenP (by norm_num)]
+      have h1 : (1 : ℝ) ≤ (Fintype.card F : ℝ) - 1 := by linarith
+      nlinarith
+    have hdenPos : 0 < 1 - (Fintype.card F : ℝ) ^ (-(r : ℤ)) / ((Fintype.card F : ℝ) - 1) := by
+      linarith
+    rw [div_le_iff₀ hdenPos]
+    linarith
+  have hRed1001 :
+      syndromeAdv (unifPMF (Matrix (Fin r) (Fin (n + r)) F)) χ D ≤
+      (1001 / 1000 : ℝ) * plainAdvRand F n (n + r) χ (primalToDualFieldRed D) +
+      (Fintype.card F : ℝ) ^ (-(n : ℤ)) / ((Fintype.card F : ℝ) - 1) :=
+    le_trans hred (add_le_add (mul_le_mul_of_nonneg_right hfactorLe (abs_nonneg _)) le_rfl)
+  exact certifyPrimalToDualSecurity_sound hcert hSrc hRed1001
+
+/-- **Closed End-to-End `OtherLaw` Certificate Theorem (`000063` Thm 6.4 + Lemma 6.2(a))**:
+Composes `other_law_renyi2_closed_pmf` + `certifyOtherLawSecurity_sound` directly from plain
+`Plain_R(nSrc, m, χ)` with ZERO `extendZeroPMF` hypothesis! -/
+theorem other_law_renyi2_cert_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    {srcBits log2KL targetBits : ℚ} {nSrc m rho prec : ℕ}
+    (hnu : nonUnitFrac R ≤ 1 / (rho : ℝ))
+    (σ : PMF (Fin (nSrc + 2) → R)) (χ χ' : PMF (Fin m → R))
+    (habs : ∀ e : Fin m → R, χ' e ≠ 0 → χ e ≠ 0)
+    (D : Matrix (Fin m) (Fin (nSrc + 2)) R × (Fin m → R) → Bool)
+    (hcert : certifyOtherLawSecurity srcBits log2KL targetBits nSrc rho prec = true)
+    (hKL : renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) ≤ (2 : ℝ) ^ (log2KL : ℝ))
+    (hSrc : plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) ≤
+      (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    noisyAdvRand (unifPMF (Matrix (Fin m) (Fin (nSrc + 2)) R)) σ χ' (fun x => PMF.pure (D x)) ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hrho2 : 2 ≤ rho := by
+    unfold certifyOtherLawSecurity at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    exact hcert.1
+  have hclosed := other_law_renyi2_closed_pmf R nSrc m rho hrho2 hnu σ χ χ' habs D
+  have hrew :
+      2 * renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R)) *
+        (plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) +
+          (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1)) =
+      2 * (renyi2 χ' χ * renyi2 σ (unifPMF (Fin (nSrc + 2) → R))) *
+        (plainAdvRand R nSrc m χ (errorFreeIterRed 2 (twoCallRankOneRed D)) +
+          (rho : ℝ) ^ (-(nSrc : ℤ)) / ((rho : ℝ) - 1)) := by ring
+  rw [hrew] at hclosed
+  exact certifyOtherLawSecurity_sound hcert (abs_nonneg _) hSrc hKL hclosed
+
+/-- **Closed End-to-End `CheapSampler` Certificate Theorem (`000063` Thm 6.5 + Lemma 6.2(b))**:
+Composes `cheap_sampler_closed_pmf` + `certifyCheapSamplerSecurity_sound` directly from plain
+`Plain_R(nSrc, m, prodVecPMF m ψ)` to `Plain_R(nSrc + J, m, prodVecPMF m ψ')` with ZERO
+`extendZeroPMF` hypothesis! -/
+theorem certifyCheapSamplerSecurity_closed_pmf (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    {srcBits targetBits nu L beta theta : ℚ} {nSrc m J prec : ℕ}
+    (ψ ψ' : PMF R) (μ : R → ℝ)
+    (hcert : certifyCheapSamplerSecurity srcBits targetBits nSrc m J nu L beta theta prec = true)
+    (hnu : nonUnitFrac R ≤ (nu : ℝ))
+    (hβ : ∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal| ≤ (beta : ℝ))
+    (hL : (∑ t : R, |μ t|) + (beta : ℝ) ≤ (L : ℝ))
+    (D : Matrix (Fin m) (Fin (nSrc + J)) R × (Fin m → R) → Bool)
+    (hSrc : plainAdvRand R nSrc m (prodVecPMF m ψ)
+        (errorFreeIterRed J (cheapSamplerRed ψ ψ' μ D)) ≤ (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    plainAdv R (nSrc + J) m (prodVecPMF m ψ') D ≤ (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  have hθ1 : (1 : ℝ) ≤ (theta : ℝ) := by
+    unfold certifyCheapSamplerSecurity at hcert
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
+    exact_mod_cast hcert.1.2
+  have hclosed := cheap_sampler_closed_pmf R nSrc m J ψ ψ' μ
+    (nu : ℝ) (beta : ℝ) (L : ℝ) (theta : ℝ) hnu hβ hL hθ1 D
+  exact certifyCheapSamplerSecurity_sound hcert hSrc hclosed
+
+/-- **Closed End-to-End Truncated-Gaussian Tail-Cut Certificate Soundness (`000063` Thm 6.5)**:
+Composes `cheap_sampler_closed_pmf` + `truncated_distribution_signed_decomp` +
+`certifyCheapSamplerSecurity_sound` directly! Automatically discharges `hβ`, `hL`, and Lemma 6.2(b)
+for ANY finite-ring distribution `ψ` truncated to `S : Finset R` with tail mass
+`truncatedTailMass ψ S ≤ (discreteGaussianTailUpper sigma B prec : ℝ)`! -/
+theorem certifyTruncatedGaussianTailCut_sound (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    {srcBits targetBits nu sigma : ℚ} {nSrc m J B prec : ℕ}
+    (ψ : PMF R) (S : Finset R)
+    (hcert : certifyTruncatedGaussianTailCut srcBits targetBits nSrc m J nu sigma B prec = true)
+    (hnu : nonUnitFrac R ≤ (nu : ℝ))
+    (hδ : truncatedTailMass ψ S ≤ (discreteGaussianTailUpper sigma B prec : ℝ))
+    (D : Matrix (Fin m) (Fin (nSrc + J)) R × (Fin m → R) → Bool)
+    (hSrc :
+      let δ := truncatedTailMass ψ S
+      let δLt1 : δ < 1 := by
+        unfold certifyTruncatedGaussianTailCut at hcert
+        have hlt : discreteGaussianTailUpper sigma B prec < 1 := by
+          by_contra hge
+          simp [not_lt.mp hge] at hcert
+        exact lt_of_le_of_lt hδ (by exact_mod_cast hlt)
+      plainAdvRand R nSrc m (prodVecPMF m ψ)
+        (errorFreeIterRed J
+          (cheapSamplerRed ψ (truncatedPMF ψ S δLt1) (Pi.single 0 (1 / (1 - δ))) D)) ≤
+        (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    let δLt1 : truncatedTailMass ψ S < 1 := by
+      unfold certifyTruncatedGaussianTailCut at hcert
+      have hlt : discreteGaussianTailUpper sigma B prec < 1 := by
+        by_contra hge
+        simp [not_lt.mp hge] at hcert
+      exact lt_of_le_of_lt hδ (by exact_mod_cast hlt)
+    plainAdv R (nSrc + J) m (prodVecPMF m (truncatedPMF ψ S δLt1)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) := by
+  intro δLt1
+  set delta : ℚ := discreteGaussianTailUpper sigma B prec
+  have hdeltaLt1Q : delta < 1 := by
+    unfold certifyTruncatedGaussianTailCut at hcert
+    by_contra hge
+    simp [delta, not_lt.mp hge] at hcert
+  have hdeltaLt1R : (delta : ℝ) < 1 := by exact_mod_cast hdeltaLt1Q
+  have hcertCS :
+      let p := truncatedGaussianTailCutParams delta m J
+      certifyCheapSamplerSecurity srcBits targetBits nSrc m J nu p.1 p.2.1 p.2.2 prec = true := by
+    unfold certifyTruncatedGaussianTailCut at hcert
+    have hnotGe : ¬ delta ≥ 1 := not_le.mpr hdeltaLt1Q
+    simpa [delta, hnotGe] using hcert
+  have hdecomp := truncated_distribution_signed_decomp ψ S hδ hdeltaLt1R
+  set δ := truncatedTailMass ψ S
+  set ψ' := truncatedPMF ψ S δLt1
+  set μ : R → ℝ := Pi.single 0 (1 / (1 - δ))
+  have hδnn : 0 ≤ δ := truncatedTailMass_nonneg ψ S
+  have hdeltaNnQ : 0 ≤ delta := by
+    have : (0 : ℝ) ≤ (delta : ℝ) := le_trans hδnn hδ
+    exact_mod_cast this
+  by_cases hdelta0 : delta = 0
+  · have hδeq0 : δ = 0 := le_antisymm (by simpa [hdelta0] using hδ) hδnn
+    have hparams : truncatedGaussianTailCutParams delta m J = (1, 0, 1) := by
+      unfold truncatedGaussianTailCutParams; simp [hdelta0]
+    rw [hparams] at hcertCS
+    have hβ0 : (∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal|) ≤ ((0 : ℚ) : ℝ) := by
+      have h1 := hdecomp.1
+      have h0 : (delta : ℝ) / (1 - (delta : ℝ)) = ((0 : ℚ) : ℝ) := by simp [hdelta0]
+      exact h0 ▸ h1
+    have hL1 : (∑ t : R, |μ t|) + ((0 : ℚ) : ℝ) ≤ ((1 : ℚ) : ℝ) := by
+      have h2 := hdecomp.2
+      have h0 : (delta : ℝ) / (1 - (delta : ℝ)) = ((0 : ℚ) : ℝ) := by simp [hdelta0]
+      have h1 : (1 + (delta : ℝ)) / (1 - (delta : ℝ)) = ((1 : ℚ) : ℝ) := by simp [hdelta0]
+      exact h0 ▸ h1 ▸ h2
+    exact certifyCheapSamplerSecurity_closed_pmf R ψ ψ' μ hcertCS hnu hβ0 hL1 D hSrc
+  · have hdeltaPosQ : 0 < delta := lt_of_le_of_ne hdeltaNnQ (Ne.symm hdelta0)
+    have hnotBad : ¬ (delta ≤ 0 || delta ≥ 1) = true := by
+      simp only [Bool.or_eq_true, decide_eq_true_eq, not_or]
+      exact ⟨not_le.mpr hdeltaPosQ, not_le.mpr hdeltaLt1Q⟩
+    set p := truncatedGaussianTailCutParams delta m J
+    have hpL : (p.1 : ℝ) = (1 + (delta : ℝ)) / (1 - (delta : ℝ)) := by
+      dsimp only [p, truncatedGaussianTailCutParams]
+      rw [ite_eq_right hnotBad]; push_cast; rfl
+    have hpβ : (p.2.1 : ℝ) = (delta : ℝ) / (1 - (delta : ℝ)) := by
+      dsimp only [p, truncatedGaussianTailCutParams]
+      rw [ite_eq_right hnotBad]; push_cast; rfl
+    have hβ' : (∑ x : R, |(ψ' x).toReal - ∑ t : R, μ t * (ψ (x - t)).toReal|) ≤ (p.2.1 : ℝ) := by
+      rw [hpβ]; exact hdecomp.1
+    have hL' : (∑ t : R, |μ t|) + (p.2.1 : ℝ) ≤ (p.1 : ℝ) := by
+      rw [hpL, hpβ]; exact hdecomp.2
+    exact certifyCheapSamplerSecurity_closed_pmf R ψ ψ' μ hcertCS hnu hβ' hL' D hSrc
+
+/-- **Direct Discrete-Gaussian Tail-Cut Corollary (`000063` Thm 6.5 + Poisson Summation)**:
+Discharges `hδ` directly from `truncatedTailMass ψ S ≤ discreteGaussianTailProbReal (sigma : ℝ) B`
+using `discreteGaussianTailUpper_sound`! -/
+theorem certifyTruncatedGaussianTailCut_gaussian_sound
+    (R : Type*) [CommRing R] [Fintype R] [DecidableEq R]
+    {srcBits targetBits nu sigma : ℚ} {nSrc m J B prec : ℕ}
+    (hσ : 0 < sigma) (ψ : PMF R) (S : Finset R)
+    (hcert : certifyTruncatedGaussianTailCut srcBits targetBits nSrc m J nu sigma B prec = true)
+    (hnu : nonUnitFrac R ≤ (nu : ℝ))
+    (hδ_gauss : truncatedTailMass ψ S ≤ discreteGaussianTailProbReal (sigma : ℝ) B)
+    (D : Matrix (Fin m) (Fin (nSrc + J)) R × (Fin m → R) → Bool)
+    (hSrc :
+      let δ := truncatedTailMass ψ S
+      let δLt1 : δ < 1 := by
+        unfold certifyTruncatedGaussianTailCut at hcert
+        have hlt : discreteGaussianTailUpper sigma B prec < 1 := by
+          by_contra hge
+          simp [not_lt.mp hge] at hcert
+        exact lt_of_le_of_lt (le_trans hδ_gauss (discreteGaussianTailUpper_sound hσ B prec))
+          (by exact_mod_cast hlt)
+      plainAdvRand R nSrc m (prodVecPMF m ψ)
+        (errorFreeIterRed J
+          (cheapSamplerRed ψ (truncatedPMF ψ S δLt1) (Pi.single 0 (1 / (1 - δ))) D)) ≤
+        (2 : ℝ) ^ (-(srcBits : ℝ))) :
+    let δLt1 : truncatedTailMass ψ S < 1 := by
+      unfold certifyTruncatedGaussianTailCut at hcert
+      have hlt : discreteGaussianTailUpper sigma B prec < 1 := by
+        by_contra hge
+        simp [not_lt.mp hge] at hcert
+      exact lt_of_le_of_lt (le_trans hδ_gauss (discreteGaussianTailUpper_sound hσ B prec))
+        (by exact_mod_cast hlt)
+    plainAdv R (nSrc + J) m (prodVecPMF m (truncatedPMF ψ S δLt1)) D ≤
+      (2 : ℝ) ^ (-(targetBits : ℝ)) :=
+  certifyTruncatedGaussianTailCut_sound R ψ S hcert hnu
+    (le_trans hδ_gauss (discreteGaussianTailUpper_sound hσ B prec)) D hSrc
 
 end
 

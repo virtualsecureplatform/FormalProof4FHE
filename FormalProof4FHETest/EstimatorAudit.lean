@@ -1028,11 +1028,8 @@ import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
 #print axioms FormalProof4FHE.LWE.Estimator.NTRU.certifyHybridUnbounded_sound
 #print axioms FormalProof4FHE.LWE.Estimator.NTRU.certifyMITMAndSupportUnbounded_sound
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.lgsa_qary_volume_conservation
-#print axioms FormalProof4FHE.LWE.Estimator.SIS.lgsaMinLogNormReal_ge_logQ_sub_logD
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyInfinityLGSAUnbounded_sound
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyInfinityProvableUnbounded_sound
-#print axioms FormalProof4FHE.LWE.Estimator.SIS.wagnerSIS_amgm_lower
-#print axioms FormalProof4FHE.LWE.Estimator.SIS.wagnerSIS_cap_lower
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyWagnerSISUnbounded_sound
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.d4fReal_le_half_beta
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifySplitSieveUnbounded_sound
@@ -1083,3 +1080,39 @@ import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
 #print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyExactToRegularLPNSecurity_sound
 #print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyOtherLawSecurity_sound
 #print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyCheapSamplerSecurity_sound
+
+-- Wave 31: Deep Mathematical Audit Hardening — True Euler–Mascheroni Constant & Rotation-Aware NTRU,
+-- True [Dilithium21] LGSA + Shrinking-Modulus Wagner 2025/575 + Multi-Level/Quantum Split-Sieve +
+-- ZGSA Large-Norm SIS, Ring-LPN Prime-Factor Projection + Rep-Safe ISD + Covering-Code BKW +
+-- SD 2.0 Max, Closed Lemma 6.2 OtherLaw/CheapSampler + Formal Poisson-Summation Gaussian Tail-Cut +
+-- True Disjunctive Hedged Hybrid LWE+LPN + Exact Field/Matrix Surjectivity & Primal↔Dual Transfers
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.eulerGammaInterval_contains_true
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.sisLargeNormMinNQReal_le_zgsaNQReal
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyLargeNormUnbounded_zgsa_sound
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.wagnerShrinkingDenomReal_pos
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.wagnerSIS_ge_at_cap
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyISDRepSafeUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyLPNCoveringBKWUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_free_one_sample_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_free_samples_exact_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_free_samples_general_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_free_samples_local_ring_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.other_law_renyi2_closed_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.other_law_renyi2_closed_general_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.other_law_renyi2_cert_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.cheap_sampler_closed_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyCheapSamplerSecurity_closed_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.discreteGaussianTailUpper_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.truncated_distribution_signed_decomp
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyTruncatedGaussianTailCut_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyTruncatedGaussianTailCut_gaussian_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyHybridFromLWE_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyHybridFromLPN_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyHybridLWELPNHedged_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.hybrid_lwe_lpn_hedged_pmf_security
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_leak_field_cert_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.errorFreeSampleOverheadLog2_fallback_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.secret_leak_k_unknowns_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.prob_not_surj_matrix_le
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_random_field_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_random_field_cert_pmf

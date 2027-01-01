@@ -958,12 +958,13 @@ def dslLogVolCirculantFixed (n : Nat) (R : Float) : Float :=
     let lambdai := Float.ofNat (n - 1) * (1.0 - eulerGammaFloat + lnR - flLn2) / 2.0
     lambda0 + lambdai
 
-/-- Dispatch `PrimalDSD.DSL_logvol(n, sigmasq, ntru_type)`. -/
+/-- Dispatch `PrimalDSD.DSL_logvol(n, sigmasq, ntru_type)`.
+For `.fixed` NTRU (`‖(f, g)‖² = R = 2 n σ²`), passes `R = 2 n σ²` so estimator and certifier agree. -/
 def dslLogVol (n : Nat) (sigmasq : Float) (t : NTRUType := .circulant) : Float :=
   match t with
   | .matrix => dslLogVolMatrix n sigmasq
   | .circulant => dslLogVolCirculant n sigmasq
-  | .fixed => dslLogVolCirculantFixed n sigmasq
+  | .fixed => dslLogVolCirculantFixed n (2.0 * Float.ofNat n * sigmasq)
 
 /-- Exact `PrimalDSD.proj_logloss(d, k)`: `(ψ((d - k)/2) - ψ(d/2)) / 2`. -/
 def projLoglossFloat (d k : Nat) : Float :=
@@ -2296,22 +2297,41 @@ def dslLogVolForTypeInterval (t : NTRUType) (n : Nat) (sigmaSSq : Interval)
   | .matrix => dslLogVolMatrixInterval n sigmaSSq prec
   | .circulant | .fixed => dslLogVolCirculantInterval n sigmaSSq prec
 
+/-- Certified conservative primitivity lower-bound correction `-1` (`∑_{d=2}^∞ ζ'(d)/ζ(d) ≈ -0.6305 > -1`)
+so `ntruDsdThresholdReal` is conservative relative to `PrimalDSD.DSLI_vols`. -/
+def dsdPrimitivityFloor : Rat := -1
+
+/-- Tail-recursive `O(len)` running list `[ψ((m + len - 1)/2), ..., ψ(m/2)]` (in reverse order)
+using the exact recurrence `ψ((m + 2)/2) = ψ(m/2) + 2/m` (`m ≥ 1`), starting from
+`curOdd = ψ(1/2)` / `curEven = ψ(1)`. Returns `(revList, nextOdd, nextEven)` so the caller can
+continue from `m + len` with zero `List.take`/`List.drop`/`List.reverse` and `O(1)` kernel stack depth! -/
+def digammaHalfIntRevAux (prec : Nat) (m : Nat) (curOdd curEven : Interval)
+    (acc : List Interval) : Nat → (List Interval × Interval × Interval)
+  | 0 => (acc, curOdd, curEven)
+  | rem + 1 =>
+    if m % 2 == 1 then
+      let nextOdd := (Interval.add curOdd (Interval.divNat (Interval.point 2) m prec)).roundOut prec
+      digammaHalfIntRevAux prec (m + 1) nextOdd curEven (curOdd :: acc) rem
+    else
+      let nextEven := (Interval.add curEven (Interval.divNat (Interval.point 2) m prec)).roundOut prec
+      digammaHalfIntRevAux prec (m + 1) curOdd nextEven (curEven :: acc) rem
+
 /-- Build the suffix-sum list `[projLoss(n, 1), projLoss(n, 2), ..., projLoss(n, n)]` in `O(n)`
-where `projLoss(n, k) = (1/2) ∑_{l = k+1}^n ln(l / (n + l))` (`[AC:DucWoe21]` Claim 4.2),
-walking reversed `[log n, ..., log 1]` and `[log(2n), ..., log(n+1)]` in `O(1)` per step
-(zero random-access array lookups in `decide +kernel`!). -/
+where `projLoss(n, k) = dsdPrimitivityFloor + (1/2) ∑_{l = k+1}^n (ψ(l/2) - ψ((n + l)/2))`
+(`PrimalDSD.proj_logloss` + conservative primitivity floor `-1`), walking reversed
+`[ψ(n/2), ..., ψ(1/2)]` and `[ψ((2n)/2), ..., ψ((n+1)/2)]` in `O(1)` per step! -/
 def dsdProjLossListAux (prec : Nat) :
     List Interval → List Interval → Interval → List Interval → List Interval
   | [], _, _, acc => acc
   | _, [], _, acc => acc
-  | logK :: logKRest, logNK :: logNKRest, curAcc, acc =>
+  | dgK :: dgKRest, dgNK :: dgNKRest, curAcc, acc =>
     let accAtK := curAcc :: acc
-    match logKRest with
+    match dgKRest with
     | [] => accAtK
     | _ :: _ =>
-      let term := Interval.scaleNonneg (1 / 2) (Interval.sub logK logNK)
+      let term := Interval.scaleNonneg (1 / 2) (Interval.sub dgK dgNK)
       let nextAcc := (Interval.add curAcc term).roundOut prec
-      dsdProjLossListAux prec logKRest logNKRest nextAcc accAtK
+      dsdProjLossListAux prec dgKRest dgNKRest nextAcc accAtK
 
 /-- Build the `β`-independent DSD constant term list `[constTerm(1), ..., constTerm(n)]`:
 `constTerm(k) = ghOffset(k) + (dslLogVol + projLoss(n, k)) / k - (n / (2k)) (ln q + ln ξ) - (1/2) ln(n + k)`,
@@ -2373,12 +2393,14 @@ def dsdCheckBlock (n prec : Nat) :
           dsdCheckBlock n prec fNext (bMid + 1) bHi (logDeltaBlockInterval (bMid + 1) bHi prec) hl2 kLo kHi ctSl ctHull
         else false
 
-/-- **Kernel-Certified Unbounded NTRU DSD Volume-Threshold Lower-Bound Checker
+/-- **Kernel-Certified Unbounded NTRU DSD Claim 3.1 Volume-Threshold Lower-Bound Checker
 (`∀ β ∈ [2, 2n], ∀ k ∈ [1, n]`, ALL 31 `RedCostModel`s, `decide +kernel`-ready)**:
 Certifies via pure-`Rat` `Interval` arithmetic that for EVERY `β ≥ 2` with
 `log2CostReal model β (2 n) < targetBits` and EVERY dense-sublattice intersection dimension
-`k ∈ [1, n]`, the projected dense sublattice GH vector log-norm strictly exceeds the BKZ-`β`
-GSA Gram-Schmidt norm at `κ = n + k - β`, so DSD cannot trigger below `targetBits`! -/
+`k ∈ [1, n]`, the `[AC:DucWoe21]` Claim 3.1 projected dense-sublattice GH volume threshold
+(with exact half-integer digamma projection loss + conservative primitivity floor `-1`)
+strictly exceeds the BKZ-`β` GSA Gram-Schmidt norm at `κ = n + k - β`, so the Claim 3.1 DSD
+volume-threshold trigger cannot fire below `targetBits`! -/
 def certifyDSDUnbounded (rawParams : NTRUParams) (model : RedCostModel)
     (targetBits : Rat) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
   if targetBits ≤ 0 then true
@@ -2393,11 +2415,14 @@ def certifyDSDUnbounded (rawParams : NTRUParams) (model : RedCostModel)
       let logMax := max 49 d
       let logList := PrimalHybrid.bddFastLogList logMax prec
       let logFrom1 := Interval.point 0 :: logList.drop 2
-      let logKList := logFrom1.take n
       let logNKList := (logFrom1.drop n).take n
       let ghFrom1 := Interval.point 0 :: (PrimalHybrid.bddGhOffsetListFromLogList logMax logList prec).drop 2
       let ghForN := ghFrom1.take n
-      let projLosses := dsdProjLossListAux prec logKList.reverse logNKList.reverse (Interval.point 0) []
+      let negGamma := Interval.neg eulerGammaInterval
+      let curOdd0 := Interval.sub negGamma (Interval.scaleNonneg 2 Interval.ln2)
+      let (dgKRev, oddMid, evenMid) := digammaHalfIntRevAux prec 1 curOdd0 negGamma [] n
+      let (dgNKRev, _, _) := digammaHalfIntRevAux prec (n + 1) oddMid evenMid [] n
+      let projLosses := dsdProjLossListAux prec dgKRev dgNKRev (Interval.point dsdPrimitivityFloor) []
       let dslLv := dslLogVolForTypeInterval rawParams.ntruType n pre.sigmaSSq prec
       let logQPlusXi := Interval.add pre.logQ pre.logXi
       let constTerms := dsdConstTermListAux n prec dslLv logQPlusXi 1 ghForN projLosses logNKList
@@ -2718,14 +2743,24 @@ def certifyHybridUnbounded (rawParams : NTRUParams) (model : RedCostModel)
 Wraps `Guess.certifySupportLowerBound` (full support `log₂ |S|`) together with
 `Guess.certifyMITMAndRep0LowerBound` (`quantumCert = false`) or
 `Guess.certifyQuantumMITMAndRep0LowerBound` (`quantumCert = true`) on
-`(rawParams.normalize prec).toLWEParams`. -/
+`(rawParams.normalize prec).toLWEParams`.
+For non-matrix NTRU (`.circulant` / `.fixed`), accounts for cyclic rotation speedup by checking
+against `targetBits + (if quantumCert then 1/2 else 1) * log₂(n)`! -/
 def certifyMITMAndSupportUnbounded (rawParams : NTRUParams) (targetBits : Rat)
     (quantumCert : Bool := false) (prec : Nat := 16) : Bool :=
   let lwe := (rawParams.normalize prec).toLWEParams
-  Guess.certifySupportLowerBound lwe targetBits false prec &&
-    if quantumCert then
-      Guess.certifyQuantumMITMAndRep0LowerBound lwe targetBits prec
-    else
-      Guess.certifyMITMAndRep0LowerBound lwe targetBits prec
+  if lwe.n == 0 then false
+  else
+    let rotShift : Rat :=
+      if rawParams.ntruType == .matrix then 0
+      else
+        let rotHi := (Interval.log2 (Interval.ofNat lwe.n) prec).hi
+        if quantumCert then rotHi / 2 else rotHi
+    let effTarget : Rat := targetBits + rotShift
+    Guess.certifySupportLowerBound lwe effTarget false prec &&
+      if quantumCert then
+        Guess.certifyQuantumMITMAndRep0LowerBound lwe effTarget prec
+      else
+        Guess.certifyMITMAndRep0LowerBound lwe effTarget prec
 
 end FormalProof4FHE.LWE.Estimator.NTRU
