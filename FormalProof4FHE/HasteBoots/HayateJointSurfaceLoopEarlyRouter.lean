@@ -130,7 +130,7 @@ theorem responds (ok : (Middle.install (install radix other table)).Handles obj 
     (hit : early i j = true) (call : device.foreign i j start mem req = some (ans,stop)) :
     response radix other mem req = some ans ∧ stop = start ∧
     (Middle.install (install radix other table)).note obj setup w i j start mem req ans stop =
-      .ordinary [] := by
+      .ordinary [] [] := by
   obtain ⟨outside,absent⟩ := no_overlap hit
   refine Middle.silent ok call ?_
   simp only [Middle.install,StdLib.install,install,ite_eq_right outside,absent,hit,ite_true]

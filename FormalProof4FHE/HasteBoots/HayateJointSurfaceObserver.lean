@@ -79,9 +79,9 @@ theorem Realizes.implements {api : Backend L α S} {lib : Imports (Base S)}
 theorem Realizes.run {api : Backend L α S} {lib : Imports (Base S)}
     {note : Annotation α S} (h : Realizes api w lib note)
     {s y : Base S} (ok : children lib fuel depth i s mem xs = some (ans,y)) :
-    ∃ out, (Queries.search api.observed i (decorate s CallLog.empty) mem xs).Gives w
-      (some (ans,decorate y out)) out.charge := by
-  obtain ⟨log,raw⟩ := (preserves lib note s y CallLog.empty).mp ok
+    ∃ out, (Queries.search api.observed i (decorate s Book.empty) mem xs).Gives w
+      (some (ans,decorate y out)) out.queries.charge := by
+  obtain ⟨log,raw⟩ := (preserves lib note s y Book.empty).mp ok
   exact ⟨log,(h.implements.return_ok raw).weaken (Nat.sub_le _ _)⟩
 
 end Erasure

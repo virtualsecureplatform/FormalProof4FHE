@@ -94,8 +94,8 @@ theorem Controlled.imported (safe : Controlled table) (clean : Cleanup table.cle
   exact ⟨legal,fun hidden => (fixed hidden).1⟩
 
 theorem after_silent (s : Erasure.State α T) :
-    Erasure.after s (Erasure.project s) (.ordinary []) = s := by
-  simp only [Erasure.after,Erasure.decorate,Erasure.project,Erasure.watch,Note.update,
+    Erasure.after s (Erasure.project s) (.ordinary [] []) = s := by
+  simp only [Erasure.after,Erasure.decorate,Erasure.project,Note.update,Erasure.Tape.issue,
     CallLog.issue,List.append_nil]
 
 theorem Controlled.instrumented (safe : Controlled table) (clean : Cleanup table.cleanup)

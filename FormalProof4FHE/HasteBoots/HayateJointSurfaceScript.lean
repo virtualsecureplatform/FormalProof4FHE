@@ -70,15 +70,15 @@ inductive Script (D : Type)
 namespace Script
 variable {value : D} {code : Script D}
 
-abbrev Result (D : Type) := D × Cursor × List Bytes
+abbrev Result (D : Type) := D × Cursor × List Token × List Bytes
 
-def prepend (xs : List Bytes) (out : Result D) : Result D :=
-  (out.1,out.2.1,xs ++ out.2.2)
+def prepend (t : Token) (xs : List Bytes) (out : Result D) : Result D :=
+  (out.1,out.2.1,t::out.2.2.1,xs ++ out.2.2.2)
 
 def read (c : Cursor) : Script D → Program full (Option (Result D))
-  | .done d => Program.done (some (d,c,[]))
+  | .done d => Program.done (some (d,c,[],[]))
   | .step op next => thenSome (execute c op) fun r =>
-      (read r.cursor (next r)).map (Option.map (prepend r.inputs))
+      (read r.cursor (next r)).map (Option.map (prepend r.token r.inputs))
 
 inductive Returns (w : World) : Cursor → Script D → D → Cursor → List Token → List Bytes → Prop
   | done (c : Cursor) (d : D) : Returns w c (.done d) d c [] []
@@ -98,12 +98,12 @@ theorem Returns.sent (h : Returns w start code value stop ts xs) : Sent w start 
     exact one.append ih
 
 theorem Returns.gives (h : Returns w start code value stop ts xs) :
-    (read start code).Gives w (some (value,stop,xs)) xs.length := by
+    (read start code).Gives w (some (value,stop,ts,xs)) xs.length := by
   induction h with
   | done => exact Program.pure _
   | @step c mid z t ts xs ys next d ev _ _ size _ ih =>
     rw [read,List.length_append]
-    exact then_ok (execute_ok ev size) (ih.map (Option.map (prepend xs)))
+    exact then_ok (execute_ok ev size) (ih.map (Option.map (prepend t xs)))
 
 end Script
 

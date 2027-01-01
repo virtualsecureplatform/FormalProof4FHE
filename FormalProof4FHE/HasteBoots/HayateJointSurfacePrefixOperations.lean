@@ -73,12 +73,12 @@ theorem execute_path (ev : Event w start t stop xs) (size : ∀ x ∈ xs, Slice 
     exact Path.map _ (Path.get (size _ (List.mem_cons_self ..)).fits 64)
 
 theorem script_path (run : code.Returns w start x stop ts xs) :
-    Path (code.read start) w (some (x,stop,xs)) xs := by
+    Path (code.read start) w (some (x,stop,ts,xs)) xs := by
   induction run with
   | done => exact Path.done _
   | @step c mid z t ts xs ys next d ev _ _ size _ ih =>
     rw [Script.read]
-    exact (execute_path ev size).next (ih.map (Option.map (Script.prepend xs)))
+    exact (execute_path ev size).next (ih.map (Option.map (Script.prepend t xs)))
 end Caller.Capped
 
 end

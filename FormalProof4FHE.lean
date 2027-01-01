@@ -8576,6 +8576,7 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshAssembly
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshExecuted
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshLocalRun
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshLayoutGap
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceRecordedTokens
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey

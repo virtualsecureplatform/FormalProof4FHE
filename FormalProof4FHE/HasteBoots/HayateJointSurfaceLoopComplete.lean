@@ -107,7 +107,7 @@ theorem silent {result : Option Reply} (ok : table.Handles obj setup w device)
     (call : device.foreign i j start mem req = some (ans,stop))
     (method : table.select i j start mem req = StdLib.method start result) :
     result = some ans ∧ stop = start ∧ table.note obj setup w i j start mem req ans stop =
-      .ordinary [] := by
+      .ordinary [] [] := by
   obtain ⟨tag,response⟩ := ok.response _ _ _ _ _ _ _ call
   simp only [Router.note,Method.run_iff.mpr response]
   rw [method] at response
@@ -121,14 +121,14 @@ theorem fixed (std : StdLib.Installed table) (ok : table.Handles obj setup w dev
     (call : device.foreign i j start mem req = some (ans,stop))
     (pc : StdLib.site i j = some d) (decl : req.func = .direct d) :
     StdLib.apply d mem req.values = some ans ∧ stop = start ∧
-    table.note obj setup w i j start mem req ans stop = .ordinary [] :=
+    table.note obj setup w i j start mem req ans stop = .ordinary [] [] :=
   silent ok call (std _ _ _ _ _ _ pc decl)
 
 theorem intervening (ok : (install table).Handles obj setup w device)
     (call : device.foreign i j start mem req = some (ans,stop))
     (pc : middle i j = true) :
     Middle.evaluate table.cleanup i j mem req = some ans ∧ stop = start ∧
-    (install table).note obj setup w i j start mem req ans stop = .ordinary [] :=
+    (install table).note obj setup w i j start mem req ans stop = .ordinary [] [] :=
   silent ok call (by simp only [install,pc,ite_true])
 
 theorem protects (ok : (install table).Handles obj setup w device) : Protected device := by

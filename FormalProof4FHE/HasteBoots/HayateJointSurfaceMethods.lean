@@ -77,7 +77,7 @@ inductive Method (α T : Type)
 namespace Method
 
 def pack (result : Script.Result (RawReply × T)) : MachineCode.Erasure.Answer α T :=
-  (result.1.1,(result.2.1,result.1.2),.ordinary result.2.2)
+  (result.1.1,(result.2.1,result.1.2),.ordinary result.2.2.2 result.2.2.1)
 
 def restore (c : Call α) (reply : Cursor → RawReply × T) (last : Cursor) :
     MachineCode.Erasure.Answer α T :=
@@ -98,7 +98,7 @@ inductive Responds (obj : Setup → Bool → Value α) (a : Setup) (w : World) (
   | script {code : Script (RawReply × T)} {ans : RawReply} {state : T}
       {stop : Cursor} {ts : List Token} {xs : List Bytes}
       (run : code.Returns w s.1 (ans,state) stop ts xs) :
-      Responds obj a w s (.script code) ans (stop,state) (.ordinary xs)
+      Responds obj a w s (.script code) ans (stop,state) (.ordinary xs ts)
   | pcs {b : Bool} {v : Version} {k : ℕ} {goal : Circuit.Statement k → Prop}
       {task : Circuit.Replay.Spec (Vectors.index b) k goal} {op : Opening task.r}
       {f : Span α (Base T)} {args : Call α} {reply : Cursor → RawReply × T}
@@ -126,7 +126,7 @@ theorem Responds.gives (h : method.Responds obj a w entry ans exit tag) :
 
 theorem pure {state : T} :
     Responds (T := T) obj a w entry (.script (.done (ans,state)))
-      ans (entry.1,state) (.ordinary []) :=
+      ans (entry.1,state) (.ordinary [] []) :=
   .script (.done _ _)
 
 end Method

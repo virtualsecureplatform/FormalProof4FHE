@@ -47,7 +47,7 @@ open Notice (RoleReader)
 variable {n : ℕ} {f : Span α S} {o : Opening n}
     {goal : Circuit.Statement k → Prop} {task : Circuit.Replay.Spec (Vectors.index b) k goal}
 variable {env : Interface α S} {vms : World → Machine α S}
-open MachineCode.Erasure (Base State project watch after)
+open MachineCode.Erasure (Base State project watch written after Tape)
 open HayateRustFrames (misses)
 open NativeBatch (parentLabel)
 namespace Logged
@@ -77,7 +77,7 @@ theorem Sent.append {mid : Cursor} (p : Sent w start ts mid xs) (q : Sent w mid 
 def recorded (ops : Emission α (Base T)) (w : World) : Emission α (State α T) :=
   fun name c x y ts xs =>
     ops name c (project x) (project y) ts xs ∧ Sent w x.1 ts y.1 xs ∧
-      watch y = (watch x).issue xs
+      watch y = (watch x).issue xs ∧ written y = (written x).issue ts
 
 def effects (obj : Setup → Bool → Value α) (a : Setup) (w : World)
     (ops : Emission α (Base T)) : Effects α (State α T) where
@@ -85,9 +85,10 @@ def effects (obj : Setup → Bool → Value α) (a : Setup) (w : World)
   leaf name c x y :=
     if name = verifyProjected then
       (∃ n, ∃ o : Opening n, o.Returned obj a w Prod.fst c x y ∧ o.Sized a w) ∧
-        watch y = (watch x).enter (argumentsAt c x.1)
+        watch y = (watch x).enter (argumentsAt c x.1) ∧ written y = (written x).enter
     else
-      (∃ ts xs, recorded ops w name c x y ts xs) ∧ (name = "mir::return" → watch y = watch x)
+      (∃ ts xs, recorded ops w name c x y ts xs) ∧
+        (name = "mir::return" → watch y = watch x ∧ written y = written x)
 
 theorem interprets :
     Interprets m (effects obj a w ops) (recorded ops w) Prod.fst w := by
@@ -110,38 +111,38 @@ theorem sizedPort : SizedPort obj a w Prod.fst m (effects obj a w ops) := by
 
 theorem tracked :
     CallLog.Tracked watch Prod.fst m (effects obj a w ops) (recorded ops w) := by
-  refine ⟨fun _ _ _ _ _ _ _ _ _ sent => sent.2.2,?_,?_⟩
+  refine ⟨fun _ _ _ _ _ _ _ _ _ sent => sent.2.2.1,?_,?_⟩
   · intro c x y _ h
     simp only [effects,↓reduceIte] at h
-    exact h.2
+    exact h.2.1
   intro c x y h
   simp only [effects] at h
-  exact h.2 trivial
+  exact (h.2 trivial).1
 
 theorem ordinary (ne : name ≠ verifyProjected) (step : ops name c (project x) target ts xs)
-    (send : Sent w x.1 ts target.1 xs) (ret : name = "mir::return" → xs = []) :
-    (effects obj a w ops).leaf name c x (after x target (.ordinary xs)) := by
+    (send : Sent w x.1 ts target.1 xs) (ret : name = "mir::return" → xs = [] ∧ ts = []) :
+    (effects obj a w ops).leaf name c x (after x target (.ordinary xs ts)) := by
   simp only [effects,ite_eq_right ne]
-  refine ⟨⟨ts,xs,step,send,rfl⟩,?_⟩
+  refine ⟨⟨ts,xs,step,send,rfl,rfl⟩,?_⟩
   intro h
-  change (watch x).issue xs = _
-  rw [ret h]
-  simp [CallLog.issue]
+  change (watch x).issue xs = _ ∧ (written x).issue ts = _
+  rw [(ret h).1,(ret h).2]
+  simp [CallLog.issue,Tape.issue]
 
 theorem silent (ne : name ≠ verifyProjected) (step : ops name c (project x) target [] [])
     (same : x.1 = target.1) :
-    (effects obj a w ops).leaf name c x (after x target (.ordinary [])) :=
-  ordinary ne step (same ▸ Sent.nil _) (fun _ => rfl)
+    (effects obj a w ops).leaf name c x (after x target (.ordinary [] [])) :=
+  ordinary ne step (same ▸ Sent.nil _) (fun _ => ⟨rfl,rfl⟩)
 
 theorem returned (step : ops "mir::return" c (project x) (project x) [] []) :
     (effects obj a w ops).leaf "mir::return" c x x := by
   simp only [effects]
-  exact ⟨⟨[],[],step,Sent.nil _,by simp [CallLog.issue]⟩,fun _ => trivial⟩
+  exact ⟨⟨[],[],step,Sent.nil _,by simp [CallLog.issue,Tape.issue]⟩,fun _ => ⟨trivial,trivial⟩⟩
 
 theorem opening (call : o.Returned obj a w Prod.fst c (project x) target) (size : o.Sized a w) :
     (effects obj a w ops).leaf verifyProjected c x (after x target (.opening c)) := by
   simp only [effects,↓reduceIte]
-  exact ⟨⟨n,o,⟨call.args,call.raw,call.start,call.done,call.room,call.stop⟩,size⟩,rfl⟩
+  exact ⟨⟨n,o,⟨call.args,call.raw,call.start,call.done,call.room,call.stop⟩,size⟩,rfl,rfl⟩
 
 end Logged
 

@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.HayateJointSurfaceSilent
 
 @[expose] public section
-/-! Instrument imported calls with ordinary query addresses or the opening arguments. The updated log is invisible to all operational code. -/
+/-! Instrument imported calls with ordinary query addresses, the returned transcript tokens and opening arguments. The updated log is invisible to all operational code. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
 open scoped Classical
 noncomputable section
@@ -37,33 +37,55 @@ open InputIndexedOracle (World)
 variable {α : Type} {L : ℕ} {w : World}
 
 abbrev Base (S : Type) := Cursor × S
-abbrev State (α S : Type) := Cursor × S × CallLog α
+open HayateRustTokens (Token)
+
+/-- Save the operations before each opening as well as any trailing
+operations. This tape is private to the instrumented execution. -/
+structure Tape where
+  closed : List (List Token)
+  pending : List Token
+
+def Tape.empty : Tape := ⟨[],[]⟩
+
+def Tape.issue (tape : Tape) (ts : List Token) : Tape :=
+  ⟨tape.closed,tape.pending ++ ts⟩
+
+def Tape.enter (tape : Tape) : Tape := ⟨tape.closed ++ [tape.pending],[]⟩
+
+structure Book (α : Type) where
+  queries : CallLog α
+  tape : Tape
+
+def Book.empty : Book α := ⟨CallLog.empty,Tape.empty⟩
+
+abbrev State (α S : Type) := Cursor × S × Book α
 
 def project (s : State α S) : Base S := (s.1,s.2.1)
-def watch (s : State α S) := s.2.2
+def watch (s : State α S) := s.2.2.queries
+def written (s : State α S) := s.2.2.tape
 def counter (s : State α S) := (watch s).charge
 
-def decorate (s : Base S) (log : CallLog α) : State α S := (s.1,s.2,log)
+def decorate (s : Base S) (log : Book α) : State α S := (s.1,s.2,log)
 
 inductive Note (α : Type)
-  | ordinary (inputs : List Bytes)
+  | ordinary (inputs : List Bytes) (tokens : List Token)
   | opening (call : Call α)
 
-def Note.update (log : CallLog α) (cursor : Cursor) : Note α → CallLog α
-  | .ordinary inputs => log.issue inputs
-  | .opening call => log.enter (argumentsAt call cursor)
+def Note.update (log : Book α) (cursor : Cursor) : Note α → Book α
+  | .ordinary inputs ts => ⟨log.queries.issue inputs,log.tape.issue ts⟩
+  | .opening call => ⟨log.queries.enter (argumentsAt call cursor),log.tape.enter⟩
 
 def Note.cost : Note α → ℕ
-  | .ordinary inputs => inputs.length
+  | .ordinary inputs _ => inputs.length
   | .opening _ => 2^30
 
 def after (s : State α S) (y : Base S) (tag : Note α) : State α S :=
-  decorate y (tag.update (watch s) s.1)
+  decorate y (tag.update s.2.2 s.1)
 
 theorem counted (s : State α S) (y : Base S) (tag : Note α) :
     counter (after s y tag) = counter s + tag.cost := by
   cases tag with
-  | ordinary xs => exact CallLog.issue_charge (watch s) xs
+  | ordinary xs ts => exact CallLog.issue_charge (watch s) xs
   | opening c => exact CallLog.enter_charge (watch s) (argumentsAt c s.1)
 
 /-- An annotation may inspect the evaluated operands and reply.
@@ -86,9 +108,9 @@ theorem silent (lib : Imports (Base S)) (note : Annotation α S) :
   cases lib.foreign i j (project s) mem req <;> rfl
 
 theorem preserves (lib : Imports (Base S)) (note : Annotation α S)
-    (s y : Base S) (log : CallLog α) :
+    (s y : Base S) (log : Book α) :
     children lib fuel depth i s mem xs = some (ans,y) ↔
-      ∃ out : CallLog α, children (instrument lib note) fuel depth i (decorate s log) mem xs =
+      ∃ out : Book α, children (instrument lib note) fuel depth i (decorate s log) mem xs =
         some (ans,decorate y out) := by
   have ok := silent lib note
   constructor

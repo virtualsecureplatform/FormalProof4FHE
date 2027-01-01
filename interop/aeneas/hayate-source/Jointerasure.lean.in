@@ -63,12 +63,12 @@ open Caller.MachineCode.Erasure (Annotation Base State decorate project watch co
 variable {d : Device T}
 
 abbrev Notes (α T : Type) := Labels → World → Annotation (Item α) T
-abbrev ObservedState (α T : Type) := T × CallLog (Item α)
+abbrev ObservedState (α T : Type) := T × Caller.MachineCode.Erasure.Book (Item α)
 
 def Device.logging (d : Device T) (note : Notes α T) : Device (ObservedState α T) where
   source := d.source
   imports y w := instrument (d.imports y w) (note y w)
-  init y := (d.init y,CallLog.empty)
+  init y := (d.init y,Caller.MachineCode.Erasure.Book.empty)
 
 variable (d : Device T) (note : Notes α T)
 
@@ -79,7 +79,7 @@ theorem Device.returns (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w
   constructor
   · rintro ⟨fuel,depth,h⟩
     obtain ⟨log,ok⟩ := (preserves (d.imports y w) (note y w) ((d.runtime y).start w)
-      stop CallLog.empty (ans := Caller.MachineCode.Port.success)
+      stop Caller.MachineCode.Erasure.Book.empty (ans := Caller.MachineCode.Port.success)
       (i := Caller.rootId t.api) (fuel := fuel) (depth := depth)
       (mem := PublicMemory.memory Unit (d.runtime y).tables y.id (y.bank.data a w pk)
         t.api t.input t.proof)
@@ -87,7 +87,7 @@ theorem Device.returns (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w
     exact ⟨log,fuel,depth,ok⟩
   rintro ⟨log,fuel,depth,h⟩
   refine ⟨fuel,depth,?_⟩
-  exact (preserves (d.imports y w) (note y w) ((d.runtime y).start w) stop CallLog.empty).mpr
+  exact (preserves (d.imports y w) (note y w) ((d.runtime y).start w) stop Caller.MachineCode.Erasure.Book.empty).mpr
     ⟨log,h⟩
 
 theorem Device.success (y : Labels) (t : Submission k) (a : Setup) (pk : Key) (w : World) :

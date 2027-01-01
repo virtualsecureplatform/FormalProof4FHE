@@ -92,7 +92,7 @@ def Law (i j : Nat) (start : Base T) (mem : Heap) (req : Request)
     (method : Logged.Method α T) :=
   ∀ obj setup w ans stop tag, method.Responds obj setup w start ans stop tag →
     Admissible mem req.values ans.changes ∧
-      (reference (siteHooks i j) = none → stop = start ∧ tag = .ordinary [])
+      (reference (siteHooks i j) = none → stop = start ∧ tag = .ordinary [] [])
 
 def Controlled (table : Router α T) :=
   ∀ i j x mem req, Law i j x mem req (table.select i j x mem req)

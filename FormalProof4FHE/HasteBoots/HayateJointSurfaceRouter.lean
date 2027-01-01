@@ -117,7 +117,7 @@ def note (obj : Setup → Bool → Value α) (a : Setup) (w : World) : Annotatio
   fun i j s mem req _ _ =>
     match (router.select i j s mem req).run obj a w s with
     | some (_,_,tag) => tag
-    | none => .ordinary []
+    | none => .ordinary [] []
 
 def imports (obj : Setup → Bool → Value α) (a : Setup) (w : World) : Imports (Base T) where
   foreign i j s mem req := ((router.select i j s mem req).run obj a w s).map fun r => (r.1,r.2.1)
