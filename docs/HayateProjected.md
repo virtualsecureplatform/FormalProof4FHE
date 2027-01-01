@@ -105,6 +105,16 @@ then rule out extra attempts on this path. The
 bounds the ordinary charge by 2²⁰ + 18. This is a bound for the reduction
 and imposes no retry limit on Rust.
 
+For the frame check, [`FrameChecks.local`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshFrameChecks.lean)
+derives initialization of each return slot used by a guard or a call.
+The release extraction generates [availability certificates](../FormalProof4FHE/HasteBoots/HayateJointSurfaceSlots.lean)
+for all 92 methods. Lean checks the forward sets of definite and possible
+writes and the backward constraints on paths to success. The
+[walk proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshFromWalk.lean)
+uses the visited blocks to apply the certificates to each frame.
+The implementation must still match the values of the selected operands
+and comparisons and establish the relevant helper results.
+
 Lean [recovers the responses](../interop/aeneas/hayate-source/Jointpackedplayback.lean.in)
 from the histories and shared oracle. It [cuts each recorded list](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesPieces.lean)
 at the derived draws and [replays all four layouts](../interop/aeneas/hayate-source/Jointassembled.lean.in).

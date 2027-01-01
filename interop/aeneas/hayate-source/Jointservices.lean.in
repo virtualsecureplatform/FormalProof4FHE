@@ -137,7 +137,7 @@ def ValuesAt (rt : Runtime (Reported α T)) (table : Router (Item α) T)
     (obj : Setup → Bool → V α) (sym : Symbols α T) (t : Submission k)
     (a : Setup) (pk : Key) (w : World) (z : Reported α T) :=
   let sem := (sym.meaning rt table).forwarded.semantics obj a
-  Fresh.Local (rt.imports w) (Fresh.decode table (sym.point w)) (rt.input obj a pk w t z)
+  Fresh.FrameChecks (rt.imports w) (Fresh.decode table (sym.point w)) (rt.input obj a pk w t z)
     ((rt.verifier (obj a) sem).semantics w)
 
 theorem ValuesAt.inspected
@@ -147,7 +147,8 @@ theorem ValuesAt.inspected
     let rt := instrumented d (sourceTables stock services) obj a y
     Inspected rt obj (sym.meaning rt (sourceTables stock services a y)) t a pk w stop :=
   Fresh.service_checks (svc := services a y) (radix := radixCode) (other := stock a y)
-    (point := sym.point w) imports sym.limited facts
+    (point := sym.point w) imports sym.limited
+    (Fresh.FrameChecks.local facts ((services a y).boundary imports))
 
 structure ByValues (d : Device T) (stock : Setup → Labels → Other)
     (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
