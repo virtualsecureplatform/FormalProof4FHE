@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_screened`](../interop/aeneas/hayate-source/Jointbyscreen.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_methods`](../interop/aeneas/hayate-source/Jointbymethods.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -58,6 +58,49 @@ success on the heap built from these values, while
 [`Correct`](../interop/aeneas/hayate-source/Jointevaluation.lean.in)
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
+
+### Successful helper calls on the recorded operations
+
+[`Experiment.pq128_of_methods`](../interop/aeneas/hayate-source/Jointbymethods.lean.in)
+uses a checked parameter inventory and agreement between the device imports
+and the selected method table. For the evaluator with that table installed,
+`Experiment.pq128_service_methods` proves import agreement by construction.
+Both theorems use `Experiment.Executed` on each decoded, successful return
+that would violate correctness. The failure event still runs the original
+evaluator without instrumentation.
+
+The following obligations remain for the implementation.
+
+* [`ValuesAt`](../interop/aeneas/hayate-source/Jointservices.lean.in) relates
+  the live frame values to the operand interpretation and helper returns.
+  The API and gate count must fit the suite. Batch v16 needs at least two gates.
+* [`MethodPlayback`](../interop/aeneas/hayate-source/Jointcalled.lean.in)
+  needs one pair of ordinary operation histories leading to the two observed
+  opening calls. Their combined [query charge](../FormalProof4FHE/HasteBoots/HayateJointSurfaceTokenCost.lean)
+  must be at most 2³⁸, including on a flagged execution.
+* On a clear scan, the two derived public headers must appear at their
+  first slots before the first draws. [`Form.Methods` and `Form.Positions`](../interop/aeneas/hayate-source/Jointmethodcalls.lean.in)
+  require successful translated helper calls, the copied cells and
+  opening queries at their actual operands, the locations of the helper
+  streams and upper bounds on the two draw counts.
+
+Lean [recovers the responses](../interop/aeneas/hayate-source/Jointpackedplayback.lean.in)
+from those histories and the shared oracle. It [cuts each recorded list](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesPieces.lean)
+at the specified draws and [replays all four layouts](../interop/aeneas/hayate-source/Jointassembled.lean.in).
+This fixes the cursor and key range for each call, including the selector
+after the seven polynomial challenges in v17. The translated calls determine
+the circuit documents. The [publication proof](../interop/aeneas/hayate-source/Jointscheduled.lean.in)
+checks the messages available at the relevant draws and the
+[arithmetic proof](../interop/aeneas/hayate-source/Jointpackedcomputed.lean.in)
+connects the results to both openings. No separate replay certificate,
+per-helper oracle tape or publication assumption is needed.
+
+The result is conditional on those local implementation facts. In
+particular, installing the service table leaves its ordinary methods
+as parameters. The proof does not yet establish these facts for every
+success of the concrete compiled verifier.
+
+### Alternative receipt condition
 
 [`Experiment.pq128_of_receipts`](../interop/aeneas/hayate-source/Jointbyreceipt.lean.in)
 bounds that event by 2⁻¹²⁸ under the following hypotheses.
@@ -231,11 +274,9 @@ call checks and, for each role, the segment boundaries and translated
 stage, message publication, and either a retry or early and late product
 checks linked to the registered opening.
 
-The result remains conditional. An arbitrary successful Rust execution
-still needs to supply these facts from frame values and helper returns,
-including the copied cells, issued queries and feedback from recorded
-draws. The screened security theorem also requires the query bound and
-header checks.
+The segment formulation takes the feedback and publication checks
+as inputs. The [method formulation](#successful-helper-calls-on-the-recorded-operations)
+derives them from successful calls at the specified positions in the histories.
 
 ### How the evaluator establishes the frame checks
 
