@@ -1,0 +1,152 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+theorem batch_matrices (p : BatchedVirtualGkrPayload types)
+    (outer : Outer addr)
+    (read : addr.load mem = some ((BatchedVirtualGkrPayload.memory (writers (α := α))).value p)) :
+    let v := (BatchedVirtualGkrPayload.encode (fields (α := α))).emit p
+    Matrix mem (.field addr (.adt 45 none) 1) (v.get 1) ∧
+    Matrix mem (.field addr (.adt 45 none) 3) (v.get 3) ∧
+    Matrix mem (borrowAddress 45 5 addr) ((v.get 5).get 0) := by
+  refine ⟨row_matrix (Commitment.memory (writers (α := α))) p.coefficients_per_gate outer ?_,
+    row_matrix (writers (α := α)).gold p.final_accumulators_per_gate outer ?_,
+    row_matrix (Commitment.memory (writers (α := α)))
+      p.fused_decomposition.borrow_commitments_per_gate outer ?_⟩
+  · rw [Addr.load,read];rfl
+  · rw [Addr.load,read];rfl
+  rw [borrowAddress,Addr.load,Addr.load,read]
+  rfl
+
+theorem prefix_matrices (p : PrefixVirtualGkrPayload types)
+    (outer : Outer addr)
+    (read : addr.load mem = some ((PrefixVirtualGkrPayload.memory (writers (α := α))).value p)) :
+    let v := (PrefixVirtualGkrPayload.encode (fields (α := α))).emit p
+    Matrix mem (Wiring.columns addr) (v.get 2) ∧ Matrix mem (Wiring.finalAcc addr) (v.get 3) ∧
+    Matrix mem (prefixBorrow addr) ((v.get 5).get 0) := by
+  refine ⟨row_matrix (Commitment.memory (writers (α := α))) p.coefficients_per_gate outer ?_,
+    row_matrix (writers (α := α)).gold p.final_accumulators_per_gate outer ?_,
+    row_matrix (Commitment.memory (writers (α := α)))
+      p.fused_decomposition.borrow_commitments_per_gate outer ?_⟩
+  · rw [Wiring.columns,Addr.load,read];rfl
+  · rw [Wiring.finalAcc,Addr.load,read];rfl
+  rw [prefixBorrow,borrowAddress,Addr.load,Addr.load,read]
+  rfl
+
+theorem switch_matrices (p : BatchedVirtualFusedBackendProof types)
+    (outer : Outer addr)
+    (read : addr.load mem =
+      some ((BatchedVirtualFusedBackendProof.memory (writers (α := α))).value p)) :
+    let v := (BatchedVirtualFusedBackendProof.encode (fields (α := α))).emit p
+    Matrix mem (.field addr (.adt 189 none) 0) (v.get 0) ∧
+    Matrix mem (borrowAddress 189 3 addr) ((v.get 3).get 0) := by
+  refine ⟨row_matrix (Commitment.memory (writers (α := α))) p.coefficients_per_gate outer ?_,
+    row_matrix (Commitment.memory (writers (α := α)))
+      p.fused_decomposition.borrow_commitments_per_gate outer ?_⟩
+  · rw [Addr.load,read];rfl
+  rw [borrowAddress,Addr.load,Addr.load,read]
+  rfl
+
+#print axioms batch_matrices
+#print axioms prefix_matrices
+#print axioms switch_matrices
+end Execution
+end
+end ProjectedTyped
