@@ -1,0 +1,137 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+
+def Experiment.LinksChecked (g : Experiment k T R) (stock : Setup → Labels → Other)
+    (ad : StatementAdapters) (links : Setup → Labels → LinkServices (Item α) T)
+    (obj : Setup → Bool → V α) (cfg : Suite l r) :=
+  ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             let tables := sourceTables stock (checkedLinks ad links)
+             let rt := instrumented d tables obj a y
+             g.decode a y z = some t → ∀ stop,
+               rt.returns α t a (g.key a) w stop → ¬ t.correct (g.key a) y.id →
+               LinksAt d tables cfg obj t a y (g.key a) w stop
+
+theorem Experiment.LinksChecked.traces
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock (checkedLinks ad links) a y).Handles
+      obj a w ((g.device a).imports y w))
+    (proof : g.LinksChecked stock ad links obj cfg) :
+    g.TracesChecked stock ad (actionServices (linkScripts links)) obj cfg := by
+  intro a w z t d y tables rt parsed stop raw bad
+  exact LinksAt.ordered (stock := stock) (ad := ad) (links := links)
+    (inventory a) (imports a y w) raw (proof a w z t parsed stop raw bad)
+
+variable [Fintype R] [DecidableEq R]
+
+theorem Experiment.pq128_of_links
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock (checkedLinks ad links) a y).Handles
+      obj a w ((g.device a).imports y w))
+    (proof : g.LinksChecked stock ad links obj cfg)
+    (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64) :
+    risk adv q g.failure ≤ 1 / (2:ℝ)^128 :=
+  g.pq128_of_traces inventory imports (proof.traces inventory imports) adv q hq
+
+theorem Experiment.pq128_service_links
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (proof : (g.runServices stock (checkedLinks ad links) obj).LinksChecked
+      stock ad links obj cfg)
+    (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64) :
+    risk adv q (g.runServices stock (checkedLinks ad links) obj).failure ≤ 1 / (2:ℝ)^128 :=
+  (g.runServices stock (checkedLinks ad links) obj).pq128_of_links inventory
+    (fun a y _ => (sourceTables stock (checkedLinks ad links) a y).handles) proof adv q hq
+#print axioms Experiment.LinksChecked.traces
+
+#print axioms Experiment.pq128_of_links
+
+#print axioms Experiment.pq128_service_links
+
+end Execution
+end
+end ProjectedTyped

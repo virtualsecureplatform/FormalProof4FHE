@@ -1,0 +1,132 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+def StackedCost (s : Surface) (part : RoleTokens) :=
+  s.kind ≠ .direct16 → Fresh.RoleTokens.Charged (2^16) part
+
+theorem RoleAt.published (inventory : d.source.Checked) (small : k ≤ 1024)
+    (imports : (sourceTables stock (checkedLinks ad links) a y).Handles
+      obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (checkedLinks ad links)) obj a y).returns
+      α t a pk w stop)
+    (run : RoleAt d (sourceTables stock (checkedLinks ad links)) obj t a y pk w stop b part)
+    (ver : Version) :
+    ∃ part' words, LookupAt d (sourceTables stock (checkedLinks ad links)) obj t a y pk w stop
+      b part' words ∧ part'.all = part.all ∧
+      words.Linked (Gkr.countBytes (if b then (Gkr.lookups t.api t.proof).1
+        else (Gkr.lookups t.api t.proof).2)) ∧
+      (StackedCost t.api part' → ParentGaps part' (secondary ver k)) := by
+  let table := sourceTables stock (checkedLinks ad links)
+  let rt := instrumented d table obj a y
+  let point := Fresh.decode (table a y) (fun _ c _ => c)
+  let input := rt.input obj a pk w t stop
+  have init : Started input := ⟨rfl,rfl⟩
+  have source := action_source (stock := stock) (ad := ad) (d := d)
+    (scripts := linkScripts links) imports
+  obtain ⟨info,services⟩ := linked_handlers (stock := stock) (ad := ad) (d := d)
+    (links := links) small imports raw
+  have route : PrefixRoute (rt.imports w) point input := by
+    intro fuel depth x mem xs post ans z call path visit
+    exact submitted_route (stock := stock) (ad := ad) (scripts := linkScripts links)
+      inventory imports visit
+  obtain ⟨part',words,active,current,joined⟩ := SessionRole.current source init run
+  obtain ⟨clean,adjacent⟩ := active.checked_intervals source (fun _ _ => route) ver k
+  refine ⟨part',words,active,joined,?_,?_⟩
+  · rw [←Gkr.matrix_bytes]
+    exact current.submitted source init info services adjacent
+  intro stacked
+  have cost : Fresh.RoleTokens.Charged (2^16) part' := by
+    by_cases solo : t.api.kind = .direct16
+    · have zero := active.direct_charge source solo
+      exact ⟨zero.mid.trans (Nat.zero_le _),zero.extra.trans (Nat.zero_le _)⟩
+    exact stacked solo
+  obtain ⟨pre,mid,extra⟩ := clean.gaps cost
+  exact ⟨pre,mid,extra⟩
+#print axioms RoleAt.published
+end Execution
+end
+end ProjectedTyped
