@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshProfileGuard", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDeclaredGuard", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1008,6 +1008,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.provides_method", "Caller.MachineCode.Blocks.Fresh.Provides.read", "Caller.MachineCode.Blocks.Fresh.method_pure",
     "Caller.MachineCode.Blocks.Fresh.profile_route", "Caller.MachineCode.Blocks.Fresh.comparison_installed", "Caller.MachineCode.Blocks.Fresh.identifier_compared",
     "Caller.MachineCode.Blocks.Fresh.profile_agreement", "Caller.MachineCode.Blocks.Fresh.profile_guard",
+    "Caller.MachineCode.Blocks.Fresh.checkpoint", "Caller.MachineCode.Blocks.Fresh.EdgeAt.zero", "Caller.MachineCode.Blocks.Fresh.EdgeAt.compare",
+    "Caller.MachineCode.Blocks.Fresh.prefix_row_path", "Caller.MachineCode.Blocks.Fresh.fused_row_path", "Caller.MachineCode.Blocks.Fresh.length_value",
+    "Caller.MachineCode.Blocks.Fresh.rows_length", "Caller.MachineCode.Blocks.Fresh.fused_test", "Caller.MachineCode.Blocks.Fresh.prefix_test",
+    "Caller.MachineCode.Blocks.Fresh.prefix_request", "Caller.MachineCode.Blocks.Fresh.prefix_slice_length", "Caller.MachineCode.Blocks.Fresh.vector_kept",
+    "Caller.MachineCode.Blocks.Fresh.checked_rows", "Caller.MachineCode.Blocks.Fresh.fused_rows", "Caller.MachineCode.Blocks.Fresh.prefix_rows",
+    "Caller.MachineCode.Blocks.Fresh.read_count", "Caller.MachineCode.Blocks.Fresh.count_signal", "Caller.MachineCode.Blocks.Fresh.prefix_declared",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
