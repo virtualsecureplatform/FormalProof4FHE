@@ -59,46 +59,51 @@ success on the heap built from these values, while
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
 
-[`Experiment.pq128_of_arguments`](../interop/aeneas/hayate-source/Jointbyargument.lean.in)
+[`Experiment.pq128_of_host`](../interop/aeneas/hayate-source/Jointbyhost.lean.in)
 bounds that event by 2⁻¹²⁸ under the following hypotheses.
 
 * The device starts from a checked parameter inventory. The decoded
   version matches the suite. The batch v16 path has at least two
   gates. The one-gate v16 theorem uses the direct entry point.
-* A table fixed by setup and public labels implements the successful
-  imports. A method can return a pure result, run an adaptive script
-  of transcript operations or invoke the projected port. A successful
-  port needs the registered shape, a verified deferred call, the
-  operand match and bounded slices. The table must reproduce the
-  actual return value, changes to memory and updated cursor.
+* The successful imports match a method table fixed by setup and public
+  labels. This includes the reply, memory changes and updated cursor.
+  A method can return a pure result, run an adaptive transcript script
+  or invoke the projected port. A successful port needs the registered
+  shape, a verified deferred call, matching operands and bounded slices.
 * The live operands and successful returns of the frames actually
   visited satisfy [`Inspected`](../interop/aeneas/hayate-source/Jointinspected.lean.in).
   This covers reference updates, argument and branch values, foreign
-  leaves, the [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in)
-  and safe cleanup. The stack traversal, control path and sequence of
-  calls follow from evaluator success.
-* For the two selected batch role calls, [`AtCall`](../interop/aeneas/hayate-source/Jointatcall.lean.in)
-  connects the initial Rust arguments to the submitted proof and the
-  public setup. The original proof allocation must still contain the
-  submitted object. Each packet pointer must select its subrecord.
-  The setup reference must expose the release configuration. Fused
-  v16 rotation and key switching also need the gate slice metadata.
-  This condition concerns the parent passing the right arguments.
-  The callee proof computes the subsequent local slots.
+  leaves and the [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in).
+  The stack traversal, control path and sequence of calls follow from
+  evaluator success.
 * [`Roles`](../interop/aeneas/hayate-source/Jointroles.lean.in) relates
   each role's circuit messages, draw count, arithmetic and registration
   to the same computed session. The two roles must use one page and
   their combined auxiliary tally must fit 2³⁸.
 
-[`Experiment.pq128_table`](../interop/aeneas/hayate-source/Jointbyargument.lean.in)
-specializes the event to an unlogged evaluator constructed with the
-method table. Its imports satisfy the correspondence condition by
-construction. The table still takes the remaining pure setup helpers,
-other methods and cleanup as parameters. Applying the result to an
-external device requires matching its successful imports. The
-operand, argument and circuit obligations remain in both results.
+[`Experiment.pq128_host_table`](../interop/aeneas/hayate-source/Jointbyhost.lean.in)
+specializes the event to an unlogged evaluator that uses the assembled
+methods directly. Its imports match by construction. It models cleanup
+without observable writes. It takes the remaining pure setup helpers,
+[local scripts](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsDelivery.lean)
+and the other methods as parameters. Both results still require the
+operand and circuit obligations. An external runtime with different
+allocation or cleanup behavior can instead use
+[`Experiment.pq128_of_parents`](../interop/aeneas/hayate-source/Jointbyparents.lean.in)
+with explicit proofs of the local import contracts and cleanup safety.
 
 ### What acceptance establishes about the submitted proof
+
+The [caller proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsProvenance.lean)
+tracks the original proof allocation and public setup from the initial
+heap to each reached batched role. It follows private mutable borrows,
+the rotation return, the two fresh boxes on the NAND path and the slice
+views passed to key switching. The
+[assembled methods](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsHost.lean)
+satisfy all four local contracts for writes, cleanup, boxes and views.
+[`Inspected.atCall`](../interop/aeneas/hayate-source/Jointbyparents.lean.in)
+therefore derives the packet reference, configuration and gate count at
+each such entry from the submission and the checked execution.
 
 [`AtCall.dimensions`](../interop/aeneas/hayate-source/Jointatcall.lean.in)
 derives the sizes from a successful evaluator return. The
