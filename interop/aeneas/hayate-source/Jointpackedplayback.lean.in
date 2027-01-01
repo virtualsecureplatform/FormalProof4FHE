@@ -136,13 +136,13 @@ decoded from this proof. -/
 def Packed.Replayed (t : Submission k) (cfg : Suite l r) (a : Setup) (pk : Key) (w : World)
     (start : Cursor) (e : Caller.Trace (Item α) (Reported α T))
     (rot : Caller.Opening l.r) (sw : Caller.Opening r.r) (xs ys : List HayateSwitch.Wire.Bytes)
-    (h : Session cfg.version k) :=
-  let first := Caller.argumentsAt e.left.pcs e.left.beforePCS.1
-  let second := Caller.argumentsAt e.right.pcs e.right.beforePCS.1
+    (ts us : List HayateRustTokens.Token) (h : Session cfg.version k) :=
   ∃ (f : Form t.api cfg) (front back : Packed.Segments),
     front.covers xs ∧ back.covers ys ∧ f.Played t t.proof e.left.call w rot sw front back ∧
     ∀ docs, f.read t.proof = some docs →
-      Packed.Messages cfg a w h pk start rot first second xs ys docs
+      let pair := docs (HayatePublicClaim.recorded pk h.x)
+      Caller.Draws.posts cfg.small cfg.left h a w start ts xs pair.front pair.page ∧
+        Caller.Draws.posts cfg.small cfg.right h a w e.left.stop.1 us ys pair.back pair.page
 
 /-- Only successful histories of this one return are in scope. Charge the
 concrete operations even when a draw has to be reported as exceptional. -/
@@ -158,7 +158,7 @@ def Playback (rt : Runtime (Reported α T)) (obj : Setup → Bool → V α)
     spent ts + spent us ≤ 2^38 ∧
       (Caller.Audit.Clear w (CallLog.capture Prod.fst e xs ys).checkedDraws →
         ∀ h, Derived rt t domain a pk w e.left.call h →
-          Packed.Replayed t cfg a pk w (rt.start w).1 e rot sw xs ys h)
+          Packed.Replayed t cfg a pk w (rt.start w).1 e rot sw xs ys ts us h)
 
 theorem ValuesAt.playback
     (inventory : d.source.Checked) (domain : Domain t cfg)
@@ -211,11 +211,11 @@ theorem ValuesAt.playback
   obtain ⟨f,front,back,cut,cut',run,posted⟩ :=
     checks (completed ▸ clear) h made
   obtain ⟨docs,read,_⟩ := run.read
-  have routed := run.routed read made inputs sizes pk completed ok.first.opens ok.second.opens
-    cut cut' (posted docs read)
-  exact Caller.Documents.Pair.reviewed (view := Prod.fst) (u := rt.start w) ok
-    completed main key cursor root charge clear routed methods (calls.localCalls pk).verifier
+  refine Caller.Documents.Pair.on_visits (view := Prod.fst) (u := rt.start w) (p := docs _)
+    ok completed main key cursor root charge clear ?_ methods (calls.localCalls pk).verifier
     init repeated packet matchClaim wrong
+  intro one two _
+  exact ⟨run.computed read made inputs sizes pk one two cut cut',posted docs read⟩
 
 #print axioms ValuesAt.playback
 
