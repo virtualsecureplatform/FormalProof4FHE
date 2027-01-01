@@ -119,11 +119,13 @@ def writableAt (i j d : Nat) :=
   match i with
   | 1 | 4 => j == 44 && d == 31
   | 6 => !([196,340,343,369,373,377,381,385,389,393].contains j) && d != 2 && d != 4
-  | 7 => !([220,268,275,459,465,519,524,528,532,536,539,542].contains j) && d != 2 && d != 4
+  | 7 => !([220,268,275,459,462,465,468,475,507,519,524,528,532,536,539,542].contains j) && d != 2 && d != 4
   | _ => false
 
+def allocating (i j : Nat) := i == 7 && (j == 454 || j == 498)
+
 def Foreign (lib : Imports S) :=
-  ∀ i j x mem req ans y, monitored i = true →
+  ∀ i j x mem req ans y, monitored i = true → allocating i j = false →
     lib.foreign i j x mem req = some (ans,y) →
     ans.changes.all (localWrite (writableAt i j) mem req.values) = true
 
@@ -133,13 +135,14 @@ def privatePure (i j : Nat) (fn : Target) :=
   | none => true
 
 def outside (keep : List Nat) (i j : Nat) :=
-  monitored i && keep.all (fun d => !writableAt i j d)
+  monitored i && !allocating i j && keep.all (fun d => !writableAt i j d)
 
 theorem foreign_effect (safe : Foreign lib) (check : privatePure i j inv.func = true)
     (away : outside keep i j = true)
     (call : InvocationAt (handler lib fuel depth) i j x mem inv req current ans updated after y) :
     Wiring.Kept keep current updated := by
-  obtain ⟨supported,slots⟩ := Bool.and_eq_true_iff.mp away
+  obtain ⟨pair,slots⟩ := Bool.and_eq_true_iff.mp away
+  obtain ⟨supported,noBox⟩ := Bool.and_eq_true_iff.mp pair
   apply local_effects call.changed _ slots
   have target := resolved i j call.prepared
   have actual := call.called
@@ -161,7 +164,7 @@ theorem foreign_effect (safe : Foreign lib) (check : privatePure i j inv.func = 
     cases result : Results.lookup inv.func with
     | none =>
       rw [result] at actual
-      exact safe _ _ _ _ _ _ _ supported actual
+      exact safe _ _ _ _ _ _ _ supported (by simpa using noBox) actual
     | some pair =>
       obtain ⟨id,op⟩ := pair
       rw [result] at actual

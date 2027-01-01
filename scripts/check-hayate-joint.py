@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceParentsFront"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceParentsExisting"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -711,6 +711,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Parents.switching_push", "Caller.MachineCode.Blocks.Parents.Main.arguments", "Caller.MachineCode.Blocks.Parents.Pass.referenced", "Caller.MachineCode.Blocks.Parents.InputKey.wired",
     "Caller.MachineCode.Blocks.Parents.InputKey.v17", "Caller.MachineCode.Blocks.Parents.InputKey.batch", "Caller.MachineCode.Blocks.Parents.InputKey.general", "Caller.MachineCode.Blocks.Parents.Switched.handoffs",
     "Caller.MachineCode.Blocks.Parents.Seed.front", "Caller.MachineCode.Blocks.Parents.Front.next", "Caller.MachineCode.Blocks.Parents.front_of_reach",
+    "Caller.MachineCode.Blocks.Parents.Before.segment", "Caller.MachineCode.Blocks.Parents.prior_member", "Caller.MachineCode.Blocks.Parents.Before.kept", "Caller.MachineCode.Blocks.Parents.light_exit",
+    "Caller.MachineCode.Blocks.Parents.Before.preserves", "Caller.MachineCode.Blocks.Parents.batch_closed", "Caller.MachineCode.Blocks.Parents.batch_covered", "Caller.MachineCode.Blocks.Parents.nand_closed",
+    "Caller.MachineCode.Blocks.Parents.nand_covered", "Caller.MachineCode.Blocks.Parents.History.prior", "Caller.MachineCode.Blocks.Parents.History.segment", "Caller.MachineCode.Blocks.Parents.Before.induct",
+    "Caller.MachineCode.Blocks.Parents.Existing.refl", "Caller.MachineCode.Blocks.Parents.Existing.thenKept", "Caller.MachineCode.Blocks.Parents.Existing.fresh", "Caller.MachineCode.Blocks.Parents.Existing.store",
+    "Caller.MachineCode.Blocks.Parents.Existing.load", "Caller.MachineCode.Blocks.Parents.Main.kept", "Caller.MachineCode.Blocks.Parents.Before.existing",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
