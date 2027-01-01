@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDeclaredGuard", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshAdapterMethods", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1014,6 +1014,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.prefix_request", "Caller.MachineCode.Blocks.Fresh.prefix_slice_length", "Caller.MachineCode.Blocks.Fresh.vector_kept",
     "Caller.MachineCode.Blocks.Fresh.checked_rows", "Caller.MachineCode.Blocks.Fresh.fused_rows", "Caller.MachineCode.Blocks.Fresh.prefix_rows",
     "Caller.MachineCode.Blocks.Fresh.read_count", "Caller.MachineCode.Blocks.Fresh.count_signal", "Caller.MachineCode.Blocks.Fresh.prefix_declared",
+    "Caller.MachineCode.Blocks.Fresh.Provides.arguments", "Caller.MachineCode.Blocks.Fresh.branch_return", "Caller.MachineCode.Blocks.Fresh.inspect_return",
+    "Caller.MachineCode.Blocks.Fresh.extract_return", "Caller.MachineCode.Blocks.Fresh.wired_input", "Caller.MachineCode.Blocks.Fresh.nand_input",
+    "Caller.MachineCode.Blocks.Fresh.conversion_rows", "Caller.MachineCode.Blocks.Fresh.conversion_slice", "Caller.MachineCode.Blocks.Fresh.resolved_slice",
+    "Caller.MachineCode.Blocks.Fresh.converted_slice", "Caller.MachineCode.Blocks.Fresh.wired_forward", "Caller.MachineCode.Blocks.Fresh.nand_forward",
+    "Caller.MachineCode.Blocks.Fresh.general_forward", "Caller.MachineCode.Blocks.Fresh.initial_lengths", "Caller.MachineCode.Blocks.Fresh.keeps_lengths",
+    "Caller.MachineCode.Blocks.Fresh.reached_lengths", "Caller.MachineCode.Blocks.Fresh.size_checks", "Caller.MachineCode.Blocks.Fresh.adapters_installed",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
