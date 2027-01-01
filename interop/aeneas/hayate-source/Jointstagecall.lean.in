@@ -1,0 +1,115 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+open HayateLookupSources (rotation switched)
+open HayateLocations (Version)
+open Caller.Documents renaming Tables → LookupTables
+variable {s : Surface} {p : Object s} {v : Version} {e : Nat} {tab : LookupTables v k e}
+open wiring.Concrete (raw)
+open WhirAuxLinear (combine)
+open Caller.Feedback (Equation)
+open tuples (Forms Requests FormsVec)
+variable {forms : Forms} {reqs : Requests} {len : Usize} {scs : Vec Sextic}
+    {source : Fin d → K} {outcome : HayateGkr.Output j n}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Caller.Feedback (aggregate contribution)
+open HayateGateProjection (weighted)
+variable {l : HayateStack.Layout} {data : Option tuples.GateData} {vals : List K}
+    {rows : tuples.GateData} {b : Bool} {slots : Usize} {gs : Vec Sextic}
+open HayateStack (roundOuter)
+open HayateBundles (Tuple)
+open HayateReadOpening (Entry)
+open HayateLocations (keyCount)
+open Caller.Feedback (main_aggregate key_aggregate)
+open Circuit (Lookup)
+
+open Caller (Opening)
+open HayateDesign (Setup)
+open Notice.Headers (Session)
+variable {α : Type} {a : Setup} {op : Opening n} {prefixCalls : List Bytes}
+    {obj : Setup → Bool → HayateRustCalls.Value α}
+    {header : Session v k} {regs : Caller.ArgumentsAt α}
+    {sc : Vec Sextic} {ql : dense.BroadcastQuery Raw}
+variable {r : Nat} {o : Opening r} {ready : Cursor}
+    {z₀ : HayateCubic.Point (j+1)}
+
+/-- The successful calls of one lookup stage, including the scalar query
+and the cells installed at the selected positions in the PCS operand. -/
+structure Gkr.Stage (lk : LookupProof types) (spec : Fin (j+1) → Spec d)
+    (n : Nat) (l : HayateStack.Layout) (k : Nat) (data : Option tuples.GateData)
+    (v : Version) (b : Bool) (op : Opening r)
+    (w : World) (x y : Cursor) (ts us vs : List Token) (ds : List Bytes) : Prop where
+  observed : Replay w x (ts ++ (us ++ vs)) y ds
+  steps : ∃ coins trials pt claims,
+    Gkr.Methods lk spec n ts us vs coins trials pt claims ∧
+    Gkr.Compared lk spec coins claims ∧ Gkr.Projection lk l d pt k data ∧
+    Gkr.Issued op b k l pt
+  values : Gkr.Copied lk data v b k d op
+
+theorem Gkr.Stage.executed
+    (run : Gkr.Stage lk spec n l k data v b o w x y ts us vs ds) :
+    Gkr.Executed lk spec n l k data w x y ts us vs ds := by
+  obtain ⟨coins,trials,pt,endp,m,c,g,_⟩ := run.steps
+  exact ⟨run.observed,coins,trials,pt,endp,m,c,g⟩
+
+theorem Gkr.Issued.at_point (issued : Gkr.Issued o b k l point)
+    {zs : List K} (pointEq : point.val.map decode = zs)
+    (width : 4 ≤ (l.point zs).length) :
+    HayateScalarQuery.Broadcast (Caller.Physical.question o b k) (l.point zs) := by
+  subst zs
+  exact issued.broadcast width
+
+#print axioms Gkr.Stage.executed
+#print axioms Gkr.Issued.at_point
+end Execution
+end
+end ProjectedTyped

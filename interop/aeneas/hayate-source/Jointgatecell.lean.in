@@ -1,0 +1,116 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+open Caller.Feedback (Replay)
+open RustMachine (Uniform)
+open HayateGkr (Data Output)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {jobs' : Data I j n}
+    {width : j+1 < 2^64} {sources : Sources d I}
+open HayateLookupSources (rotation switched)
+open HayateLocations (Version)
+open Caller.Documents renaming Tables → LookupTables
+variable {s : Surface} {p : Object s} {v : Version} {e : Nat} {tab : LookupTables v k e}
+open wiring.Concrete (raw)
+open WhirAuxLinear (combine)
+open Caller.Feedback (Equation)
+open tuples (Forms Requests FormsVec)
+variable {forms : Forms} {reqs : Requests} {len : Usize} {scs : Vec Sextic}
+    {source : Fin d → K} {outcome : HayateGkr.Output j n}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Caller.Feedback (aggregate contribution)
+open HayateGateProjection (weighted)
+variable {l : HayateStack.Layout} {data : Option tuples.GateData} {vals : List K}
+    {rows : tuples.GateData} {b : Bool} {slots : Usize} {gs : Vec Sextic}
+open HayateStack (roundOuter)
+open HayateBundles (Tuple)
+open HayateReadOpening (Entry)
+open HayateLocations (keyCount)
+open Caller.Feedback (main_aggregate key_aggregate)
+open Circuit (Lookup)
+
+open Caller (Opening)
+open HayateDesign (Setup)
+open Notice.Headers (Session)
+variable {α : Type} {a : Setup} {op : Opening n} {prefixCalls : List Bytes}
+    {obj : Setup → Bool → HayateRustCalls.Value α}
+    {header : Session v k} {regs : Caller.ArgumentsAt α}
+    {sc : Vec Sextic} {ql : dense.BroadcastQuery Raw}
+
+/-- Position of the vector passed to the deferred registry. Direct
+calls use the source column, batched calls index the gate first. -/
+def Gkr.cell (lk : LookupProof types) (data : Option tuples.GateData) (i g : Nat) :=
+  match data with
+  | none => (Gkr.columns lk).val[i]?
+  | some rows => (rows.val[g]?).bind fun a => a.val[i]?
+
+theorem Gkr.cell_value {cell : Vec Raw} {g : Nat}
+    (hit : Gkr.cell lk data i g = some cell) :
+    Gkr.localValue lk data i g = tuples.readValue cell := by
+  cases data <;>
+    simp only [Gkr.cell,Gkr.localValue,Gkr.column,tuples.gateValue] at hit ⊢ <;> rw [hit] <;> rfl
+
+/-- Compare the six occupied words of the submitted gate cell and
+its actual parent answer. Equality is after reduction in the base field. -/
+def Gkr.Copied (lk : LookupProof types) (data : Option tuples.GateData) (v : Version)
+    (b : Bool) (k d : Nat) (op : Opening n) :=
+  ∀ (i : Fin d) (g : Fin k), ∃ cell, Gkr.cell lk data i.val g.val = some cell ∧
+    ∀ j : Fin 6,
+      WhirMultiProof.baseValue ((Caller.Physical.response op v b k g.val i.val).val[j.val]?.getD 0) =
+        WhirMultiProof.baseValue (cell.val[j.val]?.getD 0)
+
+theorem Gkr.Copied.read (copies : Gkr.Copied lk data v b k d op) (i : Fin d) (g : Fin k) :
+    Gkr.localValue lk data i.val g.val =
+      Caller.Physical.row (Caller.Physical.response op v b k g.val i.val) 0 := by
+  obtain ⟨cell,hit,equal⟩ := copies i g
+  rw [Gkr.cell_value hit]
+  exact (Caller.Physical.projected (fun j => cell.val[j.val]?.getD 0) equal).symm
+
+#print axioms Gkr.cell_value
+#print axioms Gkr.Copied.read
+end Execution
+end
+end ProjectedTyped
