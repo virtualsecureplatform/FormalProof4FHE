@@ -1,0 +1,160 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+open Fresh (ScheduleRefs ScheduleSite BorrowSite)
+open _root_.Aeneas.Std.core.result.Result (Ok)
+open HayateRustUllbcCall (Request)
+variable {s : ScheduleSite} {q : Passage S} {e ev : Caller.MachineCode.Receipt} {z : Heap}
+    {refs : ScheduleRefs} {rows : List Datum} {bs : BorrowSite} {r₀ : Passage S}
+open HayateRustUllbcCall (Reply)
+variable {pick : Decode α S} {entry : Input α S} {fuel depth : Nat} {x y₀ : S}
+    {mem post : Heap} {xs : List Datum} {ans : Reply} {call : HayateRustCalls.Call α}
+    {cfg : ScheduleArgs}
+open HayateRustUllbcHeap renaming Address → Addr
+open Fresh (Occurs ReadMethod directPc directMethod directSlot BatchSite inputSlots PureCollectors)
+open Loop.Wiring.Prelude (ReadOnly)
+variable {site : BatchSite} {os : List Addr} {base : Heap}
+open Fresh (rotationPath LayoutMethods GeometryRead)
+variable {lift : Bool}
+open Fresh (Scheduling borrowSlice claimCell putFields tableAt2 leadingTable)
+open RustPack (stageList claims)
+open support (Registry)
+variable {p : Passage S} {m : Heap} {data : ScheduleData}
+open HayateLocations (Version)
+variable {ver : Version}
+open Fresh (Storage KeyFrame keySite keyRadix KeyRequest ReadOnlyAt)
+open Loop.Wiring.Prelude renaming Methods → PreludeMethods
+variable {other : Other}
+open ProjectedTyped.Storage (stored)
+open HayateRustUllbcRelocate (push)
+open Fresh (KeyOrigin KeyPacket)
+open HayateRustAccepted (Surface)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+variable {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {protocol : Suite l r} {form : Form t.api protocol}
+open Fresh (profileRole profileGeometry RoleRows parameterMethod RotationOrigin geometryRows rowsReply)
+open Fresh (collectorSite LoanedPacket CollectorInputs VectorLoans vectorLoan)
+variable {i : Nat}
+open Caller.Manifest (Sized)
+open NativeRootMessage (Digest)
+open HayateRustSchedule (branch)
+open HayateParentBytes (direct)
+open RustMachine (gateCount)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open Fresh (rootWord packetRef)
+open Loop.Wiring (Kept)
+variable {api : Surface} {pf : Object api} {ds : List Digest} {bank : HayateSetupBytes.Setup}
+open support (CanonicalVerifierOracle)
+open Fresh (LiveColumns BankStart OracleMethods columnVector)
+open Fresh (borrowRoots SliceRef)
+variable {counts : List Datum}
+open Fresh (RotationNumbers)
+theorem rotation_measured (init : RotationOrigin lib entry (some 8))
+    (methods : KeyMethods lib other) (layouts : LayoutMethods lib)
+    (nums : RotationNumbers lib pick entry k) :
+    MeasuredSchedule lib pick entry true k := by
+  intro fuel depth x mem xs post ans y a ps ev q e z refs cfg visit cert sent
+  have result := nums.request (v := entry.api.kind) init layouts methods.std.safe
+    methods.schedule visit cert
+  rw [sent] at result
+  exact ⟨Datum.bits.inj (Option.some.inj result.ring),
+    Datum.bits.inj (Option.some.inj result.lwe),Datum.bits.inj (Option.some.inj result.digits),
+    Datum.bits.inj (Option.some.inj result.gates),
+    fun _ => Datum.bits.inj (Option.some.inj result.height)⟩
+
+theorem ReadAt.rotation_count (inventory : d.source.Checked)
+    (imports : (sourceTables stock (checkedLoans ad services) a y).Handles
+      obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (checkedLoans ad services)) obj a y).returns
+      α t a pk w stop)
+    (seen : ReadAt d (sourceTables stock (checkedLoans ad services)) obj t a y pk w stop 0 reg cs)
+    (domain : Domain t protocol) :
+    (submittedDigests true t.api t.proof (y.bank.data a w pk)).length =
+      HayateGeometry.tables (branch t.api.kind) k := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,visit,roots,_⟩ :=
+    ReadAt.rotation_list (stock := stock) (ad := ad)
+      (services := storageServices (parameterServices (loanServices services))) imports seen
+  have methods := key_handlers (stock := stock) (ad := ad) (d := d)
+    (services := parameterServices (loanServices services)) imports
+  have loans := packet_loans (stock := stock) (d := d) (ad := ad) (services := services)
+    protocol.small imports raw true
+  have cols := submitted_columns (stock := stock) (d := d) (ad := ad) (services := services)
+    protocol.small imports raw
+  have init := rotation_origin (t := t) (pk := pk) (stop := stop) (ad := ad) (stock := stock)
+    (services := loanServices services) inventory imports
+  have nums := submitted_rotation_numbers (d := d) (ad := ad) (stock := stock)
+    (services := services) protocol.small imports raw
+  have layouts := layout_handlers (stock := stock) (ad := ad) (d := d)
+    (services := storageServices (parameterServices (loanServices services))) imports
+  have enabled := ReadAt.lifted (stock := stock) (ad := ad) (services := loanServices services)
+    inventory imports seen
+  let table := sourceTables stock (checkedLoans ad services)
+  let rt := instrumented d table obj a y
+  exact listed_count (β := α) (b := true) (bank := y.bank.data a w pk)
+    (entry := rt.input obj a pk w t stop) (lib := rt.imports w)
+    (pick := Fresh.decode (table a y) (fun _ c _ => c)) (pf := t.proof) (direct_count t) domain.batched protocol.small
+    ((checkedLoans ad services a y).boundary imports) rfl loans (cols true)
+    (rotation_measured init methods layouts nums) (fun _ => enabled) visit roots
+
+theorem ReadAt.rotation_dimensions (inventory : d.source.Checked)
+    (imports : (sourceTables stock (checkedLoans ad services) a y).Handles
+      obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (checkedLoans ad services)) obj a y).returns
+      α t a pk w stop)
+    (seen : ReadAt d (sourceTables stock (checkedLoans ad services)) obj t a y pk w stop 0 reg cs)
+    (form : Form t.api protocol) (many : t.api ≠ .direct16) :
+    RoleSizes true (arrays t.api t.proof) (branch t.api.kind) k := by
+  have count := ReadAt.rotation_count (stock := stock) (ad := ad) (services := services)
+    inventory imports raw seen form.domain
+  rw [submittedDigests,ite_eq_right many] at count
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,visit,roots,_⟩ :=
+    ReadAt.rotation_list (stock := stock) (ad := ad)
+      (services := storageServices (parameterServices (loanServices services))) imports seen
+  have nums := submitted_rotation_numbers (d := d) (ad := ad) (stock := stock)
+    (services := services) protocol.small imports raw
+  have loans := packet_loans (stock := stock) (d := d) (ad := ad) (services := services)
+    protocol.small imports raw true
+  have cols := submitted_columns (stock := stock) (d := d) (ad := ad) (services := services)
+    protocol.small imports raw
+  let table := sourceTables stock (checkedLoans ad services)
+  let rt := instrumented d table obj a y
+  have vectors := loan_handlers (stock := stock) (ad := ad) (d := d)
+    (services := services) imports
+  exact batch_measured form.positive (listed_dimensions (β := α) (b := true)
+    (entry := rt.input obj a pk w t stop) (lib := rt.imports w)
+    (pick := Fresh.decode (table a y) (fun _ c _ => c)) (pf := t.proof)
+    many loans (cols true) (rotation_gate_counts nums vectors many) visit roots) count
+#print axioms rotation_measured
+#print axioms ReadAt.rotation_count
+#print axioms ReadAt.rotation_dimensions
+end Execution
+end
+end ProjectedTyped
