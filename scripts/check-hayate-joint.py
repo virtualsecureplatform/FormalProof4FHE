@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLinkRecorded", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRowLate", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1339,6 +1339,16 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.four_fixed", "Caller.MachineCode.Blocks.Fresh.LinkTrace.opened", "Caller.MachineCode.Blocks.Fresh.LinkTrace.closed",
     "Caller.MachineCode.Blocks.Fresh.CurrentCall.counts", "Caller.MachineCode.Blocks.Fresh.LinkTrace.counts", "Caller.MachineCode.Blocks.Fresh.CurrentFrame.opened",
     "Caller.MachineCode.Blocks.Fresh.CurrentFrame.closed", "Caller.MachineCode.Blocks.Fresh.CurrentLookup.linked",
+    "Caller.MachineCode.Blocks.Fresh.RowKept.refl", "Caller.MachineCode.Blocks.Fresh.RowKept.trans", "Caller.MachineCode.Blocks.Fresh.RowKept.slot_eq",
+    "Caller.MachineCode.Blocks.Fresh.RowKept.cell", "Caller.MachineCode.Blocks.Fresh.RowKept.address", "Caller.MachineCode.Blocks.Fresh.row_kept",
+    "Caller.MachineCode.Blocks.Fresh.row_effect", "Caller.MachineCode.Blocks.Fresh.row_effects", "Caller.MachineCode.Blocks.Fresh.row_loans",
+    "Caller.MachineCode.Blocks.Fresh.no_row_loans", "Caller.MachineCode.Blocks.Fresh.row_called", "Caller.MachineCode.Blocks.Fresh.row_exit",
+    "Caller.MachineCode.Blocks.Fresh.row_transition", "Caller.MachineCode.Blocks.Fresh.row_thin", "Caller.MachineCode.Blocks.Fresh.RowStorage.protects",
+    "Caller.MachineCode.Blocks.Fresh.RowStorage.sequence", "Caller.MachineCode.Blocks.Fresh.RowStorage.sent", "Caller.MachineCode.Blocks.Fresh.RowStorage.relay",
+    "Caller.MachineCode.Blocks.Fresh.row_history", "Caller.MachineCode.Blocks.Fresh.RowLive.kept", "Caller.MachineCode.Blocks.Fresh.row_loan",
+    "Caller.MachineCode.Blocks.Fresh.RowLive.immediate", "Caller.MachineCode.Blocks.Fresh.RowLive.earlier", "Caller.MachineCode.Blocks.Fresh.row_regions",
+    "Caller.MachineCode.Blocks.Fresh.RowLive.borrowed", "Caller.MachineCode.Blocks.Fresh.RowStorage.prefix_history", "Caller.MachineCode.Blocks.Fresh.row_last",
+    "Caller.MachineCode.Blocks.Fresh.RowStorage.reached", "Caller.MachineCode.Blocks.Fresh.RowStorage.forwarded",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
