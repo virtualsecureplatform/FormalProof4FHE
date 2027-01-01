@@ -1,0 +1,150 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open wiring (CT WireRef WiredProgram Goldilocks)
+open wiring.Concrete (S G)
+open Storage (cipher gold)
+open HayateRustUllbcHeap (Datum Heap)
+open Fresh (Conversion)
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size : Nat}
+open RustMachine (nativeConfig)
+open PublicMemory (program)
+open wiring (WireError)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+variable {arg : WireArgs} {ss : Slice S} {ts : Vec G} {zs : Vec S}
+variable {idx : Nat} {ct : CT Goldilocks} {ref : WireRef} {row : S}
+open PublicMemory (array contents readRow)
+theorem wire_roundtrip (stored : arg.p.load mem = some (program arg.circuit))
+    (out : (arg.outs.slice size).load mem = some (outputCells arg.values)) :
+    resolveArgs mem [.pointer arg.p none,.pointer arg.outs (some size),.bits 728] =
+      some arg := by
+  simp only [resolveArgs,stored,out,Option.bind_eq_bind,Option.bind_some,
+    unmarshal PublicMemory.program_inj,unmarshal outputCells_inj]
+  rfl
+
+theorem statements_roundtrip (loaded : (ptr.slice size).load mem = some (.array rows))
+    (read : rows.mapM (readRow (Port.load mem)) = some (ss.val.map contents)) :
+    readStatements mem ptr size = some ss := by
+  simp only [readStatements,loaded,read,Option.bind_eq_bind,Option.bind_some]
+  exact unmarshal statementCells_inj ss
+
+theorem nand_roundtrip (cfg : p.load mem = some PublicMemory.config)
+    (loaded : (ptr.slice size).load mem = some (.array rows))
+    (read : rows.mapM (readRow (Port.load mem)) = some (ss.val.map contents)) :
+    nandArgs mem [.pointer p none,.pointer ptr (some size),.function 26] = some ss := by
+  rw [nandArgs,cfg]
+  exact statements_roundtrip loaded read
+
+theorem converted_contents (run : convertNand mem xs = some (.ok rows)) :
+    ∃ ss : Slice S, ∃ ts : Vec G, nandArgs mem xs = some ss ∧
+      wiring.Concrete.convert nativeConfig ss = ok (Ok ts) ∧ rows = ts.val.map generalStatement ∧
+      ts.val.length = ss.val.length := by
+  obtain ⟨ss,read,delivered⟩ := Option.bind_eq_some_iff.mp run
+  unfold converted at delivered
+  split at delivered
+  · rename_i statements valid
+    cases delivered
+    exact ⟨_,_,read,valid,rfl,(wiring.Concrete.nand nativeConfig ss statements rfl valid).1⟩
+  all_goals cases delivered
+
+theorem mapped_of_positions {X Y Z : Type} {f : X → Option Y} {g : Z → Y}
+    {xs : List X} {zs : List Z} (len : xs.length = zs.length)
+    (atRow : ∀ (i : Nat) z, zs[i]? = some z → ∃ x, xs[i]? = some x ∧ f x = some (g z)) :
+    xs.mapM f = some (zs.map g) := by
+  induction zs generalizing xs with
+  | nil => rw [List.eq_nil_of_length_eq_zero len]; rfl
+  | cons z zs ih =>
+    cases xs with
+    | nil => contradiction
+    | cons x xs =>
+      obtain ⟨v,eq,got⟩ := atRow 0 z rfl
+      cases Option.some.inj eq
+      have tail := ih (xs := xs) (Nat.succ.inj len) (fun i => atRow (i+1))
+      rw [List.mapM_cons,got,Option.bind_eq_bind,Option.bind_some,tail]
+      rfl
+
+theorem statements_resolved (run : resolveWired mem xs = some (.ok rows)) :
+    ∃ arg : WireArgs, ∃ out : Vec S, resolveArgs mem xs = some arg ∧
+      wiring.validate_and_resolve_wired_statements wiring.Concrete.goldCopy wiring.Concrete.goldEq
+        arg.circuit arg.values nativeConfig.lwe = ok (Ok out) ∧
+      rows.mapM (readRow (Port.load mem)) = some (out.val.map contents) := by
+  obtain ⟨args,out,read,valid,len,atRow⟩ := resolved_contents run
+  have n := (wiring.validation wiring.Concrete.goldEq args.circuit args.values
+    wiring.Concrete.goldCopy nativeConfig.lwe out valid).2.1
+  exact ⟨_,_,read,valid,mapped_of_positions (len.trans n.symm) atRow⟩
+#print axioms wire_roundtrip
+#print axioms statements_roundtrip
+#print axioms nand_roundtrip
+#print axioms converted_contents
+#print axioms mapped_of_positions
+#print axioms statements_resolved
+end Execution
+end
+end ProjectedTyped
