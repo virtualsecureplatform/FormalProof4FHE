@@ -57,12 +57,14 @@ open HayateRustMir (events)
 open HayateRustSimulation (accepting)
 variable {plan : HayateRustFlow.Plan} {r : RosterMethods} {f : PureFn} {fn : Nat}
 
-theorem frame_plan (boundary : Cells.Boundary lib)
-    (visit : VisitedFrame lib pick entry fuel depth i x mem xs post ans y a ps)
+theorem success_plan (boundary : Cells.Boundary lib)
+    (frame : Frame lib fuel depth i x mem xs post ans y)
+    (ret : passed i post)
+    (trace : Execution (handler lib fuel depth) lib.cleanup i post y
+      (some 0) (enter i mem xs) x ps)
     (cert : ∀ {t : List (Event (HayateRustRun.Span α S))},
       Accepts (library i).code t → Follows plan t) :
     Follows plan (events (journal i (markAt pick i a) ps)) := by
-  obtain ⟨_,frame,ret,trace⟩ := visit
   have steps := frame.walk boundary.cleanup.safe ret trace (by
     intro p member
     obtain ⟨before,rest,eq⟩ := List.append_of_mem member
@@ -73,17 +75,18 @@ theorem frame_plan (boundary : Cells.Boundary lib)
   rw [(compiled_methods i).control] at path
   exact cert (HayateRustCalls.accepts_widen (fun _ mem => (List.mem_filter.mp mem).1) path)
 
-theorem planned_visit
-    (visit : VisitedFrame lib pick entry fuel depth i x mem xs post ans y a ps)
+theorem occurs_of_order
+    (frame : Frame lib fuel depth i x mem xs post ans y)
+    (trace : Execution (handler lib fuel depth) lib.cleanup i post y
+      (some 0) (enter i mem xs) x ps)
     (order : Follows plan (events (journal i (markAt pick i a) ps)))
     (need : (plan.any fun p => p.must == [l]) = true) (loc : Located i l j) :
     ∃ p, Occurs ps j p := by
   obtain ⟨e,seen,letter,yes⟩ := required_event order need
-  obtain ⟨_,frame,_,run⟩ := visit
-  obtain ⟨p,member,ref,hit,same,_⟩ := raw_source frame.top run seen
+  obtain ⟨p,member,ref,hit,same,_⟩ := raw_source frame.top trace seen
   rw [yes] at hit
   obtain ⟨init,tail,eq⟩ := List.mem_iff_append.mp member
-  have valid := (Loop.at_tail run eq).1
+  have valid := (Loop.at_tail trace eq).1
   have info := List.all_eq_true.mp loc p.code (List.mem_of_find?_eq_some valid.project)
   have aligned := (MachineCode.number valid.hit).symm.trans valid.aligned.number
   have tag : label i p.number = some ref := marked valid frame.top hit
@@ -91,16 +94,38 @@ theorem planned_visit
   simpa only [←aligned,tag,Option.map_some,same.symm.trans letter,bne_self_eq_false,Bool.false_or,
     beq_iff_eq] using info
 
-theorem columns_visit (boundary : Cells.Boundary lib)
-    (visit : VisitedFrame lib pick entry fuel depth (columnMethod b) x mem xs post ans y a ps) :
+theorem columns_called (pick : Decode α S) (a : Call α) (boundary : Cells.Boundary lib)
+    (frame : Frame lib fuel depth (columnMethod b) x mem xs post ans y)
+    (ret : passed (columnMethod b) post)
+    (trace : Execution (handler lib fuel depth) lib.cleanup (columnMethod b) post y
+      (some 0) (enter (columnMethod b) mem xs) x ps) :
     ∃ p, Occurs ps 21 p := by
   cases b
-  · have exactOrder := frame_plan (plan := switchOracles.transcript) boundary visit
+  · have exactOrder := success_plan (pick := pick) (a := a) (plan := switchOracles.transcript) boundary frame ret trace
       (fun h => switchOracles.order h)
-    exact planned_visit (l := 2) visit exactOrder rfl (by decide +kernel)
-  · have exactOrder := frame_plan (plan := mainOracles.transcript) boundary visit
+    exact occurs_of_order (l := 2) frame trace exactOrder rfl (by decide +kernel)
+  · have exactOrder := success_plan (pick := pick) (a := a) (plan := mainOracles.transcript) boundary frame ret trace
       (fun h => mainOracles.order h)
-    exact planned_visit (l := 2) visit exactOrder rfl (by decide +kernel)
+    exact occurs_of_order (l := 2) frame trace exactOrder rfl (by decide +kernel)
+
+theorem frame_plan (boundary : Cells.Boundary lib)
+    (visit : VisitedFrame lib pick entry fuel depth i x mem xs post ans y a ps)
+    (cert : ∀ {t : List (Event (HayateRustRun.Span α S))},
+      Accepts (library i).code t → Follows plan t) :
+    Follows plan (events (journal i (markAt pick i a) ps)) :=
+  success_plan boundary visit.2.1 visit.2.2.1 visit.2.2.2 cert
+
+theorem planned_visit
+    (visit : VisitedFrame lib pick entry fuel depth i x mem xs post ans y a ps)
+    (order : Follows plan (events (journal i (markAt pick i a) ps)))
+    (need : (plan.any fun p => p.must == [l]) = true) (loc : Located i l j) :
+    ∃ p, Occurs ps j p :=
+  occurs_of_order visit.2.1 visit.2.2.2 order need loc
+
+theorem columns_visit (boundary : Cells.Boundary lib)
+    (visit : VisitedFrame lib pick entry fuel depth (columnMethod b) x mem xs post ans y a ps) :
+    ∃ p, Occurs ps 21 p :=
+  columns_called pick a boundary visit.2.1 visit.2.2.1 visit.2.2.2
 
 theorem entered_columns (boundary : Cells.Boundary lib)
     (rot : Entered lib pick entry (role b v)) : Entered lib pick entry (columnMethod b) := by

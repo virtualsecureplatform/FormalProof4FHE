@@ -8779,6 +8779,7 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshBank
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshBankFront
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshBankRelay
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshBankSwitch
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshBankPrefix
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
