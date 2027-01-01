@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTracePoints", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTraceGateOrder", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1263,6 +1263,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ReaderRole.rotation_sequence", "Caller.MachineCode.Blocks.Fresh.ReaderRole.key_sequences", "Caller.MachineCode.Blocks.Fresh.fixed_next",
     "Caller.MachineCode.Blocks.Fresh.Focus.Read.cyclic_before", "Caller.MachineCode.Blocks.Fresh.point_inside", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.accumulator",
     "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.input_point", "Caller.MachineCode.Blocks.Fresh.ReaderRole.cyclic_point", "Caller.MachineCode.Blocks.Fresh.ReaderRole.known_point",
+    "Caller.MachineCode.Blocks.Fresh.ReaderRole.rotation_frames", "Caller.MachineCode.Blocks.Fresh.ReaderRole.switch_frames", "Caller.MachineCode.Blocks.Fresh.RotationFrames.order",
+    "Caller.MachineCode.Blocks.Fresh.RotationFrames.query", "Caller.MachineCode.Blocks.Fresh.RotationFrames.zero_call", "Caller.MachineCode.Blocks.Fresh.SwitchFrames.order",
+    "Caller.MachineCode.Blocks.Fresh.SwitchFrames.no_pad", "Caller.MachineCode.Blocks.Fresh.SwitchFrames.query", "Caller.MachineCode.Blocks.Fresh.SwitchFrames.zero_call",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
