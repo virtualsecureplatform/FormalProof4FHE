@@ -77,15 +77,16 @@ open Fresh (LiveColumns BankStart OracleMethods columnVector)
 open Fresh (borrowRoots SliceRef)
 variable {counts : List Datum}
 open Fresh (RotationNumbers)
-open Fresh (RoleTokens ReaderRole sessionIndex)
+open Fresh (RoleTokens SessionRole sessionIndex)
 variable {reg' : ArgumentsAt (Item α)} {cs' : PortCells} {parts main key : RoleTokens}
 /-- The full tape is unchanged. Direct relation checks and the single and
-prefixed monomials start at their nested packed-zero calls. -/
+prefixed monomials start at their nested packed-zero calls. The lookup
+starts at child_mult inside the direct or stacked GKR implementation. -/
 def RoleAt (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
     (t : Submission k) (a : Setup) (y : Labels) (pk : Key) (w : World) (stop : Reported α T)
     (b : Bool) (parts : RoleTokens) :=
   let rt := instrumented d tables obj a y
-  ReaderRole (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
+  SessionRole (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
     (rt.input obj a pk w t stop) b parts
 
 theorem ReadAt.recorded_roles
@@ -115,7 +116,10 @@ theorem ReadAt.recorded_roles
     (input := rt.input obj a pk w t stop) boundary imports route rfl rfl sw
   obtain ⟨rotation,leftFrame,h₁⟩ := Fresh.reader_role (point := point) boundary imports route u
   obtain ⟨switching,rightFrame,h₂⟩ := Fresh.reader_role (point := point) boundary imports route v
-  exact ⟨rotation,switching,leftFrame,rightFrame,first.trans h₁.symm,second.trans h₂.symm⟩
+  obtain ⟨x,ls,leftLink,e₁⟩ := Fresh.lookup_role (point := point) boundary imports route leftFrame
+  obtain ⟨z,rs,rightLink,e₂⟩ := Fresh.lookup_role (point := point) boundary imports route rightFrame
+  exact ⟨x,z,⟨ls,leftLink⟩,⟨rs,rightLink⟩,first.trans (e₁.trans h₁).symm,
+    second.trans (e₂.trans h₂).symm⟩
 #print axioms ReadAt.recorded_roles
 
 end Execution

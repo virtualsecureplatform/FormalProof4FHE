@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTracePrefix", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLookupGates", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1269,6 +1269,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.cut_rest", "Caller.MachineCode.Blocks.Fresh.sections_rest", "Caller.MachineCode.Blocks.Fresh.last_accumulator",
     "Caller.MachineCode.Blocks.Fresh.final_samples_order", "Caller.MachineCode.Blocks.Fresh.FinalSamples.Source.point_call", "Caller.MachineCode.Blocks.Fresh.RecordedRole.final_samples",
     "Caller.MachineCode.Blocks.Fresh.ReaderRole.final_samples",
+    "Caller.MachineCode.Blocks.Fresh.lookup_target", "Caller.MachineCode.Blocks.Fresh.RecordedRole.lookup_frame", "Caller.MachineCode.Blocks.Fresh.ReaderRole.lookup_frame",
+    "Caller.MachineCode.Blocks.Fresh.lookup_cuts", "Caller.MachineCode.Blocks.Fresh.lookup_members", "Caller.MachineCode.Blocks.Fresh.join_lookup",
+    "Caller.MachineCode.Blocks.Fresh.LookupCuts.all", "Caller.MachineCode.Blocks.Fresh.LookupTape.Linked.join", "Caller.MachineCode.Blocks.Fresh.lookup_algebra",
+    "Caller.MachineCode.Blocks.Fresh.at_child_cut", "Caller.MachineCode.Blocks.Fresh.LookupCuts.From.methods", "Caller.MachineCode.Blocks.Fresh.RoleTokens.lookup_all",
+    "Caller.MachineCode.Blocks.Fresh.LookupRole.body", "Caller.MachineCode.Blocks.Fresh.LookupRole.methods", "Caller.MachineCode.Blocks.Fresh.lookup_role",
+    "Caller.MachineCode.Blocks.Fresh.SessionRole.rotation", "Caller.MachineCode.Blocks.Fresh.SessionRole.switch", "Caller.MachineCode.Blocks.Fresh.SessionRole.batch",
+    "Caller.MachineCode.Blocks.Fresh.SessionRole.final_samples", "Caller.MachineCode.Blocks.Fresh.SessionRole.rotation_order", "Caller.MachineCode.Blocks.Fresh.SessionRole.rotation_frames",
+    "Caller.MachineCode.Blocks.Fresh.SessionRole.switch_frames",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

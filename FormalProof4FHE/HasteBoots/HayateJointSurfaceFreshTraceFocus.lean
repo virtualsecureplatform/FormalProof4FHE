@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshGateRecorded
 
 @[expose] public section
-/-! Certify the nested point and zero-reader sites against the strong accepted Rust call orders. -/
+/-! Certify the nested point, zero and lookup reader sites against the strong accepted Rust call orders. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
 
 open HayateRustCalls (Call Value Target)
@@ -53,6 +53,12 @@ inductive Focus
   | cyclic
   | bind
   | accPoint
+  | rotationPair
+  | rotationBatch
+  | switchSingle
+  | switchBatch
+  | columnLookup
+  | stackLookup
 
 def Focus.parent : Focus → Nat
   | .hadamard => 8
@@ -66,6 +72,12 @@ def Focus.parent : Focus → Nat
   | .cyclic => 50
   | .bind => 10
   | .accPoint => 48
+  | .rotationPair => 13
+  | .rotationBatch => 14
+  | .switchSingle => 15
+  | .switchBatch => 16
+  | .columnLookup => 21
+  | .stackLookup => 22
 
 def Focus.letter : Focus → Nat
   | .hadamard => 1
@@ -79,6 +91,12 @@ def Focus.letter : Focus → Nat
   | .cyclic => 1
   | .bind => 2
   | .accPoint => 4
+  | .rotationPair => 6
+  | .rotationBatch => 2
+  | .switchSingle => 6
+  | .switchBatch => 2
+  | .columnLookup => 1
+  | .stackLookup => 2
 
 def Focus.block : Focus → Nat
   | .hadamard => 0
@@ -92,6 +110,12 @@ def Focus.block : Focus → Nat
   | .cyclic => 33
   | .bind => 7
   | .accPoint => 104
+  | .rotationPair => 69
+  | .rotationBatch => 122
+  | .switchSingle => 56
+  | .switchBatch => 104
+  | .columnLookup => 0
+  | .stackLookup => 34
 
 def Focus.child : Focus → Nat
   | .hadamard => 9
@@ -105,6 +129,12 @@ def Focus.child : Focus → Nat
   | .cyclic => 10
   | .bind => 48
   | .accPoint => 51
+  | .rotationPair => 21
+  | .rotationBatch => 22
+  | .switchSingle => 21
+  | .switchBatch => 22
+  | .columnLookup => 23
+  | .stackLookup => 24
 
 def Focus.orderPlan : Focus → HayateRustFlow.Plan
   | .hadamard => Caller.hadamard.plan
@@ -118,6 +148,12 @@ def Focus.orderPlan : Focus → HayateRustFlow.Plan
   | .cyclic => Caller.rotationStep.transcript
   | .bind => Caller.accumulator.plan
   | .accPoint => Caller.accBind.transcript
+  | .rotationPair => Caller.pair.transcript
+  | .rotationBatch => Caller.batchPair.transcript
+  | .switchSingle => Caller.single.transcript
+  | .switchBatch => Caller.batchSingle.transcript
+  | .columnLookup => Caller.lookup.transcript
+  | .stackLookup => Caller.stacked.transcript
 
 theorem Focus.order {D : Type} {t : List (Event D)} (r : Focus)
     (ok : HayateRustFlow.Accepts (library r.parent).code t) :
@@ -134,6 +170,12 @@ theorem Focus.order {D : Type} {t : List (Event D)} (r : Focus)
   | cyclic => exact Caller.rotationStep.order ok
   | bind => exact Caller.accumulator.sequence ok
   | accPoint => exact Caller.accBind.order ok
+  | rotationPair => exact Caller.pair.order ok
+  | rotationBatch => exact Caller.batchPair.order ok
+  | switchSingle => exact Caller.single.order ok
+  | switchBatch => exact Caller.batchSingle.order ok
+  | columnLookup => exact Caller.lookup.order ok
+  | stackLookup => exact Caller.stacked.order ok
 
 set_option maxHeartbeats 28000000 in
 theorem Focus.certified (r : Focus) :

@@ -77,7 +77,7 @@ open Fresh (LiveColumns BankStart OracleMethods columnVector)
 open Fresh (borrowRoots SliceRef)
 variable {counts : List Datum}
 open Fresh (RotationNumbers)
-open Fresh (RoleTokens ReaderRole sessionIndex)
+open Fresh (RoleTokens SessionRole sessionIndex)
 variable {reg' : ArgumentsAt (Item α)} {cs' : PortCells} {parts main key : RoleTokens}
 open Fresh (Visitor PointRead Window)
 open HayateRustTokens (Token)
@@ -110,7 +110,7 @@ theorem RoleAt.rotation_frames
     (services := services) small imports raw
   have boundary := (checkedLoans ad services a y).boundary imports
   have route := Fresh.route_table radixCode (stock a y) (checkedLoans ad services a y)
-  exact ReaderRole.rotation_frames (point := fun _ c _ => c) boundary imports route src
+  exact SessionRole.rotation_frames (point := fun _ c _ => c) boundary imports route src
     roleRun (direct_count t) fused
 
 theorem RoleAt.switch_frames
@@ -125,7 +125,7 @@ theorem RoleAt.switch_frames
     (services := services) small imports raw
   have boundary := (checkedLoans ad services a y).boundary imports
   have route := Fresh.route_table radixCode (stock a y) (checkedLoans ad services a y)
-  exact ReaderRole.switch_frames (point := fun _ c _ => c) boundary imports route src
+  exact SessionRole.switch_frames (point := fun _ c _ => c) boundary imports route src
     roleRun (direct_count t)
 #print axioms RoleAt.rotation_frames
 

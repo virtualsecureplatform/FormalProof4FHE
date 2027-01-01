@@ -67,7 +67,7 @@ open NativeRootMessage (Digest)
 open Fresh (CellChecks)
 variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
 open Fresh (rootWord)
-open Fresh (RoleTokens ReaderRole GateWindows RotationFrames SwitchFrames Window)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
 variable {main key : RoleTokens}
 open Caller.Messages (marks packetMarks turnList Turns)
 open HayateRustSeries (flatten)
@@ -99,7 +99,7 @@ theorem GateLog.At.extend
       main key scope ∧ scope.toGateLog = history := by
   have boundary := (checkedLoans ad services a y).boundary imports
   choose finals observed all using fun h : t.api.kind = .general17 =>
-    ReaderRole.final_samples boundary one h
+    SessionRole.final_samples boundary one h
   exact ⟨⟨history,finals⟩,⟨here,fun h => ⟨observed h,all h⟩⟩,rfl⟩
 
 theorem ReaderLog.At.order

@@ -67,7 +67,7 @@ open NativeRootMessage (Digest)
 open Fresh (CellChecks)
 variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
 open Fresh (rootWord)
-open Fresh (RoleTokens ReaderRole GateWindows RotationFrames SwitchFrames Window)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
 variable {main key : RoleTokens}
 open Caller.Messages (marks packetMarks turnList Turns)
 open HayateRustSeries (flatten)
@@ -120,7 +120,7 @@ theorem GateLog.At.order
       main key history) : history.Order main key := by
   have boundary := (checkedLoans ad services a y).boundary imports
   have switch := SwitchFrames.order here.switching
-  refine ⟨fun h => RotationFrames.order (here.rotation h) one,?_,switch.1,switch.2,
+  refine ⟨fun h => SessionRole.rotation_order (here.rotation h) one,?_,switch.1,switch.2,
     SwitchFrames.no_pad here.switching boundary⟩
   intro mode h i
   have seen := here.rotation h
