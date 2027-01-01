@@ -1,0 +1,63 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue keyConfig Other readReceiver)
+open Caller.MachineCode.Blocks.Fresh (basisValue basisDigits BasisPlan)
+open HayateRustUllbcHeap (Datum)
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+
+namespace Execution
+
+def switchSetup : Datum → Option Datum
+  | .data 243 none [.bits n,.bits lwe,.bits b,.bits copies] => do
+    let n ← fromBits .Usize n
+    let lwe ← fromBits .Usize lwe
+    let b ← fromBits .U32 b
+    let copies ← fromBits .Usize copies
+    typedResponse 590 putDecomp (radices.Switching.mk n lwe b copies).decomposition
+  | _ => none
+
+def stackOther (stock : Other) : Other
+  | 953,m,args => (readReceiver m args).bind switchSetup
+  | fn,m,args => stock fn m args
+
+theorem switch_setup : switchSetup keyConfig = some (okValue 590 (basisValue false)) := by
+  have n : fromBits .Usize 1024 = some 1024#usize := unpack_bits 1024#usize
+  have lwe : fromBits .Usize 728 = some 728#usize := unpack_bits 728#usize
+  have bits : fromBits .U32 5 = some 5#u32 := unpack_bits 5#u32
+  have copies : fromBits .Usize 1 = some 1#usize := unpack_bits 1#usize
+  simp only [keyConfig,switchSetup,n,lwe,bits,copies,Option.bind_eq_bind,Option.bind_some]
+  change typedResponse 590 putDecomp mainSwitch.decomposition = _
+  rw [make_switch]
+  rfl
+
+theorem switch_release_digits :
+    radixMethod 80 (basisValue false) = some (okValue 127 (.bits 13)) := by
+  have bits : fromBits .U32 5 = some 5#u32 := unpack_bits 5#u32
+  have size : fromBits .Usize 2048 = some 2048#usize := unpack_bits 2048#usize
+  have copies : fromBits .Usize 1 = some 1#usize := unpack_bits 1#usize
+  obtain ⟨d,result,count⟩ := digit_result false
+  simp only [basisValue,radixMethod,bits,size,copies,Option.bind_eq_bind,Option.bind_some]
+  change typedResponse 127 putCount (releaseRadix false).num_digits = _
+  rw [result,typedResponse,putCount,count]
+  rfl
+
+theorem stack_plan (stock : Other) : BasisPlan radixCode (stackOther stock) := by
+  refine ⟨release_decomposition,?_,?_⟩
+  · intro m a read
+    rw [stackOther,readReceiver,read,Option.bind_some,switch_setup]
+  intro b
+  cases b
+  · exact switch_release_digits
+  exact release_rotation
+
+#print axioms switch_setup
+#print axioms switch_release_digits
+#print axioms stack_plan
+end Execution
+end
+end ProjectedTyped

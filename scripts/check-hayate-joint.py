@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitUsedSend", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitBasisOrigin", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1432,6 +1432,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.used_sites", "Caller.MachineCode.Blocks.Fresh.used_local", "Caller.MachineCode.Blocks.Fresh.UsedMethods.childLoan",
     "Caller.MachineCode.Blocks.Fresh.UsedMethods.outerLoan", "Caller.MachineCode.Blocks.Fresh.used_pair", "Caller.MachineCode.Blocks.Fresh.UsedMethods.loans",
     "Caller.MachineCode.Blocks.Fresh.UsedMethods.live", "Caller.MachineCode.Blocks.Fresh.UsedMethods.send", "Caller.MachineCode.Blocks.Fresh.UsedMethods.initial",
+    "Caller.MachineCode.Blocks.Fresh.rotation_basis_region", "Caller.MachineCode.Blocks.Fresh.prefix_basis_region", "Caller.MachineCode.Blocks.Fresh.switch_basis_region",
+    "Caller.MachineCode.Blocks.Fresh.basis_sent", "Caller.MachineCode.Blocks.Fresh.rotation_basis_begin", "Caller.MachineCode.Blocks.Fresh.prefix_basis_begin",
+    "Caller.MachineCode.Blocks.Fresh.switch_basis_begin", "Caller.MachineCode.Blocks.Fresh.held_import", "Caller.MachineCode.Blocks.Fresh.BasisStorage.fused",
+    "Caller.MachineCode.Blocks.Fresh.BasisStorage.prefix", "Caller.MachineCode.Blocks.Fresh.BasisStorage.key", "Caller.MachineCode.Blocks.Fresh.AtEntry.nonRoot",
+    "Caller.MachineCode.Blocks.Fresh.AtEntry.basis",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
