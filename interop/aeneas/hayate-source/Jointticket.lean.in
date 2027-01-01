@@ -68,20 +68,27 @@ theorem failure (sent : t.sent pk claim) (bad : ¬ t.correct pk) : wrong claim :
     subst k
     exact .inl (Classical.byContradiction fun good => bad (PostedClaim.success sent good))
 
-theorem recover {v : HayateLocations.Version} {version : branch t.api.kind = v}
-    {e : Caller.Trace (Item α) T} {h : Session v k}
-    (reads : t.fields version e.left.call h) (inputs : RustKernels.Inputs t.api t.input t.proof e.left.call)
+theorem recoverAt {v : HayateLocations.Version} {version : branch t.api.kind = v}
+    {h : Session v k}
+    (reads : t.fields version c h) (inputs : RustKernels.Inputs t.api t.input t.proof c)
     (pk : Key) : ∃ claim, t.sent pk claim ∧ h.represents pk claim := by
   cases t with
   | mk s x p size =>
     subst k
     subst v
-    exact posted reads inputs pk
+    exact postedAt reads inputs pk
+
+theorem recover {v : HayateLocations.Version} {version : branch t.api.kind = v}
+    {e : Caller.Trace (Item α) T} {h : Session v k}
+    (reads : t.fields version e.left.call h) (inputs : RustKernels.Inputs t.api t.input t.proof e.left.call)
+    (pk : Key) : ∃ claim, t.sent pk claim ∧ h.represents pk claim :=
+  recoverAt reads inputs pk
 
 end Ticket
 
 #print axioms Ticket.same
 #print axioms Ticket.failure
+#print axioms Ticket.recoverAt
 #print axioms Ticket.recover
 end
 end ProjectedPublic

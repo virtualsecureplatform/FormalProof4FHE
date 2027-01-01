@@ -84,8 +84,8 @@ structure Fields (s : Surface) (x : RustKernels.Public s) (p : Proof α s) (inne
   gates : ∀ i, GivenGate s.kind (submittedGate s.kind inner i.val) (h.x.2.2.1 i)
   words : ∀ i, submittedAccumulator s p i.val = row (h.x.2.2.2.2.2.2 i)
 
-theorem posted (reads : Fields s x p e.left.call h)
-    (source : RustKernels.Inputs s x p e.left.call) (pk : Key) :
+theorem postedAt (reads : Fields s x p c h)
+    (source : RustKernels.Inputs s x p c) (pk : Key) :
     ∃ claim, PostedClaim pk s x p claim ∧ h.represents pk claim := by
   obtain ⟨z,given⟩ := from_inputs source pk (handoff ∘ h.x.2.2.2.2.2.2)
   refine ⟨z,⟨?_,given.key_eq,given.stride,?_⟩,given.stride,given.key_eq,?_⟩
@@ -100,6 +100,11 @@ theorem posted (reads : Fields s x p e.left.call h)
   subst g
   exact ⟨sent,(congrFun given.hand i).symm,answer⟩
 
+theorem posted (reads : Fields s x p e.left.call h)
+    (source : RustKernels.Inputs s x p e.left.call) (pk : Key) :
+    ∃ claim, PostedClaim pk s x p claim ∧ h.represents pk claim :=
+  postedAt reads source pk
+
 theorem represents (width : cfg.lwe.val = 728) (args : API s bundle setup x p c)
     (ok : e.Accepted (model cfg bundle m) fx s c first last)
     (reads : Fields s x p e.left.call h) (sent : PostedClaim pk s x p claim) :
@@ -111,6 +116,7 @@ theorem represents (width : cfg.lwe.val = 728) (args : API s bundle setup x p c)
 #print axioms inputs
 #print axioms accumulator
 #print axioms unique
+#print axioms postedAt
 #print axioms posted
 #print axioms represents
 end
