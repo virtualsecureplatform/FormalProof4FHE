@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_methods`](../interop/aeneas/hayate-source/Jointbymethods.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_order`](../interop/aeneas/hayate-source/Jointbyorder.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -61,32 +61,53 @@ NAND and wired entry points of v17.
 
 ### Successful helper calls on the recorded operations
 
-[`Experiment.pq128_of_methods`](../interop/aeneas/hayate-source/Jointbymethods.lean.in)
-uses a checked parameter inventory and agreement between the device imports
+[`Experiment.pq128_of_order`](../interop/aeneas/hayate-source/Jointbyorder.lean.in)
+uses a checked parameter inventory and agreement between device imports
 and the selected method table. For the evaluator with that table installed,
-`Experiment.pq128_service_methods` proves import agreement by construction.
-Both theorems use `Experiment.Executed` on each decoded, successful return
+`Experiment.pq128_service_order` proves import agreement by construction.
+Both theorems use `Experiment.OrderChecked` on decoded, successful returns
 that would violate correctness. The failure event still runs the original
 evaluator without instrumentation.
 
-The following obligations remain for the implementation.
+The implementation obligations are as follows.
 
 * [`ValuesAt`](../interop/aeneas/hayate-source/Jointservices.lean.in) relates
   the live frame values to the operand interpretation and helper returns.
   The API and gate count must fit the suite. Batch v16 needs at least two gates.
-* [`MethodPlayback`](../interop/aeneas/hayate-source/Jointcalled.lean.in)
-  needs one pair of ordinary operation histories leading to the two observed
-  opening calls. Their combined [query charge](../FormalProof4FHE/HasteBoots/HayateJointSurfaceTokenCost.lean)
-  must be at most 2³⁸, including on a flagged execution.
-* On a clear scan, the two derived public headers must appear at their
-  first slots before the first draws. [`Form.Methods` and `Form.Positions`](../interop/aeneas/hayate-source/Jointmethodcalls.lean.in)
-  require successful translated helper calls, the copied cells and
-  opening queries at their actual operands, the locations of the helper
-  streams and upper bounds on the two draw counts.
+* [`InOrder`](../interop/aeneas/hayate-source/Jointinorder.lean.in) requires
+  ordinary operation histories up to the two observed opening calls.
+  [`Form.Ordered`](../interop/aeneas/hayate-source/Jointorderform.lean.in)
+  specifies their layout, including the encoded public headers, the shared
+  product and the linked lookup. It checks local helper invocations, copied
+  cells and opening queries against the submitted proof. Each gate supplies
+  only its own input operations.
+
+[`Form.Ordered.placed`](../interop/aeneas/hayate-source/Jointorderplaced.lean.in)
+derives the global positions of the headers, packets, lookup children,
+gate draws and final draws in all four layouts. It also derives the two
+draw counts and a bound on ordinary queries when the affordable prefixes
+have valid feedback. This replaces the separate `Form.Positions` and
+whole-history budget hypotheses in the older
+[`pq128_of_methods`](../interop/aeneas/hayate-source/Jointbymethods.lean.in) route.
+
+The distinction matters for the Rust tuple sampler, which may retry.
+The [bounded reader](../FormalProof4FHE/HasteBoots/HayateJointSurfacePrefixLimit.lean)
+inspects up to 2³⁸ + 2³¹ requests, allowing for the openings as well as
+2³⁸ ordinary requests. If the ordinary prefix contains a flagged pair,
+the [recovery procedure](../FormalProof4FHE/HasteBoots/HayateJointSurfacePrefixScan.lean)
+can report it without completing the retry tail. Otherwise
+[`affordable_reads`](../FormalProof4FHE/HasteBoots/HayateJointSurfacePrefixAcross.lean)
+recovers feedback on the prefixes within the allowance. The
+[first-attempt proof](../interop/aeneas/hayate-source/Jointlimitedpair.lean.in)
+and [lookup count](../interop/aeneas/hayate-source/Jointlimitedcount.lean.in)
+then rule out extra attempts on this path. The
+[two-role accounting proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesBudget.lean)
+bounds the ordinary charge by 2²⁰ + 18. This is a bound for the reduction
+and imposes no retry limit on Rust.
 
 Lean [recovers the responses](../interop/aeneas/hayate-source/Jointpackedplayback.lean.in)
-from those histories and the shared oracle. It [cuts each recorded list](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesPieces.lean)
-at the specified draws and [replays all four layouts](../interop/aeneas/hayate-source/Jointassembled.lean.in).
+from the histories and shared oracle. It [cuts each recorded list](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesPieces.lean)
+at the derived draws and [replays all four layouts](../interop/aeneas/hayate-source/Jointassembled.lean.in).
 This fixes the cursor and key range for each call, including the selector
 after the seven polynomial challenges in v17. The translated calls determine
 the circuit documents. The [publication proof](../interop/aeneas/hayate-source/Jointscheduled.lean.in)
@@ -95,10 +116,10 @@ checks the messages available at the relevant draws and the
 connects the results to both openings. No separate replay certificate,
 per-helper oracle tape or publication assumption is needed.
 
-The result is conditional on those local implementation facts. In
-particular, installing the service table leaves its ordinary methods
-as parameters. The proof does not yet establish these facts for every
-success of the concrete compiled verifier.
+The result is conditional on those implementation facts. Installing the
+service table leaves its ordinary methods as parameters. The proof does
+not yet establish these facts for every success of the concrete compiled
+verifier.
 
 ### Alternative receipt condition
 

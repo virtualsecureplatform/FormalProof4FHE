@@ -6,8 +6,9 @@ Lean and Rust checks.
 
 The [projected opening guide](docs/HayateProjected.md#successful-helper-calls-on-the-recorded-operations)
 traces the conditional joint bound from a Rust evaluator return through
-the two projected openings. It lists the frame and operation checks
-that still need evidence from the concrete verifier.
+the two projected openings. It explains how the proof handles retries,
+derives query positions and counts, and which frame and local call facts
+still need evidence from the concrete verifier.
 
 See [registered Protocol 13](docs/RegisteredV13Service.md) for the measured
 batch and programmable service, trusted local installation, conditional
