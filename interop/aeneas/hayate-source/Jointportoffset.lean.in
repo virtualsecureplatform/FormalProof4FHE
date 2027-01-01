@@ -1,0 +1,100 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+open Fresh (ScheduleRefs ScheduleSite BorrowSite)
+open _root_.Aeneas.Std.core.result.Result (Ok)
+open HayateRustUllbcCall (Request)
+variable {s : ScheduleSite} {q : Passage S} {e ev : Caller.MachineCode.Receipt} {z : Heap}
+    {refs : ScheduleRefs} {rows : List Datum} {bs : BorrowSite} {r₀ : Passage S}
+open HayateRustUllbcCall (Reply)
+variable {pick : Decode α S} {entry : Input α S} {fuel depth : Nat} {x y₀ : S}
+    {mem post : Heap} {xs : List Datum} {ans : Reply} {call : HayateRustCalls.Call α}
+    {cfg : ScheduleArgs}
+open HayateRustUllbcHeap renaming Address → Addr
+open Fresh (Occurs ReadMethod directPc directMethod directSlot BatchSite inputSlots PureCollectors)
+open Loop.Wiring.Prelude (ReadOnly)
+variable {site : BatchSite} {os : List Addr} {base : Heap}
+open Fresh (rotationPath LayoutMethods GeometryRead)
+variable {lift : Bool}
+open Fresh (Scheduling borrowSlice claimCell putFields tableAt2 leadingTable)
+open RustPack (stageList claims)
+open support (Registry)
+variable {p : Passage S} {m : Heap} {data : ScheduleData}
+open HayateLocations (Version)
+variable {ver : Version}
+open Fresh (Storage KeyFrame keySite keyRadix KeyRequest ReadOnlyAt)
+open Loop.Wiring.Prelude renaming Methods → PreludeMethods
+variable {other : Other}
+open ProjectedTyped.Storage (stored)
+open HayateRustUllbcRelocate (push)
+open Fresh (KeyOrigin KeyPacket)
+open HayateRustAccepted (Surface)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+variable {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {protocol : Suite l r} {form : Form t.api protocol}
+theorem Domain.switch_site (dom : Domain t protocol) (one : k = 1) (lift : Bool) :
+    (rootBorrow false t.api.kind lift).schedule = some (switchSite protocol.version) ∧
+    role false t.api.kind = (switchSite protocol.version).path.method := by
+  rw [←dom.version]
+  cases h : t.api with
+  | batch16 =>
+    have gt := dom.batch h
+    rw [one] at gt
+    exact (Nat.lt_irrefl _ gt).elim
+  | _ => exact ⟨rfl,rfl⟩
+
+theorem ReadAt.offset
+    (imports : (sourceTables stock (checkedStorage ad services) a y).Handles
+      obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (checkedStorage ad services)) obj a y).returns
+      α t a pk w stop)
+    (seen : ReadAt d (sourceTables stock (checkedStorage ad services)) obj t a y pk w stop 1 reg cs)
+    (dom : Domain t protocol) (one : k = 1) :
+    tableAt2 cs.stages = some (if protocol.version = .fused then 14 else 26) := by
+  subst k
+  obtain ⟨path,method⟩ := dom.switch_site rfl cs.layouts.isSome
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,visit,log⟩ := ReadAt.stage_log
+    (ad := ad) (stock := stock) (services := protectedMethods services) imports seen path
+  have origin := key_origin (d := d) (stock := stock) (ad := ad)
+    (services := services) protocol.small imports raw
+  have methods := key_handlers (d := d) (stock := stock) (ad := ad)
+    (services := services) imports
+  change VisitedFrame _ _ _ _ _ (role false t.api.kind) _ _ _ _ _ _ _ _ at visit
+  rw [method] at visit
+  apply log.offset methods visit
+  rw [switch_site] at visit ⊢
+  exact (origin.frame visit.1 (fun _ => rfl)).1
+#print axioms Domain.switch_site
+#print axioms ReadAt.offset
+
+end Execution
+end
+end ProjectedTyped
