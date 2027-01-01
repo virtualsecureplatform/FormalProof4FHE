@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateRecorded", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTraceReaderFields", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1248,6 +1248,16 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.cut_inside", "Caller.MachineCode.Blocks.Fresh.Cut.Inside.more", "Caller.MachineCode.Blocks.Fresh.section_members",
     "Caller.MachineCode.Blocks.Fresh.Cut.Valid.event", "Caller.MachineCode.Blocks.Fresh.frame_control", "Caller.MachineCode.Blocks.Fresh.after_label",
     "Caller.MachineCode.Blocks.Fresh.key_digits_gap", "Caller.MachineCode.Blocks.Fresh.RecordedRole.last_calls", "Caller.MachineCode.Blocks.Fresh.RecordedRole.known_calls",
+    "Caller.MachineCode.Blocks.Fresh.Focus.order", "Caller.MachineCode.Blocks.Fresh.Focus.certified", "Caller.MachineCode.Blocks.Fresh.Window.join",
+    "Caller.MachineCode.Blocks.Fresh.frame_output", "Caller.MachineCode.Blocks.Fresh.child_output", "Caller.MachineCode.Blocks.Fresh.Focus.read",
+    "Caller.MachineCode.Blocks.Fresh.Focus.Read.initial", "Caller.MachineCode.Blocks.Fresh.Descent.Reached.body", "Caller.MachineCode.Blocks.Fresh.Descent.read",
+    "Caller.MachineCode.Blocks.Fresh.Descent.Reached.first", "Caller.MachineCode.Blocks.Fresh.direct_product_site", "Caller.MachineCode.Blocks.Fresh.RecordedRole.shared_direct",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.last_frame", "Caller.MachineCode.Blocks.Fresh.RecordedRole.monomial", "Caller.MachineCode.Blocks.Fresh.RecordedRole.prefixed",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.extraction", "Caller.MachineCode.Blocks.Fresh.RecordedRole.known_direct", "Caller.MachineCode.Blocks.Fresh.RecordedRole.cyclic",
+    "Caller.MachineCode.Blocks.Fresh.RoleTokens.product_all", "Caller.MachineCode.Blocks.Fresh.RoleTokens.mono_all", "Caller.MachineCode.Blocks.Fresh.RoleTokens.prefix_all",
+    "Caller.MachineCode.Blocks.Fresh.reader_role", "Caller.MachineCode.Blocks.Fresh.ReaderRole.rotation", "Caller.MachineCode.Blocks.Fresh.ReaderRole.switch",
+    "Caller.MachineCode.Blocks.Fresh.ReaderRole.batch", "Caller.MachineCode.Blocks.Fresh.ReaderRole.fused_raw", "Caller.MachineCode.Blocks.Fresh.ReaderRole.key_raw",
+    "Caller.MachineCode.Blocks.Fresh.ReaderRole.single_product", "Caller.MachineCode.Blocks.Fresh.ReaderRole.single_turn", "Caller.MachineCode.Blocks.Fresh.ReaderRole.prefix_turn",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

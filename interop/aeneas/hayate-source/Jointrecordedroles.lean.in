@@ -77,13 +77,15 @@ open Fresh (LiveColumns BankStart OracleMethods columnVector)
 open Fresh (borrowRoots SliceRef)
 variable {counts : List Datum}
 open Fresh (RotationNumbers)
-open Fresh (RoleTokens RecordedRole sessionIndex)
+open Fresh (RoleTokens ReaderRole sessionIndex)
 variable {reg' : ArgumentsAt (Item α)} {cs' : PortCells} {parts main key : RoleTokens}
+/-- The full tape is unchanged. Direct relation checks and the single and
+prefixed monomials start at their nested packed-zero calls. -/
 def RoleAt (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
     (t : Submission k) (a : Setup) (y : Labels) (pk : Key) (w : World) (stop : Reported α T)
     (b : Bool) (parts : RoleTokens) :=
   let rt := instrumented d tables obj a y
-  RecordedRole (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
+  ReaderRole (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
     (rt.input obj a pk w t stop) b parts
 
 theorem ReadAt.recorded_roles
@@ -111,7 +113,9 @@ theorem ReadAt.recorded_roles
     (input := rt.input obj a pk w t stop) boundary imports route rfl rfl rot
   obtain ⟨key,v,second⟩ := Fresh.recorded_role (b := false) (point := point)
     (input := rt.input obj a pk w t stop) boundary imports route rfl rfl sw
-  exact ⟨main,key,u,v,first,second⟩
+  obtain ⟨rotation,leftFrame,h₁⟩ := Fresh.reader_role (point := point) boundary imports route u
+  obtain ⟨switching,rightFrame,h₂⟩ := Fresh.reader_role (point := point) boundary imports route v
+  exact ⟨rotation,switching,leftFrame,rightFrame,first.trans h₁.symm,second.trans h₂.symm⟩
 #print axioms ReadAt.recorded_roles
 
 end Execution

@@ -67,15 +67,15 @@ open NativeRootMessage (Digest)
 open Fresh (CellChecks)
 variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
 open Fresh (rootWord)
-open Fresh (RoleTokens RecordedRole)
+open Fresh (RoleTokens ReaderRole)
 variable {main key : RoleTokens}
 theorem RoleAt.fields (one : RoleAt d tables obj t a y pk w stop true main)
     (two : RoleAt d tables obj t a y pk w stop false key) :
     RoleFields t.api main key := by
   unfold RoleAt at one two
-  refine ⟨RecordedRole.rotation one,RecordedRole.switch two,?_⟩
+  refine ⟨ReaderRole.rotation one,ReaderRole.switch two,?_⟩
   intro many
-  apply RecordedRole.batch one
+  apply ReaderRole.batch one
   change t.api.kind ≠ .direct16
   cases h : t.api
   · exact (many h).elim
