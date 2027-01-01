@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitBasisOrigin", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitStackedCharge", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1437,6 +1437,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.switch_basis_begin", "Caller.MachineCode.Blocks.Fresh.held_import", "Caller.MachineCode.Blocks.Fresh.BasisStorage.fused",
     "Caller.MachineCode.Blocks.Fresh.BasisStorage.prefix", "Caller.MachineCode.Blocks.Fresh.BasisStorage.key", "Caller.MachineCode.Blocks.Fresh.AtEntry.nonRoot",
     "Caller.MachineCode.Blocks.Fresh.AtEntry.basis",
+    "Caller.MachineCode.Blocks.Fresh.BasisAt.kept", "Caller.MachineCode.Blocks.Fresh.DigitMethods.read", "Caller.MachineCode.Blocks.Fresh.DigitMethods.flag",
+    "Caller.MachineCode.Blocks.Fresh.digit_path", "Caller.MachineCode.Blocks.Fresh.digit_transfer", "Caller.MachineCode.Blocks.Fresh.digit_unwrap",
+    "Caller.MachineCode.Blocks.Fresh.DigitMethods.operands", "Caller.MachineCode.Blocks.Fresh.incoming_edge", "Caller.MachineCode.Blocks.Fresh.digit_links",
+    "Caller.MachineCode.Blocks.Fresh.digit_select", "Caller.MachineCode.Blocks.Fresh.DigitMethods.branch", "Caller.MachineCode.Blocks.Fresh.DigitMethods.factors",
+    "Caller.MachineCode.Blocks.Fresh.slot_arithmetic", "Caller.MachineCode.Blocks.Fresh.slot_interval", "Caller.MachineCode.Blocks.Fresh.RowStorage.slot_owner",
+    "Caller.MachineCode.Blocks.Fresh.SlotMethods.stored", "Caller.MachineCode.Blocks.Fresh.SlotMethods.atBorrow", "Caller.MachineCode.Blocks.Fresh.SlotMethods.submitted",
+    "Caller.MachineCode.Blocks.Fresh.AtEntry.slot_bound", "Caller.MachineCode.Blocks.Fresh.CountServices.inputs", "Caller.MachineCode.Blocks.Fresh.AtEntry.wrapper_live",
+    "Caller.MachineCode.Blocks.Fresh.CountServices.bounded", "Caller.MachineCode.Blocks.Fresh.LookupRole.service_charged",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
