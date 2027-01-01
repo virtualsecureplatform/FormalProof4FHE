@@ -1,0 +1,174 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open HayateDeferredBytes (Question)
+open Caller (Opening)
+open Caller.Physical (atQuery atVector lanes)
+open HayateTerminalMessages renaming start → offset
+open HayateReadOpening (Entry)
+open RustMachine (pairCast matched_point)
+variable {op : Opening r} {pt : HayateMatrix.Point n} {ent : Entry r} {ev : MVec}
+open Caller.Physical (factors Supports cell)
+open HayateRustFactorTables (termIndex)
+open HayateHadamard renaming Input → Operand
+variable {h : Operand (factors b) g} {u₀ : ProductData n (factors b)}
+    {u₆ : FoldData n (factors b) g}
+open HayateEquality (Track)
+open RustMachine (coordinate_spent encoded_coins encodes)
+variable {label : Slice U8} {width vars : Usize}
+    {gateCount : Nat} {J : Type} {track : J → Track n}
+    {tbl : ∀ j, HayateMatrix.Source r dim (track j).vars}
+open HayateLocations (keyCount Version)
+open HayateDesign (Setup)
+open HayateRustCalls (Value)
+open Notice.Headers (Session)
+open Caller.Physical (extractAt registered)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open wiring.Concrete (raw)
+open Caller.Records (Extraction)
+open curves.endpoints (Config View PackedTable)
+variable {α : Type} {v : Version} {setup : Setup}
+    {obj : Setup → Bool → Value α} {hdr : Session v gateCount} {start : Cursor}
+    {regs : Caller.ArgumentsAt α} {xs : List Bytes}
+    {opened : Opening (keyCount gateCount)} {gate : Fin gateCount}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput}
+    {digits : Vec (Vec U64)} {ac : Vec U64} {sw : Packed.Switch} {ex : Extraction types}
+open RustMachine (GivenGate submittedGate)
+open HayateRustSchedule (branch)
+open HayateStatementWords (Key)
+open wiring (Goldilocks)
+open wiring.Concrete (cipher)
+variable {call : RustKernels.C α} {submission : Submission gateCount}
+    {pk : Key} {ver : branch submission.api.kind = v}
+    {data₀ : HayateSetupBytes.Setup} {left right : NativeRootMessage.Digest}
+
+open Caller.Physical (Recorded questionsAt columnsAt gateSlot ByteRows)
+open HayateDeferredLayout (item sub empty)
+open curves (CmxClaim CmxClaims MonoClaim MonoClaims MonoProof MVec ArrayOfQueries PackRows)
+open AccumulatorPackedQueries (whole)
+open HayateRustCyclic (Half edge)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open Caller.Records (VirtualCmuxDeferredProof VirtualCmuxProof FusedPrefixMonomialProof)
+variable {pt₇ : HayateMatrix.Point 7} {pt₁₀ : HayateMatrix.Point 10}
+    {half : Half} {st : GoldPbsInstance} {queries : ArrayOfQueries}
+    {issue : CmxClaim} {pts : List (HayateMatrix.Point n)} {vs : List Row}
+    {atSlot col : Nat} {column : PackRows} {mono : VirtualCmuxDeferredProof types}
+    {rot : Packed.Gate} {body : ProductData 17 1} {cmx : VirtualCmuxProof types}
+open NativeNTTRoots (goldilocksMain)
+open HayateRustDigit (halfQuery)
+open Caller.Physical (gate_dimensions)
+variable {op₁ : Opening (HayateLocations.count .fused gateCount)}
+    {hdr₁ : Session .fused gateCount} {issued : MonoClaims} {messages : WordsList}
+    {q₁₈ : HayateMatrix.Point 18} {mp : MonoProof} {rows₀ : List (Vec Raw)}
+open RustMachine (Frontend)
+open HayateStatementWords (sent allowed represented)
+variable {cfg₀ : wiring.Config} {pl : wiring.Plan} {ix : Vec Goldilocks}
+    {first last : List Bytes} {claim₀ : HayateCircuit.Claim gateCount}
+open Caller.Documents (Single Fused Prefixed Folded)
+open HayateNative (Batch)
+open Circuit.Replay (Spec)
+open Caller.Physical (main_factors)
+variable {vf : branch submission.api.kind = .fused}
+    {batch₀ : Batch} {single : Single} {fused : Fused batch₀} {sharedSeg : List Bytes}
+
+/-- A fused gate has parallel sources of evidence. The frontend determines
+the initial accumulator and plan, and the payload supplies the final state
+and the two proofs. Both checks use this gate's registered slots. -/
+def Packed.GateRun (ticket : Submission gateCount) (call : RustKernels.C α)
+    (op : Opening (HayateLocations.count .fused gateCount)) (gate : Fin gateCount)
+    (w : World) (ds : List Bytes) (rot : Packed.Gate) (p : VirtualCmuxProof types)
+    (mono : VirtualCmuxDeferredProof types) :=
+  ∃ cfg : wiring.Config, ∃ pl ix ac before after, cfg.n.val = 1024 ∧ cfg.lwe.val = 728 ∧
+    Packed.Prepared cfg pl ix (submittedGate ticket.api.kind call gate.val) ∧
+    rot.plan = Packed.plan pl ∧ (accumulators ticket.api ticket.proof)[gate.val]? = some ac ∧
+    ds = before ++ after ∧
+    Packed.CyclicRun op gate w before (Gkr.map raw ix) (Gkr.map raw ac) p ∧
+    Packed.MonoRun op gate w after rot mono
+
+theorem Packed.GateRun.present
+    (run : Packed.GateRun submission call op₁ gate w ds rot cmx mono) :
+    ∃ body, rot.read mono = some body := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,run⟩ := run
+  exact run.present
+
+theorem Packed.GateRun.verified
+    (run : Packed.GateRun submission call op₁ gate w ds rot cmx mono)
+    (made : Built submission vf data₀ left right call hdr₁)
+    (inputs : RustKernels.Inputs submission.api submission.input
+      (argument submission.api submission.proof) call)
+    (sizes : Dimensions submission) (pk : Key)
+    (decoded : rot.read mono = some body)
+    (sent : Caller.Documents.Delivered obj true hdr₁ setup w op₁ start regs xs)
+    (valid : NativeBatch.Valid op₁.request.stages op₁.proof)
+    (pool : Pool (Tuple (HayateLocations.count .fused gateCount))) :
+    let check := body.fused (HayatePublicClaim.recorded pk hdr₁.x) gate
+    ((Circuit.Part.equality pool HayateNative.accTrack check.residual).thenDo fun _ =>
+      Circuit.Part.product pool check.mono).Verified w ds (registered op₁ valid) := by
+  obtain ⟨cfg,pl,ix,ac,before,after,dim,width,prepared,plan,stored,rfl,cyc,rotRun⟩ := run
+  have front := made.front inputs pk dim width prepared
+  obtain ⟨other,hit,len,words⟩ := made.accumulator_words sizes pk gate
+  cases Option.some.inj (stored.symm.trans hit)
+  apply Circuit.Part.Verified.serially
+  · exact cyc.verified ((List.length_map raw).trans front.size) len front.initial words sent valid pool
+  · intro _
+    exact rotRun.verified (by rw [plan]; exact Packed.plan_for front) decoded sent valid pool
+
+#print axioms Packed.GateRun.present
+
+#print axioms Packed.GateRun.verified
+
+end Execution
+end
+end ProjectedTyped
