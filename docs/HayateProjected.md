@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.Refined.pq128`](../interop/aeneas/hayate-source/Jointrefined.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_roles`](../interop/aeneas/hayate-source/Jointbyroles.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -59,7 +59,7 @@ success on the heap built from these values, while
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
 
-[`Experiment.Refined.pq128`](../interop/aeneas/hayate-source/Jointrefined.lean.in)
+[`Experiment.pq128_of_roles`](../interop/aeneas/hayate-source/Jointbyroles.lean.in)
 bounds that event by 2⁻¹²⁸ under the following hypotheses.
 
 * The device starts from a checked parameter inventory. The decoded
@@ -71,18 +71,58 @@ bounds that event by 2⁻¹²⁸ under the following hypotheses.
   port needs the registered shape, a verified deferred call, the
   operand match and bounded slices. The table must reproduce the
   actual return value, changes to memory and updated cursor.
-* [`Runtime.Local`](../interop/aeneas/hayate-source/Jointruntime.lean.in)
-  relates Rust memory to typed operands. Its frame invariant must
-  hold at entry and survive each block. Returns must satisfy the
-  [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in).
-  This is where a concrete implementation has to justify its
-  representation of references, calls, branches and cleanup.
-* [`Published`](../interop/aeneas/hayate-source/Jointcapture.lean.in)
-  relates the public fields, circuit messages, arithmetic and lookup
-  checks to the two calls and bounds the auxiliary tally by 2³⁸.
-  The current reduction takes these implementation obligations as
-  hypotheses. Its exact interface is
-  [`Refinement`](../interop/aeneas/hayate-source/Jointrefinement.lean.in).
+* The live operands and successful returns of the frames actually
+  visited satisfy [`Inspected`](../interop/aeneas/hayate-source/Jointinspected.lean.in).
+  This covers reference updates, argument and branch values, foreign
+  leaves, the [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in)
+  and safe cleanup. The stack traversal, control path and sequence of
+  calls follow from evaluator success.
+* On batched paths, [`Measured`](../interop/aeneas/hayate-source/Jointmeasured.lean.in)
+  relates the live operands in the preflight blocks to the decoded
+  input. The range loops use two iterator discriminants, the digit
+  counts, the ring dimension, the length results and the first borrow
+  widths. The prefix verifier uses three slice scan results.
+* [`Roles`](../interop/aeneas/hayate-source/Jointroles.lean.in) relates
+  each role's circuit messages, draw count, arithmetic and registration
+  to the same computed session. The two roles must use one page and
+  their combined auxiliary tally must fit 2³⁸.
+
+These obligations remain conditional. In particular the evaluator
+keeps imports as a parameter. The theorem does not establish that an
+arbitrary host implements the specified Rust library operations.
+
+### What acceptance establishes about the submitted proof
+
+[`Measured.dimensions`](../interop/aeneas/hayate-source/Jointmeasured.lean.in)
+derives the sizes from a successful evaluator return with the local
+operands described above. The scalar path needs no extra row reads.
+For a batch, [the frame proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceRoleFrames.lean)
+recovers the actual two verifier bodies and their event lists. The
+[control-flow certificates](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopMasks.lean)
+check every possible edge on a route to the required transcript
+append. [The loop invariant](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopWalk.lean)
+counts completed rows and the tests already passed in the current row.
+[The machine-word calculation](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopWords.lean)
+uses the release arithmetic, including 64-bit wrapping. The proofs
+also check the indirect read of the ring dimension and the two range
+exit tags.
+
+The source compares each borrow width with the first width of its
+role. [Counting the actual roots](../FormalProof4FHE/HasteBoots/HayateJointSurfaceUniform.lean)
+then fixes those widths. With a positive gate count, rotation has
+17 coefficient roots and two borrow roots per gate, plus one initial
+root per fused gate. Switching has 14 coefficient roots and 12 borrow
+roots per gate. The public banks contribute 16 and 13 roots respectively.
+The direct call puts its public roots before the borrow list.
+
+[`derived`](../interop/aeneas/hayate-source/Jointderived.lean.in)
+constructs a unique header for the prepared inputs. It fixes both
+public banks, all four contexts, submitted digests and gate words.
+Both roles use the same 2,048 final accumulator words per gate. This
+rules out supplying an independent session or a different accumulator
+for the key switch.
+
+### Accounting for the recorded calls
 
 The proof replays the recursive evaluator as an adaptive reader.
 Lean proves that recording the two pre-call operand records and
@@ -96,7 +136,9 @@ of the graph-level proof. A successful deferred call costs at most
 The conservative total adds seven setup queries and 2³¹ for both
 observed calls to the adaptive verification charge above, including
 the second pass that reconstructs the report. The total fits 2⁴⁰.
-`Experiment.Refined.envelope` gives the pointwise majorant.
+[`Experiment.from_roles`](../interop/aeneas/hayate-source/Jointbyroles.lean.in) and
+[`Experiment.Pathwise.envelope`](../interop/aeneas/hayate-source/Jointpathwise.lean.in)
+give the pointwise majorant.
 
 ### Typed Rust caller
 
@@ -228,6 +270,9 @@ to be verified one method at a time.
 | `SurfaceScript`, `SurfaceRouter` | Compile transcript operations and projected imports to deterministic byte programs. |
 | `SurfaceInstrument`, `SurfaceObserver` | Prove that logging preserves evaluator outcomes and implements the recorded query budget. |
 | `SurfaceRefinement`, `SurfacePortMemory` | Derive graph runs from local frame invariants and check both heap relocations. |
+| `SurfaceReachable`, `SurfaceProvenance`, `SurfaceRoleFrames` | Recover the visited Rust frames for both calls, including their local execution histories. |
+| `SurfaceLoopTargets`, `SurfaceLoopWalk`, `SurfaceLoopResult` | Derive all per-gate checks from the preflight branches and local input slots. |
+| `SurfaceUniform`, `SurfaceScalar`, `SurfacePerGate` | Recover the submitted array dimensions and exact borrow counts. |
 | `SurfaceDescriptor`, `SurfaceProvision` | Encode the public parameter descriptor and derive setup labels in the same byte world. |
 | `SurfaceCompiled`, `SurfaceSemantics` | Derive the graph-level public success bound. |
 | `SurfaceSource`, `SurfacePair` | Recover the two registered role checks and the adaptive verification certificate. |
