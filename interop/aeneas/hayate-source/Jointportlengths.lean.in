@@ -1,0 +1,139 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open stream (profileBytes)
+open RustMachine (gateCount)
+open Caller.MachineCode
+open HayateRustUllbcRelocate (push)
+open Storage (stored)
+open Caller.MachineCode.Blocks.Parents (all_contracts)
+open HayateRustUllbcHeap renaming Address → Addr
+open PublicMemory (bytes bytes_inj)
+open HayateRustUllbcRelocate (value map_eq)
+open NativeRootMessage (Digest)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+theorem stored_declaration (α : Type) (s : Surface) (p : Object s)
+    (prefixCase : s.kind = .general17) :
+    Fresh.Declared s (stored α s p) (declared s p) := by
+  constructor
+  · cases s with
+    | direct16 | batch16 => contradiction
+    | nand17 => exact p.payload.num_gates.hmax
+    | wired17 => exact p.v17_proof.payload.num_gates.hmax
+  intro mem idx cell
+  cases s <;> try contradiction
+  all_goals
+    simp only [Fresh.countField,Parents.rotation,Parents.versioned,Parents.bundleAddress,
+      Parents.atCell,reduceCtorEq,ite_true,ite_false,Addr.load,cell]
+    rfl
+
+theorem wired_gate_count (α : Type) (s : Surface) (x : RustKernels.Public s)
+    (p : Object s) (mat : PublicMemory.Material) (id : Digest) (keys : HayateSetupBytes.Setup) :
+    Fresh.GateInput s (gateCount s x) (PublicMemory.memory α mat id keys s x p) := by
+  rintro rfl
+  let rows := x.gates.val.map PublicMemory.gate
+  refine ⟨Parents.atCell 11,HayateRustUllbcRelocate.mapValues push
+    (HayateRustUllbcRelocate.mapValues push rows),rfl,by intro _; exact nofun,rfl,?_⟩
+  simp only [map_eq,List.length_map,rows]
+  rfl
+
+def adapting (ad : StatementAdapters) (services : Setup → Labels → Services (Item α) T) :
+    Setup → Labels → Services (Item α) T := fun a y => Fresh.withAdapters ad (services a y)
+
+def standardChecks (ad : StatementAdapters) (services : Setup → Labels → Services (Item α) T) :=
+  comparing (adapting ad services)
+
+theorem submitted_sizes (small : k ≤ 1024)
+    (imports : (sourceTables stock (standardChecks ad services) a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (standardChecks ad services)) obj a y).returns
+      α t a pk w stop) :
+    (t.api ≠ .direct16 → (accumulators t.api t.proof).length = k) ∧
+      (t.api.kind = .general17 → declared t.api t.proof = k) := by
+  let table := sourceTables stock (standardChecks ad services)
+  let source := instrumented d table obj a y
+  let e := source.input obj a pk w t stop
+  let svc := standardChecks ad services a y
+  have safe := ((all_contracts svc.parents svc.router radixCode (stock a y) obj a w).of_handles
+    imports).instrumented (observer table obj a y w)
+  have bounds : Cells.Boundary (source.imports w) := svc.boundary imports
+  have checked : Fresh.Adapts (source.imports w) ad :=
+    Fresh.adapters_installed (radix := radixCode) (other := stock a y)
+      (svc := services a y) (note := observer table obj a y w) imports
+  have std := (Loop.Wiring.Prelude.realizes (radix := radixCode) (other := stock a y)
+    (table := Parents.withParents svc.parents svc.router) imports).instrumented
+      (observer table obj a y w)
+  obtain ⟨fuel,depth,done⟩ := raw
+  exact Fresh.size_checks bounds safe.foreign checked std (source.seed obj a pk w t stop)
+    (proof_relocated α t.api t.proof push)
+    (wired_gate_count α t.api t.input t.proof source.tables y.id (source.bank.data a w pk)) small
+    (fun h => counted α t.api t.proof h rfl) (stored_declaration α t.api t.proof)
+    (Fresh.reached_roles (pick := fun _ c _ => c) (entry := e) bounds done true)
+
+theorem verified_markers (small : k ≤ 1024)
+    (imports : (sourceTables stock (standardChecks ad services) a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (standardChecks ad services)) obj a y).returns
+      α t a pk w stop) : Markers t y := by
+  obtain ⟨rows,count⟩ := submitted_sizes small imports raw
+  exact ⟨submitted_identifier imports raw,fun h => (rows h).le,count⟩
+#print axioms stored_declaration
+#print axioms wired_gate_count
+#print axioms submitted_sizes
+#print axioms verified_markers
+end Execution
+end
+end ProjectedTyped
