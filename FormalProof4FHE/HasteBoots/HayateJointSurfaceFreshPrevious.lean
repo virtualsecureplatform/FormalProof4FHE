@@ -76,19 +76,13 @@ theorem scan_preserves (old : Preserved reg (complete env))
           exact hit
         exact old idx v hit
 
-theorem Projection.prior_results (q : Projection α S)
-    (run : Execution h cleanup i post y (some 0) mem x ps) (pos : ps = pre ++ p :: tail)
-    (top : i < count) :
-    Preserved (scan (methods i) (fun _ => none) (journal i (markAt (q.point m) i a) pre))
-      (complete (q.results i a)) := by
-  refine scan_preserves (by intro j v bad; contradiction) ?_
-  intro ref span seen store
-  obtain ⟨step,inside,call⟩ := List.mem_flatMap.mp seen
-  have member : step ∈ ps := pos ▸ List.mem_append_left _ inside
-  obtain ⟨_,_,eq⟩ := List.append_of_mem member
-  have valid := (Loop.at_tail run eq).1
+theorem Projection.retained (q : Projection α S) (top : i < count)
+    (valid : p.Valid h cleanup i)
+    (call : Tick.call ref true span ∈ p.notes i (markAt (q.point m) i a p))
+    (store : ((methods i).sites ref.letter).once = true) :
+    span.call.out = q.results i a ref.letter := by
   have tag := marked valid top call
-  have sparse := valid.sparse top (markAt (q.point m) i a step)
+  have sparse := valid.sparse top (markAt (q.point m) i a p)
   obtain ⟨gs,hs,mid,one,same⟩ := sparse
   rw [same] at call
   simp only [List.mem_append,List.mem_map] at call
@@ -102,6 +96,19 @@ theorem Projection.prior_results (q : Projection α S)
   simp only [List.mem_singleton] at exactCall
   cases exactCall
   exact q.saved tag store
+
+theorem Projection.prior_results (q : Projection α S)
+    (run : Execution h cleanup i post y (some 0) mem x ps) (pos : ps = pre ++ p :: tail)
+    (top : i < count) :
+    Preserved (scan (methods i) (fun _ => none) (journal i (markAt (q.point m) i a) pre))
+      (complete (q.results i a)) := by
+  refine scan_preserves (by intro j v bad; contradiction) ?_
+  intro ref span seen store
+  obtain ⟨step,inside,call⟩ := List.mem_flatMap.mp seen
+  have member : step ∈ ps := pos ▸ List.mem_append_left _ inside
+  obtain ⟨_,_,eq⟩ := List.append_of_mem member
+  have valid := (Loop.at_tail run eq).1
+  exact q.retained top valid call store
 
 end MachineCode.Blocks.Fresh
 end
