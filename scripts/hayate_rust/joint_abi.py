@@ -44,6 +44,12 @@ SETUP = {
     68: ("snarks::packed_key_switch::ExpectedKey", (
         ("config", 243), ("context", 3), ("roots", ("vec", 70)))),
     70: ("pcs::matrix_weighted::Commitment", (("root", 3),)),
+    150: ("algebra::matrix_weighted::MatrixPair", (("zero", 268), ("one", 268))),
+    171: ("pcs::matrix_weighted::backend::DeferredStageClaim", (
+        ("table_indices", ("vec", "Usize")), ("queries", ("vec", ("vec", 150))),
+        ("values_per_table", ("vec", ("vec", ("vec", 5)))), ("ntt_poly_size", 169))),
+    176: ("pcs::whir::LiftRowLayout", (
+        ("phys_rows", "Usize"), ("row_map", ("vec", 169)))),
     237: ("pcs::whir::Parameters", (
         ("num_vars", "Usize"), ("blowup", "Usize"), ("folding_factors", ("vec", "Usize")),
         ("domain_shifts", ("vec", "Usize")), ("queries", ("vec", "Usize")),
@@ -154,7 +160,11 @@ def check_preflight(c):
 def roster_kind(c, ty):
     raw = c.resolve(ty)
     if "Ref" in raw:
-        return "shared", abi.reference(c, ty)
+        _, inner, mode = raw["Ref"]
+        require(mode == "Shared", "expected a shared reference", ty)
+        return "shared", roster_kind(c, inner)
+    if "Slice" in raw:
+        return "slice", roster_kind(c, raw["Slice"])
     if "Literal" in raw:
         return abi.setup_kind(c, ty)
     return abi.declaration(c, ty)
@@ -193,8 +203,42 @@ def check_rosters(c):
                 roster_kind(c, sig["output"]) == output, "roster signature", name)
 
 
+def check_deferred(c):
+    # Charon treats Matrix as opaque. Check its instance here. The source
+    # declaration and Serde field order are checked by encoding.py.
+    matrix = c.types[268]
+    require(matrix["def_id"] == 268 and path(matrix) == "algebra::matrix_weighted::Matrix"
+            and matrix["kind"] == "Opaque"
+            and [abi.declaration(c, ty) for ty in args(matrix)["types"]] == [5],
+            "deferred query matrix")
+    transcript = c.types[39]
+    require(transcript["def_id"] == 39 and path(transcript) == "helper::transcript::Transcript",
+            "deferred transcript")
+    layouts = ("shared", ("slice", 176))
+    abi.check_layout(c, {}, {
+        353: ("core::option::Option", (("None", None), ("Some", layouts))),
+    }, roster_kind)
+    roots = ("shared", ("slice", ("shared", 70)))
+    stages = ("shared", ("slice", 171))
+    base = abi.WHIR + "batchfold::projected::impl::verify_deferred"
+    for i, suffix, extra in [(140, "_multi_root", ()),
+                             (148, "_multi_root_with_layouts", (layouts,)),
+                             (454, "", (353,))]:
+        f = c.functions[i]
+        sig = f["signature"]
+        inputs = sig["inputs"]
+        require(f["def_id"] == i and path(f) == base + suffix and not sig["is_unsafe"]
+                and len(inputs) == 5 + len(extra)
+                and roster_kind(c, inputs[0]) == ("shared", 1)
+                and abi.declaration(c, borrowed(c, inputs[1], "Mut")) == 39
+                and tuple(roster_kind(c, ty) for ty in inputs[2:]) ==
+                (roots, stages, *extra, ("shared", 8))
+                and abi.declaration(c, sig["output"]) == 120, "deferred signature", i)
+
+
 def check(c):
     check_rosters(c)
+    check_deferred(c)
     check_preflight(c)
     abi.check_records(c, RECORDS)
     abi.check_setup(c, records=SETUP, enums=ENUMS, owned=32)

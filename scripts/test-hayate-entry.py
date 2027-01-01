@@ -53,8 +53,9 @@ def setup_types(types, records=entry_abi.SETUP, enums=entry_abi.SETUP_ENUMS, *, 
         if x[0] == "array":
             n = {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", str(x[2])]}}}}
             return {"Array": [field(x[1]), n]}
+        item = field(x[1])
         idx = len(types) + 500
-        types[idx] = vector(idx, field(x[1]))
+        types[idx] = vector(idx, item)
         return record(idx)
 
     for i, (name, fields) in records.items():
@@ -121,6 +122,22 @@ class ProjectedEntryTest(unittest.TestCase):
         method(195, "snarks::virtual_schedule::batch_roots",
                [usize, usize, grid, record(218), grid, columns], record(217))
 
+        self.types[39] = declaration(39, "helper::transcript::Transcript", {})
+        self.types[268] = declaration(268, "algebra::matrix_weighted::Matrix", "Opaque")
+        self.types[268]["item_meta"]["name"].append({"Instantiated": {
+            "skip_binder": {"types": [record(5)]}}})
+        layouts = borrow({"Slice": record(176)})
+        self.types[353] = declaration(353, "core::option::Option", {"Enum": [
+            dict(variant(0, "None", None), fields=[]), variant(1, "Some", layouts)]})
+        base = entry_abi.WHIR + "batchfold::projected::impl::verify_deferred"
+        for i, suffix, extra in [(140, "_multi_root", []),
+                                 (148, "_multi_root_with_layouts", [layouts]),
+                                 (454, "", [record(353)])]:
+            method(i, base + suffix, [borrow(record(1)), mutable(39),
+                                     borrow({"Slice": borrow(record(70))}),
+                                     borrow({"Slice": record(171)}), *extra, borrow(record(8))],
+                   record(120))
+
         for scan, callback, tag, it, row, capture, _ in joint_abi.PREDICATES:
             cap = borrow(usize if capture == "Usize" else record(capture))
             self.types[tag] = declaration(tag, "closure", {"Struct": [{"ty": cap}]})
@@ -155,6 +172,48 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_roster_column_order(self):
         self.types[136]["kind"]["Struct"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_deferred_root_reference(self):
+        self.functions[454]["signature"]["inputs"][2] = borrow({"Slice": record(70)})
+        with self.assertRaisesRegex(ValueError, "deferred signature"):
+            joint_abi.check(self.c)
+
+    def test_deferred_root_mutable(self):
+        roots = self.functions[140]["signature"]["inputs"][2]
+        roots["Ref"][1]["Slice"]["Ref"][2] = "Mut"
+        with self.assertRaisesRegex(ValueError, "shared reference"):
+            joint_abi.check(self.c)
+
+    def test_deferred_transcript(self):
+        self.functions[454]["signature"]["inputs"][1] = borrow(record(39))
+        with self.assertRaisesRegex(ValueError, "reference"):
+            joint_abi.check(self.c)
+
+    def test_deferred_layout_option(self):
+        self.functions[148]["signature"]["inputs"][4] = record(353)
+        with self.assertRaisesRegex(ValueError, "deferred signature"):
+            joint_abi.check(self.c)
+
+    def test_deferred_proof(self):
+        self.functions[140]["signature"]["inputs"][-1] = borrow(record(22))
+        with self.assertRaisesRegex(ValueError, "deferred signature"):
+            joint_abi.check(self.c)
+
+    def test_deferred_queries(self):
+        self.types[171]["kind"]["Struct"][1]["ty"] = record(26)
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_deferred_query_field(self):
+        instance = self.types[268]["item_meta"]["name"][-1]["Instantiated"]
+        instance["skip_binder"]["types"] = [record(7)]
+        with self.assertRaisesRegex(ValueError, "deferred query matrix"):
+            joint_abi.check(self.c)
+
+    def test_deferred_layout_fields(self):
+        self.types[176]["kind"]["Struct"].reverse()
         with self.assertRaisesRegex(ValueError, "setup fields"):
             joint_abi.check(self.c)
 
