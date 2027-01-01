@@ -1,0 +1,99 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+
+/-- The submitted object and its two actual port returns suffice for the
+packed review. The exceptional branches are paid for before replay. -/
+theorem Readback.Ready.review
+    (ready : info.Ready a w) (valid : PublicData α t y)
+    (made : Built t form.domain.version (y.bank.data a w pk) (y.contexts 1) (y.contexts 3)
+      (submittedCall (α := α) t) info.header)
+    (ok : Caller.PortPair cfg obj a w Prod.fst u f g' info.rotation info.switching
+      app y.id log ts xs us ys)
+    (ordered : form.Ordered t t.proof (submittedCall (α := α) t) info.rotation info.switching
+      ts us ((HayateParentBytes.rotation cfg.version k cfg.small).encode info.header.x)
+      ((HayateParentBytes.key cfg.version k cfg.small).encode info.header.y) left right)
+    (bad : ¬ t.correct pk y.id) :
+    Review cfg obj y.bank a pk w log := by
+  by_cases alert : early w log
+  · exact .inr ⟨⟨_,_,xs,ys,ok.receipt⟩,alert⟩
+  obtain ⟨one,two⟩ := ok.affordable alert
+  obtain ⟨paid,firstHdr,lastHdr,calls,cuts⟩ := ordered.placed one two
+  refine .inl ⟨?_,?_⟩
+  · rw [ok.receipt,CallLog.pair_charge,count_trace ok.main.trace,count_trace ok.key.trace]
+    exact Nat.add_le_add_right paid _
+  have charge := CallLog.within_of_spent ok.receipt ok.main.trace ok.key.trace paid
+  by_cases clear : Caller.Audit.Clear w log.checkedDraws
+  case neg => exact CallLog.flagged charge clear
+  obtain ⟨root,repeated⟩ := made.roots
+  obtain ⟨claim,posted,wrong⟩ := valid.claim (domain := form.domain) made bad
+  obtain ⟨first,second⟩ := ok.recordings clear
+  have run := calls.played cuts first second
+  obtain ⟨docs,read,_⟩ := run.read
+  let stmt := HayatePublicClaim.recorded pk info.header.x
+  have seen := ok.captured (docs stmt).front
+  refine ok.on_visits (p := docs stmt) root repeated ready.order posted wrong charge clear ?_
+  intro main key _
+  obtain ⟨rotation,switching⟩ := run.verified read made valid.inputs valid.sizes pk main key
+  have written := run.published read (cuts.placed first second) (rotation.early_length main)
+    (switching.early_length key) cuts.scheduled (hdr := info.header) ⟨firstHdr,lastHdr⟩ stmt
+  exact ⟨⟨rotation.computed main (Streams.covers first cuts.left),
+    switching.computed key (Streams.covers second cuts.right)⟩,
+    written.posts form.byFields seen.1 seen.2⟩
+#print axioms Readback.Ready.review
+
+end Execution
+end
+end ProjectedTyped
