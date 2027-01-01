@@ -57,14 +57,15 @@ theorem Gkr.announced (run : PostCoin ts addr out name u us)
 
 /-- The first pair emitted by tuple_draw is the pair returned by the Rust
 loop. A retry would trigger the preliminary scan on this very execution. -/
-theorem Gkr.sampled {rows : Slice (Vec Raw)} {v : Sextic}
+theorem Gkr.consecutive {rows : Slice (Vec Raw)} {v : Sextic}
     (count : n'.val = d+1)
     (reg : rows.val.map tuples.line = (List.ofFn T).map List.ofFn)
     (cols : d ≤ 2) (small : ∀ i j, HayateStops.small (T i j))
     (h : tuples.tuple_draw tuples.raw tuples.field tuples.scale play ts n' rows =
       ok ((pw,tbl,v),us))
     (read : Read w x ts us y ds) :
-    ∃ a, scalars w ds = [decode a,decode v] ∧ ¬ rejected T (decode a) (decode v) ∧
+    ∃ a mid, tuples.Draw play ts tuples.hashLabel a mid ∧
+      tuples.Draw play mid tuples.reciprocal v us ∧ ¬ rejected T (decode a) (decode v) ∧
       pw.val.map decode = claims.powers (decode a) (d+1) ∧
       tbl.val.map decode = List.ofFn (fun i => WhirAuxLinear.combine (T i) (decode a)) := by
   obtain ⟨a,b,l,t,one,two,powers,values,⟨rest,eq⟩,retry⟩ :=
@@ -80,6 +81,19 @@ theorem Gkr.sampled {rows : Slice (Vec Raw)} {v : Sextic}
     rw [shape] at read
     exact Caller.Feedback.Read.initial_pair (rest := rest) (u := xs) (v := ys) read cols small
   obtain ⟨rfl,rfl⟩ := retry.resolve_left legal
+  exact ⟨a,l,one,two,legal,powers,values⟩
+
+theorem Gkr.sampled {rows : Slice (Vec Raw)} {v : Sextic}
+    (count : n'.val = d+1)
+    (reg : rows.val.map tuples.line = (List.ofFn T).map List.ofFn)
+    (cols : d ≤ 2) (small : ∀ i j, HayateStops.small (T i j))
+    (h : tuples.tuple_draw tuples.raw tuples.field tuples.scale play ts n' rows =
+      ok ((pw,tbl,v),us))
+    (read : Read w x ts us y ds) :
+    ∃ a, scalars w ds = [decode a,decode v] ∧ ¬ rejected T (decode a) (decode v) ∧
+      pw.val.map decode = claims.powers (decode a) (d+1) ∧
+      tbl.val.map decode = List.ofFn (fun i => WhirAuxLinear.combine (T i) (decode a)) := by
+  obtain ⟨a,l,one,two,legal,powers,values⟩ := Gkr.consecutive count reg cols small h read
   obtain ⟨z,ls,rs,rfl,first,second⟩ :=
     read.split (RustMachine.consumed_coin one) (RustMachine.consumed_coin two)
   exact ⟨a,by rw [scalars_append,Gkr.scalar_draw one first,Gkr.scalar_draw two second];rfl,
@@ -87,6 +101,7 @@ theorem Gkr.sampled {rows : Slice (Vec Raw)} {v : Sextic}
 
 #print axioms Gkr.scalar_draw
 #print axioms Gkr.announced
+#print axioms Gkr.consecutive
 #print axioms Gkr.sampled
 end Execution
 end

@@ -1,0 +1,107 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateGrand (Coins Job)
+open HayateCubic (Pool)
+open HayateLookup (Rows rejected)
+open HayateProductTree renaming Path → TreePath
+open Caller.Records (LookupProof)
+open Caller.Feedback (Read scalars scalars_append)
+open RustMachine (play ticketPost treeReader BothProducts LookupJobs RegistryItem
+  Consumes PostCoin pairValues AsPairs RegisteredJobs Ordinary)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (Encoded)
+open transitions (Cubic coefs Recurrence)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {u : Sextic} {addr out : Bytes} {name : String} {k n d m i j off : Nat}
+    {pw tbl : Vec Sextic} {n' : Usize} {T : Rows K m d}
+    {I : Type} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {jobs : Fin j → Job I n}
+    {rq : tuples.Request Raw} {counts : Vec U32} {job : Job I n}
+    {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+    {ev : transitions.Entries j} {lk : LookupProof types}
+
+open Caller.Messages (Buffer Emits Prints TreeAt prior)
+open HayateRustFrames (CleanLabel)
+open HayateRustMessages (Note publish)
+open RustMachine (cubicLog parsed_coin cubic_sent evaluations_sent asked top_sent)
+open NativeTranscript (utf8)
+variable {tag : String} {fit : j < 2^64} {state : Buffer}
+open HayateRustTreeBytes (prompts prompt)
+open HayatePayload (ordinal)
+open Caller.Feedback (Replay)
+variable {spec : Fin (j+1) → Spec d} {point claims : Vec Sextic}
+    {trials : Vec (Vec Sextic)} {width : j+1 < 2^64} {path : TreePath (j+1) n}
+
+/-- The successful count and top-product checks fix the request side
+of the child. The same replay rules out a second challenge pair. -/
+theorem Gkr.Methods.requests
+    (calls : Gkr.Methods lk spec n ts us vs coins trials point claims)
+    (actual : Replay w x (ts ++ (us ++ vs)) y ds)
+    (legal : Ordinary spec) (sources : Sources d I) (width : j+1 < 2^64) :
+    Emits CleanLabel ts (prompts 0 (j+1)) := by
+  obtain ⟨rs,logical,budget,normal,valid,power,run⟩ := calls.totals
+  obtain ⟨cs,reg⟩ := RustMachine.validated_totals normal valid power width sources
+  obtain ⟨_,seq⟩ := tuples.requested normal.once run
+  obtain ⟨_,_,_,_,left,_⟩ := actual.split
+  exact (Gkr.print_requests (reg.aligned legal) seq ⟨ts,(List.append_nil _).symm,left⟩).done
+
+theorem Gkr.Methods.lookup
+    (calls : Gkr.Methods lk spec n ts us vs coins trials point claims)
+    (actual : Replay w x (ts ++ (us ++ vs)) y ds)
+    (legal : Ordinary spec) (sources : Sources d I) (width : j+1 < 2^64)
+    (read : Gkr.path lk (j+1) n = some path) :
+    ∃ notes, Encoded width path notes ∧
+      Emits CleanLabel (ts ++ (us ++ vs)) (prompts 0 (j+1) ++ notes) := by
+  obtain ⟨notes,code,sent⟩ := calls.printed read width
+  exact ⟨notes,code,(calls.requests actual legal sources width).join sent⟩
+
+variable {k' r : Nat} {v : HayateLocations.Version} {l : HayateStack.Layout}
+    {data : Option tuples.GateData} {b : Bool} {op : Caller.Opening r}
+    {start : Nat} {pre post : List Token}
+
+theorem Gkr.Stage.writes
+    (run : Gkr.Stage lk spec n l k' data v b op w x y ts us vs ds)
+    (legal : Ordinary spec) (sources : Sources d I)
+    (read : Gkr.path lk (j+1) n = some path)
+    (cut : Caller.Draws.count pre = start)
+    (live : (state.final pre).inChild = true)
+    (fresh : HayateRustTreeBytes.Empty (prior (state.final pre).inner)) :
+    TreeAt state (pre ++ (ts ++ (us ++ vs)) ++ post) (start + 2*(j+1)) width path := by
+  obtain ⟨_,_,_,_,calls,_⟩ := run.steps
+  obtain ⟨_,code,emit⟩ := calls.lookup run.observed legal sources width read
+  exact emit.lookup code cut live fresh
+
+#print axioms Gkr.Methods.requests
+
+#print axioms Gkr.Methods.lookup
+
+#print axioms Gkr.Stage.writes
+
+end Execution
+end
+end ProjectedTyped
