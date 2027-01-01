@@ -1,0 +1,152 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (ZeroProof BatchedCanonicalRelationProof SharedKeyFoldedRelationProof
+  VirtualCmuxDeferredProof FusedPrefixMonomialProof Extraction)
+open Caller.Documents (ProductData FoldData Single Fused Prefixed Folded)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet)
+open transitions (fixedVector)
+open curves (Lines Words2 Geometry)
+variable {j n i m d g : Nat} {zs : curves.ZeroProof Raw} {q : Packet n}
+    {rs : curves.Messages} {xs : List X} {f : X → Option Y} {ys : Fin n → Y}
+    {zz : ZeroProof types} {ls : Words2 n m}
+open HayateRustTokens (Token)
+open RustMachine (zeroReader packedFeedback as_zero)
+open curves (SharedData SharedPath)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {sh : curves.PackedShape Raw} {ts us : List Token} {count : Usize}
+    {qs : List curves.MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+open curves (ProductCheck WordsList MVec ShapeError MonoProof MonoClaims PrefixProof PrefixQueries)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.core.result renaming Result → RustResult
+variable {sub : ProductCheck} {values : WordsList} {data : ProductData n 1}
+
+/-- The transcript segment starts at the zero check and may have a
+suffix. Its returned query is the only argument to the terminal step. -/
+structure Packed.Turn (n : Nat) where
+  sh : curves.PackedShape Raw
+  geo : Geometry sh n 1
+  stream : List Token
+
+def Packed.claim : Result (RustResult ProductCheck ShapeError × List Token) → Option ProductCheck
+  | ok (.Ok s,_) => some s
+  | _ => none
+
+def Packed.reply : Result (RustResult X ShapeError) → Option X
+  | ok (.Ok s) => some s
+  | _ => none
+
+theorem Packed.claim_iff {r : Result (RustResult ProductCheck ShapeError × List Token)} :
+    Packed.claim r = some sub ↔ ∃ stream, r = ok (.Ok sub,stream) := by
+  constructor
+  · cases r with
+    | ok x =>
+      rcases x with ⟨z,t⟩
+      cases z
+      · intro ok
+        cases Option.some.inj ok
+        exact ⟨t,rfl⟩
+      · intro h; contradiction
+    | fail | div => intro h; contradiction
+  · rintro ⟨_,rfl⟩
+    rfl
+
+theorem Packed.reply_iff {r : Result (RustResult X ShapeError)} {x : X} :
+    Packed.reply r = some x ↔ r = ok (.Ok x) := by
+  cases r with
+  | ok z => cases z <;> simp [Packed.reply]
+  | fail | div => simp [Packed.reply]
+
+abbrev Packed.Terminal (X : Type) := MVec → Option (WordsList × X)
+
+def Packed.late (limit : n ≤ 68) (t : Packed.Turn n) (z : ZeroProof types)
+    (terminal : Packed.Terminal X) : Option (ProductData n 1) := do
+  let sub ← Packed.claim (zeroReader.verify t.stream t.sh (Packed.zero z))
+  let rows ← terminal sub.query
+  let _ ← Packed.reply (curves.ZeroSubclaim.check curves.gold sub t.sh rows.1.deref)
+  Packed.product n 1 limit z (curves.factors 1 rows.1.deref)
+
+variable {t : Packed.Turn n} {terminal : Packed.Terminal X}
+
+theorem Packed.late_iff :
+    Packed.late limit t zz terminal = some data ↔
+    ∃ (sub : ProductCheck) (tail : List Token) (rows : WordsList) (e : X) (q : Packet n),
+      zeroReader.verify t.stream t.sh (Packed.zero zz) = ok (.Ok sub,tail) ∧
+      terminal sub.query = some (rows,e) ∧
+      curves.ZeroSubclaim.check curves.gold sub t.sh rows.deref = ok (.Ok ()) ∧
+      Packed.packet n (Packed.zero zz) = some q ∧
+      data = ⟨q.proof 1 limit,curves.factors 1 rows.deref⟩ := by
+  simp only [Packed.late,Bind.bind,Option.bind_eq_some_iff,Packed.claim_iff,
+    Packed.reply_iff,Packed.product,Option.map_eq_some_iff]
+  constructor
+  · rintro ⟨sub,⟨tail,a⟩,⟨rows,e⟩,b,⟨⟩,c,q,x,y⟩
+    exact ⟨sub,tail,rows,e,q,a,b,c,x,y.symm⟩
+  · rintro ⟨sub,tail,rows,e,q,a,b,c,x,y⟩
+    exact ⟨sub,⟨tail,a⟩,⟨rows,e⟩,b,(),c,q,x,y.symm⟩
+
+theorem Packed.executed {e : X} (small : n ≤ 68)
+    (zero : zeroReader.verify t.stream t.sh (Packed.zero zz) = ok (.Ok sub,us))
+    (factors : terminal sub.query = some (values,e))
+    (check : curves.ZeroSubclaim.check curves.gold sub t.sh values.deref = ok (.Ok ())) :
+    ∃! result, Packed.late small t zz terminal = some result := by
+  obtain ⟨_,_,_,run,_⟩ := as_zero zero
+  obtain ⟨q,present⟩ := Packed.recorded t.geo (by decide) run
+  have eq := (Packed.late_iff (limit := small) (t := t) (zz := zz) (terminal := terminal)
+    (data := ⟨q.proof 1 small,curves.factors 1 values.deref⟩)).mpr
+    ⟨sub,us,values,e,q,zero,factors,check,present,rfl⟩
+  exact ⟨_,eq,fun _ h => Option.some.inj (h.symm.trans eq)⟩
+
+#print axioms Packed.claim_iff
+#print axioms Packed.reply_iff
+#print axioms Packed.late_iff
+#print axioms Packed.executed
+end Execution
+end
+end ProjectedTyped

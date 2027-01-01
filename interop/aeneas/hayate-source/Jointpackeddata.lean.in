@@ -1,0 +1,127 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open HayateLeaves (Sextic)
+open HayateNative (Batch)
+open Caller.Records (ZeroProof BatchedCanonicalRelationProof SharedKeyFoldedRelationProof
+  VirtualCmuxDeferredProof FusedPrefixMonomialProof Extraction)
+open Caller.Documents (ProductData FoldData Single Fused Prefixed Folded)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet)
+open transitions (fixedVector)
+open curves (Lines Words2 Geometry)
+variable {j n i m d g : Nat} {zs : curves.ZeroProof Raw} {q : Packet n}
+    {rs : curves.Messages} {xs : List X} {f : X → Option Y} {ys : Fin n → Y}
+    {zz : ZeroProof types} {ls : Words2 n m}
+open HayateRustTokens (Token)
+open RustMachine (zeroReader packedFeedback as_zero)
+open curves (SharedData SharedPath)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {sh : curves.PackedShape Raw} {ts us : List Token} {count : Usize}
+    {qs : List curves.MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+
+/-- Direct v16 takes interleaved coefficient and key evaluations, followed
+by the target. Shared v16/v17 reads the trial axis of the submitted
+key table and the gate/slot/trial axes of the coefficient table. -/
+def Packed.direct (n d : Nat) (limit : n ≤ 68) (v : BatchedCanonicalRelationProof types) :=
+  Packed.product n d limit v.zero (curves.factors d (Packed.matrix v.values).deref)
+
+def Packed.single (n d : Nat) (limit : n ≤ 68) (v : SharedKeyFoldedRelationProof types) :
+    Option (ProductData n d) :=
+  let b := Packed.shared v
+  (Packed.trials n 1 b).map fun packets =>
+    ⟨(packets 0).proof d limit,fun j => b.inputs d 0 0 (HayateSingle.sole j)⟩
+
+def Packed.folded (n d g : Nat) (limit : n ≤ 68) (v : SharedKeyFoldedRelationProof types) :
+    Option (FoldData n d g) :=
+  let b := Packed.shared v
+  (Packed.trials n 6 b).map fun packets =>
+    ⟨fun j => (packets j).proof d limit,fun j => b.inputs d g j.val⟩
+
+def Packed.Examined (n d : Nat) (v : BatchedCanonicalRelationProof types) :=
+  ∃ ts us sh sub, Geometry sh n d ∧
+    zeroReader.verify ts sh (Packed.zero v.zero) = ok (.Ok sub,us) ∧
+    curves.ZeroSubclaim.check curves.gold sub sh (Packed.matrix v.values).deref = ok (.Ok ())
+
+theorem Packed.Examined.present (h : Packed.Examined n d u) (pos : 0 < d)
+    (small : n ≤ 68) : ∃ data, Packed.direct n d small u = some data := by
+  obtain ⟨ts,us,sh,sub,geo,read,_⟩ := h
+  obtain ⟨_,_,_,run,_⟩ := as_zero read
+  obtain ⟨q,found⟩ := Packed.recorded geo pos run
+  exact ⟨_,by rw [Packed.direct,Packed.product,found,Option.map_some]⟩
+
+theorem Packed.Series.single (h : Packed.Series n d 1 trial)
+    (pos : 0 < d) (small : n ≤ 68) :
+    ∃ data, Packed.single n d small trial = some data := by
+  obtain ⟨_,found,_⟩ := h.present pos
+  exact ⟨_,by simp only [Packed.single,found,Option.map_some]; rfl⟩
+
+theorem Packed.Series.folded (h : Packed.Series n d 6 trial)
+    (g : Nat) (pos : 0 < d) (small : n ≤ 68) :
+    ∃ data, Packed.folded n d g small trial = some data := by
+  obtain ⟨_,found,_⟩ := h.present pos
+  exact ⟨_,by simp only [Packed.folded,found,Option.map_some]; rfl⟩
+
+theorem Packed.located {packets : Fin m → Packet n}
+    (read : Packed.trials n m batch = some packets) (a : Fin m) :
+    ∃ z, batch.checks.val[a.val]? = some z ∧ Packed.packet n z = some (packets a) := by
+  have exactRows := Packed.sequence_iff.mp read
+  have atIndex := congrArg (fun xs => xs[a.val]?) exactRows
+  have ix : a.val < (List.ofFn (fun i => some (packets i))).length := by
+    rw [List.length_ofFn]
+    exact a.isLt
+  rw [List.getElem?_map,List.getElem?_eq_getElem ix,
+    List.getElem_ofFn] at atIndex
+  exact Option.map_eq_some_iff.mp atIndex
+
+#print axioms Packed.Examined.present
+#print axioms Packed.Series.single
+#print axioms Packed.Series.folded
+#print axioms Packed.located
+end Execution
+end
+end ProjectedTyped
