@@ -1,0 +1,108 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+open HayateLocations (Version)
+open HayateParentBytes (direct initialCount carryCount)
+open Caller.Manifest (Rectangle Sized session dimension vector_exact)
+open HayateStatementWords (Acc Gate)
+open Caller.Roster (order block keys tail coefficients carries initial)
+variable {q : Arrays} {v : Version} {bank : HayateSetupBytes.Setup} {u w : Digest}
+    {gs : Fin k → Gate v} {ac : Fin k → Acc}
+def setupDigests (b : Bool) (bank : HayateSetupBytes.Setup) :=
+  if b then List.ofFn bank.1 else List.ofFn bank.2.2.2
+
+theorem digit_count (fit : Sized q v k) (b : Bool) : (digitRows b q).length = k := by
+  cases b
+  · exact fit.key.1
+  exact fit.main.1
+
+theorem session_digits (fit : Sized q v k) (i : Fin k) :
+    coefficients (session q bank u w gs ac) b i = (digitRows b q)[i.val]?.getD [] := by
+  cases b
+  · exact dimension fit.key i
+  exact dimension fit.main i
+
+theorem session_initial (fit : Sized q v k) (i : Fin k) :
+    initial (session q bank u w gs ac) b i = (initialRows b q)[i.val]?.toList := by
+  cases b with
+  | false => simp [Caller.Roster.initial,initialRows]
+  | true =>
+    rw [Caller.Roster.initial,initialRows,ite_eq_left rfl,ite_eq_left rfl]
+    split
+    · rename_i lt
+      have inside := lt.trans_eq fit.initial.symm
+      simp only [session,Caller.Manifest.vector,List.getElem?_eq_getElem inside,Option.getD_some]
+      rfl
+    rename_i bad
+    rw [List.getElem?_eq_none (by rw [fit.initial];omega)]
+    rfl
+
+theorem session_carries (fit : Sized q v k) (multi : ¬direct v k) (i : Fin k) :
+    carries (session q bank u w gs ac) b i = (carryRows b q)[i.val]?.getD [] := by
+  have same : carryCount v k = k := ite_eq_right multi
+  have within : i.val < carryCount v k := by rw [same];exact i.isLt
+  rw [carries,dite_eq_left within]
+  cases b
+  · have rect : Rectangle (carryCount v k) 12 q.keyBorrow := same.symm ▸ fit.keyBorrow
+    exact dimension rect _
+  have rect : Rectangle (carryCount v k) 2 q.mainBorrow := same.symm ▸ fit.mainBorrow
+  exact dimension rect _
+
+theorem flatten_range (f : Fin k → List Digest) (g : Nat → List Digest)
+    (same : ∀ i, f i = g i.val) :
+    HayateParentRoots.flatten f = (List.range k).flatMap g := by
+  have eq : List.ofFn f = (List.range k).map g := by
+    apply List.ext_getElem
+    · simp
+    intro i hi hj
+    rw [List.getElem_ofFn,List.getElem_map,List.getElem_range]
+    exact same _
+  rw [HayateParentRoots.flatten,eq,List.flatMap_def]
+
+theorem session_many (fit : Sized q v k) (multi : ¬direct v k) :
+    order (session q bank u w gs ac) b = batchDigests b q (setupDigests b bank) := by
+  rw [Caller.Roster.order_eq,ite_eq_right multi,List.append_nil,batchDigests,digit_count fit]
+  refine congrArg₂ List.append (flatten_range _ _ ?_) rfl
+  intro i
+  rw [block,session_digits fit,session_initial fit,session_carries fit multi,digestBlock]
+#print axioms digit_count
+#print axioms session_digits
+#print axioms session_initial
+#print axioms session_carries
+#print axioms flatten_range
+#print axioms session_many
+end Execution
+end
+end ProjectedTyped
