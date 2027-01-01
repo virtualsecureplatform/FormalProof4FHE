@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCheckedRun", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceBalancedPair", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -969,6 +969,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.positioned_iff", "Caller.MachineCode.Blocks.Fresh.checkedStep_iff", "Caller.MachineCode.Blocks.Fresh.checkVisits_iff",
     "Caller.MachineCode.Blocks.Fresh.check_iff", "Caller.MachineCode.Blocks.Fresh.passedAt.trace", "Caller.MachineCode.Blocks.Fresh.passedAt.checked",
     "Caller.MachineCode.Blocks.Fresh.passedAt.same", "Caller.MachineCode.Blocks.Fresh.checkedRun_iff",
+    "Caller.Operand.layout_value", "Caller.Operand.table_count", "Caller.Operand.mode_eq",
+    "Caller.layout_agrees", "Caller.Operand.aligned", "Caller.row_width",
+    "Caller.Operand.width_eq", "Caller.ArgumentsAt.Opens.width_eq", "Caller.ArgumentsAt.Opens.agree",
+    "Caller.PortReply.identify", "Caller.PortReply.verified", "Caller.balanced_start",
+    "Caller.Balanced.respond", "Caller.Balanced.foreign", "Caller.Keeps.observed",
+    "Caller.Keeps.loop", "Caller.Keeps.stack", "Caller.Balanced.evaluated",
+    "Caller.Closed.empty_eq", "Caller.Closed.last", "Caller.Balanced.pair",
+    "Caller.Balanced.identified",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
