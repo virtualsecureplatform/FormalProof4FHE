@@ -159,7 +159,7 @@ theorem Before.existing {exceptions : List Nat}
   simp only [light,number valid.hit,live,Bool.not_true,Bool.false_or,
     List.contains_eq_mem,decide_eq_false loan,Bool.and_eq_true] at ok
   exact (Scratch.locals_kept valid.localRun ok.1).trans
-    (light_exit safety drops ok.2 valid.called valid.leaves)
+    (light_exit safety drops ok.2 ⟨_,_,valid.hit,valid.localRun,rfl⟩ valid.called valid.leaves)
 
 end Parents
 end Blocks

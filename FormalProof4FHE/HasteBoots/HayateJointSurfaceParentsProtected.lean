@@ -84,6 +84,7 @@ def untouched (keep : List Nat) (i j : Nat) : End → Bool
   | e => Scratch.finish keep i j e
 
 theorem leave_kept (safety : Foreign lib) (check : untouched keep i j exit = true)
+    (body : AtExit i j mem exit)
     (obs : Observed (handler lib fuel depth) i j x mem exit current y event)
     (ok : leave lib.cleanup false current exit = some (pc,after)) :
     Wiring.Kept keep mem after := by
@@ -100,7 +101,7 @@ theorem leave_kept (safety : Foreign lib) (check : untouched keep i j exit = tru
     simp only [untouched,Bool.and_eq_true] at check
     obtain ⟨⟨⟨⟨plain,moved⟩,localOnly⟩,call⟩,safe⟩ := check
     exact ((prepared_kept seen.prepared plain moved).trans
-      (foreign_effect safety call safe seen)).trans (write_kept seen.placed localOnly)
+      (foreign_effect safety call safe ⟨_,_,_,_,body,seen.prepared⟩ seen)).trans (write_kept seen.placed localOnly)
 
 def preserves (keep : List Nat) (i j : Nat) :=
   (source i j).any fun b => b.body.all (operation keep) && untouched keep i j b.exit
@@ -110,7 +111,7 @@ theorem retain (tr : Transition lib i j mem after) (safe : Foreign lib)
   obtain ⟨p,fuel,depth,valid,rfl,rfl,rfl⟩ := tr
   simp only [preserves,valid.hit,Option.any_some,Bool.and_eq_true] at check
   exact (Scratch.locals_kept valid.localRun check.1).trans
-    (leave_kept safe check.2 valid.called valid.leaves)
+    (leave_kept safe check.2 ⟨_,_,valid.hit,valid.localRun,rfl⟩ valid.called valid.leaves)
 
 theorem walk_kept (walk : Walk lib i pcs mem after) (safe : Foreign lib)
     (check : pcs.all (preserves keep i) = true) : Wiring.Kept keep mem after := by
@@ -128,7 +129,7 @@ theorem transfer (tr : Transition lib i j mem after) (safe : Foreign lib)
     ∃ middle, Locals i j mem middle ∧ Wiring.Kept keep middle after := by
   obtain ⟨p,fuel,depth,valid,rfl,rfl,rfl⟩ := tr
   simp only [later,valid.hit,Option.any_some] at check
-  exact ⟨_,⟨_,valid.hit,valid.localRun⟩,leave_kept safe check valid.called valid.leaves⟩
+  exact ⟨_,⟨_,valid.hit,valid.localRun⟩,leave_kept safe check ⟨_,_,valid.hit,valid.localRun,rfl⟩ valid.called valid.leaves⟩
 
 end Parents
 end Blocks

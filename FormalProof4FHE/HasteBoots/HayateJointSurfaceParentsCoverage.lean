@@ -95,6 +95,7 @@ theorem light_exit (safety : Foreign lib) (drops : LocalDrops lib.cleanup)
     (check : (match exit with
     | .drop p id .. => writable [2,4] p && disposable id
     | op => untouched [2,4] i j op) = true)
+    (body : AtExit i j mem exit)
     (obs : Observed (handler lib fuel depth) i j x mem exit current y event)
     (ok : leave lib.cleanup false current exit = some (pc,after)) :
     Wiring.Kept [2,4] mem after := by
@@ -112,7 +113,7 @@ theorem light_exit (safety : Foreign lib) (drops : LocalDrops lib.cleanup)
       cases drops _ _ _ _ glue cleanup
       cases rest
       exact take_kept got whereAt
-  | _ => exact leave_kept safety check obs ok
+  | _ => exact leave_kept safety check body obs ok
 
 def covers (i : Nat) (zone : Nat → Bool) (exceptions : List Nat) :=
   (sourceBody i).blocks.all fun raw =>
@@ -134,7 +135,7 @@ theorem Before.preserves {exceptions : List Nat}
   simp only [light,number valid.hit,live,Bool.not_true,Bool.false_or,
     List.contains_eq_mem,decide_eq_false loan,Bool.and_eq_true] at ok
   exact (Scratch.locals_kept valid.localRun ok.1).trans
-    (light_exit safety drops ok.2 valid.called valid.leaves)
+    (light_exit safety drops ok.2 ⟨_,_,valid.hit,valid.localRun,rfl⟩ valid.called valid.leaves)
 
 end Parents
 end Blocks

@@ -124,9 +124,17 @@ def writableAt (i j d : Nat) :=
 
 def allocating (i j : Nat) := i == 7 && (j == 454 || j == 498)
 
+def AtExit (i j : Nat) (mid : Heap) (exit : End) :=
+  ∃ raw mem, source i j = some raw ∧ localSteps raw.body mem = some mid ∧ raw.exit = exit
+
+/-- Requests must come from the actual caller block. The initial heap
+may be arbitrary, and no assumption about acceptance is required. -/
+def Issued (i j : Nat) (taken : Heap) (req : Request) :=
+  ∃ mid inv d u, AtExit i j mid (.call inv d u) ∧ prepare mid inv = some (req,taken)
+
 def Foreign (lib : Imports S) :=
   ∀ i j x mem req ans y, monitored i = true → allocating i j = false →
-    lib.foreign i j x mem req = some (ans,y) →
+    Issued i j mem req → lib.foreign i j x mem req = some (ans,y) →
     ans.changes.all (localWrite (writableAt i j) mem req.values) = true
 
 def privatePure (i j : Nat) (fn : Target) :=
@@ -138,7 +146,7 @@ def outside (keep : List Nat) (i j : Nat) :=
   monitored i && !allocating i j && keep.all (fun d => !writableAt i j d)
 
 theorem foreign_effect (safe : Foreign lib) (check : privatePure i j inv.func = true)
-    (away : outside keep i j = true)
+    (away : outside keep i j = true) (issued : Issued i j current req)
     (call : InvocationAt (handler lib fuel depth) i j x mem inv req current ans updated after y) :
     Wiring.Kept keep current updated := by
   obtain ⟨pair,slots⟩ := Bool.and_eq_true_iff.mp away
@@ -164,7 +172,7 @@ theorem foreign_effect (safe : Foreign lib) (check : privatePure i j inv.func = 
     cases result : Results.lookup inv.func with
     | none =>
       rw [result] at actual
-      exact safe _ _ _ _ _ _ _ supported (by simpa using noBox) actual
+      exact safe _ _ _ _ _ _ _ supported (by simpa using noBox) issued actual
     | some pair =>
       obtain ⟨id,op⟩ := pair
       rw [result] at actual

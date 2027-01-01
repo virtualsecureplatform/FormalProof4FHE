@@ -96,10 +96,10 @@ variable {T : Type} {obj : Setup → Bool → Value α} {setup : Setup} {w : Wor
 theorem Host.instrumented (host : Host device) (note : Annotation α T) :
     Host (instrument device note) := by
   refine ⟨?_,host.drops,⟨?_,?_⟩,?_⟩
-  · intro i j x mem req ans y hit out run
+  · intro i j x mem req ans y hit out issued run
     obtain ⟨⟨r,state⟩,h,eq⟩ := Option.map_eq_some_iff.mp run
     cases eq
-    exact host.foreign _ _ _ _ _ _ _ hit out h
+    exact host.foreign _ _ _ _ _ _ _ hit out issued h
   · intro x mem req ans y method run
     obtain ⟨⟨r,state⟩,h,eq⟩ := Option.map_eq_some_iff.mp run
     cases eq
@@ -116,8 +116,8 @@ theorem Host.instrumented (host : Host device) (note : Annotation α T) :
 theorem Host.of_handles (host : Host (table.imports obj setup w))
     (matchTable : table.Handles obj setup w device) : Host device := by
   refine ⟨?_,?_,⟨?_,?_⟩,?_⟩
-  · intro i j x mem req ans y hit out run
-    exact host.foreign _ _ _ _ _ _ _ hit out (matchTable.exact run)
+  · intro i j x mem req ans y hit out issued run
+    exact host.foreign _ _ _ _ _ _ _ hit out issued (matchTable.exact run)
   · rw [matchTable.cleanup]
     exact host.drops
   · intro x mem req ans y method run
