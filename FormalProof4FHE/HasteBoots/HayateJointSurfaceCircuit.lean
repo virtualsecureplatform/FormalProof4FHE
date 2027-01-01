@@ -103,13 +103,12 @@ theorem public_part (read : pass.Reading small rdr h claim doc page u ts xs)
   rw [Draws.result pre]
   exact ⟨read.arithmetic,read.register⟩
 
-theorem checked_of_segment (ok : f.Valid m fx b i)
+theorem checked_with_roster
     (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS)))
     (ops : Draws.Segment w (view u) ts (view f.beforePCS) xs)
     (init : Range.current enc log (view u)) (seen : CircuitFlow.Logged enc log w xs)
     (read : pass.Reading small rdr h claim doc page u ts xs)
-    (methods : Roster.Methods m) (sel : Profiled i v k)
-    (num : gates b i f.call = k) (link : Roster.Linked h b i f.call)
+    (order : Roster.order h b = List.ofFn op.request.plan.layout.commit)
     (limit : 2^27+L < lengthLimit) (room : Side.Bounds (pass.execution doc ts xs) L) :
     let e := pass.execution doc ts xs
     e.Checked rdr small h claim page op.bytes (view u) (addresses L task.schedule.length e.challenges) := by
@@ -120,10 +119,24 @@ theorem checked_of_segment (ok : f.Valid m fx b i)
   have eq := pass.indexed_of_segment small driver ops init seen read.draws limit room
   dsimp only at eq ⊢
   refine ⟨pass.nested,events,pass.done,pass.room,ops.clear,pass.start,pass.profile.shape,
-    pass.profile.cap,pass.profile.context,pass.profile.supplied,pass.group methods ok sel num link,
+    pass.profile.cap,pass.profile.context,pass.profile.supplied,?_,
     pass.profile.schedule,eq,?_,?_⟩
+  · have late := pass.profile.delayed
+    cases b <;> exact ⟨order,late⟩
   · exact Draws.informed count eq read.posts
   exact pass.public_part read (Draws.front count eq)
+
+theorem checked_of_segment (ok : f.Valid m fx b i)
+    (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS)))
+    (ops : Draws.Segment w (view u) ts (view f.beforePCS) xs)
+    (init : Range.current enc log (view u)) (seen : CircuitFlow.Logged enc log w xs)
+    (read : pass.Reading small rdr h claim doc page u ts xs)
+    (methods : Roster.Methods m) (sel : Profiled i v k)
+    (num : gates b i f.call = k) (link : Roster.Linked h b i f.call)
+    (limit : 2^27+L < lengthLimit) (room : Side.Bounds (pass.execution doc ts xs) L) :
+    let e := pass.execution doc ts xs
+    e.Checked rdr small h claim page op.bytes (view u) (addresses L task.schedule.length e.challenges) :=
+  pass.checked_with_roster driver ops init seen read (pass.roster methods ok sel num link) limit room
 
 theorem checked (ok : f.Valid m fx b i)
     (driver : program.Arrives w xs (argumentsAt f.pcs (view f.beforePCS))) (ops : History m fx out u f.beforePCS ts xs)

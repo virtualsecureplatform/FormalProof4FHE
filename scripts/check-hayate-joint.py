@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceBalancedPair", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfacePortReview", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -768,7 +768,7 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.leaf", "Caller.MachineCode.Blocks.Fresh.external_call",
     "Caller.MachineCode.Blocks.Fresh.Fields.list", "Caller.MachineCode.Blocks.Fresh.Probes.tests", "Caller.MachineCode.Blocks.Fresh.dispatch", "Caller.MachineCode.Blocks.Fresh.Facts.primitive",
     "Caller.MachineCode.Blocks.Fresh.checks", "Caller.MachineCode.Blocks.Fresh.service_checks",
-    "Caller.Draws.segment", "Caller.Opening.Verified.indexed_of_segment", "Caller.Opening.Verified.checked_of_segment", "Caller.Both.checked_of_segments",
+    "Caller.Draws.segment", "Caller.Opening.Verified.indexed_of_segment", "Caller.Opening.Verified.checked_with_roster", "Caller.Opening.Verified.checked_of_segment", "Caller.Both.checked_of_segments",
     "Caller.CallLog.addresses_of_trace",
     "Caller.Opening.Verified.opens", "Caller.ArgumentsAt.Opens.unique", "Caller.CallLog.pair_injective", "Caller.CallLog.bill",
     "Caller.CallLog.Leg.published", "Caller.CallLog.Leg.reading", "Caller.Logged.Sent.segment", "Caller.CallLog.Publication.matching",
@@ -977,6 +977,9 @@ THEOREMS = [
     "Caller.Keeps.loop", "Caller.Keeps.stack", "Caller.Balanced.evaluated",
     "Caller.Closed.empty_eq", "Caller.Closed.last", "Caller.Balanced.pair",
     "Caller.Balanced.identified",
+    "Caller.PortPair.positions", "Caller.PortPair.affordable", "Caller.PortPair.safe",
+    "Caller.PortPair.recordings", "Caller.PortPair.captured", "Caller.PortPair.reviewed",
+    "Caller.PortPair.on_visits",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
