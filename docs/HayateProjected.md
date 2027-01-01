@@ -119,10 +119,36 @@ The caller proves the mode flags, the literal gate or row counts and
 extension degree 6. The Rust checker returns the original slices even
 when its dimension guard skips validation. Applying the stronger
 [`accepted_schedule`](../interop/aeneas/hayate-source/Support.lean.in)
-therefore also requires the remaining dimension and gate-count facts.
-The collector inputs still need to be matched to the submitted header.
-The layout and table-index checks below and the operation-list proof
-also remain open.
+therefore also requires dimension and gate-count facts.
+
+### Recovering the single-gate table index
+
+[`ReadAt.offset`](../interop/aeneas/hayate-source/Jointportoffset.lean.in)
+proves the index check below for the second recorded opening under
+[`checkedStorage`](../interop/aeneas/hayate-source/Jointstoragehandlers.lean.in).
+It uses a successful instrumented return, agreement with the installed
+imports, the protocol domain and `k = 1`. The domain rules out a
+single-gate batch16 submission. The other three entries give index 14
+for v16 and 26 for v17.
+
+[`key_origin`](../interop/aeneas/hayate-source/Jointstorageorigin.lean.in)
+starts from the submitted packet and the checked batch lengths.
+[`KeyOrigin.frame`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshKeyReach.lean)
+follows the actual callers through the switching handoff. The
+[offset proof](../interop/aeneas/hayate-source/Jointstorageoffset.lean.in)
+uses the resulting dimensions and the translated schedule checker at
+the call that supplied the recorded stages.
+
+This specialization constrains the helper model. The
+[parent contract](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsEffects.lean)
+protects the parameter, setup and proof references in slots 1, 2 and 4.
+[`withStorage`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshStorageChoice.lean)
+installs the single-gate digit reader and checks writes on the direct
+and two switching paths. A disallowed helper output is replaced by a
+[`vacant` value with no writes](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshStorageScript.lean).
+This does not prove that every external Rust helper obeys those limits.
+Matching the collector inputs to the submitted header, establishing
+the 19-gate layout check and proving the operation order remain open.
 
 ### Public checks on the two recorded calls
 
