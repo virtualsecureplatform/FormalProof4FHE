@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceRecordedTokens", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshCoverage", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -958,6 +958,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.gap_blocks", "Caller.MachineCode.Blocks.Fresh.only_layout",
     "Caller.Logged.history_written", "Caller.Logged.port_written", "Caller.Logged.return_written",
     "Caller.Logged.written_pair", "Caller.Logged.recovered",
+    "Caller.MachineCode.Blocks.Fresh.Sustains.observed", "Caller.MachineCode.Blocks.Fresh.Sustains.path", "Caller.MachineCode.Blocks.Fresh.handler_grows",
+    "Caller.MachineCode.Blocks.Fresh.path_unique", "Caller.MachineCode.Blocks.Fresh.descendant_eq", "Caller.MachineCode.Blocks.Fresh.descendant_inv",
+    "Caller.MachineCode.Blocks.Fresh.Seed.Trace.unique", "Caller.MachineCode.Blocks.Fresh.Seed.Trace.child", "Caller.MachineCode.Blocks.Fresh.Seed.Reached.child",
+    "Caller.MachineCode.Blocks.Fresh.Seed.Trace.read", "Caller.MachineCode.Blocks.Fresh.Seed.Trace.head", "Caller.MachineCode.Blocks.Fresh.Seed.Trace.subtree",
+    "Caller.MachineCode.Blocks.Fresh.visitors", "Caller.MachineCode.Blocks.Fresh.covers", "Caller.MachineCode.Blocks.Fresh.cover_path",
+    "Caller.MachineCode.Blocks.Fresh.onList_iff",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
