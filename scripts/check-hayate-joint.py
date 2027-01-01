@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortOriginTree", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortBound", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1033,6 +1033,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.column_read", "Caller.MachineCode.Blocks.Fresh.direct_read", "Caller.MachineCode.Blocks.Fresh.batch_read",
     "Caller.MachineCode.Blocks.Fresh.origins_refl", "Caller.MachineCode.Blocks.Fresh.Origins.then_origin", "Caller.MachineCode.Blocks.Fresh.new_origin",
     "Caller.MachineCode.Blocks.Fresh.origin_leaf", "Caller.MachineCode.Blocks.Fresh.origin_tree", "Caller.MachineCode.Blocks.Fresh.source_positions",
+    "Caller.MachineCode.Blocks.Fresh.PortData.read_back", "Caller.MachineCode.Blocks.Fresh.PortData.unchanged", "Caller.MachineCode.Blocks.Fresh.port_consistent",
+    "Caller.MachineCode.Blocks.Fresh.atPort_reads", "Caller.MachineCode.Blocks.Fresh.reads_installed", "Caller.MachineCode.Blocks.Fresh.port_live",
+    "Caller.MachineCode.Blocks.Fresh.PortOrigin.physical", "Caller.MachineCode.Blocks.Fresh.read_at",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
