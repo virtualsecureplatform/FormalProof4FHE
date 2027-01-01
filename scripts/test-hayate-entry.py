@@ -84,8 +84,8 @@ class ProjectedEntryTest(unittest.TestCase):
         for i, f in enumerate(self.types[4]["kind"]["Struct"]):
             f["ty"] = record(5) if i % 2 else borrow({"Slice": record(5)})
         usize = {"Literal": {"UInt": "Usize"}}
-        self.types[51] = vector(51, record(5))
-        self.types[52] = vector(52, pair(record(51), record(5)))
+        self.types[26] = vector(26, record(5))
+        self.types[52] = vector(52, pair(record(26), record(5)))
         self.types[53] = vector(53, pair(record(54), record(54)))
         self.types[55] = vector(55, usize)
         wires = [variant(0, "ProgramInput", usize), variant(1, "GateOutput", usize)]
@@ -132,6 +132,28 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_supported(self):
         joint_abi.check(self.c)
+
+    def test_converted_statement_field_order(self):
+        fields = self.types[49]["kind"]["Struct"]
+        fields[0], fields[2] = fields[2], fields[0]
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_wire_error_tag(self):
+        variants = self.types[59]["kind"]["Enum"]
+        variants[2]["discriminant"]["Scalar"]["Signed"][1] = "3"
+        with self.assertRaisesRegex(ValueError, "setup tag"):
+            joint_abi.check(self.c)
+
+    def test_adapter_result_type(self):
+        for result in (51, 60):
+            with self.subTest(result=result):
+                field = self.types[result]["kind"]["Enum"][0]["fields"][0]
+                saved = field["ty"]
+                field["ty"] = record(26)
+                with self.assertRaisesRegex(ValueError, "setup payload"):
+                    joint_abi.check(self.c)
+                field["ty"] = saved
 
     def test_swapped_callback(self):
         self.functions[569]["signature"]["inputs"][1] = record(390)

@@ -32,6 +32,9 @@ SETUP = {
     21: ("snarks::packed_pbs::VerifierSetup", (
         ("config", 47), ("br", 67), ("ks", 68), ("ks_embedded_in_br", 69))),
     47: abi.SETUP[53],
+    49: ("snarks::packed_pbs::canonical::GeneralPbsStatement", (
+        ("input_a", ("vec", 5)), ("input_b", 5), ("lut", ("vec", 5)),
+        ("output_a", ("vec", 5)), ("output_b", 5))),
     64: (abi.CLASSICAL + "Specification", (
         ("backend", 241), ("roles", ("array", 242, 4)),
         ("blowup", "Usize"), ("fragment_vars", 169))),
@@ -57,6 +60,10 @@ SETUP = {
     144: ("core::ops::range::Range", (("start", "Usize"), ("end", "Usize"))),
 }
 ENUMS = {
+    51: ("core::result::Result", (("Ok", ("vec", 49)), ("Err", 10))),
+    59: (abi.PUBLIC + "wiring::WireError", (
+        ("Dimension", None), ("Output", None), ("Input", None), ("Forward", None))),
+    60: ("core::result::Result", (("Ok", ("vec", 4)), ("Err", 59))),
     61: (abi.WHIR + "InnerParams", (("Plain", 237), ("Lifted", 238))),
     62: abi.SETUP_ENUMS[22],
     66: ("core::option::Option", (("None", None), ("Some", ("array", 3, 2)))),
