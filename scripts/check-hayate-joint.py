@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortBound", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPortPayload", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1036,6 +1036,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PortData.read_back", "Caller.MachineCode.Blocks.Fresh.PortData.unchanged", "Caller.MachineCode.Blocks.Fresh.port_consistent",
     "Caller.MachineCode.Blocks.Fresh.atPort_reads", "Caller.MachineCode.Blocks.Fresh.reads_installed", "Caller.MachineCode.Blocks.Fresh.port_live",
     "Caller.MachineCode.Blocks.Fresh.PortOrigin.physical", "Caller.MachineCode.Blocks.Fresh.read_at",
+    "Caller.MachineCode.Blocks.Fresh.FieldCodec.restore_list", "Caller.MachineCode.Blocks.Fresh.FieldCodec.valid_list", "Caller.MachineCode.Blocks.Fresh.FieldCodec.Valid.sequence",
+    "Caller.MachineCode.Blocks.Fresh.FieldCodec.vec", "Caller.MachineCode.Blocks.Fresh.pair_valid", "Caller.MachineCode.Blocks.Fresh.index_valid",
+    "Caller.MachineCode.Blocks.Fresh.prime_valid", "Caller.MachineCode.Blocks.Fresh.optional_valid", "Caller.MachineCode.Blocks.Fresh.bits_exact",
+    "Caller.MachineCode.Blocks.Fresh.root_valid", "Caller.MachineCode.Blocks.Fresh.roots_valid", "Caller.MachineCode.Blocks.Fresh.row_valid",
+    "Caller.MachineCode.Blocks.Fresh.layout_valid", "Caller.MachineCode.Blocks.Fresh.matrix_valid", "Caller.MachineCode.Blocks.Fresh.matrices_valid",
+    "Caller.MachineCode.Blocks.Fresh.claim_valid", "Caller.MachineCode.Blocks.Fresh.claims_valid", "Caller.MachineCode.Blocks.Fresh.fields_exact",
+    "Caller.MachineCode.Blocks.Fresh.layouts_exact", "Caller.MachineCode.Blocks.Fresh.layouts_valid", "Caller.MachineCode.Blocks.Fresh.PortCells.restore",
+    "Caller.MachineCode.Blocks.Fresh.port_read_exact", "Caller.MachineCode.Blocks.Fresh.PortCells.canonical", "Caller.MachineCode.Blocks.Fresh.fields_of_opening",
+    "Caller.MachineCode.Blocks.Fresh.read_opening_iff",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
