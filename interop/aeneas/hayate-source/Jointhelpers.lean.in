@@ -1,0 +1,122 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+/-- The successful Rust frame at each relevant helper is interpreted
+by the corresponding translated method. Other calls can be refined by
+the circuit implementation. -/
+structure Helper (name : String) (c : C α) : Prop where
+  decomposition : ∀ b, name = decomp b → RustMachine.Frames.decompose b c
+  columns : name = Caller.keyColumns → ProjectedColumns.KeyColumns c
+  digit : name = digits → RustMachine.Frames.digitsCall c
+  switching : name = keyDigits → RustMachine.Frames.switchCall c
+  radix : name = special → RustMachine.Frames.modeCall c
+  borrow : name = borrowCount → RustMachine.Frames.borrow c
+  group : name = Caller.groupMethod → Caller.GroupReturn c
+  schedule : name = checker → ProjectedSchedule.CallResult c
+  single : name = Caller.Roster.directCall → ProjectedRoster.Single c
+  batch : name = Caller.Roster.batchCall → ProjectedRoster.Multiple c
+
+def typed (base : M α) : M α where
+  named name := if name = extension then .word 6 else base.named name
+  primitive name c := Helper name c ∧ base.primitive name c
+
+theorem helper {name : String} (one : name ≠ HayateRustEntry.resolver)
+    (two : name ≠ HayateRustEntry.nandStatements)
+    (ok : (model conf bundle (typed base)).primitive name c) : Helper name c := by
+  simp only [model,RustKernels.bindInput,ite_eq_right one,ite_eq_right two] at ok
+  exact ok.2.2.1
+
+theorem translated : ProjectedColumns.Calls (model conf bundle (typed base)) where
+  decomposition b c ok :=
+    (helper (by cases b <;> decide +kernel) (by cases b <;> decide +kernel) ok).decomposition b rfl
+  columns _ ok := (helper (by decide +kernel) (by decide +kernel) ok).columns rfl
+  digit _ ok := (helper (by decide +kernel) (by decide +kernel) ok).digit rfl
+  switch _ ok := (helper (by decide +kernel) (by decide +kernel) ok).switching rfl
+  radix _ ok := (helper (by decide +kernel) (by decide +kernel) ok).radix rfl
+  borrow _ ok := (helper (by decide +kernel) (by decide +kernel) ok).borrow rfl
+  group _ ok := (helper (by decide +kernel) (by decide +kernel) ok).group rfl
+  degree := rfl
+  schedule _ ok := (helper (by decide +kernel) (by decide +kernel) ok).schedule rfl
+
+theorem roster (ok : (model conf bundle (typed base)).primitive Caller.Roster.directCall c) :
+    ProjectedRoster.Single c :=
+  (helper (by decide +kernel) (by decide +kernel) ok).single rfl
+
+theorem batchRoster (ok : (model conf bundle (typed base)).primitive Caller.Roster.batchCall c) :
+    ProjectedRoster.Multiple c :=
+  (helper (by decide +kernel) (by decide +kernel) ok).batch rfl
+
+#print axioms helper
+#print axioms translated
+#print axioms roster
+#print axioms batchRoster
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,142 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+open Caller.Logged (recorded effects)
+abbrev Reported (α T : Type) := State (Item α) T
+abbrev Tables (α T : Type) := Setup → Labels → Router (Item α) T
+variable {tables : Tables α T}
+/-- Local state representation for the Rust stack, plus optional
+constraints on the circuit's ordinary operations. -/
+structure Representation (α T : Type) where
+  calls : World → M α
+  view : World → View (Item α) (Reported α T)
+  operations : Log α T
+
+def Representation.semantics (v : Representation α T) (obj : Setup → Bool → V α) (a : Setup) :
+    Semantics α (Reported α T) where
+  base w := typed (v.calls w)
+  effects w := effects obj a w (v.operations w)
+  view := v.view
+
+def Representation.emissions (v : Representation α T) : Log α (ObservedState α T) :=
+  fun w => recorded (v.operations w) w
+
+def observer (tables : Tables α T) (obj : Setup → Bool → V α) (a : Setup) : Notes α T :=
+  fun y => (tables a y).note obj a
+
+def instrumented (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) : Runtime (Reported α T) :=
+  (d.logging (observer tables obj a)).runtime y
+
+def monitor (tables : Tables α T) (obj : Setup → Bool → V α) (a : Setup) (y : Labels) :
+    Monitor α (ObservedState α T) :=
+  ⟨((tables a y).backend obj a).observed,watch⟩
+
+variable {rep : Representation α T} {rt : Runtime (Reported α T)}
+
+theorem Representation.foreign :
+    (rt.verifier (obj a) (rep.semantics obj a)).Foreign a w
+      ((journal rep.emissions).atRuntime rt) obj :=
+  ⟨translated,fun _ h => roster h,fun _ h => batchRoster h,
+    Caller.Logged.sizedPort,Caller.Logged.interprets,Caller.Logged.released,Caller.Logged.slices⟩
+
+theorem Representation.tracked :
+    CallLog.Tracked watch Prod.fst
+      ((rt.verifier (obj a) (rep.semantics obj a)).semantics w)
+      ((rep.semantics obj a).effects w) (rep.emissions w) :=
+  Caller.Logged.tracked
+
+/-- Local obligations are stated on the original verifier. Only
+representation and publication refer to its passively observed frames. -/
+structure Refinement (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
+    (a : Setup) (y : Labels) (pk : Key) (t : Submission k)
+    (rep : Representation α T) (cfg : Suite l r) : Prop where
+  domain : Domain t cfg
+  imports : ∀ w, d.passed y t a pk w → (tables a y).Handles obj a w (d.imports y w)
+  localSteps : ∀ w, d.passed y t a pk w →
+    (instrumented d tables obj a y).Local (obj a) (rep.semantics obj a) a pk w
+  circuit : ∀ w, d.passed y t a pk w →
+    Published (instrumented d tables obj a y) obj (rep.semantics obj a) t a pk
+      (journal rep.emissions) w domain
+
+theorem Refinement.local (h : Refinement d tables obj a y pk t rep cfg) :
+    Local (d.logging (observer tables obj a)) y obj (rep.semantics obj a) t a pk
+      rep.emissions (monitor tables obj a y) cfg := by
+  have unlog := d.matched (observer tables obj a) y t a pk
+  exact ⟨h.domain,rfl,fun w pass => (h.imports w ((unlog w).mp pass)).realizes.implements,
+    fun _ _ => rep.tracked,fun w pass => h.localSteps w ((unlog w).mp pass),
+    fun _ _ => rep.foreign,fun w pass => h.circuit w ((unlog w).mp pass)⟩
+
+#print axioms Representation.foreign
+#print axioms Representation.tracked
+#print axioms Refinement.local
+end Execution
+end
+end ProjectedTyped
