@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitArgRows", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitArgAlgebra", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1407,6 +1407,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PreflightStorage.transfer", "Caller.MachineCode.Blocks.Fresh.RequestShape.move", "Caller.MachineCode.Blocks.Fresh.RequestCell.move",
     "Caller.MachineCode.Blocks.Fresh.RequestCell.preserved", "Caller.MachineCode.Blocks.Fresh.RequestsReady.initial", "Caller.MachineCode.Blocks.Fresh.RequestTable.held",
     "Caller.MachineCode.Blocks.Fresh.PreflightStorage.requests",
+    "Caller.MachineCode.Blocks.Fresh.interval_fact", "Caller.MachineCode.Blocks.Fresh.prepared_requests", "Caller.MachineCode.Blocks.Fresh.PreparedRequests.held",
+    "Caller.MachineCode.Blocks.Fresh.RowStorage.prefix_live", "Caller.MachineCode.Blocks.Fresh.request_checks", "Caller.MachineCode.Blocks.Fresh.CanonicalStorage.prepared",
+    "Caller.MachineCode.Blocks.Fresh.CanonicalStorage.sent", "Caller.MachineCode.Blocks.Fresh.AtEntry.requests", "Caller.MachineCode.Blocks.Fresh.RequestShape.widths",
+    "Caller.MachineCode.Blocks.Fresh.mapped_shape", "Caller.MachineCode.Blocks.Fresh.RegisteredRequests.kept", "Caller.MachineCode.Blocks.Fresh.CanonicalMap.result",
+    "Caller.MachineCode.Blocks.Fresh.MapStorage.copy", "Caller.MachineCode.Blocks.Fresh.unchanged_import", "Caller.MachineCode.Blocks.Fresh.quiet_saved",
+    "Caller.MachineCode.Blocks.Fresh.request_extracted", "Caller.MachineCode.Blocks.Fresh.request_extract", "Caller.MachineCode.Blocks.Fresh.MapStorage.extracted",
+    "Caller.MachineCode.Blocks.Fresh.stable_walk", "Caller.MachineCode.Blocks.Fresh.MapStorage.early", "Caller.MachineCode.Blocks.Fresh.MapStorage.vector",
+    "Caller.MachineCode.Blocks.Fresh.RegisteredRequests.cross", "Caller.MachineCode.Blocks.Fresh.StackStorage.held", "Caller.MachineCode.Blocks.Fresh.StackStorage.relay",
+    "Caller.MachineCode.Blocks.Fresh.AtEntry.algebra_live", "Caller.MachineCode.Blocks.Fresh.RegistryStorage.ready",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
