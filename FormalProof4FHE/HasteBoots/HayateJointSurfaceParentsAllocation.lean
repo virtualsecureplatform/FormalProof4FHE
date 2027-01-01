@@ -111,7 +111,7 @@ theorem new_cell (ok : effects mem xs [.allocate ℓ v] = some after) :
 
 theorem box_created {decl : Nat} (tr : Transition lib i j mem after)
     (before : Existing m₀ mem) (site : producer i j = some (d,decl))
-    (locals : keeps [2,4] i j = true) (away : d ∉ [2,4])
+    (locals : keeps [1,2,4] i j = true) (away : d ∉ [1,2,4])
     (built : ∀ x mem req ans y, req.func = .direct decl →
       lib.foreign i j x mem req = some (ans,y) → BoxReply outerTy ptrTy ans) :
     Existing m₀ after ∧ Fresh m₀ after d outerTy ptrTy := by
@@ -132,7 +132,7 @@ theorem box_created {decl : Nat} (tr : Transition lib i j mem after)
   rw [assigned,written]
   have new : Existing m₀ (replace r.taken (.allocation ℓ) v) :=
     prior.store (a₀ := atCell ℓ) (v := v) fresh rfl rfl
-  exact new.thenKept ((unchanged [2,4] _).write _ away)
+  exact new.thenKept ((unchanged [1,2,4] _).write _ away)
 
 theorem first_box (boxes : Boxes lib) (before : Existing m₀ mem)
     (tr : Transition lib prefixed.id 454 mem after) :

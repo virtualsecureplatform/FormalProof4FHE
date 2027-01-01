@@ -87,7 +87,7 @@ variable {loans : List Path} {loan : Path}
 theorem private_effect (target : route i j inv.func = some k)
     (ok : InvocationAt (handler lib fuel depth) i j x mem inv req current ans updated after y)
     (loan : ∀ p ∈ paths k, contained current req.values p) :
-    Wiring.Kept [2,4] current updated := by
+    Wiring.Kept [1,2,4] current updated := by
   have call := ok.called
   rw [handler,dispatch,resolved i j ok.prepared,target] at call
   cases depth with
@@ -101,9 +101,9 @@ theorem private_effect (target : route i j inv.func = some k)
 result all respect the protected slots and allocations. -/
 theorem private_kept (tr : Transition lib i j mem after)
     (site : mutableAt i j = some loans)
-    (localOnly : keeps [2,4] i j = true) (dest : protectedDest i j = true)
+    (localOnly : keeps [1,2,4] i j = true) (dest : protectedDest i j = true)
     (valid : ∀ mid taken values, Prepared i j mem mid taken values →
-      ∀ p ∈ loans, contained taken values p) : Wiring.Kept [2,4] mem after := by
+      ∀ p ∈ loans, contained taken values p) : Wiring.Kept [1,2,4] mem after := by
   obtain ⟨p,fuel,depth,ok,rfl,rfl,rfl⟩ := tr
   simp only [mutableAt,ok.hit,Option.bind_eq_bind,Option.bind_some] at site
   have run := ok.called
@@ -138,10 +138,10 @@ theorem Prepared.direct (prep : Prepared i j mem m₀ m₁ xs)
 
 theorem loan_at (tr : Transition lib i j mem after)
     (site : mutableAt i j = some [.arg n]) (moves : carries i j n d = true)
-    (localOnly : keeps [2,4] i j = true) (dest : protectedDest i j = true)
+    (localOnly : keeps [1,2,4] i j = true) (dest : protectedDest i j = true)
     (source : ∀ mid, Locals i j mem mid →
       mid (.localSlot d) = .pointer (.root (.localSlot target)) none)
-    (safe : scratchSlot target = true) : Wiring.Kept [2,4] mem after := by
+    (safe : scratchSlot target = true) : Wiring.Kept [1,2,4] mem after := by
   refine private_kept tr site localOnly dest ?_
   intro mid taken values prep p member
   cases List.mem_singleton.mp member

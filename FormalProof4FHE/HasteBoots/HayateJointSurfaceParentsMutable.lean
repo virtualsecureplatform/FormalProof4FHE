@@ -111,7 +111,7 @@ theorem prepared (hit : source i j = some raw)
   simp only [intact,hit,Option.any_some,code,Bool.and_eq_true] at slots
   exact prepared_kept run slots.1 slots.2
 
-def scratchSlot (d : Nat) := d != 2 && d != 4
+def scratchSlot (d : Nat) := d != 1 && d != 2 && d != 4
 
 def contained (mem : Heap) (xs : List Datum) (p : Path) :=
   ∃ d, (follow mem xs p).bind Datum.target = some (.root (.localSlot d)) ∧
@@ -137,7 +137,7 @@ def mutableAt (i j : Nat) := do
 
 def protectedDest (i j : Nat) :=
   (source i j).any fun b => match b.exit with
-    | .call inv .. => writable [2,4] inv.dest
+    | .call inv .. => writable [1,2,4] inv.dest
     | _ => false
 
 end Parents

@@ -87,7 +87,7 @@ variable {loans : List Path} {loan : Path}
 set_option maxHeartbeats 54000000 in
 theorem batch_loans (safe : Foreign lib)
     (pc : j ∈ batchLoans) (seen : Before lib fused.id j m₀ mem)
-    (tr : Transition lib fused.id j mem after) : Wiring.Kept [2,4] mem after := by
+    (tr : Transition lib fused.id j mem after) : Wiring.Kept [1,2,4] mem after := by
   simp only [batchLoans,List.mem_cons,List.not_mem_nil,or_false] at pc
   rcases pc with rfl | rfl | rfl | rfl | rfl | rfl
   · exact immediate (d := 183) (idx := 5) (n := 0) (target := 145) tr
@@ -107,7 +107,7 @@ theorem batch_loans (safe : Foreign lib)
 set_option maxHeartbeats 54000000 in
 theorem nand_loans (safe : Foreign lib)
     (pc : j ∈ nandLoans) (seen : Before lib prefixed.id j m₀ mem)
-    (tr : Transition lib prefixed.id j mem after) : Wiring.Kept [2,4] mem after := by
+    (tr : Transition lib prefixed.id j mem after) : Wiring.Kept [1,2,4] mem after := by
   simp only [nandLoans,List.mem_cons,List.not_mem_nil,or_false] at pc
   rcases pc with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact immediate (d := 203) (idx := 5) (n := 0) (target := 165) tr

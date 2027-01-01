@@ -85,10 +85,10 @@ variable {outerTy ptrTy idx len target : Nat} {extra fields : List Datum}
 that no other step consumes the protected slots or the cast result. -/
 def boxSteps (j idx src d : Nat) :=
   (source prefixed.id j).any fun b =>
-    (b.body.take idx).all (operation [2,4,src]) &&
-    ((b.body.drop idx).take 1).all (operation [2,4]) &&
+    (b.body.take idx).all (operation [1,2,4,src]) &&
+    ((b.body.drop idx).take 1).all (operation [1,2,4]) &&
     match (b.body.drop idx).drop 1 with
-    | .assign _ rhs :: tail => Scratch.inputs [2,4,d] rhs && tail.all (operation [2,4])
+    | .assign _ rhs :: tail => Scratch.inputs [1,2,4,d] rhs && tail.all (operation [1,2,4])
     | _ => false
 
 def placeAt (j idx : Nat) (mem : Heap) : Option Root := do
@@ -99,7 +99,7 @@ def placeAt (j idx : Nat) (mem : Heap) : Option Root := do
 theorem box_initialized {src : Nat} (safe : Foreign lib)
     (tr : Transition lib prefixed.id j mem after) (current : Existing m₀ mem)
     (pointer : mem (.localSlot src) = v) (empty : m₀ (.allocation ℓ) = .vacant)
-    (check : boxSteps j idx src d = true) (endCall : later [2,4] prefixed.id j = true)
+    (check : boxSteps j idx src d = true) (endCall : later [1,2,4] prefixed.id j = true)
     (cast : ∀ m : Heap, m (.localSlot src) = v →
       readPart prefixed.id j idx 1 d m = some (.pointer (atCell ℓ) none))
     (site : ∀ m : Heap, m (.localSlot d) = .pointer (atCell ℓ) none →

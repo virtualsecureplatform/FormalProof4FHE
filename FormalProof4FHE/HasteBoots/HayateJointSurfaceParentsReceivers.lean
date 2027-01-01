@@ -94,10 +94,10 @@ theorem Locals.set (ok : Locals i j mem after)
 
 theorem immediate (tr : Transition lib i j mem after)
     (site : mutableAt i j = some [.arg n]) (moves : carries i j n d = true)
-    (localOnly : keeps [2,4] i j = true) (dest : protectedDest i j = true)
+    (localOnly : keeps [1,2,4] i j = true) (dest : protectedDest i j = true)
     (separated : apart i j idx 2 2 d = true)
     (valueAt : ∀ m : Heap, readPart i j idx 2 d m = some (localPointer target))
-    (safe : scratchSlot target = true) : Wiring.Kept [2,4] mem after :=
+    (safe : scratchSlot target = true) : Wiring.Kept [1,2,4] mem after :=
   loan_at tr site moves localOnly dest (fun _ b => b.set separated valueAt) safe
 
 theorem delayed (before : Before lib i j m₀ mem) (tr : Transition lib i j mem after)
@@ -109,8 +109,8 @@ theorem delayed (before : Before lib i j m₀ mem) (tr : Transition lib i j mem 
     (tail : pcs.all (preserves [d] i) = true)
     (locals : (source i j).any (fun b => b.body.all (operation [d])) = true)
     (site : mutableAt i j = some [.arg n]) (moves : carries i j n d = true)
-    (localOnly : keeps [2,4] i j = true) (dest : protectedDest i j = true)
-    (away : scratchSlot target = true) : Wiring.Kept [2,4] mem after := by
+    (localOnly : keeps [1,2,4] i j = true) (dest : protectedDest i j = true)
+    (away : scratchSlot target = true) : Wiring.Kept [1,2,4] mem after := by
   obtain ⟨start,_,path⟩ := before.segment cert top steps
   obtain ⟨mid,first,rest⟩ := path.uncons
   obtain ⟨localEnd,body,exited⟩ := transfer first safe stable
@@ -122,7 +122,7 @@ theorem delayed (before : Before lib i j m₀ mem) (tr : Transition lib i j mem 
 
 /-- The gate visitor receives a mutable closure. Its second loan points to
 the transcript in field zero of the closure itself. -/
-theorem closure (tr : Transition lib fused.id 267 mem after) : Wiring.Kept [2,4] mem after := by
+theorem closure (tr : Transition lib fused.id 267 mem after) : Wiring.Kept [1,2,4] mem after := by
   let loans : List Path := [.arg 3,.field (.deref (.arg 3)) (.adt 211 none) 0]
   apply private_kept (loans := loans) tr rfl rfl rfl
   intro mid taken values prep p member

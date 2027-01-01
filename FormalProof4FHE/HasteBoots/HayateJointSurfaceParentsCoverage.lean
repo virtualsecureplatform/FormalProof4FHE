@@ -86,19 +86,19 @@ def LocalDrops (cleanup : Dispose) :=
   ∀ id mem v cs, disposable id = true → cleanup id mem v = some cs → cs = []
 
 def light (i : Nat) (b : BasicBlock) :=
-  b.body.all (operation [2,4]) &&
+  b.body.all (operation [1,2,4]) &&
     match b.exit with
-    | .drop p id .. => writable [2,4] p && disposable id
-    | op => untouched [2,4] i b.number op
+    | .drop p id .. => writable [1,2,4] p && disposable id
+    | op => untouched [1,2,4] i b.number op
 
 theorem light_exit (safety : Foreign lib) (drops : LocalDrops lib.cleanup)
     (check : (match exit with
-    | .drop p id .. => writable [2,4] p && disposable id
-    | op => untouched [2,4] i j op) = true)
+    | .drop p id .. => writable [1,2,4] p && disposable id
+    | op => untouched [1,2,4] i j op) = true)
     (body : AtExit i j mem exit)
     (obs : Observed (handler lib fuel depth) i j x mem exit current y event)
     (ok : leave lib.cleanup false current exit = some (pc,after)) :
-    Wiring.Kept [2,4] mem after := by
+    Wiring.Kept [1,2,4] mem after := by
   cases exit with
   | drop place id next unwind =>
     obtain ⟨whereAt,glue⟩ := Bool.and_eq_true_iff.mp check
@@ -124,8 +124,8 @@ theorem Before.preserves {exceptions : List Nat}
     (closed : backwards i zone = true) (top : i < count) (stop : zone dst = true)
     (check : covers i zone exceptions = true)
     (privateCalls : ∀ j m₀ m₁, j ∈ exceptions → Before lib i j mem m₀ →
-      Transition lib i j m₀ m₁ → Wiring.Kept [2,4] m₀ m₁) :
-    Wiring.Kept [2,4] mem after := by
+      Transition lib i j m₀ m₁ → Wiring.Kept [1,2,4] m₀ m₁) :
+    Wiring.Kept [1,2,4] mem after := by
   apply seen.kept closed top stop
   intro j m₀ m₁ live before step
   by_cases loan : j ∈ exceptions

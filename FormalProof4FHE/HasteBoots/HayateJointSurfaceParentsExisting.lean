@@ -82,21 +82,23 @@ open HayateRustUllbcRelocate renaming address → migrate
 variable {back : Incoming} {dst srcPC : Nat} {zone : Nat → Bool}
 
 /-- The rotation may allocate fresh boxes. All occupied allocations at
-entry, the globals, and the two shared argument slots remain unchanged. -/
+entry, the globals, and the three shared argument slots remain unchanged. -/
 structure Existing (mem after : Heap) : Prop where
   occupied : ∀ ℓ, mem (.allocation ℓ) ≠ .vacant → after (.allocation ℓ) = mem (.allocation ℓ)
   globals : ∀ g, after (.global g) = mem (.global g)
   setup : after (.localSlot 2) = mem (.localSlot 2)
   proof : after (.localSlot 4) = mem (.localSlot 4)
+  parameters : after (.localSlot 1) = mem (.localSlot 1)
 
 theorem Existing.refl (mem : Heap) : Existing mem mem :=
-  ⟨fun _ _ => rfl,fun _ => rfl,rfl,rfl⟩
+  ⟨fun _ _ => rfl,fun _ => rfl,rfl,rfl,rfl⟩
 
-theorem Existing.thenKept (prev : Existing m₀ mem) (more : Wiring.Kept [2,4] mem after) :
+theorem Existing.thenKept (prev : Existing m₀ mem) (more : Wiring.Kept [1,2,4] mem after) :
     Existing m₀ after :=
   ⟨fun ℓ h => (more.allocations ℓ).trans (prev.occupied ℓ h),
     fun g => (more.globals g).trans (prev.globals g),
-    (more.slot_eq (by decide)).trans prev.setup,(more.slot_eq (by decide)).trans prev.proof⟩
+    (more.slot_eq (by decide)).trans prev.setup,(more.slot_eq (by decide)).trans prev.proof,
+    (more.slot_eq (by decide)).trans prev.parameters⟩
 
 theorem Existing.fresh (prev : Existing m₀ mem) (empty : mem (.allocation ℓ) = .vacant) :
     m₀ (.allocation ℓ) = .vacant := by
@@ -108,7 +110,8 @@ theorem Existing.store (prev : Existing m₀ mem) (empty : m₀ (.allocation ℓ
     (done : store mem a₀ v = some after) : Existing m₀ after := by
   refine ⟨?_,fun g => (store_away done (.inr ⟨g,rfl⟩)).trans (prev.globals g),
     (store_away done (.inl (by rw [addr];simp))).trans prev.setup,
-    (store_away done (.inl (by rw [addr];simp))).trans prev.proof⟩
+    (store_away done (.inl (by rw [addr];simp))).trans prev.proof,
+    (store_away done (.inl (by rw [addr];simp))).trans prev.parameters⟩
   intro r present
   have diff : ℓ ≠ r := by rintro rfl;exact present empty
   exact (store_away done (.inl (by rw [addr];simp [diff]))).trans (prev.occupied r present)
