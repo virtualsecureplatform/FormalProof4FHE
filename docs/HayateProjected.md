@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_order`](../interop/aeneas/hayate-source/Jointbyorder.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_frames`](../interop/aeneas/hayate-source/Jointbyframes.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -61,18 +61,22 @@ NAND and wired entry points of v17.
 
 ### Successful helper calls on the recorded operations
 
-[`Experiment.pq128_of_order`](../interop/aeneas/hayate-source/Jointbyorder.lean.in)
+[`Experiment.pq128_of_frames`](../interop/aeneas/hayate-source/Jointbyframes.lean.in)
 uses a checked parameter inventory and agreement between device imports
 and the selected method table. For the evaluator with that table installed,
-`Experiment.pq128_service_order` proves import agreement by construction.
-Both theorems use `Experiment.OrderChecked` on decoded, successful returns
+`Experiment.pq128_service_frames` proves import agreement by construction.
+Both theorems use `Experiment.FrameChecked` on decoded, successful returns
 that would violate correctness. The failure event still runs the original
 evaluator without instrumentation.
 
 The implementation obligations are as follows.
 
-* [`ValuesAt`](../interop/aeneas/hayate-source/Jointservices.lean.in) relates
-  the live frame values to the operand interpretation and helper returns.
+* [`FramesAt`](../interop/aeneas/hayate-source/Jointframes.lean.in) checks
+  frames reached in the successful execution. The supplied data consists
+  of ordinary saved results, erased arguments and unsaved outputs.
+  [`LocalRun`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLocalRun.lean)
+  requires the observed branches, equality tests, return values, operands
+  at the two PCS wrappers and successful evaluation of each visited primitive.
   The API and gate count must fit the suite. Batch v16 needs at least two gates.
 * [`InOrder`](../interop/aeneas/hayate-source/Jointinorder.lean.in) requires
   ordinary operation histories up to the two observed opening calls.
@@ -112,8 +116,30 @@ for all 92 methods. Lean checks the forward sets of definite and possible
 writes and the backward constraints on paths to success. The
 [walk proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshFromWalk.lean)
 uses the visited blocks to apply the certificates to each frame.
-The implementation must still match the values of the selected operands
-and comparisons and establish the relevant helper results.
+[Ordinary arguments](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshMaterialize.lean)
+are reconstructed from the retained expressions and earlier results.
+
+All 48 selected primitive sites in this extraction use the same
+[interpreter](../interop/aeneas/hayate-source/Jointapplystep.lean.in).
+The [rank check](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshOrderedForm.lean)
+verifies that each of these inputs can read only earlier slots.
+Thirty sites use the fixed profile and radix computations. At the other
+18 sites, the [name and encoded operands](../interop/aeneas/hayate-source/Jointoperandkey.lean.in)
+identify a unique typed input whenever decoding succeeds. The proof
+uses a mathematical partial inverse for this step. It then evaluates the
+[translated helpers](../interop/aeneas/hayate-source/Jointoffered.lean.in)
+and the extracted witness-group scan. Neither the typed input nor the
+output of a primitive is a free field of `FrameData`.
+
+The [layout certificate](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLayoutGap.lean)
+shows that the sole erased primitive argument is slot 11 of the schedule checker.
+Switching uses the empty slice. For rotation, [`translated_layout`](../interop/aeneas/hayate-source/Jointnativelayout.lean.in)
+proves that a successful active check has exactly the reconstructed
+layout list. [The symbol table](../interop/aeneas/hayate-source/Jointsourceliterals.lean.in)
+fixes the protocol constants and connects the suite and relation bytes
+to the Rust initializers. [`FramesAt.values`](../interop/aeneas/hayate-source/Jointframes.lean.in)
+recovers the value condition of the earlier [`pq128_of_order`](../interop/aeneas/hayate-source/Jointbyorder.lean.in)
+theorem.
 
 Lean [recovers the responses](../interop/aeneas/hayate-source/Jointpackedplayback.lean.in)
 from the histories and shared oracle. It [cuts each recorded list](../FormalProof4FHE/HasteBoots/HayateJointSurfaceMessagesPieces.lean)
