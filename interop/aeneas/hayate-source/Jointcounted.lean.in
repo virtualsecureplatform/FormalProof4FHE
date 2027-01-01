@@ -1,0 +1,173 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint
+open Caller.Records (Commitment)
+open Caller.Values (word digest scalar pair vec)
+open HayateRustCalls (Value)
+open HayateRustAccepted (Surface)
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open RustKernels (Item V)
+open RustMachine.Typed (types digest_bytes sextic_words)
+open stream (Block profileBytes)
+open wiring.Concrete (raw)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+variable {α X Y : Type} {s : Surface}
+
+open ProjectedPublic (Ticket Verifier Configured model machine)
+open RustKernels (M C API Public Bundle original protocol)
+open RustMachine (gateCount SourceCorrect submittedAccumulator PostedClaim)
+open HayateRustAccepted (submitted)
+open HayateRustRoles (singleGate)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+variable {k : Nat} {a : Setup} {w : World} {T : Type}
+    {e : Caller.Trace (Item α) T} {c : C α}
+    {z : T} {u : Verifier α T} {pk : Key} {p : Object s} {x : RustKernels.Public s}
+
+open ByteOracle.Xof (Event Long risk oracle)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+open Caller.MachineCode (Imports View)
+open HayateWave (mass cut)
+open HayateAverage (mean)
+open InputIndexedOracle (law)
+open MeasureTheory
+namespace Execution
+open PublicMemory (Material Original Tags entry ran)
+variable {R : Type} {n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {obj : Setup → Bool → V α}
+
+open Caller.Inventory (Labels derive)
+open HayateSwitch.Wire.Replay.Single.Xof (hash)
+open HayateFlow (Cursor)
+open HayateProfileBytes (app)
+open Caller (Funded)
+open ProjectedPublic.Verifier (arguments empty)
+open ByteOracle.Xof.Deferred.Packed (wrong)
+variable {y : Labels} {t : Submission k}
+
+open Caller (CallLog)
+open Caller.MachineCode.Erasure (Annotation Base State decorate project watch counter instrument preserves Realizes)
+variable {d : Device T}
+
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open HayateRustSchedule (checker extension)
+open RustKernels (publicCalls)
+open Caller.Logged (Router)
+variable {base : M α} {bundle : Bundle α} {conf : wiring.Config}
+variable {tables : Tables α T} {g : Experiment k T R} {rep : Representation α T}
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks (Decode Checks)
+variable {rt : Runtime (Reported α T)} {stop : Reported α T}
+open Caller.Manifest (Arrays Sized Projection pack Rectangle session vector vector_exact)
+open Caller.Values (roots)
+open HayateRustSchedule (branch)
+open HayateParentBytes (initialCount)
+open HayateStatementWords (Gate Acc)
+open Notice.Headers (Session)
+open RustMachine (GivenGate submittedGate from_inputs)
+open RustPack (residue arrayOf)
+variable {id : Digest}
+open HayateLocations (Version)
+variable {v : Version} {h : Session v k} {version : branch t.api.kind = v}
+    {data : HayateSetupBytes.Setup} {left right : Digest}
+open Caller.Manifest (Format PerGate OutputSize)
+variable {rot : Caller.Opening l.r} {sw : Caller.Opening r.r}
+    {trace : Caller.Trace (Item α) (Reported α T)}
+open Storage (writers stored)
+open HayateRustUllbcWriter (Writer)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Loop
+open Caller.MachineCode.Blocks.Loop.Wiring (Matrix Outer)
+variable {enc : Encoder (Item α) X} {mem : Heap} {addr : Addr}
+open Caller.Records (BatchedVirtualGkrPayload PrefixVirtualGkrPayload BatchedVirtualFusedBackendProof)
+open Caller.MachineCode.Blocks.Loop.Wiring (borrowAddress columns finalAcc prefixBorrow ring)
+open HayateRustUllbcRelocate (push value)
+open Caller.MachineCode (enter mirror)
+variable {root base cfgAdr : Addr} {after : Heap} {left : Bool} {i j : Nat}
+open HayateRustUllbcRelocate (address)
+open HayateRustRoles (keySlot)
+open Caller.MachineCode (Passage)
+open HayateRustVerifiers (role packet gates)
+open HayateRustCalls (Call)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (RotationData SwitchData)
+variable {ℓ : Nat} {ac : Call (Item α)} {ps : List (Passage (Reported α T))}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Cell FieldsAt Enters)
+open Caller.MachineCode.Blocks.Loop.Wiring.Scratch (Protected)
+open Caller.MachineCode.Blocks (Input)
+variable {ptr : Datum} {slots : List Nat}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Radix Other Methods
+  mainConfig keyConfig rotationConfig switchingConfig okValue)
+open Aeneas.Std.core.result.Result (Ok)
+variable {radix : Radix} {ops : Other} {v₀ : Datum} {ty : UScalarTy}
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Arguments)
+variable {stock : Setup → Labels → Other}
+open Caller.MachineCode.Blocks.Parents (Seed Front Foreign Named)
+variable {fuel depth : Nat} {start done : Reported α T} {xs : List Datum}
+    {post : Heap} {ans : HayateRustUllbcCall.Reply}
+open Caller.MachineCode.Blocks.Parents (Host PacketData Counted finalRows arguments_of_reach)
+theorem counted_rows (rows : Vec (Vec U64)) (len : rows.val.length = k)
+    (read : addr.load mem =
+      some ((writers.vec (writers.vec (writers (α := α)).gold)).value rows)) :
+    ∃ values, addr.load mem = some (.vector values) ∧ values.length = k := by
+  have physical := rows_stored (writers (α := α)).gold rows
+  exact ⟨_,read.trans (congrArg some physical),by simp only [matrixRows,List.length_map];exact len⟩
+
+theorem counted (α : Type) (s : Surface) (p : Object s) (multiple : s ≠ .direct16)
+    (len : (accumulators s p).length = k) : Counted (stored α s p) s k := by
+  intro mem ℓ cell
+  change PacketCell α s p mem ℓ at cell
+  cases s with
+  | direct16 => contradiction
+  | batch16 =>
+    change ∃ values, (Addr.field (packetAddress .batch16 true ℓ) (.adt 45 none) 3).load mem =
+        some (.vector values) ∧ values.length = k
+    apply counted_rows (α := α) p.payload.final_accumulators_per_gate len
+    rw [Addr.load,cell.batch]
+    rfl
+  | nand17 =>
+    change ∃ values, (Addr.field (packetAddress .nand17 true ℓ) (.adt 46 none) 3).load mem =
+        some (.vector values) ∧ values.length = k
+    apply counted_rows (α := α) p.payload.final_accumulators_per_gate len
+    rw [Addr.load,cell.nand]
+    rfl
+  | wired17 =>
+    change ∃ values, (Addr.field (packetAddress .wired17 true ℓ) (.adt 46 none) 3).load mem =
+        some (.vector values) ∧ values.length = k
+    apply counted_rows (α := α) p.v17_proof.payload.final_accumulators_per_gate len
+    rw [Addr.load,cell.wired]
+    rfl
+
+theorem Inspected.packetData (seen : Inspected rt obj rep t a pk w stop)
+    (inventory : rt.source.Checked) (clean : DropSafe (rt.imports w).cleanup)
+    (raw : rt.returns α t a pk w stop) (multiple : t.api ≠ .direct16) :
+    PacketData t.api (stored α t.api t.proof) k := by
+  let sem := rep.forwarded.semantics obj a
+  let verifier := rt.verifier (obj a) sem
+  have args := api rt (obj a) sem t a pk w
+  have accepted : t.accepts verifier a pk w := ⟨_,_,args,seen.simulated clean raw⟩
+  have hd := Submission.header (profile (rt := rt) inventory) accepted
+  refine ⟨proof_relocated α t.api t.proof push,?_,counted α _ _ multiple (hd.rows.trans t.count)⟩
+  rw [stored,Caller.Records.stored]
+  exact nofun
+
+#print axioms counted_rows
+#print axioms counted
+#print axioms Inspected.packetData
+end Execution
+end
+end ProjectedTyped
