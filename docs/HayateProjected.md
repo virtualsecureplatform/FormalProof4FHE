@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 The main conditional theorem for an arbitrary typed submission to the
-Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_entries`](../interop/aeneas/hayate-source/Jointpreflights.lean.in).
+Rust evaluator is [`ProjectedTyped.Execution.Experiment.pq128_of_arguments`](../interop/aeneas/hayate-source/Jointbyargument.lean.in).
 The earlier typed graph theorem is
 [`ProjectedTyped.Trial.Registered.pq128`](../interop/aeneas/hayate-source/Jointbound.lean.in).
 The abstract caller theorem is
@@ -59,7 +59,7 @@ success on the heap built from these values, while
 fails. It covers the direct and batch entry points of v16 and the
 NAND and wired entry points of v17.
 
-[`Experiment.pq128_of_entries`](../interop/aeneas/hayate-source/Jointpreflights.lean.in)
+[`Experiment.pq128_of_arguments`](../interop/aeneas/hayate-source/Jointbyargument.lean.in)
 bounds that event by 2⁻¹²⁸ under the following hypotheses.
 
 * The device starts from a checked parameter inventory. The decoded
@@ -77,29 +77,47 @@ bounds that event by 2⁻¹²⁸ under the following hypotheses.
   leaves, the [translated helper contracts](../interop/aeneas/hayate-source/Jointhelpers.lean.in)
   and safe cleanup. The stack traversal, control path and sequence of
   calls follow from evaluator success.
-* On batched paths, [`Entries`](../interop/aeneas/hayate-source/Jointpreflights.lean.in)
-  relates the proof references, configuration and counters at the
-  start of the role checks to the actual inputs. The table implements
-  the selected [range, vector and slice operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopLibrary.lean).
-  The [host write restriction](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopFootprint.lean)
-  covers intervening checks. It allows the two inner slice adapters
-  to update their own iterators. The remaining host calls in those
-  spans must leave the caller's memory unchanged.
+* For the two selected batch role calls, [`AtCall`](../interop/aeneas/hayate-source/Jointatcall.lean.in)
+  connects the initial Rust arguments to the submitted proof and the
+  public setup. The original proof allocation must still contain the
+  submitted object. Each packet pointer must select its subrecord.
+  The setup reference must expose the release configuration. Fused
+  v16 rotation and key switching also need the gate slice metadata.
+  This condition concerns the parent passing the right arguments.
+  The callee proof computes the subsequent local slots.
 * [`Roles`](../interop/aeneas/hayate-source/Jointroles.lean.in) relates
   each role's circuit messages, draw count, arithmetic and registration
   to the same computed session. The two roles must use one page and
   their combined auxiliary tally must fit 2³⁸.
 
-These obligations remain conditional. In particular the evaluator
-keeps imports as a parameter. The theorem does not establish that an
-arbitrary host implements the specified Rust library operations.
+[`Experiment.pq128_table`](../interop/aeneas/hayate-source/Jointbyargument.lean.in)
+specializes the event to an unlogged evaluator constructed with the
+method table. Its imports satisfy the correspondence condition by
+construction. The table still takes the remaining pure setup helpers,
+other methods and cleanup as parameters. Applying the result to an
+external device requires matching its successful imports. The
+operand, argument and circuit obligations remain in both results.
 
 ### What acceptance establishes about the submitted proof
 
-[`Entries.dimensions`](../interop/aeneas/hayate-source/Jointpreflights.lean.in)
-derives the sizes from a successful evaluator return. The batch proof
-starts at block 79 of fused rotation, 89 of prefix rotation and 84 of
-batched switching. The scalar path needs no extra row reads.
+[`AtCall.dimensions`](../interop/aeneas/hayate-source/Jointatcall.lean.in)
+derives the sizes from a successful evaluator return. The
+[entry path check](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopFirstBlocks.lean)
+accounts for the 116 blocks that lead to the scans at block 79 of
+fused rotation, 89 of prefix rotation and 84 of batched switching.
+[Following the Rust arguments](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopArrivals.lean)
+gives the gate counts, configuration borrows and decomposition digits.
+The [translated radix calls](../interop/aeneas/hayate-source/Jointradixreturns.lean.in)
+succeed on the public profile. The rotation length is 2,097,152
+and the two digit counts are 8 and 13. The caller proof follows
+these values through `map_err`, branching and field moves.
+
+The [proof writer](../interop/aeneas/hayate-source/Jointstable.lean.in)
+preserves the complete submission under address relocation. The
+[packet projections](../interop/aeneas/hayate-source/Jointpacketcells.lean.in)
+follow the wired v17 wrapper and the two version-specific key-switch
+fields. The [memory proof](../interop/aeneas/hayate-source/Jointmatrices.lean.in)
+then relates the typed vectors to the lengths inspected by Rust.
 
 The [preflight proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopStarts.lean)
 calculates the inputs to 29 imports from the extracted local operations.
@@ -108,7 +126,11 @@ constructs all three captures and reads the first borrow width through
 the actual vector index. The [rotation](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopRotating.lean)
 and [switching](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopSwitching.lean)
 invariants carry the current gate and the first width around every
-iteration. The number of iterations, row indices and comparison
+iteration. The [combined table](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopComplete.lean)
+implements these 29 sites and 21 intervening host calls. The
+[closure proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceLoopAny.lean)
+checks the Boolean response and iterator position at the first
+mismatch or the end. The number of iterations, row indices and comparison
 results are derived. The earlier
 [`pq128_of_roles`](../interop/aeneas/hayate-source/Jointbyroles.lean.in)
 also works with direct evidence of the live comparator operands.
@@ -290,6 +312,8 @@ to be verified one method at a time.
 | `SurfaceReachable`, `SurfaceProvenance`, `SurfaceRoleFrames` | Recover the visited Rust frames for both calls, including their local execution histories. |
 | `SurfaceLoopTargets`, `SurfaceLoopWalk`, `SurfaceLoopResult` | Derive all per-gate checks from the preflight branches and local input slots. |
 | `SurfaceLoopWiring`, `SurfaceLoopFootprint`, `SurfaceLoopStarts` | Reduce per-iteration reads to the inputs on entry to each role's preflight. |
+| `SurfaceLoopComplete`, `SurfaceLoopEarlyRouter` | Compose preflight imports and prove the write restrictions used along the paths. |
+| `SurfaceLoopFirstBlocks`, `SurfaceLoopArrivals` | Derive all three scan states from the inputs of the selected role calls. |
 | `SurfaceUniform`, `SurfaceScalar`, `SurfacePerGate` | Recover the submitted array dimensions and exact borrow counts. |
 | `SurfaceDescriptor`, `SurfaceProvision` | Encode the public parameter descriptor and derive setup labels in the same byte world. |
 | `SurfaceCompiled`, `SurfaceSemantics` | Derive the graph-level public success bound. |
