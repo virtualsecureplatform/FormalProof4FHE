@@ -151,7 +151,50 @@ def check_preflight(c):
             "row option payload")
 
 
+def roster_kind(c, ty):
+    raw = c.resolve(ty)
+    if "Ref" in raw:
+        return "shared", abi.reference(c, ty)
+    if "Literal" in raw:
+        return abi.setup_kind(c, ty)
+    return abi.declaration(c, ty)
+
+
+def check_rosters(c):
+    # The translated helpers operate on copies of shared references. Check
+    # the borrowing mode even when the pointed-to value has the same type.
+    root = ("shared", 70)
+    roots = ("shared", ("slice", 70))
+    grid = ("shared", ("slice", 77))
+    columns = ("shared", ("slice", 136))
+    params = ("shared", 1)
+    abi.check_layout(c, {
+        136: ("snarks::packed_oracle::CanonicalVerifierOracle",
+              (("parameters", params), ("commitment", root))),
+    }, {
+        175: ("core::option::Option", (("None", None), ("Some", root))),
+        217: ("core::result::Result", (("Ok", 174), ("Err", ()))),
+        218: ("core::option::Option", (("None", None), ("Some", roots))),
+    }, roster_kind)
+    for i, item in [(77, 70), (135, 136), (174, root)]:
+        vec = c.types[i]
+        require(vec["def_id"] == i and roster_kind(c, abi.vector_element(c, vec)) == item,
+                "roster vector", i)
+    for i, name, inputs, output in [
+        (353, "snarks::packed_oracle::key_columns", (params, roots), 135),
+        (135, "snarks::virtual_schedule::direct_roots", (roots, 175, columns, roots), 174),
+        (195, "snarks::virtual_schedule::batch_roots",
+         ("Usize", "Usize", grid, 218, grid, columns), 217),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(roster_kind(c, x) for x in sig["inputs"]) == inputs and
+                roster_kind(c, sig["output"]) == output, "roster signature", name)
+
+
 def check(c):
+    check_rosters(c)
     check_preflight(c)
     abi.check_records(c, RECORDS)
     abi.check_setup(c, records=SETUP, enums=ENUMS, owned=32)

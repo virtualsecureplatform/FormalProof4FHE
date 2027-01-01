@@ -124,7 +124,10 @@ SETUP_ENUMS = {
 
 
 def vector_item(c, ty):
-    vec = c.types[declaration(c, ty)]
+    return vector_element(c, c.types[declaration(c, ty)])
+
+
+def vector_element(c, vec):
     require(path(vec) == "alloc::vec::Vec", "statement vector")
     item, allocator = args(vec)["types"]
     require(c.ty_name(allocator) == "alloc::alloc::Global", "statement allocator")
@@ -185,11 +188,11 @@ def setup_kind(c, ty):
     return idx
 
 
-def check_setup(c, *, records=SETUP, enums=SETUP_ENUMS, owned=18):
+def check_layout(c, records, enums, kind=setup_kind):
     for idx, (name, fields) in records.items():
         decl = c.types[idx]
         require(decl["def_id"] == idx and path(decl) == name, "setup record", name)
-        actual = tuple((f["name"], setup_kind(c, f["ty"])) for f in decl["kind"]["Struct"])
+        actual = tuple((f["name"], kind(c, f["ty"])) for f in decl["kind"]["Struct"])
         require(actual == fields, "setup fields", name, actual)
     for idx, (name, expected) in enums.items():
         decl = c.types[idx]
@@ -202,8 +205,12 @@ def check_setup(c, *, records=SETUP, enums=SETUP_ENUMS, owned=18):
             require(variant["id"] == disc == i and variant["name"] == tag, "setup tag", name)
             fields = variant["fields"]
             require(len(fields) == int(payload is not None) and
-                    (not fields or setup_kind(c, fields[0]["ty"]) == payload),
+                    (not fields or kind(c, fields[0]["ty"]) == payload),
                     "setup payload", name, tag)
+
+
+def check_setup(c, *, records=SETUP, enums=SETUP_ENUMS, owned=18):
+    check_layout(c, records, enums)
     string = c.types[owned]
     require(string["def_id"] == owned and path(string) == "alloc::string::String" and
             string["kind"] == "Opaque", "owned string")

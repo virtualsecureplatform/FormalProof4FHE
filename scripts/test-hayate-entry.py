@@ -101,6 +101,26 @@ class ProjectedEntryTest(unittest.TestCase):
         def mutable(i):
             return {"Ref": ["Erased", record(i), "Mut"]}
 
+        self.types[77] = vector(77, record(70))
+        self.types[135] = vector(135, record(136))
+        self.types[174] = vector(174, borrow(record(70)))
+        self.types[136] = declaration(136, "snarks::packed_oracle::CanonicalVerifierOracle", {
+            "Struct": [{"name": "parameters", "ty": borrow(record(1))},
+                       {"name": "commitment", "ty": borrow(record(70))}]})
+        for i, ty in [(175, record(70)), (218, {"Slice": record(70)})]:
+            self.types[i] = declaration(i, "core::option::Option", {"Enum": [
+                dict(variant(0, "None", None), fields=[]), variant(1, "Some", borrow(ty))]})
+        self.types[217] = declaration(217, "core::result::Result", {
+            "Enum": [variant(0, "Ok", record(174)), variant(1, "Err", unit)]})
+        roots = borrow({"Slice": record(70)})
+        grid = borrow({"Slice": record(77)})
+        columns = borrow({"Slice": record(136)})
+        method(353, "snarks::packed_oracle::key_columns", [borrow(record(1)), roots], record(135))
+        method(135, "snarks::virtual_schedule::direct_roots",
+               [roots, record(175), columns, roots], record(174))
+        method(195, "snarks::virtual_schedule::batch_roots",
+               [usize, usize, grid, record(218), grid, columns], record(217))
+
         for scan, callback, tag, it, row, capture, _ in joint_abi.PREDICATES:
             cap = borrow(usize if capture == "Usize" else record(capture))
             self.types[tag] = declaration(tag, "closure", {"Struct": [{"ty": cap}]})
@@ -132,6 +152,31 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_supported(self):
         joint_abi.check(self.c)
+
+    def test_roster_column_order(self):
+        self.types[136]["kind"]["Struct"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_roster_borrow(self):
+        self.types[174] = vector(174, record(70))
+        with self.assertRaisesRegex(ValueError, "roster vector"):
+            joint_abi.check(self.c)
+
+    def test_roster_mutable(self):
+        self.functions[353]["signature"]["inputs"][0]["Ref"][2] = "Mut"
+        with self.assertRaisesRegex(ValueError, "shared reference"):
+            joint_abi.check(self.c)
+
+    def test_roster_result(self):
+        self.types[217]["kind"]["Enum"][0]["fields"][0]["ty"] = record(77)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_roster_option(self):
+        self.functions[195]["signature"]["inputs"][3] = record(175)
+        with self.assertRaisesRegex(ValueError, "roster signature"):
+            joint_abi.check(self.c)
 
     def test_converted_statement_field_order(self):
         fields = self.types[49]["kind"]["Struct"]
