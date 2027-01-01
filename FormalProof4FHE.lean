@@ -8299,6 +8299,7 @@ import FormalProof4FHE.HasteBoots.HayateJointSurfaceLoopOperands
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceLoopInputs
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceLoopSources
 import FormalProof4FHE.HasteBoots.HayateJointSurfaceLoopLive
+import FormalProof4FHE.HasteBoots.HayateJointSurfaceLoopRouter
 import FormalProof4FHE.HasteBoots.HayateJointOrder
 import FormalProof4FHE.HasteBoots.HayateJournal
 import FormalProof4FHE.HasteBoots.HayateKey
