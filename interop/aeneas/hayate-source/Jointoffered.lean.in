@@ -1,0 +1,133 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+/-- The remaining primitives take dependent inputs. Only operands are
+supplied here. Neither a successful return nor the output is an input. -/
+inductive Offer (α : Type)
+  | resolve (q : wiring.WiredProgram wiring.Goldilocks) (zs : Slice (wiring.CT wiring.Goldilocks))
+  | convert (ss : Slice wiring.Concrete.S)
+  | columns (p : V α) (ds : Slice Digest)
+  | borrow (d : Usize) (one pair : Bool) (late : Usize)
+  | groupScan (p : V α) (pf : Vectors.Proof) (e keys late : Nat)
+  | schedule (n lwe count degree gates : Usize) (lifted direct prefixed : Bool)
+      (rows : Usize) (rs : Slice (Commitment Digest)) (reg : Registry) (ls : Layouts)
+  | single (ds : Slice Digest) (acc : Option Digest)
+      (os : Slice (CanonicalVerifierOracle Digest (V α))) (bs : Slice Digest)
+  | batch (k stride : Usize) (cs : Slice (Vec Digest)) (acc : Option (Slice Digest))
+      (br : Slice (Vec Digest)) (os : Slice (CanonicalVerifierOracle Digest (V α)))
+
+def Offer.label : Offer α → String
+  | .resolve .. => resolver
+  | .convert .. => nandStatements
+  | .columns .. => Caller.keyColumns
+  | .borrow .. => borrowCount
+  | .groupScan .. => Caller.groupMethod
+  | .schedule .. => checker
+  | .single .. => Caller.Roster.directCall
+  | .batch .. => Caller.Roster.batchCall
+
+variable {X E : Type}
+
+def returned (args : List (V α)) (f : X → V α) (info : Item α) : Result X → Option (C α)
+  | .ok x => some (withArgs info args (f x))
+  | _ => none
+
+def unwrapped (args : List (V α)) (f : X → V α) (info : Item α) :
+    Result (Aeneas.Std.core.result.Result X E) → Option (C α)
+  | .ok (.Ok x) => some (withArgs info args (f x))
+  | _ => none
+
+theorem returned_some {args : List (V α)} {f : X → V α} {r : Result X}
+    (h : returned args f info r = some c) : ∃ x, r = .ok x ∧ c = withArgs info args (f x) := by
+  cases r <;> simp_all [returned,eq_comm]
+
+theorem unwrapped_some {args : List (V α)} {f : X → V α}
+    {r : Result (Aeneas.Std.core.result.Result X E)}
+    (h : unwrapped args f info r = some c) : ∃ x, r = .ok (.Ok x) ∧ c = withArgs info args (f x) := by
+  cases r <;> try contradiction
+  rename_i t
+  cases t <;> simp_all [unwrapped,eq_comm]
+
+def scanned (args : List (V α)) (info : Item α) :
+    Option (HayateSwitch.Source.Cell NativeBatch.Engine.Item × Unit) → Option (C α)
+  | some (.flag b,()) => some (withArgs info args (.flag b))
+  | _ => none
+
+theorem scanned_some {args : List (V α)}
+    {r : Option (HayateSwitch.Source.Cell NativeBatch.Engine.Item × Unit)}
+    (h : scanned args info r = some c) :
+    ∃ b, r = some (.flag b,()) ∧ c = withArgs info args (.flag b) := by
+  cases r with
+  | none => contradiction
+  | some pair =>
+    obtain ⟨cell,⟨⟩⟩ := pair
+    cases cell <;> try contradiction
+    exact ⟨_,rfl,(Option.some.inj h).symm⟩
+
+def Offer.run (info : Item α) : Offer α → Option (C α)
+  | .resolve q zs =>
+    unwrapped [wireProgram q,rows .gateOutput zs,.word nativeConfig.lwe.val] (rows .statement) info
+      (wiring.validate_and_resolve_wired_statements wiring.Concrete.goldCopy wiring.Concrete.goldEq
+        q zs nativeConfig.lwe)
+  | .convert ss =>
+    unwrapped [config nativeConfig,rows .statement ss,.atom .mapper] (rows .converted) info
+      (wiring.Concrete.convert nativeConfig ss)
+  | .columns p ds =>
+    returned [p,Caller.Values.roots ds.val] (arrayVec oracle) info
+      (support.key_columns (plainCopy _) (plainCopy _) p ds)
+  | .borrow d one pair late =>
+    returned [.word d.val,.flag one,.flag pair,.word late.val] Value.flag info
+      (group.virtual_borrow_count d one pair late)
+  | .groupScan p pf e keys late =>
+    scanned [p,Caller.Values.opening pf,.word e,.word keys,.word late] info
+      (Caller.Raw.Group.code.normal (Caller.Raw.Group.load pf.directory ⟨e,keys⟩ late).start)
+  | .schedule n lwe count degree gates lifted direct prefixed width rs reg ls =>
+    unwrapped [sizes n,sizes lwe,sizes count,sizes degree,sizes gates,.flag lifted,.flag direct,
+      .flag prefixed,sizes width,ProjectedSchedule.roots rs,stageList reg,layouts ls]
+      (fun t => .fields [ProjectedSchedule.roots t.1,stageList t.2.1,layouts t.2.2]) info
+      (support.checked support.gold.PrimeFieldInst group.digestEq n lwe count degree gates lifted
+        direct prefixed width rs reg ls)
+  | .single ds acc os bs =>
+    returned [Caller.Values.roots ds.val,wrap item acc,arrayOf oracle os.val,Caller.Values.roots bs.val]
+      (fun v => Caller.Values.roots v.val) info (support.direct_roots (plainCopy _) ds acc os bs)
+  | .batch k stride cs acc br os =>
+    unwrapped [.word k.val,.word stride.val,nested cs,inputs acc,nested br,arrayOf oracle os.val]
+      (fun v => Caller.Values.roots v.val) info
+      (support.batch_roots (plainCopy _) k stride cs acc br os)
+#print axioms returned_some
+#print axioms unwrapped_some
+#print axioms scanned_some
+end Execution
+end
+end ProjectedTyped

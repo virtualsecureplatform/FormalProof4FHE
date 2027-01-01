@@ -1,0 +1,84 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateSwitch.Joint
+open HayateRustCalls (Value Call)
+open RustKernels (C V M Item Bundle bundleValue radixInput digitsFor
+  profileValue parameterValue)
+open RustMachine.Frames (rotateValue switchValue)
+open ProjectedPublic (model)
+open HayateRustEntry (param getter resolver nandStatements)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits special borrowCount)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T : Type} {b : Bool} {bundle : Bundle α} {name : String}
+    {info : Item α} {named : String → V α} {c : C α}
+open HayateRustSchedule (checker)
+open NativeRootMessage (Digest)
+open RustMachine (nativeConfig)
+open RustKernels (wireProgram rows config)
+open RustPack (arrayOf arrayVec sizes stageList layouts)
+open support (Commitment Registry Layouts CanonicalVerifierOracle)
+open Caller.Values (item)
+open ProjectedRoster (wrap nested inputs)
+open ProjectedColumns (oracle)
+open coordinates (plainCopy)
+
+theorem primitive_of_helper
+    (h₁ : name ≠ resolver) (h₂ : name ≠ nandStatements)
+    (h₃ : name ≠ getter) (h₄ : name ≠ param) (h : Helper name c) :
+    (frameModel bundle named).primitive name c := by
+  simp only [frameModel,model,RustKernels.bindInput,ite_eq_right h₁,ite_eq_right h₂]
+  exact ⟨fun e => (h₄ e).elim,fun e => (h₃ e).elim,h,fun _ => trivial⟩
+
+theorem Offer.valid (o : Offer α) (ok : o.run info = some c) :
+    (frameModel bundle named).primitive o.label c := by
+  cases o <;> rw [Offer.label] <;> rw [Offer.run] at ok
+  case resolve q zs =>
+    obtain ⟨ss,h,rfl⟩ := unwrapped_some ok
+    change RustKernels.resolves nativeConfig _
+    exact ⟨q,zs,ss,rfl,rfl,rfl,h,rfl⟩
+  case convert ss =>
+    obtain ⟨ts,h,rfl⟩ := unwrapped_some ok
+    change RustKernels.maps nativeConfig _
+    exact ⟨ss,ts,rfl,rfl,rfl,h,rfl⟩
+  all_goals
+    apply primitive_of_helper (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)
+    constructor
+    · intro side h;cases side <;> contradiction
+    all_goals intro eq
+    all_goals try contradiction
+  case columns.columns p ds =>
+    obtain ⟨out,h,rfl⟩ := returned_some ok
+    exact ⟨ds,out,rfl,rfl,h⟩
+  case borrow.borrow d one pair late =>
+    obtain ⟨v,h,rfl⟩ := returned_some ok
+    exact ⟨d,one,pair,late,v,rfl,rfl,rfl,rfl,h,rfl⟩
+  case groupScan.group p pf e keys late =>
+    obtain ⟨v,h,rfl⟩ := scanned_some ok
+    exact ⟨pf,v,rfl,rfl,h⟩
+  case schedule.schedule n lwe count degree gates lifted direct prefixed width rs reg ls =>
+    obtain ⟨⟨cs,stages,out⟩,h,rfl⟩ := unwrapped_some ok
+    exact ⟨n,lwe,count,degree,gates,lifted,direct,prefixed,width,rs,reg,ls,cs,stages,out,
+      rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,h⟩
+  case single.single ds acc os bs =>
+    obtain ⟨v,h,rfl⟩ := returned_some ok
+    exact ⟨ds,acc,os,bs,v,rfl,rfl,rfl,rfl,rfl,h⟩
+  case batch.batch k stride cs acc br os =>
+    obtain ⟨v,h,rfl⟩ := unwrapped_some ok
+    exact ⟨k,stride,cs,acc,br,os,v,rfl,rfl,rfl,rfl,rfl,rfl,rfl,h⟩
+#print axioms primitive_of_helper
+
+#print axioms Offer.valid
+end Execution
+end
+end ProjectedTyped
