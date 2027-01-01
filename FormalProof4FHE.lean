@@ -9922,3 +9922,7 @@ import FormalProof4FHE.LWE.Estimator.GuessTheory
 import FormalProof4FHE.LWE.Estimator.ProbTheory
 import FormalProof4FHE.LWE.Estimator.SimulatorTheory
 import FormalProof4FHE.LWE.Estimator.LWRTheory
+import FormalProof4FHE.LWE.Estimator.LPN
+import FormalProof4FHE.LWE.Estimator.LPNTheory
+import FormalProof4FHE.LWE.Estimator.LPNReductions
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory

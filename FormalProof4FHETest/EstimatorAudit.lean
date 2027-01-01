@@ -21,6 +21,8 @@ import FormalProof4FHE.LWE.Estimator.TwoStepTheory
 import FormalProof4FHE.LWE.Estimator.LWRTheory
 import FormalProof4FHE.LWE.Estimator.NTRUTheory
 import FormalProof4FHE.LWE.Estimator.SISTheory
+import FormalProof4FHE.LWE.Estimator.LPNTheory
+import FormalProof4FHE.LWE.Estimator.LPNReductionsTheory
 
 -- 1. Core interval arithmetic & special functions
 #print axioms FormalProof4FHE.LWE.Estimator.Interval.floorDyadic_le
@@ -1034,3 +1036,50 @@ import FormalProof4FHE.LWE.Estimator.SISTheory
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyWagnerSISUnbounded_sound
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.d4fReal_le_half_beta
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifySplitSieveUnbounded_sound
+
+-- Wave 30: LPN & Syndrome Decoding Concrete Security + Globally Unbounded Certifiers (`LPNTheory`: 16 theorems)
+-- and Verified Concrete Finite-PMF LPN ↔ LWE / Hybrid LWE+LPN / CheapSampler Reductions (`LPNReductionsTheory`: 28 theorems)
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_binary_entropy_bounds
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.binaryEntropyInterval_contains
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.stirling_log_fact_bounds
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.logFactInterval_contains
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_log2Binom_stirling_bounds
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.log2BinomInterval_contains
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_regular_weight_le_exact_weight
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_ring_halving_bias_identity
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_prange_bernoulli_prob_eq
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_prange_ratio_anti
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.lpn_bkw_bias_decay_pow2
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyInfoTheoreticLowerBound_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyPrangeUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyISDUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifyLPNBKWUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPN.certifySD2Unbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.parity_check_cancels_secret
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_parity_check_equiv
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.primal_dual_joint_equiv
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.secret_leak_one_unknown_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.prob_not_surj_ZA_le
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_leak_field_pmf_subset
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.error_leak_field_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.hybrid_lwe_lpn_from_lwe_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.hybrid_lwe_lpn_from_lpn_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.f2_lpn_to_z2k_lpn_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.renyi2_nonneg
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.renyi2_prod
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.renyi2_cauchy_schwarz
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.two_call_rank_one_update_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.other_law_renyi2_decision_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.one_le_cheapL1Norm
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.cheapRightRank_lt
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.cheap_sampler_signed_decomp_pmf
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.localRingOverheadLog2_contains
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.errorFreeSampleOverheadLog2_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.errorFreeSampleGeneralOverheadLog2_contains
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyPrimalToDualSecurity_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyHybridLWELPNSecurity_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyLeakySecurity_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyLeakySecurityFull_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyExactToRegularLPNSecurity_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyOtherLawSecurity_sound
+#print axioms FormalProof4FHE.LWE.Estimator.LPNReductionsTheory.certifyCheapSamplerSecurity_sound

@@ -18,6 +18,7 @@ public import FormalProof4FHE.LWE.Estimator.TwoStep
 public import FormalProof4FHE.LWE.Estimator.LWR
 public import FormalProof4FHE.LWE.Estimator.NTRU
 public import FormalProof4FHE.LWE.Estimator.SIS
+public import FormalProof4FHE.LWE.Estimator.LPN
 
 @[expose] public section
 
@@ -642,6 +643,109 @@ def summarizeGvVW17 (r : PrimalHybrid.GvVW17Result) (tag : String := "gvvw17") :
         s!"split={r.splitTarget}, β={r.beta}, r={r.rGuess}, d={r.dRed}, red≈2^{Interval.formatRat r.redLog2.mid 1}, search≈2^{Interval.formatRat r.searchLog2.mid 1}, exp={Interval.formatRat r.perCoordExp 3}b/coord, log2(p_NP)={Interval.formatRat r.npProbLog2 2}"
       else "not found" }
 
+/-- Map a small-modulus (`q ≤ 16`) or sparse-error LWE instance to its corresponding
+`LPN.LPNParams` instance for automatic attack-side LPN cross-estimation in `estimateTight`
+and `estimateQuantum`. Returns `none` for normal large-`q` dense-error LWE instances
+(zero overhead on Kyber/Frodo/TFHE). -/
+def lweToLPNParams? (p : LWEParams) : Option LPN.LPNParams :=
+  let mEff := p.m.getD p.n
+  if !(p.q == 2 || (p.q ≤ 16 && p.xe.isBounded) || p.xe.isSparse mEff) then none
+  else if p.n == 0 || p.q < 2 then none
+  else
+    let mVal := p.m.getD 0
+    let modLPN : LPN.LPNModulus :=
+      if p.q == 2 then .f2
+      else if p.q == 3 || p.q == 5 || p.q == 7 || p.q == 11 || p.q == 13 then .primeField p.q
+      else if p.q > 2 && (p.q &&& (p.q - 1)) == 0 then .pow2Ring (Nat.log2 p.q)
+      else .generalMod p.q
+    let clampTau (t : Rat) : Rat :=
+      let t0 := if p.q == 2 && t > 1 / 2 then 1 - t else t
+      max (1 / 100000) (min (1 / 2) t0)
+    let noiseOpt : Option LPN.LPNNoiseModel :=
+      match p.xe with
+      | .sparseTernary pos neg =>
+        let hw := pos + neg
+        if hw == 0 then none
+        else if mVal > 0 then some (.exactWeight (min mVal hw))
+        else some (.bernoulli (clampTau ((hw : Rat) / (max 1 p.n : Rat))))
+      | .sparseBinomial _ hw =>
+        if hw == 0 then none
+        else if mVal > 0 then some (.exactWeight (min mVal hw))
+        else some (.bernoulli (clampTau ((hw : Rat) / (max 1 p.n : Rat))))
+      | .blockBinary k _ | .blockTernary k _ =>
+        if k == 0 then none
+        else if mVal > 0 then some (.regularWeight (min mVal k))
+        else some (.bernoulli (clampTau ((k : Rat) / (max 1 p.n : Rat))))
+      | .uniform a b =>
+        let sz := if b ≥ a then (b - a + 1).toNat else 1
+        if sz ≤ 1 then none
+        else
+          let tauRaw : Rat := ((sz - 1 : Nat) : Rat) / (sz : Rat)
+          some (.bernoulli (clampTau tauRaw))
+      | .centeredBinomial η =>
+        if η == 0 then none
+        else
+          let p0 : Rat := ((choose (2 * η) η : Nat) : Rat) / ((4 ^ η : Nat) : Rat)
+          some (.bernoulli (clampTau (1 - p0)))
+      | .tUniform b =>
+        let p0 : Rat := 1 / ((2 ^ (b + 1) : Nat) : Rat)
+        some (.bernoulli (clampTau (1 - p0)))
+      | .discreteGaussian s _ =>
+        if s ≤ 0 then none
+        else
+          let denom : Nat := max 2 (Interval.ratCeil (3 * s)).toNat
+          some (.bernoulli (clampTau (1 - 1 / (denom : Rat))))
+      | .discreteGaussianAlpha α q _ =>
+        let s := α * (q : Rat)
+        if s ≤ 0 then none
+        else
+          let denom : Nat := max 2 (Interval.ratCeil (3 * s)).toNat
+          some (.bernoulli (clampTau (1 - 1 / (denom : Rat))))
+    match noiseOpt with
+    | none => none
+    | some noise =>
+      some { n := p.n, m := mVal, modulus := modLPN, noise := noise, form := .primal, tag := p.tag }
+
+/-- Evaluate attack-side LPN cross-estimation (`lpn_isd` / `lpn_pooled_gauss` / `lpn_sd2` /
+`lpn_bkw` / `ring_halving`, classical or quantum) on small-`q` or sparse-error LWE instances. -/
+def summarizeLPNCross (rawParams : LWEParams) (quantum : Bool := false)
+    (prec : Nat := defaultPrec) : Option AttackSummary :=
+  match lweToLPNParams? rawParams with
+  | none => none
+  | some lpnP =>
+    let attacks : List LPN.LPNAttackResult :=
+      if quantum then
+        [ LPN.estimateQuantumPrange lpnP prec
+        , LPN.estimateQuantumWalkISD lpnP prec
+        , LPN.estimateQuantumBKW lpnP prec
+        , LPN.estimateQuantumSD2 lpnP prec ] ++
+        (if lpnP.modulus.isRing then [LPN.estimateRingHalving lpnP true prec] else [])
+      else
+        [ LPN.estimatePooledGauss lpnP prec
+        , LPN.estimatePrange lpnP prec
+        , LPN.estimateSternDumer lpnP prec
+        , LPN.estimateBJMM lpnP prec
+        , LPN.estimateLPNBKW lpnP prec
+        , LPN.estimateSD2 lpnP prec ] ++
+        (if lpnP.isRegular then [LPN.estimateRegularISD lpnP prec] else []) ++
+        (if lpnP.modulus.isRing then [LPN.estimateRingHalving lpnP false prec] else [])
+    let bestOpt : Option LPN.LPNAttackResult :=
+      attacks.foldl (fun acc a =>
+        if !a.found then acc
+        else match acc with
+          | none => some a
+          | some cur => if a.ropLog2.mid < cur.ropLog2.mid then some a else acc) none
+    match bestOpt with
+    | none => none
+    | some bestA =>
+      let qTag := if quantum then "quantum " else ""
+      some
+        { name := "lpn_cross"
+        , found := true
+        , ropLog2 := bestA.ropLog2
+        , memLog2 := bestA.memLog2
+        , details := s!"{qTag}best={bestA.name} ({lpnP.modulus.name}, {lpnP.noise.name}), {bestA.details}" }
+
 def summarizeMultiCiphertext (r : PrimalHybrid.MultiCiphertextResult) : AttackSummary :=
   { name := "multi_ct"
   , found := r.found
@@ -1215,7 +1319,11 @@ def estimateTight (rawParams : LWEParams) (model : RedCostModel := .MATZOV)
         [summarizeGvVW17 g "gvvw17"]
       else []
     else []
-  let all := [usvp] ++ streamList ++ probUsvpList ++ [bdd, twoStep] ++ rsvpList ++ slicerList ++ spectralList ++ lowMemList ++ blockList ++ rotList ++ sparseList ++ gvvwList ++ [dualRes, dhRes] ++ dualEnumList ++ dualArbList ++ dualCodingList ++ msLscList ++ bkwSieveList ++ kf15List ++ multiTargetList
+  let lpnCrossList :=
+    match summarizeLPNCross rawParams model.isQuantum prec with
+    | some lc => [lc]
+    | none => []
+  let all := [usvp] ++ streamList ++ probUsvpList ++ [bdd, twoStep] ++ rsvpList ++ slicerList ++ spectralList ++ lowMemList ++ blockList ++ rotList ++ sparseList ++ gvvwList ++ [dualRes, dhRes] ++ dualEnumList ++ dualArbList ++ dualCodingList ++ msLscList ++ bkwSieveList ++ kf15List ++ multiTargetList ++ lpnCrossList
   { params := p, mode := s!"tight ({sim.name})", costModel := model, attacks := filterByMaxMem all maxMemLog2 }
 
 /-- Quantum security estimation mode (`ChaLoy21` quantum sieving + Grover-accelerated
@@ -1347,7 +1455,11 @@ def estimateQuantum (rawParams : LWEParams) (includeSlow : Bool := true)
             [summarizeGvVW17 g "qgvvw17"]
           else []
         else []
-      bcssList ++ bcssD4fList ++ qd4fList ++ qtsList ++ qaugList ++ qGvvwList ++ qBlockList ++ qrotMsList ++ qSparseList ++ smoothList ++ qbkwList
+      let qLpnCrossList :=
+        match summarizeLPNCross rawParams true prec with
+        | some lc => [lc]
+        | none => []
+      bcssList ++ bcssD4fList ++ qd4fList ++ qtsList ++ qaugList ++ qGvvwList ++ qBlockList ++ qrotMsList ++ qSparseList ++ smoothList ++ qbkwList ++ qLpnCrossList
   let modeStr := if tight then s!"quantum-tight ({sim.name}, qram={qram})" else "quantum"
   let all := [usvp, bdd] ++ qLowMemList ++ qDepthList ++ tightQList ++ hybridList ++ [dualRes, qdhRes] ++ qmsList
   { params := p, mode := modeStr, costModel := model, attacks := filterByMaxMem all maxMemLog2 }
