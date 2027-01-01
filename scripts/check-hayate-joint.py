@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitReqArguments", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitArgRows", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1400,6 +1400,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RequestMethods.size_read", "Caller.MachineCode.Blocks.Fresh.RequestMethods.test", "Caller.MachineCode.Blocks.Fresh.issue_less",
     "Caller.MachineCode.Blocks.Fresh.RequestMethods.accept", "Caller.MachineCode.Blocks.Fresh.issue_increment", "Caller.MachineCode.Blocks.Fresh.RequestMethods.back",
     "Caller.MachineCode.Blocks.Fresh.RequestMethods.verified", "Caller.MachineCode.Blocks.Fresh.RequestMethods.count", "Caller.MachineCode.Blocks.Fresh.LoopInputs.counts",
+    "Caller.MachineCode.Blocks.Fresh.count_catalog", "Caller.MachineCode.Blocks.Fresh.count_caller", "Caller.MachineCode.Blocks.Fresh.AtEntry.caller",
+    "Caller.MachineCode.Blocks.Fresh.AtEntry.one", "Caller.MachineCode.Blocks.Fresh.stable_fields", "Caller.MachineCode.Blocks.Fresh.stable_entry",
+    "Caller.MachineCode.Blocks.Fresh.SourceStorage.slots", "Caller.MachineCode.Blocks.Fresh.SourceStorage.contexts", "Caller.MachineCode.Blocks.Fresh.preflight_path",
+    "Caller.MachineCode.Blocks.Fresh.preflight_loan", "Caller.MachineCode.Blocks.Fresh.RequestView.held", "Caller.MachineCode.Blocks.Fresh.PreflightStorage.kept",
+    "Caller.MachineCode.Blocks.Fresh.PreflightStorage.transfer", "Caller.MachineCode.Blocks.Fresh.RequestShape.move", "Caller.MachineCode.Blocks.Fresh.RequestCell.move",
+    "Caller.MachineCode.Blocks.Fresh.RequestCell.preserved", "Caller.MachineCode.Blocks.Fresh.RequestsReady.initial", "Caller.MachineCode.Blocks.Fresh.RequestTable.held",
+    "Caller.MachineCode.Blocks.Fresh.PreflightStorage.requests",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
