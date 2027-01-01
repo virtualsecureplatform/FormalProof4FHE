@@ -1,0 +1,119 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open Caller.MachineCode.Erasure (Book written Tape)
+open Caller.Logged (firstTokens secondTokens)
+variable {book : Book (Item α)}
+
+/-- A condition on the final append-only log, independent of the
+internal trace, service representation, and stack. The form determines
+the branch and the gate-count restriction. -/
+def FromLog (cfg : Suite l r) (obj : Setup → Bool → V α)
+    (t : Submission k) (a : Setup) (y : Labels) (pk : Key) (w : World)
+    (book : Book (Item α)) :=
+  ∃ (form : Form t.api cfg) (info : Readback cfg),
+    readback y obj t form.domain a pk w book.queries = some info ∧
+    ∃ left right : Streams,
+      form.Ordered t t.proof (submittedCall (α := α) t) info.rotation info.switching
+        (book.tape.closed[0]?.getD []) (book.tape.closed[1]?.getD [])
+        ((HayateParentBytes.rotation cfg.version k cfg.small).encode info.header.x)
+        ((HayateParentBytes.key cfg.version k cfg.small).encode info.header.y) left right
+
+theorem FromLog.fits (log : FromLog cfg obj t a y pk w book) : Domain t cfg := by
+  obtain ⟨form,_⟩ := log
+  exact form.domain
+
+theorem FromLog.inOrder
+    (log : FromLog cfg obj t a y pk w stop.2.2)
+    (rt : Runtime (Reported α T)) (rep : Representation α T)
+    (labels : (⟨rt.tags,rt.id,rt.contexts⟩ : Labels) = y)
+    (start : (rt.start w).2.2 = Book.empty) :
+    InOrder rt obj rep t a pk w stop log.fits := by
+  intro e rot sw both
+  have initial : Caller.MachineCode.Erasure.written (rt.start w) = Tape.empty := congrArg Book.tape start
+  obtain ⟨qs,qs',first,second⟩ := Caller.Logged.recovered
+    (ops := rep.operations w) both.run initial
+  refine ⟨firstTokens stop,qs,secondTokens stop,qs',first,second,?_⟩
+  intro h built
+  have tracked := rep.tracked (rt := rt) (obj := obj) (a := a) (w := w)
+  have init : watch (rt.start w) = CallLog.empty := congrArg Book.queries start
+  have read := readback_eq (rt := rt) (rep := rep) both
+    (tracked.complete both.run init first second) built
+  rw [labels] at read
+  obtain ⟨form,info,found,left,right,ordered⟩ := log
+  have eq : info = ⟨rot,sw,h⟩ := Option.some.inj (found.symm.trans read)
+  subst info
+  exact ⟨form,left,right,ordered.transport (submittedCall_eq both).symm⟩
+
+theorem ValuesAt.fromLog
+    (inventory : d.source.Checked) (domain : Domain t cfg)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (facts : ValuesAt (instrumented d (sourceTables stock services) obj a y)
+      (sourceTables stock services a y) obj sym t a pk w stop)
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop)
+    (checked : let rt := instrumented d (sourceTables stock services) obj a y
+      InOrder rt obj (sym.meaning rt (sourceTables stock services a y)).forwarded
+        t a pk w stop domain) :
+    FromLog cfg obj t a y pk w stop.2.2 := by
+  let rt := instrumented d (sourceTables stock services) obj a y
+  let rep := (sym.meaning rt (sourceTables stock services a y)).forwarded
+  obtain ⟨e,rot,sw,h,ok,built⟩ := facts.opened inventory domain imports raw
+  obtain ⟨ts,xs,us,ys,first,second,ordered⟩ := checked e rot sw ok
+  obtain ⟨form,left,right,pass⟩ := ordered h built
+  have tracked := rep.tracked (rt := rt) (obj := obj) (a := a) (w := w)
+  have read := readback_eq (rt := rt) (rep := rep) ok
+    (tracked.complete ok.run rfl first second) built
+  have tape := Caller.Logged.written_pair (ops := rep.operations w) ok.run rfl first second
+  refine ⟨form,_,read,left,right,?_⟩
+  change stop.2.2.tape = _ at tape
+  rw [tape]
+  exact pass.transport (submittedCall_eq ok)
+#print axioms FromLog.fits
+#print axioms FromLog.inOrder
+
+#print axioms ValuesAt.fromLog
+
+end Execution
+end
+end ProjectedTyped

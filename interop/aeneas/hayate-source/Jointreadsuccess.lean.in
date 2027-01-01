@@ -1,0 +1,103 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+
+/-- Acceptance with checked frames supplies a successful pair of opening
+calls and the header built from the original input. -/
+theorem ValuesAt.opened
+    (inventory : d.source.Checked) (domain : Domain t cfg)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (facts : ValuesAt (instrumented d (sourceTables stock services) obj a y)
+      (sourceTables stock services a y) obj sym t a pk w stop)
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop) :
+    let rt := instrumented d (sourceTables stock services) obj a y
+    let meaning := (sym.meaning rt (sourceTables stock services a y)).forwarded
+    let sem := meaning.semantics obj a
+    ∃ e rot sw h, Caller.Both cfg obj a w Prod.fst ((rt.verifier (obj a) sem).semantics w)
+      (sem.effects w) t.api (rt.call (obj a) t a pk w) (rt.start w) stop e rot sw ∧
+      Derived rt t domain a pk w e.left.call h := by
+  let rt := instrumented d (sourceTables stock services) obj a y
+  let meaning := (sym.meaning rt (sourceTables stock services a y)).forwarded
+  let sem := meaning.semantics obj a
+  have clean : DropSafe (d.imports y w).cleanup := by
+    rw [imports.cleanup]
+    exact discard_safe
+  have run := (facts.inspected imports).simulated clean raw
+  have args := api rt (obj a) sem t a pk w
+  have accepted : t.accepts (rt.verifier (obj a) sem) a pk w := ⟨_,_,args,run⟩
+  have prof : (rt.verifier (obj a) sem).Profile t.ticket cfg :=
+    ⟨profile inventory,rfl,domain.version,
+      Submission.positive (profile (rt := rt) inventory) accepted,domain.batch⟩
+  have calls := meaning.foreign (rt := rt) (obj := obj) (a := a) (w := w)
+  have methods := (calls.localCalls pk).methods
+  have init := prof.ready.initial (arguments args (empty pk k))
+  obtain ⟨e,rot,sw,ok⟩ := Caller.openings cfg (empty pk k) methods.columns methods.adaptation
+    init.publicData init.registered methods.verifier run
+  obtain ⟨h,built,_⟩ := derived (rt := rt) (rep := meaning) inventory domain ok
+    (facts.inside inventory domain imports raw)
+  exact ⟨e,rot,sw,h,ok,built⟩
+
+theorem FramesAt.readable
+    (inventory : d.source.Checked) (domain : Domain t cfg)
+    (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
+    (facts : FramesAt (instrumented d (sourceTables stock services) obj a y)
+      (sourceTables stock services a y) obj data t a pk w stop)
+    (raw : (instrumented d (sourceTables stock services) obj a y).returns α t a pk w stop) :
+    ∃ info, readback y obj t domain a pk w (watch stop) = some info := by
+  let rt := instrumented d (sourceTables stock services) obj a y
+  let sym := data.symbols (rt.tables.bundle (obj a))
+  let rep := (sym.meaning rt (sourceTables stock services a y)).forwarded
+  obtain ⟨e,rot,sw,h,ok,built⟩ :=
+    (facts.values imports).opened inventory domain imports raw
+  have calls := rep.foreign (rt := rt) (obj := obj) (a := a) (w := w)
+  have tracked := rep.tracked (rt := rt) (obj := obj) (a := a) (w := w)
+  obtain ⟨ts,xs,us,ys,left,right⟩ := ok.run.record calls.events
+  exact ⟨_,readback_eq (rt := rt) (rep := rep) ok (tracked.complete ok.run rfl left right) built⟩
+#print axioms ValuesAt.opened
+
+#print axioms FramesAt.readable
+
+end Execution
+end
+end ProjectedTyped
