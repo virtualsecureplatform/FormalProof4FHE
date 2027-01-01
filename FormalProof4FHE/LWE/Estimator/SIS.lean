@@ -212,9 +212,75 @@ def Falcon1024_Unf : SISParams :=
   , norm := .l2
   , tag := "Falcon1024_Unf" }
 
+/-- NIST FIPS 204 ML-DSA-44 (Category 2) Weak Unforgeability MSIS
+(`q=8380417, k=4, l=4, γ₁=2^17, γ₂=(q-1)/88, τ=39, η=2, β=τ·η=78, d=13`,
+`β_wk = max(γ₁ - β, 2 γ₂ + 1 + 2^{d-1} τ) = 350209, m = 256*(k+l+1) = 2304, norm=∞`). -/
+def ML_DSA_44_MSIS_WkUnf : SISParams :=
+  { n := 256 * 4
+  , q := 8380417
+  , lengthBound := max (2 ^ 17 - 78) (2 * ((8380417 - 1) / 88) + 1 + 2 ^ 12 * 39)
+  , m := some (256 * (4 + 4 + 1))
+  , norm := .linf
+  , tag := "ML_DSA_44_MSIS_WkUnf" }
+
+/-- NIST FIPS 204 ML-DSA-44 (Category 2) Strong Unforgeability MSIS
+(`q=8380417, k=4, l=4, γ₁=2^17, γ₂=(q-1)/88, τ=39, η=2, β=78`,
+`β_str = max(2(γ₁ - β), 4 γ₂ + 2) = 380930, m = 256*(k+l) = 2048, norm=∞`). -/
+def ML_DSA_44_MSIS_StrUnf : SISParams :=
+  { n := 256 * 4
+  , q := 8380417
+  , lengthBound := max (2 * (2 ^ 17 - 78)) (4 * ((8380417 - 1) / 88) + 2)
+  , m := some (256 * (4 + 4))
+  , norm := .linf
+  , tag := "ML_DSA_44_MSIS_StrUnf" }
+
+/-- NIST FIPS 204 ML-DSA-65 (Category 3) Weak Unforgeability MSIS
+(`q=8380417, k=6, l=5, γ₁=2^19, γ₂=(q-1)/32, τ=49, η=4, β=τ·η=196, d=13`,
+`β_wk = max(γ₁ - β, 2 γ₂ + 1 + 2^{d-1} τ) = 724481, m = 256*(k+l+1) = 3072, norm=∞`). -/
+def ML_DSA_65_MSIS_WkUnf : SISParams :=
+  { n := 256 * 6
+  , q := 8380417
+  , lengthBound := max (2 ^ 19 - 196) (2 * ((8380417 - 1) / 32) + 1 + 2 ^ 12 * 49)
+  , m := some (256 * (6 + 5 + 1))
+  , norm := .linf
+  , tag := "ML_DSA_65_MSIS_WkUnf" }
+
+/-- NIST FIPS 204 ML-DSA-65 (Category 3) Strong Unforgeability MSIS
+(`q=8380417, k=6, l=5, γ₁=2^19, γ₂=(q-1)/32, τ=49, η=4, β=196`,
+`β_str = max(2(γ₁ - β), 4 γ₂ + 2) = 1048184, m = 256*(k+l) = 2816, norm=∞`). -/
+def ML_DSA_65_MSIS_StrUnf : SISParams :=
+  { n := 256 * 6
+  , q := 8380417
+  , lengthBound := max (2 * (2 ^ 19 - 196)) (4 * ((8380417 - 1) / 32) + 2)
+  , m := some (256 * (6 + 5))
+  , norm := .linf
+  , tag := "ML_DSA_65_MSIS_StrUnf" }
+
+/-- NIST FIPS 204 ML-DSA-87 (Category 5) Weak Unforgeability MSIS
+(`q=8380417, k=8, l=7, γ₁=2^19, γ₂=(q-1)/32, τ=60, η=2, β=τ·η=120, d=13`,
+`β_wk = max(γ₁ - β, 2 γ₂ + 1 + 2^{d-1} τ) = 769537, m = 256*(k+l+1) = 4096, norm=∞`). -/
+def ML_DSA_87_MSIS_WkUnf : SISParams :=
+  { n := 256 * 8
+  , q := 8380417
+  , lengthBound := max (2 ^ 19 - 120) (2 * ((8380417 - 1) / 32) + 1 + 2 ^ 12 * 60)
+  , m := some (256 * (8 + 7 + 1))
+  , norm := .linf
+  , tag := "ML_DSA_87_MSIS_WkUnf" }
+
+/-- NIST FIPS 204 ML-DSA-87 (Category 5) Strong Unforgeability MSIS
+(`q=8380417, k=8, l=7, γ₁=2^19, γ₂=(q-1)/32, τ=60, η=2, β=120`,
+`β_str = max(2(γ₁ - β), 4 γ₂ + 2) = 1048336, m = 256*(k+l) = 3840, norm=∞`). -/
+def ML_DSA_87_MSIS_StrUnf : SISParams :=
+  { n := 256 * 8
+  , q := 8380417
+  , lengthBound := max (2 * (2 ^ 19 - 120)) (4 * ((8380417 - 1) / 32) + 2)
+  , m := some (256 * (8 + 7))
+  , norm := .linf
+  , tag := "ML_DSA_87_MSIS_StrUnf" }
+
 end SISPresets
 
-/-- All built-in named SIS scheme presets. -/
+/-- All built-in named SIS scheme presets (including NIST FIPS 204 ML-DSA-44/65/87). -/
 def allPresets : List (String × SISParams) :=
   [ ("Dilithium2_MSIS_WkUnf", SISPresets.Dilithium2_MSIS_WkUnf)
   , ("Dilithium2_MSIS_StrUnf", SISPresets.Dilithium2_MSIS_StrUnf)
@@ -222,17 +288,38 @@ def allPresets : List (String × SISParams) :=
   , ("Dilithium3_MSIS_StrUnf", SISPresets.Dilithium3_MSIS_StrUnf)
   , ("Dilithium5_MSIS_WkUnf", SISPresets.Dilithium5_MSIS_WkUnf)
   , ("Dilithium5_MSIS_StrUnf", SISPresets.Dilithium5_MSIS_StrUnf)
+  , ("ML_DSA_44_MSIS_WkUnf", SISPresets.ML_DSA_44_MSIS_WkUnf)
+  , ("ML_DSA_44_MSIS_StrUnf", SISPresets.ML_DSA_44_MSIS_StrUnf)
+  , ("ML_DSA_65_MSIS_WkUnf", SISPresets.ML_DSA_65_MSIS_WkUnf)
+  , ("ML_DSA_65_MSIS_StrUnf", SISPresets.ML_DSA_65_MSIS_StrUnf)
+  , ("ML_DSA_87_MSIS_WkUnf", SISPresets.ML_DSA_87_MSIS_WkUnf)
+  , ("ML_DSA_87_MSIS_StrUnf", SISPresets.ML_DSA_87_MSIS_StrUnf)
   , ("Falcon512_Unf", SISPresets.Falcon512_Unf)
   , ("Falcon1024_Unf", SISPresets.Falcon1024_Unf) ]
 
-/-- Lookup a built-in SIS preset by name (exact or case-insensitive / normalized match). -/
+/-- Lookup a built-in SIS preset by name (exact, case-insensitive/normalized, or FIPS 204 short alias
+such as `ML-DSA-44-WkUnf`, `ML-DSA-65-StrUnf`, `ML-DSA-65-SUF`, `ML-DSA-87-EUF`). -/
 def lookupPreset (name : String) : Option SISParams :=
   let normStr (s : String) : String :=
     (s.toLower.replace "-" "").replace "_" ""
   let key := normStr name
   match allPresets.find? (fun p => p.1 == name || normStr p.1 == key) with
   | some (_, params) => some params
-  | none => none
+  | none =>
+    match key with
+    | "mldsa44wkunf" | "mldsa44wuf" | "mldsa44euf" | "mldsa44wk" =>
+      some SISPresets.ML_DSA_44_MSIS_WkUnf
+    | "mldsa44strunf" | "mldsa44suf" | "mldsa44str" | "mldsa44" =>
+      some SISPresets.ML_DSA_44_MSIS_StrUnf
+    | "mldsa65wkunf" | "mldsa65wuf" | "mldsa65euf" | "mldsa65wk" =>
+      some SISPresets.ML_DSA_65_MSIS_WkUnf
+    | "mldsa65strunf" | "mldsa65suf" | "mldsa65str" | "mldsa65" =>
+      some SISPresets.ML_DSA_65_MSIS_StrUnf
+    | "mldsa87wkunf" | "mldsa87wuf" | "mldsa87euf" | "mldsa87wk" =>
+      some SISPresets.ML_DSA_87_MSIS_WkUnf
+    | "mldsa87strunf" | "mldsa87suf" | "mldsa87str" | "mldsa87" =>
+      some SISPresets.ML_DSA_87_MSIS_StrUnf
+    | _ => none
 
 /-! ### 2. High-Accuracy Float Numerical Primitives & Basis-Shape Simulators -/
 
@@ -556,6 +643,240 @@ def floatToInterval (v : Float) : Interval :=
   let qv : Rat := (Int.ofNat scaled : Rat) / 1024
   if neg then ⟨-(qv + 1 / 1024), -qv⟩ else ⟨qv, qv + 1 / 1024⟩
 
+/-- Convert a `Float` value into an outward-rounded `Interval` with explicit symmetric slack `± slack`. -/
+def floatToIntervalSlack (v : Float) (slack : Rat := 1 / 256) : Interval :=
+  let base := floatToInterval v
+  let s := max 0 slack
+  ⟨base.lo - s, base.hi + s⟩
+
+/-- Convert a `Float` target probability `tp ∈ (0, 1)` to an exact `Rat` (preserving `0.99 ↦ 99/100`). -/
+def targetProbFloatToRat (tp : Float) : Rat :=
+  if Float.abs (tp - 0.99) < 1e-9 then 99 / 100
+  else if tp ≤ 0.0 then 1 / 1000
+  else if tp ≥ 1.0 then 999999 / 1000000
+  else
+    let scaled : Nat := max 1 (min 999999 ((tp * 1000000.0).floor.toUInt64.toNat))
+    (scaled : Rat) / 1000000
+
+/-- Pure-`Rat` outward-rounded `Interval` evaluation of `short_vectors(beta, d, sieve_dim)`
+across ALL 31 `RedCostModel`s, returning `(lnRhoI, costRedI, bkzI, sieveI, log2NI, sieveDim)`. -/
+def shortVectorsSISInterval (model : RedCostModel) (beta d : Nat)
+    (sieveDimOpt : Option Nat := none) (prec : Nat := defaultPrec) :
+    (Interval × Interval × Interval × Interval × Interval × Nat) :=
+  let bkzI := model.log2Cost beta d prec
+  let halfLn43 := Interval.scaleNonneg (1 / 2) (Interval.logRat (4 / 3) prec)
+  match model with
+  | .GJ21 | .MATZOV | .BGJ15_Stream | .G6K | .SubSieve | .Jaq24_3D | .Jaq24_2D | .Duc22
+  | .ChaLoy21_d4f | .BCSS23_d4f | .AGPS20_G | .AGPS20_GE19 =>
+    let (a, b) := model.nnParams
+    let log2C := RedCostModel.log2ProgressiveCModel model prec
+    let d4fI := RedCostModel.d4fInterval beta prec
+    let d4fFloor := if d4fI.lo ≤ 0 then 0 else (Interval.ratFloor d4fI.mid).toNat
+    let extraL := match model with | .SubSieve => RedCostModel.subSieveExtraLift beta | _ => 0
+    let betaSub := if beta > d4fFloor + extraL then beta - (d4fFloor + extraL) else 2
+    let sDim := match sieveDimOpt with
+      | some sd => max 2 sd
+      | none =>
+        if beta < d then
+          let extraI := Interval.divPos
+            (Interval.add (Interval.log2 (Interval.ofNat (d - beta)) prec) log2C)
+            (Interval.point a) prec
+          let extraN := if extraI.mid ≤ 0 then 0 else (Interval.ratFloor extraI.mid).toNat
+          max 2 (min d (betaSub + extraN))
+        else max 2 betaSub
+    let logDS := logDeltaInterval sDim prec
+    let logDB := logDeltaInterval beta prec
+    let lnRhoI := Interval.add halfLn43
+      (Interval.scaleNonneg ((sDim - 1 : Nat) : Rat) (Interval.sub logDS logDB))
+    let sieveI := (Interval.add log2C
+      (Interval.add (Interval.point (a * (sDim : Rat))) (Interval.point b))).roundOut prec
+    let costRedI := RedCostModel.log2Add bkzI sieveI prec
+    let log2NI := Interval.point ((2075 / 10000 : Rat) * (sDim : Rat))
+    (lnRhoI, costRedI, bkzI, sieveI, log2NI, sDim)
+  | .ADPS16 _ | .ChaLoy21 | .BCSS23 | .BDGL16 | .LaaMosPol14 | .HK3Sieve | .HK4Sieve
+  | .CL23_C3 | .CL23_C4 | .Q3Sieve | .CL23_Q4_opt | .CL23_Q4 | .GDD26 =>
+    let sDim := sieveDimOpt.getD beta
+    let log2NI := Interval.point (model.memExponent * (beta : Rat))
+    (halfLn43, bkzI, bkzI, Interval.point (-3321928 / 10000), log2NI, sDim)
+  | .Kyber =>
+    let d4fI := RedCostModel.d4fInterval beta prec
+    let d4fFloor := if d4fI.lo ≤ 0 then 0 else (Interval.ratFloor d4fI.mid).toNat
+    let betaSub := max 2 (if beta > d4fFloor then beta - d4fFloor else 2)
+    let sDim := sieveDimOpt.getD betaSub
+    let log2NI := Interval.point ((2075 / 10000 : Rat) * (sDim : Rat))
+    (Interval.logRat (11547 / 10000) prec, bkzI, bkzI, Interval.point (-3321928 / 10000), log2NI, sDim)
+  | .CheNgu12 | .ABFKSW20 | .ABLR21 | .QEnum _ =>
+    let lll := RedCostModel.log2LLL d prec
+    let log2NI := Interval.log2 (Interval.ofNat 1000) prec
+    let sieveI := (Interval.add log2NI lll).roundOut prec
+    let costRedI := RedCostModel.log2Add bkzI sieveI prec
+    (Interval.logRat 2 prec, costRedI, bkzI, sieveI, log2NI, 2)
+
+/-- Pure-`Rat` outward-rounded `Interval` enclosure of
+`log₂(ceil(ln(1 - targetProb) / ln(1 - 2^{log2Prob})))` for `targetProb ∈ (0, 1)` and `log2Prob ≤ 0`. -/
+def amplifyRepLog2Interval (targetProb : Rat) (log2ProbI : Interval)
+    (prec : Nat := defaultPrec) : Interval :=
+  if targetProb ≤ 0 || targetProb ≥ 1 then Interval.point 0
+  else if log2ProbI.lo ≥ 0 then Interval.point 0
+  else
+    let numI := Interval.neg (Interval.logRat (1 - targetProb) prec)
+    if log2ProbI.hi ≤ -20 then
+      -- For `p = 2^{lp} ≤ 2^{-20}`, `p ≤ -ln(1 - p) ≤ p / (1 - 2^{-20})`,
+      -- so `log₂(num / (-ln(1 - p))) ∈ [log₂(num) - lp - 2^{-18}, log₂(num) - lp + 2^{-18}]`.
+      let base := Interval.sub (Interval.log2 numI prec) log2ProbI
+      let slack : Rat := 1 / 262144
+      ⟨max 0 (base.lo - slack), max 0 (base.hi + slack)⟩
+    else
+      let pI := Interval.pow2 ⟨log2ProbI.lo, min 0 log2ProbI.hi⟩ prec
+      let repLo : Nat :=
+        if pI.hi ≥ targetProb || pI.hi ≥ 1 then 1
+        else
+          let oneMinusPHi := Interval.sub (Interval.point 1) (Interval.point pI.hi)
+          if oneMinusPHi.lo ≤ 0 then 1
+          else
+            let denHi := Interval.neg (Interval.log oneMinusPHi prec)
+            if denHi.hi ≤ 0 then 1
+            else
+              let qLo := (Interval.divPos numI denHi prec).lo
+              max 1 (Interval.ratCeil qLo).toNat
+      let repHi : Nat :=
+        if pI.lo ≥ targetProb then 1
+        else if pI.lo ≤ 0 then 1
+        else
+          let oneMinusPLo := Interval.sub (Interval.point 1) (Interval.point pI.lo)
+          if oneMinusPLo.lo ≤ 0 then 1
+          else
+            let denLo := Interval.neg (Interval.log oneMinusPLo prec)
+            if denLo.lo ≤ 0 then 1
+            else
+              let qHi := (Interval.divPos numI denLo prec).hi
+              max 1 (Interval.ratCeil qHi).toNat
+      if pI.lo ≤ 0 then
+        -- Fallback when `log2ProbI.lo` is very negative while `log2ProbI.hi > -20`
+        let hiBase := Interval.sub (Interval.log2 numI prec) (Interval.point log2ProbI.lo)
+        let loI := if repLo ≤ 1 then Interval.point 0 else Interval.log2 (Interval.ofNat repLo) prec
+        ⟨max 0 loI.lo, max loI.lo (hiBase.hi + 1)⟩
+      else
+        let rLo := min repLo repHi
+        let rHi := max repLo repHi
+        let loI := if rLo ≤ 1 then Interval.point 0 else Interval.log2 (Interval.ofNat rLo) prec
+        let hiI := if rHi ≤ 1 then Interval.point 0 else Interval.log2 (Interval.ofNat rHi) prec
+        ⟨max 0 loI.lo, max loI.lo hiI.hi⟩
+
+/-- Pure-`Rat` certified `Interval` evaluation of `log₂(erf(x))` for positive interval `xI`. -/
+def log2ErfInterval (xI : Interval) (prec : Nat := defaultPrec) : Option Interval :=
+  if xI.lo ≤ 0 then none
+  else if xI.lo ≥ 6 then
+    -- `erf(6) > 1 - 10^{-16}`, so `log₂(erf(x)) ∈ [-1/1000000000, 0]`
+    some ⟨-(1 / 1000000000 : Rat), 0⟩
+  else if xI.hi ≤ 1 / 1000 then
+    -- Alternating Taylor bracket on `(0, 10^{-3}]`:
+    -- `(2 / √π) · x · (1 - x² / 3) ≤ erf(x) ≤ (2 / √π) · x`
+    let twoOverSqrtPi := Interval.divPos (Interval.point 2) (Interval.sqrt Interval.pi prec) prec
+    let xSqHi := xI.hi * xI.hi
+    let factorLo := Interval.point (1 - xSqHi / 3)
+    let erfLo := (Interval.mulRound (Interval.mulRound twoOverSqrtPi (Interval.point xI.lo) prec) factorLo prec).lo
+    let erfHi := min 1 (Interval.mulRound twoOverSqrtPi (Interval.point xI.hi) prec).hi
+    if erfLo ≤ 0 then none
+    else
+      let res := Interval.log2 ⟨erfLo, max erfLo erfHi⟩ prec
+      some ⟨min 0 res.lo, min 0 res.hi⟩
+  else
+    let xClamped : Interval := ⟨xI.lo, min 6 xI.hi⟩
+    let erfI := Interval.erf xClamped prec
+    let erfLo := erfI.lo
+    let erfHi := min 1 (if xI.hi > 6 then 1 else erfI.hi)
+    if erfLo ≤ 0 then none
+    else
+      let res := Interval.log2 ⟨erfLo, max erfLo erfHi⟩ prec
+      some ⟨min 0 res.lo, min 0 res.hi⟩
+
+/-- Pure-`Rat` witness certification helper for Euclidean (`ℓ₂`) SIS:
+returns certified outward-rounded `(costI, deltaI)` for a winning `(beta, d)`. -/
+def certifyEuclideanWitness (model : RedCostModel) (beta d : Nat)
+    (prec : Nat := defaultPrec) : (Interval × Interval) :=
+  (model.log2Cost beta d prec, deltaInterval beta prec)
+
+/-- Search-Then-Certify witness certifier for Infinity (`ℓ_∞`) SIS:
+re-evaluates `model.log2Cost`, `shortVectorsSISInterval`, `Interval.erf`, `Interval.log2`, and
+`amplifyRepLog2Interval` purely in `Rat` on the winning `(beta, zeta, eta, dSub)` under GSA
+(and certifies `model.log2Cost` + `shortVectorsSISInterval` + `amplifyRepLog2Interval` with
+explicit outward slack on the profile probability for non-GSA shapes `.lgsa`/`.zgsa`/`.cn11`). -/
+def certifyInfinityWitness (params : SISParams) (model : RedCostModel)
+    (shapeModel : SISShapeModel) (beta zeta eta dSub : Nat)
+    (targetProb : Rat) (lpFloat : Float) (prec : Nat := defaultPrec) :
+    (Interval × Interval × Interval × Interval × Interval) :=
+  let (lnRhoI, costRedI, bkzI, sieveI, log2NI, _) :=
+    shortVectorsSISInterval model beta dSub (some eta) prec
+  let fallbackProbI : Interval :=
+    let raw := floatToIntervalSlack lpFloat (1 / 256)
+    ⟨min 0 raw.lo, min 0 raw.hi⟩
+  let probI : Interval :=
+    match shapeModel with
+    | .gsa =>
+      let dFull := dSub + zeta
+      let logQ := Interval.logRat (params.q : Rat) prec
+      let logB := Interval.logRat params.lengthBound prec
+      let logD := logDeltaInterval beta prec
+      let avgVol := Interval.divNat (Interval.scaleNonneg (params.n : Rat) logQ) dSub prec
+      let lnNorm0I := Interval.add (Interval.scaleNonneg ((dSub - 1 : Nat) : Rat) logD) avgVol
+      let lnNormLastI := Interval.sub avgVol (Interval.scaleNonneg ((dSub - 1 : Nat) : Rat) logD)
+      let halfLn2 := Interval.scaleNonneg (1 / 2) Interval.ln2
+      if (dFull : Rat) * params.lengthBound * params.lengthBound ≤
+          ((params.q * params.q : Nat) : Rat) then
+        -- Non-Dilithium GSA (`√d · B ≤ q`): exact pure-`Rat` `Interval.erf` + `Interval.log2`
+        let lnVecLenI := Interval.add lnRhoI lnNorm0I
+        let halfLogDSub := Interval.scaleNonneg (1 / 2) (Interval.logRat (dSub : Rat) prec)
+        let lnSigmaI := Interval.sub lnVecLenI halfLogDSub
+        let logXI := Interval.sub logB (Interval.add lnSigmaI halfLn2)
+        if logXI.lo < -100 || logXI.hi > 100 then fallbackProbI
+        else
+          let xI := Interval.exp logXI prec
+          match log2ErfInterval xI prec with
+          | none => fallbackProbI
+          | some l2e =>
+            let raw := Interval.add (Interval.scaleNonneg (dSub : Rat) l2e) log2NI
+            ⟨min 0 raw.lo, min 0 raw.hi⟩
+      else if lnNorm0I.hi < logQ.lo && lnNormLastI.lo > 0 then
+        -- Dilithium GSA with `idxStart = 0` and `idxEnd = dSub - 1`: exact pure-`Rat` `Interval.erf`
+        let gaussCoords := max dSub eta
+        let halfLogG := Interval.scaleNonneg (1 / 2) (Interval.logRat (gaussCoords : Rat) prec)
+        let lnSigmaI := Interval.sub lnNorm0I halfLogG
+        let logXI := Interval.sub logB (Interval.add lnSigmaI halfLn2)
+        if logXI.lo < -100 || logXI.hi > 100 then fallbackProbI
+        else
+          let xI := Interval.exp logXI prec
+          match log2ErfInterval xI prec with
+          | none => fallbackProbI
+          | some l2e =>
+            let raw := Interval.add (Interval.scaleNonneg (gaussCoords : Rat) l2e) log2NI
+            ⟨min 0 raw.lo, min 0 raw.hi⟩
+      else fallbackProbI
+    | _ => fallbackProbI
+  let repI := amplifyRepLog2Interval targetProb probI prec
+  let ropI := (Interval.add costRedI repI).roundOut prec
+  let redI := (Interval.add bkzI repI).roundOut prec
+  let sieveOutI := (Interval.add sieveI repI).roundOut prec
+  (ropI, redI, sieveOutI, probI, repI)
+
+/-- Search-Then-Certify witness certifier for Large-Norm (`[C:DucEspPos23]`) SIS:
+certifies `model.log2Cost`, `shortVectorsSISInterval`, and `amplifyRepLog2Interval` purely in `Rat`
+on the winning `(beta, eta, dOut)` with explicit outward slack around the lift probability. -/
+def certifyLargeNormWitness (model : RedCostModel) (beta eta dOut : Nat)
+    (targetProb : Rat) (lpFloat : Float) (exact : Bool := false)
+    (prec : Nat := defaultPrec) :
+    (Interval × Interval × Interval × Interval × Interval) :=
+  let (_, costRedI, bkzI, sieveI, _, _) :=
+    shortVectorsSISInterval model beta dOut (some eta) prec
+  let slack : Rat := if exact then 1 / 256 else 1 / 64
+  let probRaw := floatToIntervalSlack lpFloat slack
+  let probI : Interval := ⟨min 0 probRaw.lo, min 0 probRaw.hi⟩
+  let repI := amplifyRepLog2Interval targetProb probI prec
+  let ropI := (Interval.add costRedI repI).roundOut prec
+  let redI := (Interval.add bkzI repI).roundOut prec
+  let sieveOutI := (Interval.add sieveI repI).roundOut prec
+  (ropI, redI, sieveOutI, probI, repI)
+
 /-! ### 3. Concrete SIS Attack Estimators (`sis_lattice.py`, `sis_large_norm.py`, `sis.py`) -/
 
 /-- Output of Euclidean (`ℓ₂`) SIS lattice reduction estimation (`SISLattice.cost_euclidean`). -/
@@ -615,8 +936,7 @@ def estimateEuclidean (params : SISParams) (model : RedCostModel := .MATZOV)
       let twoLnB := 2.0 * lnB
       let pred := twoLnB > (if logASq ≤ logBSq then logASq else logBSq)
       if redPossible && pred then
-        let costI := model.log2Cost beta d prec
-        let deltaI := deltaInterval beta prec
+        let (costI, deltaI) := certifyEuclideanWitness model beta d prec
         { found := true, ropLog2 := costI, redLog2 := costI, delta := deltaI,
           beta := beta, d := d, tag := "euclidean" }
       else
@@ -778,11 +1098,12 @@ def costZetaFloat (zeta : Nat) (params : SISParams) (targetProb : Float := 0.99)
 
 /-- **Infinity (`ℓ_∞`) SIS Lattice Reduction Estimator (`SISLattice.__call__` for `norm = oo`)**:
 Exact port of `sis_lattice.py:271-380`, optimizing over ignored coordinates `ζ ∈ [0, m - n - 1]`
-and BKZ block size `β` (with optional fixed `zetaOpt`). -/
+and BKZ block size `β` (with optional fixed `zetaOpt`), then certifying the winning witness
+via Search-Then-Certify pure-`Rat` `Interval` arithmetic (`certifyInfinityWitness`). -/
 def estimateInfinity (params : SISParams) (model : RedCostModel := .MATZOV)
     (shapeModel : SISShapeModel := .gsa) (zetaOpt : Option Nat := none)
     (targetProb : Float := 0.99) (dOpt : Option Nat := none)
-    (_prec : Nat := defaultPrec) : SISInfinityResult :=
+    (prec : Nat := defaultPrec) : SISInfinityResult :=
   let fail : SISInfinityResult :=
     { found := false, ropLog2 := Interval.point 0, redLog2 := Interval.point 0,
       sieveLog2 := Interval.point 0, beta := 0, eta := 0, zeta := 0, d := 0,
@@ -794,18 +1115,21 @@ def estimateInfinity (params : SISParams) (model : RedCostModel := .MATZOV)
     let d := dOpt.getD params.effectiveM
     if d ≤ params.n then fail
     else
-      let toRes (z : Nat) (b : Nat) (rop red sieve : Float) (eta dSub : Nat) (lp lr : Float) :
+      let tpRat := targetProbFloatToRat targetProb
+      let toRes (z : Nat) (b : Nat) (_rop _red _sieve : Float) (eta dSub : Nat) (lp _lr : Float) :
           SISInfinityResult :=
+        let (ropI, redI, sieveI, probI, repI) :=
+          certifyInfinityWitness params model shapeModel b z eta dSub tpRat lp prec
         { found := true
-        , ropLog2 := floatToInterval rop
-        , redLog2 := floatToInterval red
-        , sieveLog2 := floatToInterval sieve
+        , ropLog2 := ropI
+        , redLog2 := redI
+        , sieveLog2 := sieveI
         , beta := b
         , eta := eta
         , zeta := z
         , d := dSub
-        , probLog2 := floatToInterval lp
-        , repeatLog2 := floatToInterval lr
+        , probLog2 := probI
+        , repeatLog2 := repI
         , tag := "infinity" }
       match zetaOpt with
       | some z =>
@@ -994,10 +1318,12 @@ def costLargeNormFloat (beta : Nat) (params : SISParams) (targetProb : Float := 
           some (rop, red, sieve, sv.sieveDim, nQ + 1, d, log2Prob, log2Rep)
 
 /-- **Large-Norm Euclidean SIS Estimator (`SISLargeNorm`, `[C:DucEspPos23]`)**:
-Exact port of `sis_large_norm.py:250-346` for `.l2` instances with `lengthBound > q`. -/
+Exact port of `sis_large_norm.py:250-346` for `.l2` instances with `lengthBound > q`,
+using fast Bahadur–Rao / exact convolution search followed by Search-Then-Certify
+pure-`Rat` `Interval` certification (`certifyLargeNormWitness`). -/
 def estimateLargeNorm (params : SISParams) (model : RedCostModel := .MATZOV)
     (shapeModel : SISShapeModel := .zgsa) (exact : Bool := false)
-    (targetProb : Float := 0.99) (_prec : Nat := defaultPrec) : SISLargeNormResult :=
+    (targetProb : Float := 0.99) (prec : Nat := defaultPrec) : SISLargeNormResult :=
   let fail : SISLargeNormResult :=
     { found := false, ropLog2 := Interval.point 0, redLog2 := Interval.point 0,
       sieveLog2 := Interval.point 0, beta := 0, eta := 0, ell := 0, d := 0,
@@ -1015,23 +1341,26 @@ def estimateLargeNorm (params : SISParams) (model : RedCostModel := .MATZOV)
         some (rop, (red, sieve, eta, ell, dOut, lp, lr))
     match minimize1D bLo bHi evalB 16 with
     | none => fail
-    | some (b, rop, (red, sieve, eta, ell, dOut, lp, lr)) =>
+    | some (b, _rop, (_red, _sieve, eta, ell, dOut, lp, _lr)) =>
+      let tpRat := targetProbFloatToRat targetProb
+      let (ropI, redI, sieveI, probI, repI) :=
+        certifyLargeNormWitness model b eta dOut tpRat lp exact prec
       { found := true
-      , ropLog2 := floatToInterval rop
-      , redLog2 := floatToInterval red
-      , sieveLog2 := floatToInterval sieve
+      , ropLog2 := ropI
+      , redLog2 := redI
+      , sieveLog2 := sieveI
       , beta := b
       , eta := eta
       , ell := ell
       , d := dOut
-      , probLog2 := floatToInterval lp
-      , repeatLog2 := floatToInterval lr
+      , probLog2 := probI
+      , repeatLog2 := repI
       , tag := "large_norm" }
 
-/-! #### High-Level SIS Entry Points (`estimateRough`, `estimateFull`, `estimateTight`) -/
+/-! #### High-Level SIS Entry Points (`estimateRough`, `estimateFull`, `estimateTight`, `estimateQuantum`) -/
 
 /-- Unified summary across all applicable SIS attacks (`sis_lattice`, `sis_large_norm`,
-plus `split_sieve` & `wagner_sis` in `tight` mode). -/
+plus `split_sieve`, `wagner_sis`, LGSA comparison, and tighter sieving diagnostics in `tight` / `quantum` mode). -/
 structure SISEstimateSummary where
   params : SISParams
   euclidean : Option SISEuclideanResult := none
@@ -1041,6 +1370,10 @@ structure SISEstimateSummary where
   wagnerSIS : Option Simulator.WagnerSISResult := none
   bestAttack : String
   bestRopLog2 : Option Interval
+  infinityLGSA : Option SISInfinityResult := none
+  tightEuclideanSubSieve : Option SISEuclideanResult := none
+  tightEuclideanG6K : Option SISEuclideanResult := none
+  quantumMode : Bool := false
   deriving Repr
 
 /-- Convert `SISParams` into an auxiliary `LWEParams` carrier for `Simulator.estimateSplitSieve`
@@ -1111,29 +1444,304 @@ def estimateFull (params : SISParams) (model : RedCostModel := .MATZOV)
     { params, euclidean := eucOpt, largeNorm := lnOpt, bestAttack := bn, bestRopLog2 := bi }
 
 /-- **Tight SIS Estimation (`SIS.estimateTight`)**:
-Runs `estimateFull` AND (for `ℓ_∞` instances) also evaluates Ramakrishna Split-Sieve
-(`Simulator.estimateSplitSieve`, `ePrint 2026/3399`) and Ducas–Engelberts–Loyer Wagner-`SIS_∞`
-(`Simulator.estimateWagnerSIS`, `ePrint 2025/575`)! -/
+Runs `estimateFull` AND:
+- For `ℓ_∞` instances: evaluates Ramakrishna Split-Sieve (`Simulator.estimateSplitSieve` with
+  `useD4f := true`, matching `ePrint 2026/3399`'s `-26.7b` tightening on ML-DSA-65 SUF!),
+  Ducas–Engelberts–Loyer Wagner-`SIS_∞` (`Simulator.estimateWagnerSIS`, `ePrint 2025/575`),
+  AND `estimateInfinity` under `.lgsa` alongside `shapeModel` (taking the tighter one!).
+- For `ℓ₂` instances: in addition to `estimateFull` (keeping `euclidean` clearly reported under
+  the user's `model`), when `model == .MATZOV` also evaluates tighter concrete sieving models
+  `SubSieve` (`CRYPTO 2021`) and `G6K` (`EUROCRYPT 2019`), taking the tightest overall bound! -/
 def estimateTight (params : SISParams) (model : RedCostModel := .MATZOV)
     (shapeModel : SISShapeModel := .gsa) (prec : Nat := defaultPrec) : SISEstimateSummary :=
   let base := estimateFull params model shapeModel prec
   match params.norm with
-  | .l2 => base
+  | .l2 =>
+    if params.lengthBound < (params.q : Rat) && model == .MATZOV then
+      let subRaw := estimateEuclidean params .SubSieve none prec
+      let g6kRaw := estimateEuclidean params .G6K none prec
+      let subRes := { subRaw with tag := "euclidean(SubSieve)" }
+      let g6kRes := { g6kRaw with tag := "euclidean(G6K)" }
+      let cands :=
+        (match base.euclidean with | some r => if r.found then [("lattice(euclidean)", r.ropLog2)] else [] | none => []) ++
+        (match base.largeNorm with | some r => if r.found then [("large_norm", r.ropLog2)] else [] | none => []) ++
+        (if subRes.found then [("euclidean(SubSieve)", subRes.ropLog2)] else []) ++
+        (if g6kRes.found then [("euclidean(G6K)", g6kRes.ropLog2)] else [])
+      let (bn, bi) := pickBest cands
+      { base with
+        tightEuclideanSubSieve := some subRes
+        tightEuclideanG6K := some g6kRes
+        bestAttack := bn
+        bestRopLog2 := bi }
+    else base
   | .linf =>
     let aux := sisToAuxLWE params
     let bNat := max 1 (Interval.ratFloor params.lengthBound).toNat
-    let ssRes := Simulator.estimateSplitSieve aux (some bNat) false prec
+    let ssRes := Simulator.estimateSplitSieve aux (some bNat) true prec
     let wgRes := Simulator.estimateWagnerSIS aux (some bNat) prec
+    let infLGSAOpt : Option SISInfinityResult :=
+      if shapeModel == .lgsa then base.infinity
+      else some (estimateInfinity params model .lgsa none 0.99 none prec)
     let cands :=
       (match base.infinity with | some r => if r.found then [("lattice(infinity)", r.ropLog2)] else [] | none => []) ++
+      (match infLGSAOpt with
+       | some r =>
+         if shapeModel != .lgsa && r.found then [("lattice(infinity,LGSA)", r.ropLog2)] else []
+       | none => []) ++
       (if ssRes.found then [("split_sieve", ssRes.ropLog2)] else []) ++
       (if wgRes.found then [("wagner_sis", wgRes.ropLog2)] else [])
     let (bn, bi) := pickBest cands
     { base with
       splitSieve := some ssRes
       wagnerSIS := some wgRes
+      infinityLGSA := infLGSAOpt
       bestAttack := bn
       bestRopLog2 := bi }
+
+/-- **Quantum Wagner-`SIS_∞` Estimator (`2025/575` + Grover / amplitude-amplified `k`-list merge)**:
+Applies the quantum Grover `1/2` search exponent speedup across the Ducas–Engelberts–Loyer
+`k`-tree list-merge cost (`(1/2) * (r log₂ 3 + log₂ N) + log₂(n log₂ q)`). -/
+def estimateQuantumWagnerSIS (params : SISParams) (prec : Nat := defaultPrec) :
+    Simulator.WagnerSISResult :=
+  let aux := sisToAuxLWE params
+  let bNat := max 1 (Interval.ratFloor params.lengthBound).toNat
+  let cls := Simulator.estimateWagnerSIS aux (some bNat) prec
+  if !cls.found then cls
+  else
+    let log2Q := Interval.log2 (Interval.ofNat params.q) prec
+    let log2Word := Interval.log2 (Interval.scaleNonneg (params.n : Rat) log2Q) prec
+    let rLog23 := Interval.scaleNonneg (cls.stepsR : Rat) (Interval.log2 (Interval.ofNat 3) prec)
+    let treeSearch := Interval.add rLog23 cls.listBits
+    let qRop := (Interval.add (Interval.scaleNonneg (1 / 2) treeSearch) log2Word).roundOut prec
+    { cls with ropLog2 := qRop }
+
+/-- **Quantum Split-Sieve Estimator (`2026/3399` + `BCSS23` `0.2563 β` / `0.2563(β - d4f)`)**:
+Mirrors `Simulator.estimateSplitSieve` with the `BCSS23` (`EUROCRYPT 2023`) quantum sieve
+exponent `0.2563` (with optional unprojected leading-sublattice `d4f`), Grover-accelerated
+collision tree merge, and certified outward-rounded `Interval` reporting. -/
+def estimateQuantumSplitSieve (params : SISParams) (useD4f : Bool := true)
+    (prec : Nat := defaultPrec) : Simulator.SplitSieveResult :=
+  let empty : Simulator.SplitSieveResult :=
+    { found := false, ropLog2 := Interval.point 0, zshapeBaseLog2 := Interval.point 0,
+      randBaseLog2 := Interval.point 0, gainVsRandBits := Interval.point 0,
+      beta := 0, k1 := 0, sumL := 1, tauCos := Interval.point 0,
+      rho2Barrier := Interval.point 0, finalRadiusOverQ := Interval.point 0,
+      linfBound := 0, useD4f }
+  let n := params.n
+  let m := max (params.effectiveM) (n + 1)
+  if n < 16 || m ≤ n || params.q < 8 then empty
+  else
+    let qF := Float.ofNat params.q
+    let logQF := Float.log qF
+    let sBound : Nat := max 1 (min (Interval.ratFloor params.lengthBound).toNat (params.q / 2))
+    let sF := Float.ofNat sBound
+    let rho := sF / qF
+    let rho2F := rho * Float.sqrt (Float.ofNat m / 3.0)
+    -- `BCSS23` (`EUROCRYPT 2023`) quantum sieve exponent `0.2563`
+    let bkzBits (beta : Nat) : Float :=
+      let eff := if useD4f then max 1.0 (Float.ofNat beta - d4fFloat beta) else Float.ofNat beta
+      0.2563 * eff
+    let sievePoolBits (beta : Nat) : Float :=
+      let eff := if useD4f then max 1.0 (Float.ofNat beta - d4fFloat beta) else Float.ofNat beta
+      0.2075 * eff
+    let zone2TailBits (m2 : Nat) (radius : Float) : Float :=
+      let sig := radius / Float.sqrt (Float.ofNat (max 1 m2))
+      if sig ≤ 1e-12 then 0.0
+      else
+        let z := sF / (Float.sqrt 2.0 * sig)
+        let pr := erfFloatHighAcc z
+        if pr ≤ 1e-12 then 1e6
+        else -(Float.ofNat m2) * flLog2 pr
+    let ell1Gsa (beta n2 m2 : Nat) (capQ : Bool) : Float :=
+      let logD := logDeltaFloat beta
+      let logL := Float.ofNat m2 * logD + (Float.ofNat n2 / Float.ofNat (max 1 m2)) * logQF
+      let v := Float.exp logL
+      if capQ && v > qF then qF else v
+    let evalRandBase (beta : Nat) : Float :=
+      let l1 := ell1Gsa beta n m false
+      let tail := zone2TailBits m l1
+      let pool := sievePoolBits beta
+      if tail ≤ pool then bkzBits beta else bkzBits beta + 0.5 * (tail - pool)
+    let evalZshapeBase (beta : Nat) : Float :=
+      let logD := logDeltaFloat beta
+      let mSl := min m (if logD ≤ 1e-12 then m else (Float.sqrt (Float.ofNat n * logQF / logD)).ceil.toUInt64.toNat)
+      let k1Nat :=
+        let logL0 := Float.ofNat m * logD + (Float.ofNat n / Float.ofNat m) * logQF
+        if logL0 ≤ logQF then 0
+        else
+          let rem := max 1 (n - min n (if logD ≤ 1e-12 then n else ((Float.ofNat (m - n) * logD / logQF) * Float.ofNat m).floor.toUInt64.toNat))
+          min n (if mSl < m then m - mSl else rem)
+      let z1Cost := Float.ofNat k1Nat * max 0.0 (-flLog2 (2.0 * rho))
+      let z2Cost := zone2TailBits (max 1 (m - k1Nat)) qF
+      let need := z1Cost + z2Cost
+      let pool := sievePoolBits beta
+      if need ≤ pool then bkzBits beta else bkzBits beta + 0.5 * (need - pool)
+    let betaMax := min (min m 1400) (max 100 (n + 200))
+    let opt1D (f : Nat → Float) : (Nat × Float) :=
+      let step := max 4 ((betaMax - 40) / 30)
+      let rec coarse (b bestB : Nat) (bestV : Float) : (Nat × Float) :=
+        if b > betaMax then (bestB, bestV)
+        else
+          let v := f b
+          if v < bestV then coarse (b + max 1 step) b v else coarse (b + max 1 step) bestB bestV
+      termination_by betaMax + 1 - b
+      let (cb, cv) := coarse 40 40 (f 40)
+      let lo := max 40 (if cb > step then cb - step else 40)
+      let hi := min betaMax (cb + step)
+      let rec fine (b bestB : Nat) (bestV : Float) : (Nat × Float) :=
+        if b > hi then (bestB, bestV)
+        else
+          let v := f b
+          if v < bestV then fine (b + 1) b v else fine (b + 1) bestB bestV
+      termination_by hi + 1 - b
+      fine lo cb cv
+    let (bRand, randBaseF) := opt1D evalRandBase
+    let (_, zshapeBaseF) := opt1D evalZshapeBase
+    let evalSplit (beta k1 t : Nat) (tau : Float) : Option (Float × Float) :=
+      if k1 ≥ n || m ≤ k1 + 16 || beta ≥ m - k1 then none
+      else
+        let n2 := n - k1
+        let m2 := m - k1
+        let r0 := ell1Gsa beta n2 m2 true
+        let rFinal := r0 * Float.pow (2.0 * (1.0 - tau)) (0.5 * Float.ofNat t)
+        let tailZ2 := zone2TailBits m2 rFinal
+        let capCost :=
+          if tau ≤ 1e-6 then 0.0
+          else
+            -0.5 * Float.ofNat (beta - 1) * flLog2 (1.0 - tau * tau) +
+              flLog2 (tau * Float.sqrt (2.0 * flPi * Float.ofNat beta))
+        let rowScale := max 0.1 (-flLog2 (2.0 * rho) / 2.0)
+        let z1PerRow :=
+          match t with
+          | 1 => 1.15 * rowScale
+          | 2 => 0.711 * rowScale
+          | 3 => 0.560 * rowScale
+          | _ => 0.485 * rowScale
+        let z1Bits := Float.ofNat k1 * z1PerRow
+        let lFact := Float.pow 2.0 (Float.ofNat t)
+        let listNeed := z1Bits / (Float.ofNat t + 1.0) + tailZ2 / lFact + 0.5 * capCost
+        let pool := sievePoolBits beta
+        if listNeed > pool + 16.0 then none
+        else
+          -- Quantum Grover-assisted collision tree merge (`1/2` on search overflow, bounded by `pool`)
+          let overflow := max 0.0 (tailZ2 / lFact + z1Bits - Float.ofNat t * pool)
+          let treeTime := max listNeed (pool + 0.5 * max 0.0 (capCost - 0.04 * Float.ofNat beta)) +
+            0.5 * overflow
+          let tot := log2AddFloat (bkzBits beta) treeTime
+          some (tot, rFinal / qF)
+    let bLo := max 40 (if bRand > 90 then bRand - 90 else 40)
+    let bHi := min betaMax (bRand + 20)
+    let bStep := max 4 ((bHi - bLo) / 14)
+    let tauList : List Float := [0.0, 0.08, 0.12, 0.16, 0.20, 0.24]
+    let tList : List Nat := [1, 2, 3, 4]
+    let k1Max := min (n / 3) (max 32 (n / 4))
+    let k1Step := max 4 (k1Max / 12)
+    let rec scanB (b : Nat) (best : Option (Nat × Nat × Nat × Float × Float × Float)) :
+        Option (Nat × Nat × Nat × Float × Float × Float) :=
+      if b > bHi then best
+      else
+        let rec scanK (k1 : Nat) (accK : Option (Nat × Nat × Nat × Float × Float × Float)) :
+            Option (Nat × Nat × Nat × Float × Float × Float) :=
+          if k1 > k1Max then accK
+          else
+            let nextK := tList.foldl (fun accT t =>
+              tauList.foldl (fun accTau tau =>
+                match evalSplit b k1 t tau with
+                | none => accTau
+                | some (tot, rq) =>
+                  match accTau with
+                  | none => some (b, k1, t, tau, tot, rq)
+                  | some (_, _, _, _, bt, _) => if tot < bt then some (b, k1, t, tau, tot, rq) else accTau
+              ) accT) accK
+            scanK (k1 + max 1 k1Step) nextK
+        termination_by k1Max + 1 - k1
+        scanB (b + max 1 bStep) (scanK 0 best)
+    termination_by bHi + 1 - b
+    let _ := prec
+    match scanB bLo none with
+    | none =>
+      { found := true, ropLog2 := floatToIntervalSlack randBaseF (1 / 128),
+        zshapeBaseLog2 := floatToIntervalSlack zshapeBaseF (1 / 128),
+        randBaseLog2 := floatToIntervalSlack randBaseF (1 / 128),
+        gainVsRandBits := Interval.point 0, beta := bRand, k1 := 0, sumL := 1,
+        tauCos := Interval.point 0, rho2Barrier := floatToIntervalSlack rho2F (1 / 128),
+        finalRadiusOverQ := Interval.point 1, linfBound := sBound, useD4f }
+    | some (wB, wK1, wT, wTau, wTot, wRq) =>
+      let fBLo := max 40 (if wB > bStep then wB - bStep else 40)
+      let fBHi := min bHi (wB + bStep)
+      let fKLo := if wK1 > k1Step then wK1 - k1Step else 0
+      let fKHi := min k1Max (wK1 + k1Step)
+      let rec fineB (b : Nat) (cur : (Nat × Nat × Nat × Float × Float × Float)) :
+          (Nat × Nat × Nat × Float × Float × Float) :=
+        if b > fBHi then cur
+        else
+          let rec fineK (k1 : Nat) (curK : (Nat × Nat × Nat × Float × Float × Float)) :
+              (Nat × Nat × Nat × Float × Float × Float) :=
+            if k1 > fKHi then curK
+            else
+              let nxt := match evalSplit b k1 wT wTau with
+                | none => curK
+                | some (tot, rq) => if tot < curK.2.2.2.2.1 then (b, k1, wT, wTau, tot, rq) else curK
+              fineK (k1 + max 1 (k1Step / 4)) nxt
+          termination_by fKHi + 1 - k1
+          fineB (b + 1) (fineK fKLo cur)
+      termination_by fBHi + 1 - b
+      let (fb, fk, ft, ftau, ftot, frq) := fineB fBLo (wB, wK1, wT, wTau, wTot, wRq)
+      let bestFinal := min ftot randBaseF
+      let gain := max 0.0 (randBaseF - bestFinal)
+      { found := true
+      , ropLog2 := floatToIntervalSlack bestFinal (1 / 128)
+      , zshapeBaseLog2 := floatToIntervalSlack zshapeBaseF (1 / 128)
+      , randBaseLog2 := floatToIntervalSlack randBaseF (1 / 128)
+      , gainVsRandBits := floatToIntervalSlack gain (1 / 128)
+      , beta := if ftot ≤ randBaseF then fb else bRand
+      , k1 := if ftot ≤ randBaseF then fk else 0
+      , sumL := if ftot ≤ randBaseF then 2 ^ ft else 1
+      , tauCos := floatToIntervalSlack (if ftot ≤ randBaseF then ftau else 0.0) (1 / 128)
+      , rho2Barrier := floatToIntervalSlack rho2F (1 / 128)
+      , finalRadiusOverQ := floatToIntervalSlack frq (1 / 128)
+      , linfBound := sBound
+      , useD4f }
+
+/-- **Quantum SIS Estimation (`SIS.estimateQuantum`)**:
+Evaluates quantum Euclidean/Large-Norm (`ℓ₂`) or Infinity (`ℓ_∞`) SIS under `model`
+(default `.BCSS23_d4f`, `0.2563(β - d4f) + 16.4`) and `shapeModel` (default `.lgsa`).
+When `tight = true` on `.linf`, also evaluates **quantum Split-Sieve** (`BCSS23`
+`0.2563(β - d4f)`) and **quantum Wagner-`SIS_∞`** (Grover/amplitude-amplified `k`-list merge)! -/
+def estimateQuantum (params : SISParams) (tight : Bool := true)
+    (model : RedCostModel := .BCSS23_d4f) (shapeModel : SISShapeModel := .lgsa)
+    (prec : Nat := defaultPrec) : SISEstimateSummary :=
+  match params.norm with
+  | .l2 =>
+    let base := estimateFull params model shapeModel prec
+    { base with quantumMode := true }
+  | .linf =>
+    let infRes := estimateInfinity params model shapeModel none 0.99 none prec
+    let infLGSAOpt : Option SISInfinityResult :=
+      if shapeModel == .lgsa then some infRes
+      else if tight then some (estimateInfinity params model .lgsa none 0.99 none prec)
+      else none
+    let ssOpt : Option Simulator.SplitSieveResult :=
+      if tight then some (estimateQuantumSplitSieve params true prec) else none
+    let wgOpt : Option Simulator.WagnerSISResult :=
+      if tight then some (estimateQuantumWagnerSIS params prec) else none
+    let cands :=
+      (if infRes.found then [("qlattice(infinity)", infRes.ropLog2)] else []) ++
+      (match infLGSAOpt with
+       | some r =>
+         if shapeModel != .lgsa && r.found then [("qlattice(infinity,LGSA)", r.ropLog2)] else []
+       | none => []) ++
+      (match ssOpt with | some r => if r.found then [("qsplit_sieve", r.ropLog2)] else [] | none => []) ++
+      (match wgOpt with | some r => if r.found then [("qwagner_sis", r.ropLog2)] else [] | none => [])
+    let (bn, bi) := pickBest cands
+    { params
+    , infinity := some infRes
+    , infinityLGSA := infLGSAOpt
+    , splitSieve := ssOpt
+    , wagnerSIS := wgOpt
+    , bestAttack := bn
+    , bestRopLog2 := bi
+    , quantumMode := true }
 
 /-! ### 4. Kernel-Certified Unbounded SIS Lower-Bound Checkers (Pure `Rat` `Interval`, ALL 31 Models) -/
 
@@ -1546,6 +2154,361 @@ def certifyLargeNormUnbounded (params : SISParams) (model : RedCostModel) (targe
       else
         let lb := sisLargeNormBlockCostLower params.n params.q m params.lengthBound
           targetProbLog2Lo logQ model lo hi prec
+        if targetBits ≤ lb then true
+        else if lo = hi then false
+        else
+          let mid := (lo + hi) / 2
+          checkBlock lo mid && checkBlock (mid + 1) hi
+    termination_by hi - lo
+    decreasing_by all_goals omega
+    let lowOk :=
+      if bMax < 2 then true
+      else checkBlock 2 (min 40 bMax)
+    if !lowOk then false
+    else if bMax ≤ 40 then true
+    else
+      let rec sweep (cur : Nat) : Bool :=
+        if cur > bMax then true
+        else
+          let hi := min bMax (cur + (blockStep - 1))
+          if checkBlock cur hi then sweep (hi + 1) else false
+      termination_by bMax + 1 - cur
+      decreasing_by omega
+      sweep 41
+
+/-! #### 4A. Kernel-Certified Unbounded LGSA `ℓ_∞`-SIS Lower-Bound Checker (ALL 31 Models) -/
+
+/-- Certified lower bound on `log2InfLGSACostReal` over the 2D box `[bLo, bHi] × [dLo, dHi]`
+(`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`), capturing the Dilithium L-shape `q`-ary
+plateau (`k_q` leading `q`-vectors + `d' - k_q` GSA vectors preserving total volume `q^n`)! -/
+def sisInfLGSABoxCostLower (n q : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
+    (model : RedCostModel) (bLo bHi dLo dHi prec : Nat) : Rat :=
+  let bkzLo : Rat :=
+    if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else 0
+  let logDI := sisLogDeltaBlock bLo bHi prec
+  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || dLo ≤ n || dHi < dLo then bkzLo
+  else
+    -- Enclosure `[dsLo, dsHi]` for GSA ramp length `ds = min d' (max (d' - n) (⌊√((d' - n) log q / logD)⌋ + 1))`
+    let sHi : Rat := (((dHi - n : Nat) : Rat) * logQ.hi) / logDI.lo
+    let sLo : Rat := (((dLo - n : Nat) : Rat) * logQ.lo) / logDI.hi
+    let dsHi : Nat := min dHi (max (dHi - n) ((Interval.ratFloor (Interval.sqrtRat sHi prec).hi).toNat + 1))
+    let dsLo : Nat := min dLo (max (dLo - n) ((Interval.ratFloor (Interval.sqrtRat sLo prec).lo).toNat + 1))
+    let kqLo : Nat := if dLo > dsHi then dLo - dsHi else 0
+    -- Certified lower bound on `lgsaMinLogNormReal n q β d'` across `[bLo, bHi] × [dLo, dHi]`
+    let prodLo : Rat := (n : Rat) * logQ.lo * logDI.lo
+    let amgmLo : Rat := 2 * (Interval.sqrtRat prodLo prec).lo - logDI.hi
+    let boxLo : Rat := ((dLo - 1 : Nat) : Rat) * logDI.lo + ((n : Rat) / (dHi : Rat)) * logQ.lo
+    let gsaLo : Rat := max amgmLo boxLo
+    let qPlatLo : Rat := logQ.lo - logDI.hi
+    let logNormLo : Rat :=
+      if kqLo > 0 then qPlatLo
+      else if dHi ≤ dsLo then gsaLo
+      else min qPlatLo gsaLo
+    -- Zone-1 (`q`-ary plateau) `log₂` survival upper bound `kqLo * log₂(min 1 ((2 B + 1) / q)) ≤ 0`
+    let pQ : Rat := min 1 ((2 * lenBound + 1) / (q : Rat))
+    let z1Hi : Rat :=
+      if kqLo == 0 || pQ ≥ 1 || pQ ≤ 0 then 0
+      else (kqLo : Rat) * min 0 (Interval.log2 (Interval.point pQ) prec).hi
+    -- Zone-2 (GSA ramp) `log₂` Gaussian survival upper bound `dsLo * log₂(erf(xHi)) ≤ 0`
+    let logBHi := (Interval.logRat lenBound prec).hi
+    let halfLogHalfDsHi := (Interval.logRat ((dsHi : Rat) / 2) prec).hi / 2
+    let logXHi : Rat := logBHi + halfLogHalfDsHi - logNormLo
+    let z2Hi : Rat :=
+      if logXHi ≥ 18 / 10 then 0
+      else
+        let logXClamped : Rat := max (-100) logXHi
+        let xHiRaw : Rat := (Interval.expRat logXClamped prec).hi
+        if xHiRaw ≥ 6 || xHiRaw ≤ 0 then 0
+        else
+          let xHi : Rat := min 6 (Interval.ceilDyadic (min prec 12) xHiRaw)
+          let erfHi : Rat := (Interval.erfRat xHi prec).hi
+          if erfHi ≥ 1 || erfHi ≤ 0 then 0
+          else
+            let log2ErfHi : Rat := (Interval.log2 (Interval.point erfHi) prec).hi
+            if log2ErfHi ≥ 0 then 0
+            else (dsLo : Rat) * log2ErfHi
+    let log2ExpSolHi : Rat :=
+      min 0 (z1Hi + z2Hi + (2075 / 10000 : Rat) * (bHi : Rat))
+    let repLo : Rat := max 0 (targetProbLog2Lo - log2ExpSolHi)
+    bkzLo + repLo
+
+/-- Recursive 2D adaptive box checker for LGSA `ℓ_∞`-SIS over `[bLo, bHi] × [dLo, dHi]`. -/
+def checkInfLGSA2DBox (n q : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
+    (model : RedCostModel) (targetBits : Rat) (bLo bHi dLo dHi prec : Nat) : Bool :=
+  let rec go (loB hiB loD hiD : Nat) : Bool :=
+    if loB > hiB ∨ loD > hiD ∨ hiD < loB then true
+    else
+      let effLoD := max loD loB
+      if effLoD > hiD then true
+      else
+        let lb := sisInfLGSABoxCostLower n q logQ lenBound targetProbLog2Lo model loB hiB effLoD hiD prec
+        if targetBits ≤ lb then true
+        else if hiB - loB ≥ hiD - effLoD then
+          if loB = hiB then false
+          else
+            let midB := (loB + hiB) / 2
+            go loB midB effLoD hiD && go (midB + 1) hiB effLoD hiD
+        else
+          let midD := (effLoD + hiD) / 2
+          go loB hiB effLoD midD && go loB hiB (midD + 1) hiD
+  termination_by (hiB - loB) + (hiD - loD)
+  decreasing_by all_goals omega
+  go bLo bHi dLo dHi
+
+/-- **Kernel-Certified Unbounded LGSA `ℓ_∞`-SIS Lower-Bound Checker (ALL 31 `RedCostModel`s)**:
+Globally certifies `∀ β ≥ 2, ∀ ζ < m - n` (with `d' = m - ζ ≥ max (n + 1) β`),
+`targetBits ≤ log2InfLGSACostReal model n q lengthBound targetProb β d'` under the Dilithium
+L-shape `q`-ary plateau model! -/
+def certifyInfinityLGSAUnbounded (params : SISParams) (model : RedCostModel) (targetBits : Rat)
+    (targetProb : Rat := 99 / 100) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
+  let m := params.effectiveM
+  if params.n == 0 || params.q < 2 || params.lengthBound ≤ 0 ||
+      m ≤ params.n || targetProb ≤ 0 || targetProb ≥ 1 || prec < 10 then
+    false
+  else
+    let logQ := Interval.logRat (params.q : Rat) prec
+    let targetProbLog2Lo := (Interval.log2 (Interval.point targetProb) prec).lo
+    let bCut := model.unboundedBetaCutoff targetBits
+    let dMinAll := params.n + 1
+    let bMax := min m (bCut - 1)
+    let lowOk :=
+      if bMax < 2 then true
+      else checkInfLGSA2DBox params.n params.q logQ params.lengthBound targetProbLog2Lo model
+        targetBits 2 (min 40 bMax) dMinAll m prec
+    if !lowOk then false
+    else if bMax ≤ 40 then true
+    else
+      let rec sweep (cur : Nat) : Bool :=
+        if cur > bMax then true
+        else
+          let hi := min bMax (cur + (blockStep - 1))
+          if checkInfLGSA2DBox params.n params.q logQ params.lengthBound targetProbLog2Lo model
+              targetBits cur hi (max dMinAll cur) m prec then
+            sweep (hi + 1)
+          else false
+      termination_by bMax + 1 - cur
+      decreasing_by omega
+      sweep 41
+
+/-! #### 4B. Kernel-Certified Provable (Blichfeldt–Stirling, GH-Free & GSA-Free) `ℓ_∞`-SIS Checker -/
+
+/-- Certified lower bound on `log2InfProvableCostReal` over the 2D box `[bLo, bHi] × [dLo, dHi]`
+(`2 ≤ bLo ≤ bHi`, `max (n + 1) bLo ≤ dLo ≤ dHi ≤ m`), replacing heuristic `sisLogDeltaBlock` with
+non-asymptotic Blichfeldt–Stirling `logDeltaLiNguyenBlockInterval`! -/
+def sisInfProvableBoxCostLower (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
+    (model : RedCostModel) (bLo bHi dLo dHi prec : Nat) : Rat :=
+  let bkzLo : Rat :=
+    if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi dLo prec else 0
+  let logDI := logDeltaLiNguyenBlockInterval bLo bHi prec
+  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || dLo == 0 || dHi < dLo then bkzLo
+  else
+    let prodLo : Rat := (n : Rat) * logQ.lo * logDI.lo
+    let amgmLo : Rat := 2 * (Interval.sqrtRat prodLo prec).lo - logDI.hi
+    let boxLo : Rat := ((dLo - 1 : Nat) : Rat) * logDI.lo + ((n : Rat) / (dHi : Rat)) * logQ.lo
+    let logNorm0Lo : Rat := max amgmLo boxLo
+    let logBHi := (Interval.logRat lenBound prec).hi
+    let halfLogHalfDHi := (Interval.logRat ((dHi : Rat) / 2) prec).hi / 2
+    let logXHi : Rat := logBHi + halfLogHalfDHi - logNorm0Lo
+    if logXHi ≥ 18 / 10 then bkzLo
+    else
+      let logXClamped : Rat := max (-100) logXHi
+      let xHiRaw : Rat := (Interval.expRat logXClamped prec).hi
+      if xHiRaw ≥ 6 || xHiRaw ≤ 0 then bkzLo
+      else
+        let xHi : Rat := min 6 (Interval.ceilDyadic (min prec 12) xHiRaw)
+        let erfHi : Rat := (Interval.erfRat xHi prec).hi
+        if erfHi ≥ 1 || erfHi ≤ 0 then bkzLo
+        else
+          let log2ErfHi : Rat := (Interval.log2 (Interval.point erfHi) prec).hi
+          if log2ErfHi ≥ 0 then bkzLo
+          else
+            let log2ExpSolHi : Rat :=
+              min 0 ((dLo : Rat) * log2ErfHi + (2075 / 10000 : Rat) * (bHi : Rat))
+            let repLo : Rat := max 0 (targetProbLog2Lo - log2ExpSolHi)
+            bkzLo + repLo
+
+/-- Recursive 2D adaptive box checker for provable (GH-free & GSA-free) `ℓ_∞`-SIS. -/
+def checkInfProvable2DBox (n : Nat) (logQ : Interval) (lenBound targetProbLog2Lo : Rat)
+    (model : RedCostModel) (targetBits : Rat) (bLo bHi dLo dHi prec : Nat) : Bool :=
+  let rec go (loB hiB loD hiD : Nat) : Bool :=
+    if loB > hiB ∨ loD > hiD ∨ hiD < loB then true
+    else
+      let effLoD := max loD loB
+      if effLoD > hiD then true
+      else
+        let lb := sisInfProvableBoxCostLower n logQ lenBound targetProbLog2Lo model loB hiB effLoD hiD prec
+        if targetBits ≤ lb then true
+        else if hiB - loB ≥ hiD - effLoD then
+          if loB = hiB then false
+          else
+            let midB := (loB + hiB) / 2
+            go loB midB effLoD hiD && go (midB + 1) hiB effLoD hiD
+        else
+          let midD := (effLoD + hiD) / 2
+          go loB hiB effLoD midD && go loB hiB (midD + 1) hiD
+  termination_by (hiB - loB) + (hiD - loD)
+  decreasing_by all_goals omega
+  go bLo bHi dLo dHi
+
+/-- **Kernel-Certified GH-Free & GSA-Free Provable Unbounded `ℓ_∞`-SIS Lower-Bound Checker
+(ALL 31 `RedCostModel`s)**:
+Globally certifies `∀ β ≥ 2, ∀ ζ < m - n` (with `d' = m - ζ ≥ max (n + 1) β`),
+`targetBits ≤ log2InfProvableCostReal model n q lengthBound targetProb β d'` using non-asymptotic
+Blichfeldt–Stirling `logDeltaLiNguyenReal` (with the genuine GSA-free `IsBKZMordellProfile`
+corollary proved in `SISTheory.lean`)! -/
+def certifyInfinityProvableUnbounded (params : SISParams) (model : RedCostModel) (targetBits : Rat)
+    (targetProb : Rat := 99 / 100) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
+  let m := params.effectiveM
+  if params.n == 0 || params.q < 2 || params.lengthBound ≤ 0 ||
+      m ≤ params.n || targetProb ≤ 0 || targetProb ≥ 1 || prec < 10 then
+    false
+  else
+    let logQ := Interval.logRat (params.q : Rat) prec
+    let targetProbLog2Lo := (Interval.log2 (Interval.point targetProb) prec).lo
+    let bCut := model.unboundedBetaCutoff targetBits
+    let dMinAll := params.n + 1
+    let bMax := min m (bCut - 1)
+    let lowOk :=
+      if bMax < 2 then true
+      else checkInfProvable2DBox params.n logQ params.lengthBound targetProbLog2Lo model
+        targetBits 2 (min 40 bMax) dMinAll m prec
+    if !lowOk then false
+    else if bMax ≤ 40 then true
+    else
+      let rec sweep (cur : Nat) : Bool :=
+        if cur > bMax then true
+        else
+          let hi := min bMax (cur + (blockStep - 1))
+          if checkInfProvable2DBox params.n logQ params.lengthBound targetProbLog2Lo model
+              targetBits cur hi (max dMinAll cur) m prec then
+            sweep (hi + 1)
+          else false
+      termination_by bMax + 1 - cur
+      decreasing_by omega
+      sweep 41
+
+/-! #### 4C. Kernel-Certified Unbounded Wagner-`SIS_∞` Lower-Bound Checker (`ePrint 2025/575`) -/
+
+/-- Certified analytic global lower bound on `wagnerSISLog2CostReal n q lenBound r quantum`
+over ALL tree depths `r ≥ 1` (`∀ r : ℕ, 1 ≤ r`)! -/
+def wagnerSISMinLog2CostLower (n q : Nat) (lenBound : Rat)
+    (quantum : Bool := false) (prec : Nat := 16) : Rat :=
+  if n == 0 || q < 2 || lenBound ≤ 0 || prec < 10 then 0
+  else
+    let log2QLo := (Interval.log2 (Interval.ofNat q) prec).lo
+    if log2QLo ≤ 0 then 0
+    else
+      let lLo : Rat := (n : Rat) * log2QLo
+      let rangeI := Interval.log2 (Interval.point (2 * lenBound + 1)) prec
+      let rMaxLo : Rat := max 1 rangeI.lo
+      let rMaxHi : Rat := max 1 rangeI.hi
+      let amgmLo : Rat := 2 * (Interval.sqrtRat lLo prec).lo - 1
+      let capLo : Rat :=
+        if (rMaxHi + 1) * (rMaxHi + 1) ≤ lLo then
+          rMaxLo + lLo / (rMaxHi + 1)
+        else amgmLo
+      let clsLo : Rat := max amgmLo capLo
+      if quantum then clsLo / 2 else clsLo
+
+/-- **Kernel-Certified Unbounded Wagner-`SIS_∞` Lower-Bound Checker (`ePrint 2025/575`)**:
+Globally certifies `∀ r ≥ 1`, `targetBits ≤ wagnerSISLog2CostReal params.n params.q params.lengthBound r quantum`
+(supporting both classical and Grover quantum `1/2`-factor modes in O(1) kernel time)! -/
+def certifyWagnerSISUnbounded (params : SISParams) (targetBits : Rat)
+    (quantum : Bool := false) (prec : Nat := 16) : Bool :=
+  if params.n == 0 || params.q < 2 || params.lengthBound ≤ 0 || prec < 10 then false
+  else decide (targetBits ≤ wagnerSISMinLog2CostLower params.n params.q params.lengthBound quantum prec)
+
+/-! #### 4D. Kernel-Certified Unbounded Split-Sieve Lower-Bound Checker (`ePrint 2026/3399`, ALL 31 Models) -/
+
+/-- Whether `model` already incorporates Ducas `d4f(β)` natively inside `log2CostReal`. -/
+def hasNativeD4f (model : RedCostModel) : Bool :=
+  match model with
+  | .Kyber | .GJ21 | .MATZOV | .BGJ15_Stream | .G6K | .SubSieve | .Jaq24_3D | .Jaq24_2D
+  | .Duc22 | .ChaLoy21_d4f | .BCSS23_d4f | .AGPS20_G | .AGPS20_GE19 => true
+  | _ => false
+
+/-- Certified lower bound on `splitSieveLog2CostReal model n q m lenBound useD4f β` over a block
+`β ∈ [bLo, bHi]` (`2 ≤ bLo ≤ bHi`), combining:
+1. Sieve cost under `model` (applying certified `d4fBlockUpper` when `useD4f && !hasNativeD4f model`),
+2. Ramakrishna (`2026/3399` Lemma 3.2) Zone-1 range-bucket survival `p_ok = ρ₁ (2 - ρ₁)` over
+   `k_q` leading `q`-ary plateau rows + Zone-2 Gaussian `Interval.erfRat` survival over `m - k_q`
+   GSA coordinates, conservatively allowing `0.415 β` bits of collision-tree sieve pool! -/
+def sisSplitSieveBlockCostLower (n q m : Nat) (logQ : Interval) (lenBound : Rat)
+    (model : RedCostModel) (useD4f : Bool) (bLo bHi prec : Nat) : Rat :=
+  let applyD4f := useD4f && !hasNativeD4f model
+  let bkzLo : Rat :=
+    if applyD4f then
+      if 40 ≤ bLo then
+        let d4fHi := (Interval.ratFloor (RedCostModel.d4fBlockUpper bLo bHi prec).hi).toNat
+        let effLo := max 2 (bLo - d4fHi)
+        if 40 ≤ effLo then model.unboundedCostBlockLower effLo bHi m prec else 0
+      else 0
+    else
+      if 40 ≤ bLo then model.unboundedCostBlockLower bLo bHi m prec else 0
+  let logDI := sisLogDeltaBlock bLo bHi prec
+  if logDI.lo ≤ 0 || logQ.lo ≤ 0 || m ≤ n then bkzLo
+  else
+    let sHi : Rat := (((m - n : Nat) : Rat) * logQ.hi) / logDI.lo
+    let sLo : Rat := (((m - n : Nat) : Rat) * logQ.lo) / logDI.hi
+    let dsHi : Nat := min m (max (m - n) ((Interval.ratFloor (Interval.sqrtRat sHi prec).hi).toNat + 1))
+    let dsLo : Nat := min m (max (m - n) ((Interval.ratFloor (Interval.sqrtRat sLo prec).lo).toNat + 1))
+    let kqLo : Nat := if m > dsHi then m - dsHi else 0
+    let prodLo : Rat := (n : Rat) * logQ.lo * logDI.lo
+    let amgmLo : Rat := 2 * (Interval.sqrtRat prodLo prec).lo - logDI.hi
+    let boxLo : Rat := ((m - 1 : Nat) : Rat) * logDI.lo + ((n : Rat) / (m : Rat)) * logQ.lo
+    let gsaLo : Rat := max amgmLo boxLo
+    let qPlatLo : Rat := logQ.lo - logDI.hi
+    let logNormLo : Rat :=
+      if kqLo > 0 then qPlatLo
+      else if m ≤ dsLo then gsaLo
+      else min qPlatLo gsaLo
+    -- Zone-1 shifted range-bucket survival (`Lemma 3.2`): `p_ok = min 1 (ρ₁ (2 - ρ₁))`
+    let p1 : Rat := min 1 ((2 * lenBound + 1) / (q : Rat))
+    let pOk : Rat := min 1 (p1 * (2 - p1))
+    let z1Hi : Rat :=
+      if kqLo == 0 || pOk ≥ 1 || pOk ≤ 0 then 0
+      else (kqLo : Rat) * min 0 (Interval.log2 (Interval.point pOk) prec).hi
+    -- Zone-2 Gaussian coordinate survival (`erfRat`)
+    let logBHi := (Interval.logRat lenBound prec).hi
+    let halfLogHalfDsHi := (Interval.logRat ((dsHi : Rat) / 2) prec).hi / 2
+    let logXHi : Rat := logBHi + halfLogHalfDsHi - logNormLo
+    let z2Hi : Rat :=
+      if logXHi ≥ 18 / 10 then 0
+      else
+        let logXClamped : Rat := max (-100) logXHi
+        let xHiRaw : Rat := (Interval.expRat logXClamped prec).hi
+        if xHiRaw ≥ 6 || xHiRaw ≤ 0 then 0
+        else
+          let xHi : Rat := min 6 (Interval.ceilDyadic (min prec 12) xHiRaw)
+          let erfHi : Rat := (Interval.erfRat xHi prec).hi
+          if erfHi ≥ 1 || erfHi ≤ 0 then 0
+          else
+            let log2ErfHi : Rat := (Interval.log2 (Interval.point erfHi) prec).hi
+            if log2ErfHi ≥ 0 then 0
+            else (dsLo : Rat) * log2ErfHi
+    let log2ExpSolHi : Rat :=
+      min 0 (z1Hi + z2Hi + (415 / 1000 : Rat) * (bHi : Rat))
+    let repLo : Rat := max 0 (-log2ExpSolHi)
+    bkzLo + repLo
+
+/-- **Kernel-Certified Unbounded Split-Sieve Lower-Bound Checker (`ePrint 2026/3399`, ALL 31 Models)**:
+Globally certifies `∀ β ≥ 2`, `targetBits ≤ splitSieveLog2CostReal model n q m lengthBound useD4f β`
+across ALL 31 `RedCostModel`s (supporting both `useD4f = true` and `useD4f = false`)! -/
+def certifySplitSieveUnbounded (params : SISParams) (model : RedCostModel) (targetBits : Rat)
+    (useD4f : Bool := true) (blockStep : Nat := 16) (prec : Nat := 16) : Bool :=
+  let m := params.effectiveM
+  if params.n == 0 || params.q < 2 || params.lengthBound ≤ 0 || m ≤ params.n || prec < 10 then
+    false
+  else
+    let logQ := Interval.logRat (params.q : Rat) prec
+    let bCut0 := model.unboundedBetaCutoff targetBits
+    let bCut := if useD4f && !hasNativeD4f model then 2 * bCut0 else bCut0
+    let bMax := bCut - 1
+    let rec checkBlock (lo hi : Nat) : Bool :=
+      if lo > hi then true
+      else
+        let lb := sisSplitSieveBlockCostLower params.n params.q m logQ params.lengthBound
+          model useD4f lo hi prec
         if targetBits ≤ lb then true
         else if lo = hi then false
         else

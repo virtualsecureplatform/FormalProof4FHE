@@ -13,6 +13,8 @@ public import FormalProof4FHE.LWE.Estimator.Prob
 public import FormalProof4FHE.LWE.Estimator.Simulator
 public import FormalProof4FHE.LWE.Estimator.PrimalUSVP
 public import FormalProof4FHE.LWE.Estimator.PrimalHybrid
+public import FormalProof4FHE.LWE.Estimator.Guess
+public import FormalProof4FHE.LWE.Estimator.TwoStep
 
 @[expose] public section
 
@@ -228,16 +230,76 @@ def Falcon1024_SKR : NTRUParams :=
   , ntruType := .circulant
   , tag := "Falcon1024_SKR" }
 
+/-- `sntrup653` (Streamlined NTRU Prime 653, `w = 288`):
+`n = 653, q = 4621, Xs = SparseTernary(144, 144), Xe = UniformMod(3), circulant`. -/
+def sntrup653 : NTRUParams :=
+  { n := 653
+  , q := 4621
+  , xs := .sparseTernary 144 144
+  , xe := NoiseDist.uniformMod 3
+  , m := 653
+  , ntruType := .circulant
+  , tag := "sntrup653" }
+
+/-- `sntrup761` (Streamlined NTRU Prime 761, `w = 286`):
+`n = 761, q = 4591, Xs = SparseTernary(143, 143), Xe = UniformMod(3), circulant`. -/
+def sntrup761 : NTRUParams :=
+  { n := 761
+  , q := 4591
+  , xs := .sparseTernary 143 143
+  , xe := NoiseDist.uniformMod 3
+  , m := 761
+  , ntruType := .circulant
+  , tag := "sntrup761" }
+
+/-- `sntrup857` (Streamlined NTRU Prime 857, `w = 322`):
+`n = 857, q = 5167, Xs = SparseTernary(161, 161), Xe = UniformMod(3), circulant`. -/
+def sntrup857 : NTRUParams :=
+  { n := 857
+  , q := 5167
+  , xs := .sparseTernary 161 161
+  , xe := NoiseDist.uniformMod 3
+  , m := 857
+  , ntruType := .circulant
+  , tag := "sntrup857" }
+
+/-- `NTRU_FHE_1024` (mod-`q` FHE NTRU at `N = 1024`):
+`n = 1024, q = 2^27, Xs = UniformMod(3), Xe = UniformMod(3), circulant`. -/
+def NTRU_FHE_1024 : NTRUParams :=
+  { n := 1024
+  , q := 2 ^ 27
+  , xs := NoiseDist.uniformMod 3
+  , xe := NoiseDist.uniformMod 3
+  , m := 1024
+  , ntruType := .circulant
+  , tag := "NTRU_FHE_1024" }
+
+/-- `NTRU_FHE_2048` (mod-`q` FHE NTRU at `N = 2048`):
+`n = 2048, q = 2^54, Xs = UniformMod(3), Xe = UniformMod(3), circulant`. -/
+def NTRU_FHE_2048 : NTRUParams :=
+  { n := 2048
+  , q := 2 ^ 54
+  , xs := NoiseDist.uniformMod 3
+  , xe := NoiseDist.uniformMod 3
+  , m := 2048
+  , ntruType := .circulant
+  , tag := "NTRU_FHE_2048" }
+
 end NTRUPresets
 
-/-- Complete registry of built-in NTRU & Falcon SKR presets. -/
+/-- Complete registry of built-in NTRU, Falcon SKR, NTRU Prime, and NTRU-FHE presets. -/
 def allPresets : List (String × NTRUParams) :=
   [ ("NTRUHPS2048509Enc", NTRUPresets.NTRUHPS2048509Enc)
   , ("NTRUHPS2048677Enc", NTRUPresets.NTRUHPS2048677Enc)
   , ("NTRUHPS4096821Enc", NTRUPresets.NTRUHPS4096821Enc)
   , ("NTRUHRSS701Enc", NTRUPresets.NTRUHRSS701Enc)
   , ("Falcon512_SKR", NTRUPresets.Falcon512_SKR)
-  , ("Falcon1024_SKR", NTRUPresets.Falcon1024_SKR) ]
+  , ("Falcon1024_SKR", NTRUPresets.Falcon1024_SKR)
+  , ("sntrup653", NTRUPresets.sntrup653)
+  , ("sntrup761", NTRUPresets.sntrup761)
+  , ("sntrup857", NTRUPresets.sntrup857)
+  , ("NTRU_FHE_1024", NTRUPresets.NTRU_FHE_1024)
+  , ("NTRU_FHE_2048", NTRUPresets.NTRU_FHE_2048) ]
 
 /-- Look up a built-in NTRU preset by name (exact or case-insensitive). -/
 def lookupPreset (name : String) : Option NTRUParams :=
@@ -414,19 +476,43 @@ def solveForDHomog (pre : NTRUPrecomp) (beta : Nat) (prec : Nat := defaultPrec) 
         let dCand1 : Nat := max dCand0 dMin
         let dCand2 : Nat :=
           if dCand1 == beta && dCand1 < pre.dMax then dCand1 + 1 else dCand1
+        let lhs := usvpLhs pre beta prec
+        let checkD (d : Nat) : Option (Nat × Bool) :=
+          if d > pre.dMax then none
+          else
+            let rhs := usvpRhs pre beta d prec
+            if lhs.hi ≤ rhs.lo then some (d, true)
+            else if lhs.lo ≤ rhs.hi then some (d, false)
+            else none
         let rec scan (offset : Nat) : Option (Nat × Bool) :=
           if offset > 8 then none
           else
-            let d := dCand2 + offset
-            if d > pre.dMax then none
-            else
-              let lhs := usvpLhs pre beta prec
-              let rhs := usvpRhs pre beta d prec
-              if lhs.hi ≤ rhs.lo then some (d, true)
-              else if lhs.lo ≤ rhs.hi then some (d, false)
-              else scan (offset + 1)
+            match checkD (dCand2 + offset) with
+            | some res => some res
+            | none => scan (offset + 1)
         termination_by 9 - offset
-        scan 0
+        match scan 0 with
+        | some res => some res
+        | none =>
+          -- Fallback when coarse `prec` widens `d1.lo` beyond 8 from the root:
+          -- binary-search the concave increasing branch `[dCand2, dPeakNat]`.
+          let dPeakMid := (Interval.divPos b negTwoA prec).mid
+          let dPeakNat : Nat :=
+            if dPeakMid ≤ (dCand2 : Rat) then dCand2
+            else min pre.dMax (Interval.ratCeil dPeakMid).toNat
+          if dPeakNat > pre.dMax then none
+          else
+            match checkD dPeakNat with
+            | none => none
+            | some _ =>
+              let rec bsearch (lo hi : Nat) : Nat :=
+                if lo ≥ hi then lo
+                else
+                  let mid := (lo + hi) / 2
+                  if (checkD mid).isSome then bsearch lo mid
+                  else bsearch (mid + 1) hi
+              termination_by hi - lo
+              checkD (bsearch dCand2 dPeakNat)
 
 /-! ### 3. Fast `Float` Basis-Profile Simulators & Special Functions for NTRU -/
 
@@ -1146,26 +1232,47 @@ def ntruBetaParams (beta : Nat) (p : NTRUParams) (zeta : Nat := 0)
           | some mProb =>
             some { bkzLog2, d, svpLog2, eta, babaiProbLog2 := bProb, mitmProbLog2 := mProb }
 
-/-- Optimize `(beta, hw, d)` for a fixed guessing dimension `zeta` in homogeneous NTRU BDD/Hybrid. -/
+/-- Optimize `(beta, hw, d)` for a fixed guessing dimension `zeta` in homogeneous NTRU BDD/Hybrid.
+When `grover = true`, applies Grover square-root speedup `√|S|` on the guessing search space. -/
 def optimizeForZeta (p : NTRUParams) (zeta : Nat) (babai mitm : Bool)
     (maxBeta : Nat) (model : RedCostModel) (sim : SimulatorKind) (tag : String)
-    (prec : Nat := defaultPrec) : PrimalHybrid.HybridResult :=
+    (prec : Nat := defaultPrec) (grover : Bool := false) : PrimalHybrid.HybridResult :=
   let h := p.xs.hammingWeight p.n
   let base := match p.xs.bounds with
     | some (a, b) => (b - a).toNat
     | none => 0
   let minHw := if zeta + h > p.n then zeta + h - p.n else 0
   let maxHw := min zeta h
-  let evalBetaHw (beta hw : Nat) (dOpt : Option Nat) : Option PrimalHybrid.HybridResult :=
+  -- Precompute `(ss, hp)` once per `hw` and hoist `ntruBetaParams` outside `hw`!
+  -- `ntruBetaParams` is independent of `hw`, so evaluating it once per `beta` avoids
+  -- up to `h ≈ 255×` redundant `babaiProbLog2` / simulator calls.
+  let hwPairs : Array (Nat × Rat) :=
+    if zeta == 0 then #[(1, 1)]
+    else Id.run do
+      let mut arr : Array (Nat × Rat) := Array.mkEmpty (maxHw - minHw + 1)
+      for hw in [minHw : maxHw + 1] do
+        arr := arr.push (guessingSetAndHitProb zeta p.n h base hw)
+      return arr
+  let evalBeta (beta : Nat) (dOpt : Option Nat) : Option PrimalHybrid.HybridResult :=
     match ntruBetaParams beta p zeta babai mitm dOpt model sim prec with
     | none => none
     | some bp =>
-      let (ss, hp) :=
-        if zeta == 0 then (1, 1)
-        else guessingSetAndHitProb zeta p.n h base hw
-      PrimalHybrid.evalWithSearch bp beta zeta mitm ss hp tag prec
-  let searchBeta (hw : Nat) : PrimalHybrid.HybridResult :=
-    let score (b : Nat) : Option Rat := (evalBetaHw b hw none).map (·.ropLog2.mid)
+      let rec hwLoop (idx : Nat) (best : Option PrimalHybrid.HybridResult) : Option PrimalHybrid.HybridResult :=
+        if hIdx : idx < hwPairs.size then
+          let (ss, hp) := hwPairs[idx]
+          match PrimalHybrid.evalWithSearch bp beta zeta mitm ss hp tag prec 1 grover with
+          | none => hwLoop (idx + 1) best
+          | some cur =>
+            match best with
+            | none => hwLoop (idx + 1) (some cur)
+            | some b =>
+              if cur.ropLog2.mid < b.ropLog2.mid then hwLoop (idx + 1) (some cur)
+              else best
+        else best
+      termination_by hwPairs.size - idx
+      hwLoop 0 none
+  let bestOverHw : PrimalHybrid.HybridResult :=
+    let score (b : Nat) : Option Rat := (evalBeta b none).map (·.ropLog2.mid)
     let bMin := min 40 maxBeta
     let rec tsearch (lo hi : Nat) : (Nat × Nat) :=
       if hi ≤ lo + 8 then (lo, hi)
@@ -1184,26 +1291,12 @@ def optimizeForZeta (p : NTRUParams) (zeta : Nat) (babai mitm : Bool)
       if b > hiB then best
       else
         let nextBest :=
-          match evalBetaHw b hw none with
+          match evalBeta b none with
           | some r => if !best.found || r.ropLog2.mid < best.ropLog2.mid then r else best
           | none => best
         fine (b + 1) nextBest
     termination_by hiB + 1 - b
     fine loB (PrimalHybrid.emptyResult tag)
-  let bestOverHw : PrimalHybrid.HybridResult :=
-    if zeta == 0 then searchBeta 0
-    else
-      let rec hwLoop (hw : Nat) (best : PrimalHybrid.HybridResult) : PrimalHybrid.HybridResult :=
-        if hw > maxHw then best
-        else
-          let cur := searchBeta hw
-          if cur.found then
-            if !best.found || cur.ropLog2.mid < best.ropLog2.mid then
-              hwLoop (hw + 1) cur
-            else best
-          else hwLoop (hw + 1) best
-      termination_by maxHw + 1 - hw
-      hwLoop minHw (PrimalHybrid.emptyResult tag)
   if !bestOverHw.found then bestOverHw
   else if zeta != 0 then bestOverHw
   else
@@ -1214,7 +1307,7 @@ def optimizeForZeta (p : NTRUParams) (zeta : Nat) (babai mitm : Bool)
       if d > dEnd then best
       else
         let nextBest :=
-          match evalBetaHw best.beta 0 (some d) with
+          match evalBeta best.beta (some d) with
           | some r => if r.ropLog2.mid < best.ropLog2.mid then r else best
           | none => best
         dLoop (d + 1) nextBest
@@ -1230,24 +1323,26 @@ def estimateBDD (rawParams : NTRUParams) (model : RedCostModel := .MATZOV)
   let maxBeta := if usvp.found then max 40 usvp.beta else min (2 * p.n) maxBetaGlobal
   optimizeForZeta p 0 false false maxBeta model sim "bdd" prec
 
-/-- Estimate homogeneous NTRU Primal Hybrid (`bdd_hybrid` or `bdd_mitm_hybrid`),
-matching `NTRU.primal_hybrid`. -/
+/-- Estimate homogeneous NTRU Primal Hybrid (`bdd_hybrid` or `bdd_mitm_hybrid`, or Grover
+`qbdd_hybrid` when `grover = true`), matching `NTRU.primal_hybrid`. -/
 def estimateHybrid (rawParams : NTRUParams) (babai : Bool := false) (mitm : Bool := false)
     (model : RedCostModel := .MATZOV) (sim : SimulatorKind := .gsa)
-    (prec : Nat := defaultPrec) : PrimalHybrid.HybridResult :=
+    (prec : Nat := defaultPrec) (grover : Bool := false) : PrimalHybrid.HybridResult :=
   let p := rawParams.normalize prec
-  let tag := if mitm then "bdd_mitm_hybrid" else "bdd_hybrid"
+  let tag :=
+    if grover then (if mitm then "qbdd_mitm_hybrid" else "qbdd_hybrid")
+    else (if mitm then "bdd_mitm_hybrid" else "bdd_hybrid")
   let usvp := estimateUSVP p model sim false prec
   let maxBeta := if usvp.found then max 40 usvp.beta else min (2 * p.n) maxBetaGlobal
   let maxZeta := min (p.n - 1) (p.n * 3 / 4)
   if !p.xs.isBounded || p.n < 4 then
-    optimizeForZeta p 0 babai mitm maxBeta model sim tag prec
+    optimizeForZeta p 0 babai mitm maxBeta model sim tag prec grover
   else
     let step := max 1 (maxZeta / 16)
     let rec coarseZ (z : Nat) (best : PrimalHybrid.HybridResult) : PrimalHybrid.HybridResult :=
       if z > maxZeta then best
       else
-        let cur := optimizeForZeta p z babai mitm maxBeta model sim tag prec
+        let cur := optimizeForZeta p z babai mitm maxBeta model sim tag prec grover
         let nextBest := if cur.found && (!best.found || cur.ropLog2.mid < best.ropLog2.mid)
           then cur else best
         coarseZ (z + max 1 step) nextBest
@@ -1261,12 +1356,290 @@ def estimateHybrid (rawParams : NTRUParams) (babai : Bool := false) (mitm : Bool
       let rec fineZ (z : Nat) (best : PrimalHybrid.HybridResult) : PrimalHybrid.HybridResult :=
         if z > hiZ then best
         else
-          let cur := optimizeForZeta p z babai mitm maxBeta model sim tag prec
+          let cur := optimizeForZeta p z babai mitm maxBeta model sim tag prec grover
           let nextBest := if cur.found && (!best.found || cur.ropLog2.mid < best.ropLog2.mid)
             then cur else best
           fineZ (z + max 1 fineStep) nextBest
       termination_by hiZ + 1 - z
       fineZ loZ cBest
+
+/-! ### 6b. Homogeneous NTRU Two-Step BDD & Probabilistic uSVP (`estimateTwoStepBDD`, `estimateProbUSVP`) -/
+
+/-- Homogeneous NTRU Two-Step BDD estimator (`d ∈ [n, 2n]`, `tau = none`, `Vol = q^{d-n} ξ^n`),
+supporting `GSA`, `ZGSA`, `CN11`, `PnJBKZ` (reusing `TwoStep`'s Pareto-pruned DP `PSSearch`
+and progressive sieve scanner) and all other `SimulatorKind`s! -/
+def estimateTwoStepBDD (rawParams : NTRUParams) (model : RedCostModel := .MATZOV)
+    (sim : SimulatorKind := .gsa) (prec : Nat := defaultPrec) : TwoStep.TwoStepResult :=
+  let p := rawParams.normalize prec
+  let empty : TwoStep.TwoStepResult :=
+    { found := false, ropLog2 := Interval.point 0, redLog2 := Interval.point 0,
+      sieveLog2 := Interval.point 0, memLog2 := Interval.point 0, betaStop := 0,
+      dSvpExp := 0, dOpt := 0, mOpt := 0, successProb := Interval.point 0, jumpOpt := 1 }
+  let sigmaE := p.xe.stddevInterval p.effectiveM prec
+  let xi := p.xiInterval prec
+  if p.n == 0 || p.q < 2 || sigmaE.lo ≤ 0 || xi.lo ≤ 0 then empty
+  else
+    let usvp := estimateUSVP p model .gsa false prec
+    let sigmaEF := ratToFloat sigmaE.mid
+    let logSigmaEF := Float.log sigmaEF
+    let logQF := natLogFloat p.q
+    let logXiF := Float.log (max 1e-12 (ratToFloat xi.mid))
+    let dMax := 2 * p.n
+    let dBase : Nat :=
+      if usvp.found then max (p.n + 1) (min usvp.d dMax)
+      else dMax
+    let mBase := dBase - p.n
+    let simPrec := min prec 16
+    match sim with
+    | .pnjBkz jumpReq =>
+      let mMin := max 1 (min mBase (p.n / 4))
+      let rawMCands : List Nat :=
+        if jumpReq == 1 then [min p.n mBase]
+        else
+          let c1 := if mBase > 64 then max mMin (mBase - 64) else mMin
+          let c2 := if mBase > 32 then max mMin (mBase - 32) else mMin
+          let c3 := min p.n mBase
+          let c4 := min p.n (mBase + 32)
+          [c1, c2, c3, c4].eraseDups
+      let maxD := rawMCands.foldl (fun acc mU => max acc (mU + p.n)) dBase
+      let hiBetaMax := min (if usvp.found then usvp.beta + 40 else min maxD maxBetaGlobal) (min (maxD - 1) maxBetaGlobal)
+      let loBeta := if usvp.found && usvp.beta > 80 then usvp.beta - 60 else 40
+      let blocksF := cn11BlockOffsetsFloat hiBetaMax
+      let tailsF := cn11TailOffsetsFloat (min 45 hiBetaMax)
+      let preBeta := max 40 (loBeta - 1)
+      let bestOpt := rawMCands.foldl (fun accM mU =>
+        let d := mU + p.n
+        let hiBeta := min hiBetaMax (d - 1)
+        if loBeta ≥ hiBeta then accM
+        else
+          let initProfF := Array.ofFn (n := d) fun i => if i.val < mU then logQF else logXiF
+          let rec preReduce (cur : Array Float) : Nat → Array Float
+            | 0 => cur
+            | rem + 1 => preReduce (Simulator.pnjBkzTourFloat cur preBeta 1 blocksF tailsF) rem
+          let preProf := preReduce initProfF 8
+          let dpRes := TwoStep.runPnjPSSearchDP model preProf blocksF tailsF d loBeta hiBeta jumpReq logSigmaEF
+          let candJumps : List Nat := if jumpReq > 0 then [jumpReq] else [1, 4, 8, 9]
+          let candStrides : List Nat := if jumpReq == 1 then [1] else [1, 2, 4, 6]
+          let sweepRes := candStrides.foldl (fun acc0 st =>
+            candJumps.foldl (fun acc j =>
+              match TwoStep.evalPnjBkzJumpSweep model preProf blocksF tailsF d loBeta hiBeta j st logSigmaEF with
+              | none => acc
+              | some res@(_, _, _, cost, _, _, _) =>
+                match acc with
+                | none => some res
+                | some (_, _, _, bCost, _, _, _) => if cost < bCost then some res else acc
+            ) acc0
+          ) dpRes
+          match sweepRes with
+          | none => accM
+          | some (wB, wJ, wK, wTot, wGC, wSv, wPr) =>
+            match accM with
+            | none => some (wB, wJ, wK, wTot, wGC, wSv, wPr, d, mU)
+            | some (_, _, _, bTot, _, _, _, _, _) =>
+              if wTot < bTot then some (wB, wJ, wK, wTot, wGC, wSv, wPr, d, mU) else accM
+      ) none
+      match bestOpt with
+      | none => empty
+      | some (wB, wJ, wK, wTot, _, _, wProb, wD, wM) =>
+        let bkzI := model.log2CostWithJump wB wD wJ prec
+        let svpI := model.log2SingleProgSieve wK prec
+        let memI := Interval.point ((2075 / 10000 : Rat) * ((max wB wK : Nat) : Rat))
+        let maxCostI := RedCostModel.log2Add bkzI svpI prec
+        let expRat : Rat := (Int.ofNat (max 0 (wTot * 1024.0).floor.toUInt64.toNat) : Rat) / 1024
+        let ropLo := min expRat maxCostI.lo
+        let ropHi := min maxCostI.hi (expRat + 1 / 128)
+        let pRat : Rat := min 1 ((Int.ofNat (max 0 (wProb * 10000.0).floor.toUInt64.toNat) : Rat) / 10000)
+        { found := true
+        , ropLog2 := ⟨ropLo, max ropLo ropHi⟩
+        , redLog2 := bkzI
+        , sieveLog2 := svpI
+        , memLog2 := memI
+        , betaStop := wB
+        , dSvpExp := wK
+        , dOpt := wD
+        , mOpt := wM
+        , successProb := Interval.point pRat
+        , jumpOpt := wJ }
+    | _ =>
+      let d := dBase
+      let logV := Float.ofNat mBase * logQF + Float.ofNat p.n * logXiF
+      let logVolPerD := logV / Float.ofNat d
+      let df := Float.ofNat d
+      let hiBeta := min (if usvp.found then usvp.beta + 40 else min d maxBetaGlobal) (min (d - 1) maxBetaGlobal)
+      let loBeta := if usvp.found && usvp.beta > 80 then usvp.beta - 60 else 40
+      let cn11BlocksF := if sim == .cn11 then cn11BlockOffsetsFloat hiBeta else #[]
+      let cn11TailsF := if sim == .cn11 then cn11TailOffsetsFloat (min 45 hiBeta) else #[]
+      let cn11InitF := if sim == .cn11 then Array.ofFn (n := d) fun i => if i.val < mBase then logQF else logXiF else #[]
+      let bkzTourF (b : Nat) : Float := model.log2CostFloat b d
+      let rec sweepBeta (b : Nat) (pTot gCum g1Log2 : Float) (hasGCum hasG1 : Bool)
+          (best : Option (Nat × Nat × Float × Float × Float × Float)) :
+          Option (Nat × Nat × Float × Float × Float × Float) :=
+        if b > hiBeta then best
+        else if pTot ≥ 0.999 then best
+        else
+          let tourCost := bkzTourF b
+          let nextGCum := if !hasGCum then tourCost else log2AddFloat gCum tourCost
+          let prof : Array Float :=
+            match sim with
+            | .gsa => gsaProfileFloat d p.n p.q b logXiF
+            | .cn11 => TwoStep.runCn11ToursFloat cn11BlocksF cn11TailsF b cn11InitF 8
+            | _ => simulateHomogProfileFloat sim d p.n p.q b xi false simPrec
+          let logBStar :=
+            if d - b < prof.size then prof[d - b]!
+            else (2.0 * Float.ofNat b - df - 1.0) * logDeltaFloat b + logVolPerD
+          let xBkz := Float.exp (2.0 * (logBStar - logSigmaEF))
+          let pBkz := TwoStep.chiSqCdfFloat b xBkz
+          let w1 := (1.0 - pTot) * pBkz
+          let (nextG1, nextHasG1) :=
+            if w1 ≤ 1e-30 then (g1Log2, hasG1)
+            else
+              let term := flLog2 w1 + nextGCum
+              if !hasG1 then (term, true) else (log2AddFloat g1Log2 term, true)
+          let nextPTot := pTot + w1
+          let remProb := 1.0 - nextPTot
+          let maxSvp := min d (b + 100)
+          let (g2Log2, hasG2, kUsed, pFinal) :=
+            TwoStep.scanPnjSvpFloat model prof logSigmaEF nextGCum nextPTot remProb b maxSvp
+          let nextBest :=
+            if pFinal < 0.90 || (!nextHasG1 && !hasG2) then best
+            else
+              let totLog2 :=
+                if nextHasG1 && hasG2 then log2AddFloat nextG1 g2Log2
+                else if nextHasG1 then nextG1 else g2Log2
+              let normCost := totLog2 - flLog2 pFinal
+              let sievePart := model.log2SingleProgSieveFloat kUsed
+              match best with
+              | none => some (b, kUsed, normCost, nextGCum, sievePart, pFinal)
+              | some (_, _, bc, _, _, _) =>
+                if normCost < bc then some (b, kUsed, normCost, nextGCum, sievePart, pFinal) else best
+          sweepBeta (b + 1) nextPTot nextGCum nextG1 true nextHasG1 nextBest
+      termination_by hiBeta + 1 - b
+      match sweepBeta loBeta 0.0 0.0 0.0 false false none with
+      | none => empty
+      | some (wB, wK, wTot, _, _, wProb) =>
+        let bkzI := model.log2Cost wB d prec
+        let svpI := model.log2SingleProgSieve wK prec
+        let memI := Interval.point ((2075 / 10000 : Rat) * ((max wB wK : Nat) : Rat))
+        let maxCostI := RedCostModel.log2Add bkzI svpI prec
+        let expRat : Rat := (Int.ofNat (max 0 (wTot * 1024.0).floor.toUInt64.toNat) : Rat) / 1024
+        let ropLo := min expRat maxCostI.lo
+        let ropHi := min maxCostI.hi (expRat + 1 / 128)
+        let pRat : Rat := min 1 ((Int.ofNat (max 0 (wProb * 10000.0).floor.toUInt64.toNat) : Rat) / 10000)
+        { found := true
+        , ropLog2 := ⟨ropLo, max ropLo ropHi⟩
+        , redLog2 := bkzI
+        , sieveLog2 := svpI
+        , memLog2 := memI
+        , betaStop := wB
+        , dSvpExp := wK
+        , dOpt := d
+        , mOpt := mBase
+        , successProb := Interval.point pRat
+        , jumpOpt := 1 }
+
+/-- Homogeneous NTRU Probabilistic uSVP estimator (`PV21`, `ePrint 2020/1308`):
+uses the exact homogeneous projection norm distribution `‖π_{d-β}(e, ξ s)‖² / σ_e² ~ χ²_β`
+on `Vol(Λ_d) = q^{d-n} ξ^n` (`d ∈ [n, 2n]`) to minimize expected cost `cost(β, d) / p(β, d)`! -/
+def estimateProbUSVP (rawParams : NTRUParams) (model : RedCostModel := .MATZOV)
+    (prec : Nat := defaultPrec) : PrimalUSVP.ProbUSVPResult :=
+  let empty : PrimalUSVP.ProbUSVPResult :=
+    { found := false, ropLog2 := Interval.point 0, baseCostLog2 := Interval.point 0,
+      successProb := 0, beta := 0, d := 0, betaDet := 0, beta99 := 0, gainBits := 0 }
+  let p := rawParams.normalize prec
+  let det := estimateUSVP p model .gsa true prec
+  if !det.found then empty
+  else
+    let pre := precompute p prec
+    let dMax := 2 * p.n
+    let maxBeta := max 40 (min maxBetaGlobal dMax)
+    let logQF := ratToFloat pre.logQ.mid
+    let logXiF := ratToFloat pre.logXi.mid
+    let logSigEF := ratToFloat pre.logSigmaE.mid
+    let nF := Float.ofNat pre.n
+    let rhsFloat (beta d : Nat) : Float :=
+      let logD := logDeltaFloat beta
+      let coeff := Float.ofNat (2 * beta) - Float.ofNat d - 1.0
+      let mQ := if d > pre.n then Float.ofNat (d - pre.n) else 0.0
+      let logVol := mQ * logQF + nF * logXiF
+      coeff * logD + logVol / Float.ofNat d
+    let probFloat (beta d : Nat) : Float :=
+      if beta < 2 then 0.0
+      else
+        let diff := 2.0 * (rhsFloat beta d - logSigEF)
+        if diff ≤ -40.0 then 0.0
+        else if diff ≥ 40.0 then 1.0
+        else chiSquaredCdfFloat beta (Float.exp diff)
+    let optDForBeta (beta : Nat) : Nat :=
+      let dMin := max pre.n beta
+      let logD := logDeltaFloat beta
+      let cVol := nF * (logQF - logXiF)
+      let dEst : Nat :=
+        if logD ≤ 1e-12 || cVol ≤ 0.0 then dMin
+        else max dMin (Float.sqrt (cVol / logD)).round.toUInt64.toNat
+      min dMax (max dMin dEst)
+    let bStart := max 40 (if det.beta > 50 then det.beta - 50 else 40)
+    let bEnd := min maxBeta (det.beta + 40)
+    let evalBeta (beta : Nat) : Option (Nat × Float × Float × Float) :=
+      let dCenter := optDForBeta beta
+      let dMin := max pre.n beta
+      let dLo := max dMin (if dCenter > 48 then dCenter - 48 else dMin)
+      let dHi := min dMax (dCenter + 48)
+      if dLo > dHi then none
+      else
+        let stepM1 := (dHi - dLo) / 32
+        let rec scanD (d : Nat) (best : Option (Nat × Float × Float × Float)) :
+            Option (Nat × Float × Float × Float) :=
+          if d > dHi then best
+          else
+            let pr := probFloat beta d
+            let nextBest :=
+              if pr < 1e-15 then best
+              else
+                let cBase := model.log2CostFloat beta d
+                let cExp := cBase - flLog2 pr
+                match best with
+                | none => some (d, cExp, cBase, pr)
+                | some (_, bExp, _, _) => if cExp < bExp then some (d, cExp, cBase, pr) else best
+            scanD (d + stepM1 + 1) nextBest
+        termination_by dHi + 1 - d
+        scanD dLo none
+    let rec sweep (beta : Nat) (best : Option (Nat × Nat × Float × Float × Float))
+        (b99Opt : Option Nat) : (Option (Nat × Nat × Float × Float × Float) × Option Nat) :=
+      if beta > bEnd then (best, b99Opt)
+      else
+        let nextB99 := match b99Opt with
+          | some _ => b99Opt
+          | none =>
+            let dC := optDForBeta beta
+            if probFloat beta dC ≥ 0.99 then some beta else none
+        let nextBest := match evalBeta beta with
+          | none => best
+          | some (d, cExp, cBase, pr) =>
+            match best with
+            | none => some (beta, d, cExp, cBase, pr)
+            | some (_, _, bExp, _, _) =>
+              if cExp < bExp then some (beta, d, cExp, cBase, pr) else best
+        sweep (beta + 1) nextBest nextB99
+    termination_by bEnd + 1 - beta
+    let (bestOpt, b99Opt) := sweep bStart none none
+    match bestOpt with
+    | none => empty
+    | some (wBeta, wD, _, _, wProb) =>
+      let baseI := model.log2Cost wBeta wD prec
+      let pNum : Nat := max 1 (min 1000000 ((wProb * 1000000.0).floor.toUInt64.toNat))
+      let pRat : Rat := (pNum : Rat) / 1000000
+      let penaltyI := Interval.neg (Interval.log2 (Interval.point pRat) prec)
+      let ropI := Interval.add baseI penaltyI
+      let gain := det.ropLog2.mid - ropI.mid
+      { found := true
+      , ropLog2 := ropI
+      , baseCostLog2 := baseI
+      , successProb := pRat
+      , beta := wBeta
+      , d := wD
+      , betaDet := det.beta
+      , beta99 := b99Opt.getD det.beta
+      , gainBits := gain }
 
 /-! ### 7. Top-Level NTRU Estimators (`estimateRough`, `estimateFull`, `estimateTight`) -/
 
@@ -1362,18 +1735,114 @@ def estimateFull (rawParams : NTRUParams) (model : RedCostModel := .MATZOV)
     [summarizeHybrid bdd, summarizeHybrid bddHyb, summarizeHybrid bddMitm]
   { params := p, mode := "full", costModel := model, sim, attacks }
 
-/-- `NTRU.estimateTight`: combines `estimateFull` with overstretched & algebraic NTRU attacks
-(`Simulator.estimateNTRUFatigue`, `Simulator.estimateSubfieldAttack`, and
-`Simulator.estimateTwistedPHS`). -/
+def summarizeTwoStep (r : TwoStep.TwoStepResult) (tagName : String := "two_step_bdd") : NTRUAttackSummary :=
+  let jStr := if r.jumpOpt > 1 then s!", J: {r.jumpOpt}" else ""
+  { name := tagName
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"red: ≈2^{Interval.formatRat r.redLog2.mid 1}, sieve: ≈2^{Interval.formatRat r.sieveLog2.mid 1}, β_stop: {r.betaStop}, d_svp: {r.dSvpExp}, d: {r.dOpt}{jStr}, p: {Interval.formatRat r.successProb.mid 3}" }
+
+def summarizeProbUSVP (r : PrimalUSVP.ProbUSVPResult) : NTRUAttackSummary :=
+  { name := "prob_usvp"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"base: ≈2^{Interval.formatRat r.baseCostLog2.mid 1}, p: {Interval.formatRat r.successProb 4}, β: {r.beta} (det: {r.betaDet}, β_99: {r.beta99}), d: {r.d}, gain: {Interval.formatRat r.gainBits 2}b" }
+
+def summarizePrimalMeetLWE (r : PrimalHybrid.PrimalMeetLWEResult)
+    (tagName : String := "rot_primal_meet_lwe") : NTRUAttackSummary :=
+  let rotStr := if r.rotationsR > 1 then s!", R_rot: {r.rotationsR}" else ""
+  { name := tagName
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"red: ≈2^{Interval.formatRat r.redLog2.mid 1}, meet: ≈2^{Interval.formatRat r.meetLog2.mid 1}, mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, β: {r.beta}, d_guess: {r.dGuess}, w: ({r.w0},{r.w1},{r.w2}), r1: {r.r1}, d: {r.dLat}{rotStr}" }
+
+def summarizeSlicerHybrid (r : PrimalHybrid.SlicerHybridResult) : NTRUAttackSummary :=
+  { name := "slicer_hybrid"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"offline: ≈2^{Interval.formatRat r.bkzLog2.mid 1}, slicer: ≈2^{Interval.formatRat r.slicerLog2.mid 1}, mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, β: {r.beta}, κ: {r.sieveDim}, ζ: {r.zeta}, d: {r.d}" }
+
+def summarizeRestrictedSVP (r : PrimalHybrid.RestrictedSVPResult) : NTRUAttackSummary :=
+  { name := "restricted_svp"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"bkz: ≈2^{Interval.formatRat r.bkzLog2.mid 1}, sieve+lift: ≈2^{Interval.formatRat r.sieveLog2.mid 1}, mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, β: {r.beta}, κ: {r.sieveDim}, d: {r.d}" }
+
+def summarizeMay21Rep0 (r : Guess.GuessResult) : NTRUAttackSummary :=
+  { name := "may21_mitm"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, ε: {r.k}" }
+
+def summarizeMay21Rep1 (r : Guess.MayRep1Result) : NTRUAttackSummary :=
+  { name := "may21_rep1"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"T_list: ≈2^{Interval.formatRat r.listLog2.mid 1}, T_guess: ≈2^{Interval.formatRat r.guessLog2.mid 1}, mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, depth: {r.depth}, r1: {r.r1}, ε: ({r.eps1},{r.eps2},{r.eps3})" }
+
+def summarizeKM21LSH (r : Guess.KM21LSHResult) : NTRUAttackSummary :=
+  { name := "km21_lsh_mitm"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"list: ≈2^{Interval.formatRat r.listLog2.mid 1}, lsh_ov: +{Interval.formatRat r.lshOverheadLog2.mid 1}b, mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, d: {r.depth}, k: {r.kCoords}, ε₁: {r.eps1}, ε₂: {r.eps2}" }
+
+def summarizeEM23 (r : Guess.EM23Result) : NTRUAttackSummary :=
+  { name := "em23_mitm"
+  , found := r.found
+  , ropLog2 := r.ropLog2
+  , details := s!"mem: ≈2^{Interval.formatRat r.memLog2.mid 1}, poly: ≈2^{Interval.formatRat r.polyMemRopLog2.mid 1}, c={Interval.formatRat r.exponentC.mid 4}, regime={r.regime}" }
+
+/-- `NTRU.estimateTight`: combines `estimateFull` with homogeneous `two_step_bdd`,
+homogeneous `prob_usvp`, rotational/isometric hybrids (`egv`, `ehg_unbal`, `rot_primal_meet_lwe`),
+`slicer_hybrid`, `restricted_svp`, sparse/bounded MITM (`may21_mitm`, `may21_rep1`, `km21_lsh_mitm`,
+`em23_mitm`), and classical overstretched/algebraic attacks (`ntru_fatigue`, `subfield`,
+classical `twisted_phs`). -/
 def estimateTight (rawParams : NTRUParams) (model : RedCostModel := .MATZOV)
     (sim : SimulatorKind := .gsa) (prec : Nat := defaultPrec) : NTRUEstimateReport :=
   let base := estimateFull rawParams model sim prec
   let p := base.params
   let lwe := p.toLWEParams
+  let twoStep := estimateTwoStepBDD p model sim prec
+  let twoStepList := if twoStep.found then [summarizeTwoStep twoStep "two_step_bdd"] else []
+  let probUsvp := estimateProbUSVP p model prec
+  let probUsvpList := if probUsvp.found && probUsvp.gainBits > 0 then [summarizeProbUSVP probUsvp] else []
+  let h := p.xs.hammingWeight p.n
+  let rotList :=
+    if p.ntruType != .matrix && p.xs.isBounded then
+      let egv := PrimalHybrid.estimateEnhancedHybrid lwe false false true false model prec
+      let ehgU := PrimalHybrid.estimateEnhancedHybrid lwe true true true false model prec none true
+      let rotPmlList :=
+        if h ≥ 4 && 2 * h < p.n then
+          let rp := PrimalHybrid.estimatePrimalMeetLWE lwe model prec none true false true
+          if rp.found then [summarizePrimalMeetLWE rp "rot_primal_meet_lwe"] else []
+        else []
+      (if egv.found then [summarizeHybrid egv] else []) ++
+      (if ehgU.found then [summarizeHybrid ehgU] else []) ++
+      rotPmlList
+    else []
+  let boundedLatList :=
+    if p.xs.isBounded then
+      let sl := PrimalHybrid.estimateSlicerHybrid lwe model prec
+      let rs := PrimalHybrid.estimateRestrictedSVP lwe model prec
+      (if sl.found then [summarizeSlicerHybrid sl] else []) ++
+      (if rs.found then [summarizeRestrictedSVP rs] else [])
+    else []
+  let mitmList :=
+    if p.xs.isBounded then
+      let m0 := Guess.estimateMay21Rep0 lwe prec
+      let m1 := Guess.estimateMay21Rep1 lwe prec
+      let km := Guess.estimateKM21LSH lwe prec none false
+      let em := Guess.estimateEM23 lwe none prec
+      (if m0.found then [summarizeMay21Rep0 m0] else []) ++
+      (if m1.found then [summarizeMay21Rep1 m1] else []) ++
+      (if km.found then [summarizeKM21LSH km] else []) ++
+      (if em.found then [summarizeEM23 em] else [])
+    else []
   let fat := Simulator.estimateNTRUFatigue lwe model prec
   let sub := Simulator.estimateSubfieldAttack lwe model prec
-  let tw := Simulator.estimateTwistedPHS lwe true model prec
+  let tw := Simulator.estimateTwistedPHS lwe false model prec
   let extra : List NTRUAttackSummary :=
+    twoStepList ++ probUsvpList ++ rotList ++ boundedLatList ++ mitmList ++
     [ { name := "ntru_fatigue"
       , found := fat.found
       , ropLog2 := fat.ropLog2
@@ -1387,6 +1856,63 @@ def estimateTight (rawParams : NTRUParams) (model : RedCostModel := .MATZOV)
       , ropLog2 := tw.ropLog2
       , details := s!"{tw.status}" } ]
   { base with mode := "tight", attacks := base.attacks ++ extra }
+
+/-- `NTRU.estimateQuantum`: quantum NTRU security estimation mode (`BCSS23_d4f` + `PnJBKZ` by
+default), evaluating quantum `usvp`, quantum `dsd` (if applicable), quantum `bdd`, Grover
+`qbdd_hybrid` (`√|S|`), and when `tight = true`, also quantum `qtwo_step_bdd`, quantum rotational
+hybrids (`qegv`, `qehg`, `qrot_primal_meet_lwe` for circulant/fixed NTRU), quantum `qtwisted_phs`,
+`ntru_fatigue`, and `subfield` under `model`. -/
+def estimateQuantum (rawParams : NTRUParams) (tight : Bool := true)
+    (model : RedCostModel := .BCSS23_d4f) (sim : SimulatorKind := .pnjBkz 0)
+    (useQram : Bool := true) (prec : Nat := defaultPrec) : NTRUEstimateReport :=
+  let p := rawParams.normalize prec
+  let lwe := p.toLWEParams
+  let usvp := estimateUSVP p model sim true prec
+  let dsd := estimateDSD p model sim prec
+  let bdd := estimateBDD p model sim prec
+  let qBddHyb := estimateHybrid p false false model sim prec true
+  let baseAttacks : List NTRUAttackSummary :=
+    [summarizeUSVP usvp] ++
+    (if dsd.found then [summarizeDSD dsd] else []) ++
+    [summarizeHybrid bdd, summarizeHybrid qBddHyb]
+  let tightAttacks : List NTRUAttackSummary :=
+    if !tight then []
+    else
+      let qts := estimateTwoStepBDD p model sim prec
+      let qtsList := if qts.found then [summarizeTwoStep qts "qtwo_step_bdd"] else []
+      let h := p.xs.hammingWeight p.n
+      let qRotList :=
+        if p.ntruType != .matrix && p.xs.isBounded then
+          let qegv := PrimalHybrid.estimateEnhancedHybrid lwe false false true true model prec
+          let qehg := PrimalHybrid.estimateEnhancedHybrid lwe true false true true model prec
+          let qRotPmlList :=
+            if h ≥ 4 && 2 * h < p.n then
+              let qTag := if useQram then "qrot_primal_meet_lwe" else "qrot_primal_meet_lwe_noqram"
+              let qp := PrimalHybrid.estimatePrimalMeetLWE lwe model prec none true true useQram
+              if qp.found then [summarizePrimalMeetLWE qp qTag] else []
+            else []
+          (if qegv.found then [summarizeHybrid qegv] else []) ++
+          (if qehg.found then [summarizeHybrid qehg] else []) ++
+          qRotPmlList
+        else []
+      let fat := Simulator.estimateNTRUFatigue lwe model prec
+      let sub := Simulator.estimateSubfieldAttack lwe model prec
+      let qtw := Simulator.estimateTwistedPHS lwe true model prec
+      qtsList ++ qRotList ++
+      [ { name := "ntru_fatigue"
+        , found := fat.found
+        , ropLog2 := fat.ropLog2
+        , details := s!"β_DSD: {fat.betaDSD}, k*: {fat.intersectK}, q_fat: ≈2^{Interval.formatRat fat.log2QFatigue.mid 1}, belowFatigue: {fat.belowFatigue}" }
+      , { name := "subfield"
+        , found := sub.found
+        , ropLog2 := sub.ropLog2
+        , details := s!"immune: {sub.immune}, r: {sub.subfieldRelDeg}, subDim: {sub.subfieldDim}, β: {sub.beta}" }
+      , { name := "qtwisted_phs"
+        , found := qtw.applicable && qtw.beatsBKZ
+        , ropLog2 := qtw.ropLog2
+        , details := s!"{qtw.status}" } ]
+  let modeStr := if tight then s!"quantum-tight ({sim.name}, qram={useQram})" else "quantum"
+  { params := p, mode := modeStr, costModel := model, sim, attacks := baseAttacks ++ tightAttacks }
 
 /-! ### 8. Kernel-Certified Unbounded NTRU Lower-Bound Checkers (Pure `Rat` `Interval`, ALL 31 Models) -/
 
@@ -1700,6 +2226,76 @@ def dslLogVolCirculantInterval (n : Nat) (sigmaSSq : Interval) (prec : Nat := 16
   let term2 := Interval.scaleNonneg (1 / 2) (Interval.add Interval.ln2 (Interval.ofNat (n - 1)))
   (Interval.add term1 term2).roundOut prec
 
+/-- `O(k)` pure-`Rat` `Interval` enclosure of the even harmonic sum `∑_{j = 1}^{k - 1} 1 / j`. -/
+def harmonicEvenLoop (prec : Nat) (acc : Interval) (j : Nat) : Nat → Interval
+  | 0 => acc
+  | rem + 1 =>
+    let next := (Interval.add acc (Interval.divNat (Interval.point 1) j prec)).roundOut prec
+    harmonicEvenLoop prec next (j + 1) rem
+
+/-- `O(k)` pure-`Rat` `Interval` enclosure of the odd harmonic sum `∑_{j = 0}^{k - 1} 2 / (2 j + 1)`. -/
+def harmonicOddLoop (prec : Nat) (acc : Interval) (j : Nat) : Nat → Interval
+  | 0 => acc
+  | rem + 1 =>
+    let next := (Interval.add acc (Interval.divNat (Interval.point 2) (2 * j + 1) prec)).roundOut prec
+    harmonicOddLoop prec next (j + 1) rem
+
+/-- Pure-`Rat` `Interval` enclosure of the exact half-integer Gauss digamma function `ψ(m / 2)`:
+- Even `m = 2 k`: `ψ(k) = -γ + ∑_{j = 1}^{k - 1} 1 / j`
+- Odd `m = 2 k + 1`: `ψ(k + 1 / 2) = -γ - 2 ln 2 + ∑_{j = 0}^{k - 1} 2 / (2 j + 1)`. -/
+def digammaHalfIntInterval (m : Nat) (prec : Nat := 16) : Interval :=
+  let negGamma := Interval.neg eulerGammaInterval
+  if m % 2 == 0 then
+    let k := m / 2
+    let hSum := if k ≤ 1 then Interval.point 0 else harmonicEvenLoop prec (Interval.point 0) 1 (k - 1)
+    (Interval.add negGamma hSum).roundOut prec
+  else
+    let k := m / 2
+    let hSum := harmonicOddLoop prec (Interval.point 0) 0 k
+    let base := Interval.sub negGamma (Interval.scaleNonneg 2 Interval.ln2)
+    (Interval.add base hSum).roundOut prec
+
+/-- `O(n)` running-sum loop accumulating `∑_{k = a}^{kStart + rem - 1} E(k)` where
+`E(k) = ∑_{j = 1}^{k - 1} 1 / j`. -/
+def dslMatrixEvenSumLoop (a prec : Nat) (curE accE : Interval) (k : Nat) : Nat → Interval
+  | 0 => accE
+  | rem + 1 =>
+    let nextAcc := if a ≤ k then (Interval.add accE curE).roundOut prec else accE
+    let nextCur := (Interval.add curE (Interval.divNat (Interval.point 1) k prec)).roundOut prec
+    dslMatrixEvenSumLoop a prec nextCur nextAcc (k + 1) rem
+
+/-- `O(n)` running-sum loop accumulating `∑_{k = c}^{kStart + rem - 1} O(k)` where
+`O(k) = ∑_{j = 0}^{k - 1} 2 / (2 j + 1)`. -/
+def dslMatrixOddSumLoop (c prec : Nat) (curO accO : Interval) (k : Nat) : Nat → Interval
+  | 0 => accO
+  | rem + 1 =>
+    let nextAcc := if c ≤ k then (Interval.add accO curO).roundOut prec else accO
+    let nextCur := (Interval.add curO (Interval.divNat (Interval.point 2) (2 * k + 1) prec)).roundOut prec
+    dslMatrixOddSumLoop c prec nextCur nextAcc (k + 1) rem
+
+/-- `O(n)` pure-`Rat` `Interval` enclosure of the exact matrix dense-sublattice log-volume
+`dslLogVolMatrixReal n sigmaS² γ` (`PrimalDSD.DSL_logvol_matrix`):
+using the exact algebraic identity
+`dslLogVolMatrixReal n σ² γ = (1 / 2) * (n (ln σ² - γ) + (n % 2) ln 2 + ∑_{k=⌊n/2⌋+1}^n E(k) + ∑_{k=⌈n/2⌉}^{n-1} O(k))`. -/
+def dslLogVolMatrixInterval (n : Nat) (sigmaSSq : Interval) (prec : Nat := 16) : Interval :=
+  if n == 0 then Interval.point 0
+  else
+    let lnS := Interval.log sigmaSSq prec
+    let termBase := Interval.scaleNonneg (n : Rat) (Interval.sub lnS eulerGammaInterval)
+    let termLn2 := if n % 2 == 1 then Interval.ln2 else Interval.point 0
+    let sumEven := dslMatrixEvenSumLoop (n / 2 + 1) prec (Interval.point 0) (Interval.point 0) 1 n
+    let sumOdd := dslMatrixOddSumLoop ((n + 1) / 2) prec (Interval.point 0) (Interval.point 0) 0 n
+    let total := Interval.add (Interval.add termBase termLn2) (Interval.add sumEven sumOdd)
+    (Interval.scaleNonneg (1 / 2) total).roundOut prec
+
+/-- Dispatch certified dense-sublattice log-volume interval by `NTRUType`:
+`.matrix` uses `dslLogVolMatrixInterval`, while `.circulant`/`.fixed` use `dslLogVolCirculantInterval`. -/
+def dslLogVolForTypeInterval (t : NTRUType) (n : Nat) (sigmaSSq : Interval)
+    (prec : Nat := 16) : Interval :=
+  match t with
+  | .matrix => dslLogVolMatrixInterval n sigmaSSq prec
+  | .circulant | .fixed => dslLogVolCirculantInterval n sigmaSSq prec
+
 /-- Build the suffix-sum list `[projLoss(n, 1), projLoss(n, 2), ..., projLoss(n, n)]` in `O(n)`
 where `projLoss(n, k) = (1/2) ∑_{l = k+1}^n ln(l / (n + l))` (`[AC:DucWoe21]` Claim 4.2),
 walking reversed `[log n, ..., log 1]` and `[log(2n), ..., log(n+1)]` in `O(1)` per step
@@ -1802,7 +2398,7 @@ def certifyDSDUnbounded (rawParams : NTRUParams) (model : RedCostModel)
       let ghFrom1 := Interval.point 0 :: (PrimalHybrid.bddGhOffsetListFromLogList logMax logList prec).drop 2
       let ghForN := ghFrom1.take n
       let projLosses := dsdProjLossListAux prec logKList.reverse logNKList.reverse (Interval.point 0) []
-      let dslLv := dslLogVolCirculantInterval n pre.sigmaSSq prec
+      let dslLv := dslLogVolForTypeInterval rawParams.ntruType n pre.sigmaSSq prec
       let logQPlusXi := Interval.add pre.logQ pre.logXi
       let constTerms := dsdConstTermListAux n prec dslLv logQPlusXi 1 ghForN projLosses logNKList
       let kStep := max 1 blockStep
@@ -1854,5 +2450,282 @@ def certifyDSDUnbounded (rawParams : NTRUParams) (model : RedCostModel)
                 let hl := halfLogBetaRange bLo bHi
                 kBlocks.all fun (kLo, kHi, ctSl, ctH) =>
                   dsdCheckBlock n prec 8 bLo bHi logD hl kLo kHi ctSl ctH
+
+/-! #### Kernel-Certified Unbounded Homogeneous NTRU Primal Hybrid Checker (`certifyHybridUnbounded`) -/
+
+/-- Parameterized homogeneous NTRU BDD quadratic checker on `[bLo, bHi] × [sLo, sHi]` at residual
+secret dimension `nRem` and dimension ceiling `dMax` (NO Kannan `tau`):
+- `A = -ln δ(β)`
+- `B = η · ln δ(β) + ln q + ghOffset(η) - lhs(η)`
+- `C = nRem · (ln ξ - ln q)`.
+Returns `none` if no `d ∈ [max nRem (max bLo sLo), dMax]` can satisfy `A d² + B d + C ≥ 0`,
+else `some dTight` (`≥ max nRem (max bLo sLo)`). -/
+def ntruBddTightDMinBlockAt (nRem dMax : Nat) (logQ quadC : Interval)
+    (logD : Interval) (bLo sLo sHi : Nat) (lhsI ghHull : Interval)
+    (prec : Nat) (computeRoot : Bool) : Option Nat :=
+  let a := Interval.neg logD
+  if a.hi ≥ 0 then some (max nRem (max bLo sLo))
+  else
+    let etaI : Interval := ⟨(sLo : Rat), (sHi : Rat)⟩
+    let b := (Interval.sub
+      (Interval.add (Interval.add (Interval.mulRound etaI logD prec) logQ) ghHull)
+      lhsI).roundOut prec
+    let c := quadC
+    let dMinNat := max nRem (max bLo sLo)
+    if dMax < dMinNat then none
+    else
+      let fourAC := Interval.mulRound (Interval.scaleNonneg 4 a) c prec
+      let disc := Interval.sub (Interval.mulRound b b prec) fourAC
+      if disc.hi < 0 then none
+      else
+        let negTwoA := Interval.scaleNonneg 2 (Interval.neg a)
+        if negTwoA.lo ≤ 0 then some dMinNat
+        else
+          let dPeak := Interval.divPos b negTwoA prec
+          let dMin : Rat := (dMinNat : Rat)
+          let dMaxR : Rat := (dMax : Rat)
+          let evalQ (dI : Interval) : Interval :=
+            let ad2 := Interval.mulRound a (Interval.mulRound dI dI prec) prec
+            let bd := Interval.mulRound b dI prec
+            Interval.add (Interval.add ad2 bd) c
+          if dPeak.hi ≤ dMin && (evalQ (Interval.point dMin)).hi < 0 then none
+          else if dMaxR ≤ dPeak.lo && (evalQ (Interval.point dMaxR)).hi < 0 then none
+          else if !computeRoot then some dMinNat
+          else
+            let sqrtDisc := Interval.sqrt ⟨max 0 disc.lo, max 0 disc.hi⟩ prec
+            let d1 := Interval.divPos (Interval.sub b sqrtDisc) negTwoA prec
+            if d1.lo ≤ dMin then some dMinNat
+            else some (max dMinNat (Interval.ratCeil d1.lo).toNat)
+
+/-- Small-`β` (`2 ≤ β ≤ 39`) adaptive `η`-bisection check for parameterized homogeneous NTRU BDD
+at `(nRem, dMax)`. -/
+def ntruBddCheckSmallBetaSAt (nRem dMax : Nat) (logQ quadC logSigmaE logDS : Interval)
+    (prec : Nat) : Nat → Nat → Nat → Interval → List Interval → List Interval → Interval → Bool
+  | fuel, sLo, sHi, lhsI, logSl, ghSl, ghH =>
+    match ntruBddTightDMinBlockAt nRem dMax logQ quadC logDS 2 sLo sHi lhsI ghH prec false with
+    | none => true
+    | some _ =>
+      match fuel with
+      | 0 => false
+      | fNext + 1 =>
+        if sLo < sHi then
+          let sMid := (sLo + sHi) / 2
+          let leftLen := sMid - sLo + 1
+          let logSl1 := logSl.take leftLen
+          let logSl2 := logSl.drop leftLen
+          let ghSl1 := ghSl.take leftLen
+          let ghSl2 := ghSl.drop leftLen
+          ntruBddCheckSmallBetaSAt nRem dMax logQ quadC logSigmaE logDS prec fNext sLo sMid
+            (PrimalHybrid.bddLhsFromLogSlice logSigmaE logSl1) logSl1 ghSl1 (PrimalHybrid.bddGhListHull ghSl1) &&
+          ntruBddCheckSmallBetaSAt nRem dMax logQ quadC logSigmaE logDS prec fNext (sMid + 1) sHi
+            (PrimalHybrid.bddLhsFromLogSlice logSigmaE logSl2) logSl2 ghSl2 (PrimalHybrid.bddGhListHull ghSl2)
+        else false
+
+/-- All-31-model cost-aware adaptive quadtree block checker for parameterized homogeneous NTRU BDD
+at `(nRem, dMax)` on `[bLo, bHi] × [sLo, sHi]`. -/
+def ntruBddCheckRectAllModelsAt (model : RedCostModel) (targetBits : Rat)
+    (nRem dMax : Nat) (logQ quadC logSigmaE : Interval) (prec : Nat) :
+    Nat → Nat → Nat → Nat → Nat → Interval → Rat → Rat →
+      Interval → List Interval → List Interval → Interval → Bool
+  | depth, bLo, bHi, sLo, sHi, logD, bkzLo, svpLo, lhsI, logSlice, ghSlice, ghHull =>
+    if targetBits ≤ bkzLo then true
+    else if 40 ≤ sLo && targetBits ≤ svpLo then true
+    else if 40 ≤ sLo && targetBits ≤ max bkzLo svpLo + 1 &&
+        targetBits ≤ (RedCostModel.log2Add (Interval.point bkzLo) (Interval.point svpLo) prec).lo then
+      true
+    else
+      let narrowCell : Bool := decide (depth == 0) || (decide (sHi ≤ sLo + 1) && decide (bHi ≤ bLo + 1))
+      let wantTighten : Bool :=
+        narrowCell &&
+          (decide (targetBits ≤ bkzLo + 4) ||
+            (decide (40 ≤ sLo) && decide (targetBits ≤ max (bkzLo + 4) svpLo + 1)))
+      match ntruBddTightDMinBlockAt nRem dMax logQ quadC logD bLo sLo sHi lhsI ghHull prec wantTighten with
+      | none => true
+      | some dTight =>
+        let bkzTight :=
+          if dTight > max nRem bLo then model.unboundedCostBlockLower bLo bHi dTight prec
+          else bkzLo
+        if targetBits ≤ bkzTight then true
+        else if 40 ≤ sLo && targetBits ≤ max bkzTight svpLo + 1 &&
+            targetBits ≤ (RedCostModel.log2Add (Interval.point bkzTight) (Interval.point svpLo) prec).lo then
+          true
+        else match depth with
+          | 0 => false
+          | dNext + 1 =>
+            if decide (bLo < bHi) && (!decide (sLo < sHi) || (decide (targetBits ≤ bkzTight + 10) && decide (sHi - sLo < bHi - bLo))) then
+              let bMid := (bLo + bHi) / 2
+              let bkz1 := model.unboundedCostBlockLower bLo bMid (max nRem bLo) prec
+              let bkz2 := model.unboundedCostBlockLower (bMid + 1) bHi (max nRem (bMid + 1)) prec
+              ntruBddCheckRectAllModelsAt model targetBits nRem dMax logQ quadC logSigmaE prec dNext bLo bMid sLo sHi
+                (logDeltaBlockInterval bLo bMid prec) bkz1 svpLo lhsI logSlice ghSlice ghHull &&
+              ntruBddCheckRectAllModelsAt model targetBits nRem dMax logQ quadC logSigmaE prec dNext (bMid + 1) bHi sLo sHi
+                (logDeltaBlockInterval (bMid + 1) bHi prec) bkz2 svpLo lhsI logSlice ghSlice ghHull
+            else if sLo < sHi then
+              let sMid := (sLo + sHi) / 2
+              let leftLen := sMid - sLo + 1
+              let logSlice1 := logSlice.take leftLen
+              let logSlice2 := logSlice.drop leftLen
+              let ghSlice1 := ghSlice.take leftLen
+              let ghSlice2 := ghSlice.drop leftLen
+              let svp1 := if 40 ≤ sLo then model.unboundedCostBlockLower sLo sMid sLo prec else 0
+              let svp2 := if 40 ≤ sMid + 1 then model.unboundedCostBlockLower (sMid + 1) sHi (sMid + 1) prec else 0
+              ntruBddCheckRectAllModelsAt model targetBits nRem dMax logQ quadC logSigmaE prec dNext bLo bHi sLo sMid
+                logD bkzLo svp1 (PrimalHybrid.bddLhsFromLogSlice logSigmaE logSlice1) logSlice1 ghSlice1 (PrimalHybrid.bddGhListHull ghSlice1) &&
+              ntruBddCheckRectAllModelsAt model targetBits nRem dMax logQ quadC logSigmaE prec dNext bLo bHi (sMid + 1) sHi
+                logD bkzLo svp2 (PrimalHybrid.bddLhsFromLogSlice logSigmaE logSlice2) logSlice2 ghSlice2 (PrimalHybrid.bddGhListHull ghSlice2)
+            else false
+
+/-- Universal All-31-Model precomputed-table `∀ β ≥ 2, ∀ η ≥ 2, ∀ d ∈ [max nRem (max β η), dMax]`
+homogeneous NTRU BDD checker at `(nRem, dMax)`. -/
+def certifyNTRUBDDAtNRemPrecompAllModels (nRem dMax : Nat)
+    (model : RedCostModel) (targetBits : Rat) (bCut : Nat)
+    (logQ logXi logSigmaE : Interval)
+    (smallDeltas : List Interval)
+    (logD40 : Interval)
+    (sBlocks : List (Nat × Nat × Rat × Interval × List Interval × List Interval × Interval))
+    (bMeta : List (Nat × Nat × Interval))
+    (prec : Nat := 16) : Bool :=
+  if targetBits ≤ 0 then true
+  else
+    let quadC := (Interval.scaleNonneg (nRem : Rat) (Interval.sub logXi logQ)).roundOut prec
+    let smallOk := smallDeltas.all fun logDS =>
+      sBlocks.all fun (sLo, sHi, _, lhsI, logSl, ghSl, ghH) =>
+        ntruBddCheckSmallBetaSAt nRem dMax logQ quadC logSigmaE logDS prec 6 sLo sHi lhsI logSl ghSl ghH
+    if !smallOk then false
+    else
+      let bkz40 := model.unboundedCostBlockLower 40 40 (max nRem 40) prec
+      let ok40 :=
+        if targetBits ≤ bkz40 then true
+        else sBlocks.all fun (sLo, sHi, svpLo, lhsI, logSl, ghSl, ghH) =>
+          ntruBddCheckRectAllModelsAt model targetBits nRem dMax logQ quadC logSigmaE prec 8
+            40 40 sLo sHi logD40 bkz40 svpLo lhsI logSl ghSl ghH
+      if !ok40 then false
+      else if bCut ≤ 41 then true
+      else
+        bMeta.all fun (bLo, bHi, logD) =>
+          if bLo ≥ bCut then true
+          else
+            let bkzLo := model.unboundedCostBlockLower bLo bHi (max nRem bLo) prec
+            if targetBits ≤ bkzLo then true
+            else
+              sBlocks.all fun (sLo, sHi, svpLo, lhsI, logSl, ghSl, ghH) =>
+                ntruBddCheckRectAllModelsAt model targetBits nRem dMax logQ quadC logSigmaE prec 8
+                  bLo bHi sLo sHi logD bkzLo svpLo lhsI logSl ghSl ghH
+
+def checkNTRUHybridZBlockAllModels (n : Nat) (model : RedCostModel)
+    (targetBits hSplitBits guessScale rotBitsHi : Rat)
+    (logQ logXi logSigmaE : Interval) (tbl : PrimalHybrid.PrimalHybridBDDTablesAllModels)
+    (prec zLo zHi : Nat) : Bool :=
+  if zHi ≥ n then false
+  else
+    let guessLo : Rat := max 0 (guessScale * (zLo : Rat) * hSplitBits - rotBitsHi)
+    if targetBits ≤ guessLo then true
+    else
+      let nRem := n - zHi
+      let dMax := 2 * n - zLo
+      if decide (targetBits ≤ (RedCostModel.log2Add (Interval.point (targetBits - 1)) (Interval.point guessLo) prec).lo) then
+        certifyNTRUBDDAtNRemPrecompAllModels nRem dMax model (targetBits - 1) tbl.bCut1
+          logQ logXi logSigmaE tbl.smallDeltas tbl.logD40 tbl.sBlocks1 tbl.bMeta prec
+      else if decide (targetBits ≤ (RedCostModel.log2Add (Interval.point (targetBits - 1 / 4)) (Interval.point guessLo) prec).lo) then
+        certifyNTRUBDDAtNRemPrecompAllModels nRem dMax model (targetBits - 1 / 4) tbl.bCutQ
+          logQ logXi logSigmaE tbl.smallDeltas tbl.logD40 tbl.sBlocksQ tbl.bMeta prec
+      else
+        decide (targetBits ≤ (RedCostModel.log2Add (Interval.point targetBits) (Interval.point guessLo) prec).lo) &&
+        certifyNTRUBDDAtNRemPrecompAllModels nRem dMax model targetBits tbl.bCut0
+          logQ logXi logSigmaE tbl.smallDeltas tbl.logD40 tbl.sBlocks0 tbl.bMeta prec
+
+def checkNTRUHybridZBisectAllModels (n : Nat) (model : RedCostModel)
+    (targetBits hSplitBits guessScale rotBitsHi : Rat)
+    (logQ logXi logSigmaE : Interval) (tbl : PrimalHybrid.PrimalHybridBDDTablesAllModels)
+    (prec zLo zHi : Nat) : Nat → Bool
+  | 0 =>
+    checkNTRUHybridZBlockAllModels n model targetBits hSplitBits guessScale rotBitsHi
+      logQ logXi logSigmaE tbl prec zLo zHi
+  | fuel + 1 =>
+    if checkNTRUHybridZBlockAllModels n model targetBits hSplitBits guessScale rotBitsHi
+        logQ logXi logSigmaE tbl prec zLo zHi then true
+    else if zLo ≥ zHi then false
+    else
+      let mid := (zLo + zHi) / 2
+      checkNTRUHybridZBisectAllModels n model targetBits hSplitBits guessScale rotBitsHi
+        logQ logXi logSigmaE tbl prec zLo mid fuel &&
+      checkNTRUHybridZBisectAllModels n model targetBits hSplitBits guessScale rotBitsHi
+        logQ logXi logSigmaE tbl prec (mid + 1) zHi fuel
+
+def checkNTRUHybridLoopZAllModels (n zLim zStep : Nat) (model : RedCostModel)
+    (targetBits hSplitBits guessScale rotBitsHi : Rat)
+    (logQ logXi logSigmaE : Interval) (tbl : PrimalHybrid.PrimalHybridBDDTablesAllModels)
+    (prec z0 : Nat) : Nat → Bool
+  | 0 => true
+  | rem + 1 =>
+    if z0 > zLim then true
+    else
+      let zHi := min zLim (z0 + zStep - 1)
+      if checkNTRUHybridZBisectAllModels n model targetBits hSplitBits guessScale rotBitsHi
+          logQ logXi logSigmaE tbl prec z0 zHi 4 then
+        checkNTRUHybridLoopZAllModels n zLim zStep model targetBits hSplitBits guessScale rotBitsHi
+          logQ logXi logSigmaE tbl prec (zHi + 1) rem
+      else false
+
+/-- **Kernel-Certified Unbounded Homogeneous NTRU Primal Hybrid Checker
+(`∀ ζ ≤ n`, including Pure Guessing `ζ = n` AND `0 ≤ ζ < n`, `∀ β ≥ 2`, `∀ η ≥ 2`,
+`∀ d ∈ [max (n - ζ) (max β η), 2n - ζ]`, ALL 31 `RedCostModel`s, `decide +kernel`-ready)**:
+Supports both classical (`guessScale = 1` or `1/2`, `ampScale = 1`) and quantum Grover
+(`guessScale = 1/2`, `ampScale = 1/2`) modes, with optional circulant rotational speedup
+(`useRingRot = true`, crediting `rotScaleOf ampScale · log₂(rotDim)` where `rotDim = 1` for
+`.matrix` and `n` for `.circulant`/`.fixed`). -/
+def certifyHybridUnbounded (rawParams : NTRUParams) (model : RedCostModel)
+    (targetBits : Rat) (hSplitBits : Rat) (guessScale : Rat := 1)
+    (useRingRot : Bool := false) (zStep : Nat := 16)
+    (svpStep : Nat := 16) (blockStep : Nat := 16) (prec : Nat := 16)
+    (ampScale : Rat := 1) : Bool :=
+  if hSplitBits ≤ 0 || guessScale ≤ 0 then false
+  else
+    let p := rawParams.normalize prec
+    if p.n < 2 then false
+    else
+      let pre := precompute rawParams prec
+      let xi := p.xiInterval prec
+      if xi.hi > (p.q : Rat) then false
+      else
+        let rotDim : Nat := if p.ntruType == .matrix then 1 else p.n
+        let rotRawHi : Rat :=
+          if useRingRot && decide (1 < rotDim) then
+            max 0 (Interval.log2 (Interval.ofNat rotDim) prec).hi
+          else 0
+        let rotScale : Rat := PrimalHybrid.rotScaleOf ampScale
+        let rotBitsHi : Rat := rotScale * rotRawHi
+        let pureGuessLo : Rat := max 0 (guessScale * (p.n : Rat) * hSplitBits - rotBitsHi)
+        if !(targetBits ≤ pureGuessLo) then false
+        else
+          let zCutNat : Nat :=
+            (Interval.ratCeil (max 0 ((targetBits + rotBitsHi) / (guessScale * hSplitBits)))).toNat
+          let zLim : Nat := min (p.n - 1) zCutNat
+          let cutoffOk : Bool :=
+            zLim == p.n - 1 ||
+            decide (targetBits ≤ max 0 (guessScale * ((zLim + 1 : Nat) : Rat) * hSplitBits - rotBitsHi))
+          if !cutoffOk then false
+          else
+            let tbl := PrimalHybrid.buildPrimalHybridBDDTablesAllModels model targetBits pre.logSigmaE svpStep blockStep prec
+            let zSt := max 1 zStep
+            let numZ := (zLim + 1 + zSt - 1) / zSt
+            checkNTRUHybridLoopZAllModels p.n zLim zSt model targetBits hSplitBits guessScale rotBitsHi
+              pre.logQ pre.logXi pre.logSigmaE tbl prec 0 numZ
+
+/-! #### Kernel-Certified NTRU MITM & Secret-Support Checker (`certifyMITMAndSupportUnbounded`) -/
+
+/-- **Kernel-Certified NTRU Secret-Support & MITM/Rep-0 Lower-Bound Checker (`decide +kernel`-ready)**:
+Wraps `Guess.certifySupportLowerBound` (full support `log₂ |S|`) together with
+`Guess.certifyMITMAndRep0LowerBound` (`quantumCert = false`) or
+`Guess.certifyQuantumMITMAndRep0LowerBound` (`quantumCert = true`) on
+`(rawParams.normalize prec).toLWEParams`. -/
+def certifyMITMAndSupportUnbounded (rawParams : NTRUParams) (targetBits : Rat)
+    (quantumCert : Bool := false) (prec : Nat := 16) : Bool :=
+  let lwe := (rawParams.normalize prec).toLWEParams
+  Guess.certifySupportLowerBound lwe targetBits false prec &&
+    if quantumCert then
+      Guess.certifyQuantumMITMAndRep0LowerBound lwe targetBits prec
+    else
+      Guess.certifyMITMAndRep0LowerBound lwe targetBits prec
 
 end FormalProof4FHE.LWE.Estimator.NTRU

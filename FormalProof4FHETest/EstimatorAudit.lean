@@ -1013,3 +1013,24 @@ import FormalProof4FHE.LWE.Estimator.SISTheory
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.log2LiftChernoffUpper_sound
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.bestChernoffUpperHi_sound
 #print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyLargeNormUnbounded_sound
+
+-- Wave 29: NTRU & SIS Tightening & Full Unbounded Certificate Parity
+-- (Matrix + Circulant DSD Half-Integer Digamma, Homogeneous NTRU Primal Hybrid & MITM/Support
+-- Unbounded Certificates, LGSA & GH-Free/GSA-Free Provable `ℓ_∞`-SIS, Wagner-`SIS_∞`, and
+-- Ramakrishna Split-Sieve Unbounded Certificates)
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.digammaHalfIntInterval_contains
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.dslLogVolMatrixReal_eq_even_odd
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.dslLogVolMatrixInterval_contains
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.dslLogVolForTypeInterval_contains
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.ntruBddSucceedsReal_mono_nRem
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.certifyHybridUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.NTRU.certifyMITMAndSupportUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.lgsa_qary_volume_conservation
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.lgsaMinLogNormReal_ge_logQ_sub_logD
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyInfinityLGSAUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyInfinityProvableUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.wagnerSIS_amgm_lower
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.wagnerSIS_cap_lower
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.certifyWagnerSISUnbounded_sound
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.d4fReal_le_half_beta
+#print axioms FormalProof4FHE.LWE.Estimator.SIS.certifySplitSieveUnbounded_sound

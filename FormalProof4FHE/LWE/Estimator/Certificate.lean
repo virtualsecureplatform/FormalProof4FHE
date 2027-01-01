@@ -7166,12 +7166,19 @@ for homogeneous **NTRU** covering:
 - GSA uSVP (`NTRU.certifyUSVPUnbounded_sound`) OR GH-free & GSA-free Blichfeldt–Stirling / Mordell
   provable-profile uSVP (`NTRU.certifyUSVPProvableProfileUnbounded_sound` +
   `NTRU.certifyUSVPProvableProfileUnbounded_gsaFree_sound`),
-- Optional homogeneous NTRU BDD (`NTRU.certifyBDDUnbounded_sound`, when `includeBDD` holds), and
-- Optional Dense Sublattice Discovery (`NTRU.certifyDSDUnbounded_sound`, when `includeDSD` holds). -/
+- Optional homogeneous NTRU BDD (`NTRU.certifyBDDUnbounded_sound`, when `includeBDD` holds),
+- Optional Dense Sublattice Discovery across BOTH `.matrix` AND `.circulant`/`.fixed`
+  (`NTRU.certifyDSDUnbounded_sound`, when `includeDSD` holds),
+- Optional homogeneous NTRU Primal Hybrid (`NTRU.certifyHybridUnbounded_sound`, when `includeHybrid` holds), and
+- Optional Secret-Support & Classical/Quantum May21 Rep-0 MITM (`NTRU.certifyMITMAndSupportUnbounded_sound`,
+  when `includeMITM` holds). -/
 def emitNTRUUnboundedCertificate (params : NTRU.NTRUParams) (model : RedCostModel)
     (targetBits : Rat) (provable : Bool := false) (includeBDD : Bool := true)
-    (includeDSD : Bool := true) (blockStep : Nat := 16) (prec : Nat := 16) : String :=
+    (includeDSD : Bool := true) (blockStep : Nat := 16) (prec : Nat := 16)
+    (includeHybrid : Bool := false) (includeMITM : Bool := false)
+    (quantumCert : Bool := false) : String :=
   let name := if params.tag.isEmpty then "CustomNTRU" else params.tag
+  let qEff : Bool := quantumCert || model.isQuantum
   let usvpBlock :=
     if provable then
       s!"set_option maxHeartbeats 0 in
@@ -7243,18 +7250,111 @@ theorem ntru_dsd_unbounded_cert :
 theorem ntru_dsd_real_bound :
     let P := NTRU.NTRURealParams.ofNTRUParams targetNTRU {prec} ntru_pre_ok
     ∀ beta : ℕ, 2 ≤ beta → beta ≤ 2 * P.n →
-      (∃ k : ℕ, 1 ≤ k ∧ k ≤ P.n ∧ NTRU.ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS) →
+      (∃ k : ℕ, 1 ≤ k ∧ k ≤ P.n ∧
+        NTRU.ntruDsdSucceedsReal P.n P.q beta k P.xi P.sigmaS NTRU.ntruEulerGammaReal targetNTRU.ntruType) →
       (targetBits : ℝ) ≤ log2CostReal targetModel beta (2 * P.n) :=
   NTRU.certifyDSDUnbounded_sound (by omega) ntru_pre_ok ntru_dsd_unbounded_cert"
     else ""
   let dsdAxiom := if hasDSD then "#print axioms ntru_dsd_real_bound\n" else ""
+  let pNorm := params.normalize prec
+  let rawH : Rat := pNorm.xs.jointMinEntropyBits pNorm.n prec
+  let hSplitBits : Rat := if rawH ≤ 0 then 1 / 1000000 else rawH
+  let guessScale : Rat := if qEff then 1 / 2 else 1
+  let ampScale : Rat := if qEff then 1 / 2 else 1
+  let useRingRot : Bool := params.ntruType != .matrix
+  let okHyb16 : Bool :=
+    includeHybrid &&
+    NTRU.certifyHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 16 blockStep blockStep prec ampScale
+  let okHyb8 : Bool :=
+    includeHybrid && !okHyb16 &&
+    NTRU.certifyHybridUnbounded params model targetBits hSplitBits guessScale useRingRot 8 blockStep blockStep prec ampScale
+  let hasHybrid : Bool := okHyb16 || okHyb8
+  let zStepUsed : Nat := if okHyb16 then 16 else 8
+  let hasMinEnt : Bool :=
+    hasHybrid &&
+    0 ≤ (pNorm.xs.varianceInterval pNorm.n prec).lo &&
+    hSplitBits ≤ pNorm.xs.jointMinEntropyBits pNorm.n prec
+  let hybEntBlock :=
+    if hasMinEnt then
+      s!"
+
+set_option maxHeartbeats 0 in
+theorem ntru_hSplitBits_le_minEntropyReal :
+    (({ratLiteral hSplitBits} : ℚ) : ℝ) ≤
+      (targetNTRU.normalize {prec}).xs.jointMinEntropyReal (targetNTRU.normalize {prec}).n :=
+  le_trans
+    (by exact_mod_cast (by decide +kernel : ({ratLiteral hSplitBits} : ℚ) ≤
+      (targetNTRU.normalize {prec}).xs.jointMinEntropyBits (targetNTRU.normalize {prec}).n {prec}))
+    (jointMinEntropyBits_le_jointMinEntropyReal (targetNTRU.normalize {prec}).xs (targetNTRU.normalize {prec}).n {prec} (by decide +kernel))"
+    else ""
+  let hybEntExpr :=
+    if hasMinEnt then
+      s!"((targetNTRU.normalize {prec}).xs.jointMinEntropyReal (targetNTRU.normalize {prec}).n)"
+    else s!"(({ratLiteral hSplitBits} : ℚ) : ℝ)"
+  let hybEntProof := if hasMinEnt then "ntru_hSplitBits_le_minEntropyReal" else "le_rfl"
+  let hybridBlock :=
+    if hasHybrid then
+      s!"{hybEntBlock}
+
+set_option maxHeartbeats 0 in
+theorem ntru_hybrid_unbounded_cert :
+    NTRU.certifyHybridUnbounded targetNTRU targetModel targetBits ({ratLiteral hSplitBits}) ({ratLiteral guessScale}) {useRingRot} {zStepUsed} {blockStep} {blockStep} {prec} ({ratLiteral ampScale}) = true := by
+  decide +kernel
+
+theorem ntru_hybrid_real_bound :
+    let P := NTRU.NTRURealParams.ofNTRUParams targetNTRU {prec} ntru_pre_ok
+    let rotDim := if targetNTRU.ntruType == .matrix then 1 else P.n
+    (targetBits : ℝ) ≤ NTRU.ntruHybridPureGuessLog2CostReal P.n rotDim
+      ({hybEntExpr}) (({ratLiteral guessScale} : ℚ) : ℝ) {useRingRot} (rotScaleReal (({ratLiteral ampScale} : ℚ) : ℝ)) ∧
+    ∀ zeta beta eta d : ℕ,
+      zeta < P.n → 2 ≤ beta → 2 ≤ eta →
+      max (P.n - zeta) (max beta eta) ≤ d → d ≤ 2 * P.n - zeta →
+      NTRU.ntruBddSucceedsReal d (P.n - zeta) P.q beta eta P.xi P.sigmaE →
+      (targetBits : ℝ) ≤ NTRU.ntruHybridLog2CostReal targetModel beta d eta zeta rotDim
+        ({hybEntExpr}) (({ratLiteral guessScale} : ℚ) : ℝ) {useRingRot} (({ratLiteral ampScale} : ℚ) : ℝ) :=
+  NTRU.certifyHybridUnbounded_sound {hybEntProof} (by omega) ntru_pre_ok ntru_hybrid_unbounded_cert"
+    else ""
+  let hybridAxiom :=
+    (if hasMinEnt then "#print axioms ntru_hSplitBits_le_minEntropyReal\n" else "") ++
+    (if hasHybrid then "#print axioms ntru_hybrid_real_bound\n" else "")
+  let hasMITM : Bool :=
+    includeMITM && NTRU.certifyMITMAndSupportUnbounded params targetBits qEff prec
+  let mitmBlock :=
+    if hasMITM then
+      s!"
+
+set_option maxHeartbeats 0 in
+theorem ntru_mitm_support_cert :
+    NTRU.certifyMITMAndSupportUnbounded targetNTRU targetBits {qEff} {prec} = true := by
+  decide +kernel
+
+theorem ntru_mitm_support_real_bound :
+    let p := ((targetNTRU.normalize {prec}).toLWEParams).normalize {prec}
+    (targetBits : ℝ) ≤ Real.log (exactSupportCardReal p.xs p.n) / Real.log 2 ∧
+    (targetBits : ℝ) ≤ (1 / 2 : ℝ) * (Real.log (exactSupportCardReal p.xs p.n) / Real.log 2) ∧
+    (∀ posCnt negCnt : ℕ, p.xs = .sparseTernary posCnt negCnt →
+      posCnt + negCnt ≤ p.n ∧
+        ∀ eps : ℕ,
+          2 * eps ≤ p.n - (posCnt + negCnt) →
+          (posCnt - posCnt / 2) + eps + (negCnt - negCnt / 2) + eps ≤ p.n →
+          (targetBits : ℝ) ≤
+            (if {qEff} then (1 / 2 : ℝ) else 1) *
+              log2AddReal ((1 / 2 : ℝ) * may21Rep0Log2L1Real p.n posCnt negCnt eps)
+                (may21Rep0Log2L1Real p.n posCnt negCnt eps -
+                  may21Rep0Log2RReal p.n posCnt negCnt eps)) :=
+  NTRU.certifyMITMAndSupportUnbounded_sound ntru_mitm_support_cert"
+    else ""
+  let mitmAxiom := if hasMITM then "#print axioms ntru_mitm_support_real_bound\n" else ""
   let modeDesc :=
     if provable then "GH-Free & GSA-Free Blichfeldt–Stirling / Mordell Provable Profile"
+    else if qEff then "Homogeneous GSA Quantum"
     else "Homogeneous GSA"
   let attackList :=
     (if provable then "Provable uSVP (GSA-free)" else "uSVP") ++
     (if hasBDD then " + BDD" else "") ++
-    (if hasDSD then " + DSD" else "")
+    (if hasDSD then s!" + DSD ({params.ntruType.name})" else "") ++
+    (if hasHybrid then (if qEff then " + Quantum Hybrid" else " + Hybrid") else "") ++
+    (if hasMITM then (if qEff then " + Quantum MITM/Support" else " + MITM/Support") else "")
   s!"/-
   Auto-generated FormalLWEestimator GLOBALLY UNBOUNDED NTRU Security Certificate (All 31/31 Models)
   Instance : {name} (n={params.n}, q={params.q}, type={params.ntruType.name})
@@ -7282,9 +7382,9 @@ theorem ntru_pre_ok :
     NTRU.precomputeGuard targetNTRU {prec} = true := by
   decide +kernel
 
-{usvpBlock}{bddBlock}{dsdBlock}
+{usvpBlock}{bddBlock}{dsdBlock}{hybridBlock}{mitmBlock}
 
-{usvpAxioms}{bddAxiom}{dsdAxiom}
+{usvpAxioms}{bddAxiom}{dsdAxiom}{hybridAxiom}{mitmAxiom}
 end FormalNTRUUnboundedCertificate
 "
 
@@ -7299,12 +7399,21 @@ for **SIS** covering:
     (`SIS.certifyEuclideanUnbounded_sound`);
 - Large-Norm Euclidean (`ℓ₂`, `params.lengthBound > params.q`): exact finite-cube Chernoff over
   `Fin nQ → ZMod q` (`SIS.certifyLargeNormUnbounded_sound`);
-- Infinity (`ℓ_∞`): `∀ β ≥ 2, ∀ ζ < m - n` under GSA (`SIS.certifyInfinityUnbounded_sound`). -/
+- Infinity (`ℓ_∞`):
+  - `provable = true`: GH-free & GSA-free Blichfeldt–Stirling / Mordell (`SIS.certifyInfinityProvableUnbounded_sound`),
+  - `useLGSA = true`: Dilithium `q`-ary L-shape plateau (`SIS.certifyInfinityLGSAUnbounded_sound`),
+  - default: GSA (`SIS.certifyInfinityUnbounded_sound`),
+  - plus optional Wagner-`SIS_∞` (`SIS.certifyWagnerSISUnbounded_sound`, classical or quantum) and
+    optional Ramakrishna Split-Sieve (`SIS.certifySplitSieveUnbounded_sound`, `ePrint 2026/3399`). -/
 def emitSISUnboundedCertificate (params : SIS.SISParams) (model : RedCostModel)
     (targetBits : Rat) (provable : Bool := false) (unboundedM : Bool := false)
-    (targetProb : Rat := 99 / 100) (blockStep : Nat := 16) (prec : Nat := 16) : String :=
+    (targetProb : Rat := 99 / 100) (blockStep : Nat := 16) (prec : Nat := 16)
+    (useLGSA : Bool := false) (includeWagner : Bool := false)
+    (includeSplitSieve : Bool := false) (quantumCert : Bool := false)
+    (splitUseD4f : Bool := true) : String :=
   let name := if params.tag.isEmpty then "CustomSIS" else params.tag
   let normStr := match params.norm with | .l2 => "ℓ₂" | .linf => "ℓ_∞"
+  let qEff : Bool := quantumCert || model.isQuantum
   let (regimeDesc, body, axiomPrint) :=
     match params.norm with
     | .l2 =>
@@ -7370,8 +7479,48 @@ theorem sis_euclid_real_bound :
   SIS.certifyEuclideanUnbounded_sound sis_euclid_unbounded_cert",
          "#print axioms sis_euclid_real_bound\n")
     | .linf =>
-      ("Infinity (ℓ_∞) SIS (∀ β ≥ 2, ∀ ζ < m - n under GSA)",
-       s!"set_option maxHeartbeats 0 in
+      let (baseDesc, baseBody, baseAx) :=
+        if provable then
+          ("Provable GH-Free & GSA-Free Blichfeldt–Stirling / Mordell Infinity (ℓ_∞) SIS (∀ β ≥ 2, ∀ ζ < m - n)",
+           s!"set_option maxHeartbeats 0 in
+theorem sis_inf_provable_cert :
+    SIS.certifyInfinityProvableUnbounded targetSIS targetModel targetBits ({ratLiteral targetProb}) {blockStep} {prec} = true := by
+  decide +kernel
+
+theorem sis_inf_provable_real_bound :
+    ∀ beta zeta : ℕ, (hb2 : 2 ≤ beta) → zeta < targetSIS.effectiveM - targetSIS.n →
+      (hdBase : max (targetSIS.n + 1) beta ≤ targetSIS.effectiveM - zeta) →
+      (targetBits : ℝ) ≤
+        SIS.log2InfProvableCostReal targetModel targetSIS.n targetSIS.q (targetSIS.lengthBound : ℝ)
+          (({ratLiteral targetProb} : ℚ) : ℝ) beta (targetSIS.effectiveM - zeta) ∧
+      (∀ C : ℝ,
+        (∀ ℓ : Fin (targetSIS.effectiveM - zeta) → ℝ,
+          PrimalUSVP.IsBKZMordellProfile (targetSIS.effectiveM - zeta) beta
+            ((targetSIS.n : ℝ) * Real.log (targetSIS.q : ℝ)) ℓ →
+          SIS.log2InfProfileCostReal targetModel (targetSIS.lengthBound : ℝ) (({ratLiteral targetProb} : ℚ) : ℝ) beta
+            (targetSIS.effectiveM - zeta)
+            (ℓ ⟨0, by have := le_max_right (targetSIS.n + 1) beta; omega⟩) ≤ C) →
+        (targetBits : ℝ) ≤ C) :=
+  SIS.certifyInfinityProvableUnbounded_sound sis_inf_provable_cert",
+           "#print axioms sis_inf_provable_real_bound\n")
+        else if useLGSA then
+          ("Infinity (ℓ_∞) SIS under LGSA (∀ β ≥ 2, ∀ ζ < m - n, Dilithium q-ary plateau)",
+           s!"set_option maxHeartbeats 0 in
+theorem sis_inf_lgsa_unbounded_cert :
+    SIS.certifyInfinityLGSAUnbounded targetSIS targetModel targetBits ({ratLiteral targetProb}) {blockStep} {prec} = true := by
+  decide +kernel
+
+theorem sis_inf_lgsa_real_bound :
+    ∀ beta zeta : ℕ, 2 ≤ beta → zeta < targetSIS.effectiveM - targetSIS.n →
+      max (targetSIS.n + 1) beta ≤ targetSIS.effectiveM - zeta →
+      (targetBits : ℝ) ≤
+        SIS.log2InfLGSACostReal targetModel targetSIS.n targetSIS.q (targetSIS.lengthBound : ℝ)
+          (({ratLiteral targetProb} : ℚ) : ℝ) beta (targetSIS.effectiveM - zeta) :=
+  SIS.certifyInfinityLGSAUnbounded_sound sis_inf_lgsa_unbounded_cert",
+           "#print axioms sis_inf_lgsa_real_bound\n")
+        else
+          ("Infinity (ℓ_∞) SIS (∀ β ≥ 2, ∀ ζ < m - n under GSA)",
+           s!"set_option maxHeartbeats 0 in
 theorem sis_inf_unbounded_cert :
     SIS.certifyInfinityUnbounded targetSIS targetModel targetBits ({ratLiteral targetProb}) {blockStep} {prec} = true := by
   decide +kernel
@@ -7383,7 +7532,45 @@ theorem sis_inf_real_bound :
         SIS.log2InfCostReal targetModel targetSIS.n targetSIS.q (targetSIS.lengthBound : ℝ)
           (({ratLiteral targetProb} : ℚ) : ℝ) beta (targetSIS.effectiveM - zeta) :=
   SIS.certifyInfinityUnbounded_sound sis_inf_unbounded_cert",
-       "#print axioms sis_inf_real_bound\n")
+           "#print axioms sis_inf_real_bound\n")
+      let wagnerBody :=
+        if includeWagner then
+          s!"
+
+set_option maxHeartbeats 0 in
+theorem sis_wagner_unbounded_cert :
+    SIS.certifyWagnerSISUnbounded targetSIS targetBits {qEff} {prec} = true := by
+  decide +kernel
+
+theorem sis_wagner_real_bound :
+    ∀ r : ℕ, 1 ≤ r →
+      (targetBits : ℝ) ≤
+        SIS.wagnerSISLog2CostReal targetSIS.n targetSIS.q (targetSIS.lengthBound : ℝ) r {qEff} :=
+  SIS.certifyWagnerSISUnbounded_sound sis_wagner_unbounded_cert"
+        else ""
+      let wagnerAx := if includeWagner then "#print axioms sis_wagner_real_bound\n" else ""
+      let splitBody :=
+        if includeSplitSieve then
+          s!"
+
+set_option maxHeartbeats 0 in
+theorem sis_split_sieve_unbounded_cert :
+    SIS.certifySplitSieveUnbounded targetSIS targetModel targetBits {splitUseD4f} {blockStep} {prec} = true := by
+  decide +kernel
+
+theorem sis_split_sieve_real_bound :
+    ∀ beta : ℕ, 2 ≤ beta →
+      (targetBits : ℝ) ≤
+        SIS.splitSieveLog2CostReal targetModel targetSIS.n targetSIS.q targetSIS.effectiveM
+          (targetSIS.lengthBound : ℝ) {splitUseD4f} beta :=
+  SIS.certifySplitSieveUnbounded_sound sis_split_sieve_unbounded_cert"
+        else ""
+      let splitAx := if includeSplitSieve then "#print axioms sis_split_sieve_real_bound\n" else ""
+      let fullDesc :=
+        baseDesc ++
+        (if includeWagner then (if qEff then " + Quantum Wagner-SIS_∞" else " + Wagner-SIS_∞") else "") ++
+        (if includeSplitSieve then s!" + Split-Sieve (d4f={splitUseD4f})" else "")
+      (fullDesc, baseBody ++ wagnerBody ++ splitBody, baseAx ++ wagnerAx ++ splitAx)
   s!"/-
   Auto-generated FormalLWEestimator GLOBALLY UNBOUNDED SIS Security Certificate (All 31/31 Models)
   Instance : {name} (n={params.n}, q={params.q}, m={params.effectiveM}, bound={Interval.formatRat params.lengthBound 2}, norm={normStr})
