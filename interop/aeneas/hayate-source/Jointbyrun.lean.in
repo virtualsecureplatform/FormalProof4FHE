@@ -1,0 +1,99 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.Logged (Router)
+open Caller.MachineCode.Blocks
+variable {table : Router (Item α) T} {fuel depth : Nat}
+def Experiment.RunChecked (g : Experiment k T R) (stock : Setup → Labels → Other)
+    (services : Setup → Labels → Services (Item α) T) (obj : Setup → Bool → V α)
+    (cfg : Suite l r) :=
+  ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             let rt := instrumented d (sourceTables stock services) obj a y
+             let table := sourceTables stock services a y
+             g.decode a y z = some t → ∀ stop fuel depth,
+               ReturnedAtBounds rt obj t a (g.key a) w stop fuel depth → ¬ t.correct (g.key a) y.id →
+               (∃ data, CheckAt rt table obj data t a (g.key a) w stop fuel depth) ∧
+               FromLog cfg obj t a y (g.key a) w stop.2.2
+
+theorem Experiment.runChecked_iff :
+    g.RunChecked stock services obj cfg ↔ g.LogChecked stock services obj cfg := by
+  constructor
+  · intro proof a w z t d y rt table parsed stop raw bad
+    obtain ⟨fuel,depth,returned⟩ := (returns_iff obj).mp raw
+    obtain ⟨⟨data,steps⟩,log⟩ := proof a w z t parsed stop fuel depth returned bad
+    exact ⟨⟨data,(checkAt_iff returned).mp steps⟩,log⟩
+  · intro proof a w z t d y rt table parsed stop fuel depth returned bad
+    have raw := (returns_iff obj).mpr ⟨fuel,depth,returned⟩
+    obtain ⟨⟨data,frames⟩,log⟩ := proof a w z t parsed stop raw bad
+    exact ⟨⟨data,(checkAt_iff returned).mpr frames⟩,log⟩
+
+variable [Fintype R] [DecidableEq R]
+
+theorem Experiment.pq128_of_run
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w))
+    (proof : g.RunChecked stock services obj cfg)
+    (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64) :
+    risk adv q g.failure ≤ 1 / (2:ℝ)^128 :=
+  g.pq128_of_log inventory imports (runChecked_iff.mp proof) adv q hq
+
+theorem Experiment.pq128_service_run
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (proof : (g.runServices stock services obj).RunChecked stock services obj cfg)
+    (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64) :
+    risk adv q (g.runServices stock services obj).failure ≤ 1 / (2:ℝ)^128 :=
+  (g.runServices stock services obj).pq128_of_run inventory
+    (fun a y _ => (sourceTables stock services a y).handles) proof adv q hq
+#print axioms Experiment.runChecked_iff
+#print axioms Experiment.pq128_of_run
+
+#print axioms Experiment.pq128_service_run
+
+end Execution
+end
+end ProjectedTyped
