@@ -83,7 +83,7 @@ variable {α : Type} {gateCount : Nat} {call : RustKernels.C α} {submission : S
     {rot : Packed.Gate} {mono : VirtualCmuxDeferredProof types} {cmx : VirtualCmuxProof types}
     {pre : Packed.Last n} {fins : ByteMessages} {pf : FusedPrefixMonomialProof types}
 def Packed.InputCalls (opened : Opening (keyCount gateCount)) (gate : Fin gateCount)
-    (ops : List Token) (ac : Vec U64) (digits : Vec (Vec U64)) :=
+    (ops : List Token) (ac : Vec U64) (digits : Vec (Vec U64)) (start : Nat := gate.val*8) :=
   ∃ (cfg : Config) (view : View) (input : PackedTable Raw) (ev : MVec)
       (label : Slice U8) (ts us : List Token),
     cfg.n.val = 1024 ∧ view.width.val = 8 ∧ view.num_vars.val = 8 ∧
@@ -91,7 +91,7 @@ def Packed.InputCalls (opened : Opening (keyCount gateCount)) (gate : Fin gateCo
       (Gkr.map raw ac).deref = ok (.Ok input) ∧
     data label = utf8 "canonical key-switch virtual input challenges v16" ∧
     curves.point curves.gold packedFeedback ts view.num_vars view.width label = ok (.Ok ev,us) ∧
-    Located ops ts (gate.val*8) ∧
+    Located ops ts start ∧
     (Packed.matrix digits).val.length = 13 ∧
     curves.endpoints.known curves.gold view 5#u32 input ev.deref (Packed.matrix digits).deref =
       ok (.Ok ()) ∧
@@ -125,10 +125,10 @@ theorem Packed.ExtractCalls.replay (calls : Packed.ExtractCalls opened gate ac s
 structure Packed.SwitchCalls (t : Submission gateCount) (call : RustKernels.C α)
     (opened : Opening (keyCount gateCount)) (gate : Fin gateCount)
     (ops : List Token) (ac : Vec U64) (digits : Vec (Vec U64))
-    (sw : Packed.Switch) (ex : Extraction types) : Prop where
+    (sw : Packed.Switch) (ex : Extraction types) (start : Nat := gate.val*8) : Prop where
   stored : (accumulators t.api t.proof)[gate.val]? = some ac
   args : Packed.OutputAt sw (submittedGate t.api.kind call gate.val)
-  before : Packed.InputCalls opened gate ops ac digits
+  before : Packed.InputCalls opened gate ops ac digits start
   after : Packed.ExtractCalls opened gate ac sw ex
 
 theorem Packed.SwitchCalls.replay
@@ -140,11 +140,11 @@ theorem Packed.SwitchCalls.replay
 
 def Packed.SharedSwitch (t : Submission gateCount) (call : RustKernels.C α)
     (opened : Opening (keyCount gateCount)) (gate : Fin gateCount)
-    (ops : List Token) (share : Packed.Shared) (sw : Packed.Switch) :=
+    (ops : List Token) (share : Packed.Shared) (sw : Packed.Switch) (start : Nat := gate.val*8) :=
   ∃ ac digits ex, share.handoff.val[gate.val]? = some ac ∧
     share.back.input_digit_evals_per_gate.val[gate.val]? = some digits ∧
     share.back.extractions_per_gate.val[gate.val]? = some ex ∧
-    Packed.SwitchCalls t call opened gate ops ac digits sw ex
+    Packed.SwitchCalls t call opened gate ops ac digits sw ex start
 
 theorem Packed.SharedSwitch.replay
     (calls : Packed.SharedSwitch submission call opened gate ops share sw)

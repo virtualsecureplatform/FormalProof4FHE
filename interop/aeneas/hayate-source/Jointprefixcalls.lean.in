@@ -128,15 +128,20 @@ theorem Packed.FinishCalls.replay {issue : MonoClaim}
   exact ⟨label,other,x,y,z,ts,us,us,ls,poly,pair,first,last,tag,next,draw,one,
     half,two,eq.symm.trans group,checked⟩
 
-def Packed.PrefixCalls (ticket : Submission gateCount) (call : RustKernels.C α)
+def Packed.PrefixAt (ticket : Submission gateCount) (call : RustKernels.C α)
     (op : Opening (HayateLocations.count .prefixed gateCount))
     (ops : List Token) (start : Nat) (pre : Packed.Last n) (p : FusedPrefixMonomialProof types) :=
   Packed.PrefixFront ticket call pre ∧
   ∃ (qs : PrefixQueries) (out : MonoClaim) (finals : ByteMessages),
     finals.val = (accumulators ticket.api ticket.proof).map (Gkr.map raw) ∧
     Packed.PrefixCheck pre p qs ∧
-    Packed.FinishCalls ops (start+(17+n+2)) pre finals out ∧
+    Packed.FinishCalls ops start pre finals out ∧
     Packed.PrefixStages op (Packed.prefixValues p) qs out
+
+abbrev Packed.PrefixCalls (ticket : Submission gateCount) (call : RustKernels.C α)
+    (op : Opening (HayateLocations.count .prefixed gateCount))
+    (ops : List Token) (start : Nat) (pre : Packed.Last n) (p : FusedPrefixMonomialProof types) :=
+  Packed.PrefixAt ticket call op ops (start+(17+n+2)) pre p
 
 theorem Packed.PrefixCalls.replay
     (run : Packed.PrefixCalls submission call op₂ ops start pre pf) (le : n ≤ 10)
