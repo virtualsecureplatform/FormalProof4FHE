@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshProfileBorrows", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshProfileGuard", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1004,6 +1004,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.EdgeAt.negative", "Caller.MachineCode.Blocks.Fresh.profile_path", "Caller.MachineCode.Blocks.Fresh.pass_profile",
     "Caller.MachineCode.Blocks.Fresh.keeps_profile", "Caller.MachineCode.Blocks.Fresh.reached_profile", "Caller.MachineCode.Blocks.Fresh.front_input",
     "Caller.MachineCode.Blocks.Fresh.borrowed_setup", "Caller.MachineCode.Blocks.Fresh.borrowed_proof", "Caller.MachineCode.Blocks.Fresh.version_external",
+    "Caller.MachineCode.Blocks.Fresh.bits_of_decode", "Caller.MachineCode.Blocks.Fresh.bytes_of_decode", "Caller.MachineCode.Blocks.Fresh.compare_id_false",
+    "Caller.MachineCode.Blocks.Fresh.provides_method", "Caller.MachineCode.Blocks.Fresh.Provides.read", "Caller.MachineCode.Blocks.Fresh.method_pure",
+    "Caller.MachineCode.Blocks.Fresh.profile_route", "Caller.MachineCode.Blocks.Fresh.comparison_installed", "Caller.MachineCode.Blocks.Fresh.identifier_compared",
+    "Caller.MachineCode.Blocks.Fresh.profile_agreement", "Caller.MachineCode.Blocks.Fresh.profile_guard",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
