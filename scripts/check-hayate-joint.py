@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTapeEnds", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWorkerStep", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1216,6 +1216,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RecordedRole.switch", "Caller.MachineCode.Blocks.Fresh.RecordedRole.batch", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.opening",
     "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.middle", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.fused", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.prefixed",
     "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.switching", "Caller.MachineCode.Blocks.Fresh.one_turn", "Caller.MachineCode.Blocks.Fresh.one_chunk",
+    "Caller.MachineCode.Blocks.Fresh.fixed_args", "Caller.MachineCode.Blocks.Fresh.nested_exit", "Caller.MachineCode.Blocks.Fresh.nested_step",
+    "Caller.MachineCode.Blocks.Fresh.Saved.refl", "Caller.MachineCode.Blocks.Fresh.Saved.trans", "Caller.MachineCode.Blocks.Fresh.Saved.of_kept",
+    "Caller.MachineCode.Blocks.Fresh.Saved.of_shield", "Caller.MachineCode.Blocks.Fresh.Saved.thin", "Caller.MachineCode.Blocks.Fresh.Saved.replace",
+    "Caller.MachineCode.Blocks.Fresh.NestedStep.one", "Caller.MachineCode.Blocks.Fresh.worker_covered", "Caller.MachineCode.Blocks.Fresh.worker_prior",
+    "Caller.MachineCode.Blocks.Fresh.HoldsClosure.forward", "Caller.MachineCode.Blocks.Fresh.HoldsClosure.backward", "Caller.MachineCode.Blocks.Fresh.allocation_set",
+    "Caller.MachineCode.Blocks.Fresh.HoldsClosure.copy", "Caller.MachineCode.Blocks.Fresh.Storage.worker_loan", "Caller.MachineCode.Blocks.Fresh.Storage.accumulator_saves",
+    "Caller.MachineCode.Blocks.Fresh.Storage.monomial_saves", "Caller.MachineCode.Blocks.Fresh.Storage.known_saves", "Caller.MachineCode.Blocks.Fresh.Storage.extract_saves",
+    "Caller.MachineCode.Blocks.Fresh.terminal_effect", "Caller.MachineCode.Blocks.Fresh.final_worker", "Caller.MachineCode.Blocks.Fresh.Storage.worker_call",
+    "Caller.MachineCode.Blocks.Fresh.Storage.worker_step", "Caller.MachineCode.Blocks.Fresh.Storage.worker_body", "Caller.MachineCode.Blocks.Fresh.Storage.worker_preserves",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
