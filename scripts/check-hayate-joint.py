@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTraceReaderFields", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTracePoints", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1258,6 +1258,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.reader_role", "Caller.MachineCode.Blocks.Fresh.ReaderRole.rotation", "Caller.MachineCode.Blocks.Fresh.ReaderRole.switch",
     "Caller.MachineCode.Blocks.Fresh.ReaderRole.batch", "Caller.MachineCode.Blocks.Fresh.ReaderRole.fused_raw", "Caller.MachineCode.Blocks.Fresh.ReaderRole.key_raw",
     "Caller.MachineCode.Blocks.Fresh.ReaderRole.single_product", "Caller.MachineCode.Blocks.Fresh.ReaderRole.single_turn", "Caller.MachineCode.Blocks.Fresh.ReaderRole.prefix_turn",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.Callback.tape", "Caller.MachineCode.Blocks.Fresh.Visitor.Traversal.sequence", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.read",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.reader_frame", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.ordered", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.no_pad",
+    "Caller.MachineCode.Blocks.Fresh.ReaderRole.rotation_sequence", "Caller.MachineCode.Blocks.Fresh.ReaderRole.key_sequences", "Caller.MachineCode.Blocks.Fresh.fixed_next",
+    "Caller.MachineCode.Blocks.Fresh.Focus.Read.cyclic_before", "Caller.MachineCode.Blocks.Fresh.point_inside", "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.accumulator",
+    "Caller.MachineCode.Blocks.Fresh.Visitor.Sequence.input_point", "Caller.MachineCode.Blocks.Fresh.ReaderRole.cyclic_point", "Caller.MachineCode.Blocks.Fresh.ReaderRole.known_point",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
