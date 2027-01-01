@@ -138,37 +138,49 @@ theorem box_write_slot (safe : Foreign lib) (tr : Transition lib 7 j mem after)
   rw [post.slot_eq List.mem_cons_self,store_away stored (.inl (by rw [site];simp))]
   exact (hold.slot_eq List.mem_cons_self).trans (prior.slot_eq List.mem_cons_self)
 
+def clearBoxes (slot : Nat) : Prop :=
+  keeps [slot] 7 454 = true ∧ slot ≠ 523 ∧
+  boxSlotSteps slot 475 2 523 879 = true ∧ Parents.later [slot] 7 475 = true ∧
+  keeps [slot] 7 498 = true ∧ slot ≠ 533 ∧
+  boxSlotSteps slot 507 3 533 880 = true ∧ Parents.later [slot] 7 507 = true
+
 set_option maxHeartbeats 19000000 in
-theorem boxes_keep_columns (boxes : Boxes lib) (safe : Foreign lib)
+theorem boxes_keep (ok : clearBoxes slot) (boxes : Boxes lib) (safe : Foreign lib)
     (pc : j ∈ Parents.boxSites) (prior : Before lib 7 j origin mem)
-    (tr : Transition lib 7 j mem after) : after (.localSlot 191) = mem (.localSlot 191) := by
+    (tr : Transition lib 7 j mem after) : after (.localSlot slot) = mem (.localSlot slot) := by
+  obtain ⟨a,b,c,d,e,f,g,h⟩ := ok
   simp [Parents.boxSites] at pc
   rcases pc with rfl | rfl | rfl | rfl
-  · exact box_slot (d := 523) tr rfl rfl (by decide) boxes.first
+  · exact box_slot (d := 523) tr rfl a b boxes.first
   · obtain ⟨_,_,walk⟩ := prior.segment (srcPC := 454) (pcs := [454,462,468])
       Parents.nand_closed.2 (by decide) rfl
     obtain ⟨_,first,rest⟩ := walk.uncons
     have active := (Parents.first_box boxes (Existing.refl _) first).2
     have saved := walk_kept (keep := [523]) rest safe (by decide +kernel)
     obtain ⟨ℓ,_,_,_,live⟩ := active.kept saved
-    apply box_write_slot (idx := 2) (d := 879) (ℓ := ℓ) safe tr live rfl rfl
+    apply box_write_slot (idx := 2) (d := 879) (ℓ := ℓ) safe tr live c d
     · intro m h
       rw [←overwrite h]
       rfl
     intro m h
     rw [←overwrite h]
     rfl
-  · exact box_slot (d := 533) tr rfl rfl (by decide) boxes.second
+  · exact box_slot (d := 533) tr rfl e f boxes.second
   obtain ⟨_,_,walk⟩ := prior.segment (srcPC := 498) (pcs := [498])
     Parents.nand_closed.2 (by decide) rfl
   obtain ⟨ℓ,_,_,_,live⟩ := (Parents.second_box boxes (Existing.refl _) walk.single).2
-  apply box_write_slot (idx := 3) (d := 880) (ℓ := ℓ) safe tr live rfl rfl
+  apply box_write_slot (idx := 3) (d := 880) (ℓ := ℓ) safe tr live g h
   · intro m h
     rw [←overwrite h]
     rfl
   intro m h
   rw [←overwrite h]
   rfl
+
+theorem boxes_keep_columns (boxes : Boxes lib) (safe : Foreign lib)
+    (pc : j ∈ Parents.boxSites) (prior : Before lib 7 j origin mem)
+    (tr : Transition lib 7 j mem after) : after (.localSlot 191) = mem (.localSlot 191) :=
+  boxes_keep (by unfold clearBoxes;decide +kernel) boxes safe pc prior tr
 
 end MachineCode.Blocks.Fresh
 end

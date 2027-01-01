@@ -73,7 +73,8 @@ open HayateRustUllbcEffects (Path follow)
 open Loop.Wiring.Scratch (operation)
 variable {back : Incoming} {target : Nat}
 set_option maxHeartbeats 16000000 in
-theorem batch_closure_columns : LoansAt 6 267 false [171] mem := by
+theorem batch_closure_free (first : 368 ∉ keep) (second : 145 ∉ keep) :
+    LoansAt 6 267 false keep mem := by
   intro loans hit mid taken values prep p member
   have actual : loans = [.arg 3,.field (.deref (.arg 3)) (.adt 211 none) 0] :=
     Option.some.inj hit.symm
@@ -87,43 +88,58 @@ theorem batch_closure_columns : LoansAt 6 267 false [171] mem := by
   have arg := (prep.argument 3 366 rfl).trans (congrArg some direct)
   rcases List.mem_cons.mp member with rfl | tail
   · rw [allowedLoan,follow,arg]
-    rfl
+    change (!keep.contains 368) = true
+    simp [first]
   cases List.mem_singleton.mp tail
   simp only [allowedLoan,follow,arg,localPointer,Datum.present,Datum.target,Addr.load,
     cell,Option.bind_eq_bind,Option.bind_some]
-  rfl
+  change (!keep.contains 145) = true
+  simp [second]
+
+theorem batch_closure_columns : LoansAt 6 267 false [171] mem :=
+  batch_closure_free (by decide) (by decide)
 
 set_option maxHeartbeats 30000000 in
-theorem batch_column_loans (safe : Foreign lib) (before : Before lib 6 j origin mem)
-    (pc : j ∈ ScheduleSite.fused.columnLoans) : LoansAt 6 j false [171] mem := by
+theorem batch_free_loans (closure : 368 ∉ keep) (receiver : 145 ∉ keep)
+    (safe : Foreign lib) (before : Before lib 6 j origin mem)
+    (pc : j ∈ ScheduleSite.fused.columnLoans) : LoansAt 6 j false keep mem := by
   simp [ScheduleSite.columnLoans] at pc
   rcases pc with rfl | rfl | rfl | rfl
   · exact slot_loan (d := 183) (idx := 5) (n := 0) (target := 145)
-      rfl rfl rfl (fun _ => rfl) (by decide)
+      rfl rfl rfl (fun _ => rfl) receiver
   · exact prior_loan (src := 196) (pcs := []) (d := 296) (idx := 9) (n := 0)
       (target := 145) before safe Parents.batch_closed.2 (by decide) rfl rfl (fun _ => rfl)
-      rfl rfl rfl rfl rfl (by decide)
+      rfl rfl rfl rfl rfl receiver
   · exact slot_loan (d := 326) (idx := 13) (n := 0) (target := 145)
-      rfl rfl rfl (fun _ => rfl) (by decide)
-  exact batch_closure_columns
+      rfl rfl rfl (fun _ => rfl) receiver
+  exact batch_closure_free closure receiver
 
 set_option maxHeartbeats 39000000 in
-theorem prefix_column_loans (safe : Foreign lib) (before : Before lib 7 j origin mem)
-    (pc : j ∈ ScheduleSite.prefixed.columnLoans) : LoansAt 7 j false [191] mem := by
+theorem prefix_free_loans (receiver : 165 ∉ keep)
+    (safe : Foreign lib) (before : Before lib 7 j origin mem)
+    (pc : j ∈ ScheduleSite.prefixed.columnLoans) : LoansAt 7 j false keep mem := by
   simp [ScheduleSite.columnLoans] at pc
   rcases pc with rfl | rfl | rfl | rfl | rfl
   · exact slot_loan (d := 203) (idx := 5) (n := 0) (target := 165)
-      rfl rfl rfl (fun _ => rfl) (by decide)
+      rfl rfl rfl (fun _ => rfl) receiver
   · exact prior_loan (src := 220) (pcs := []) (d := 316) (idx := 9) (n := 0)
       (target := 165) before safe Parents.nand_closed.2 (by decide) rfl rfl (fun _ => rfl)
-      rfl rfl rfl rfl rfl (by decide)
+      rfl rfl rfl rfl rfl receiver
   · exact slot_loan (d := 346) (idx := 13) (n := 0) (target := 165)
-      rfl rfl rfl (fun _ => rfl) (by decide)
+      rfl rfl rfl (fun _ => rfl) receiver
   · exact prior_loan (src := 268) (pcs := [275]) (d := 363) (idx := 10) (n := 0)
       (target := 165) before safe Parents.nand_closed.2 (by decide) rfl rfl (fun _ => rfl)
-      rfl rfl rfl rfl rfl (by decide)
+      rfl rfl rfl rfl rfl receiver
   exact slot_loan (d := 387) (idx := 13) (n := 0) (target := 165)
-    rfl rfl rfl (fun _ => rfl) (by decide)
+    rfl rfl rfl (fun _ => rfl) receiver
+
+theorem batch_column_loans (safe : Foreign lib) (before : Before lib 6 j origin mem)
+    (pc : j ∈ ScheduleSite.fused.columnLoans) : LoansAt 6 j false [171] mem :=
+  batch_free_loans (by decide) (by decide) safe before pc
+
+theorem prefix_column_loans (safe : Foreign lib) (before : Before lib 7 j origin mem)
+    (pc : j ∈ ScheduleSite.prefixed.columnLoans) : LoansAt 7 j false [191] mem :=
+  prefix_free_loans (by decide) safe before pc
 
 end MachineCode.Blocks.Fresh
 end
