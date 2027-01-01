@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTapeRole", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshTapeEnds", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1208,6 +1208,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ExtendsTape.trans", "Caller.MachineCode.Blocks.Fresh.leaf_extends", "Caller.MachineCode.Blocks.Fresh.RawTree.extendsTape",
     "Caller.MachineCode.Blocks.Fresh.extends_at", "Caller.MachineCode.Blocks.Fresh.event_tree", "Caller.MachineCode.Blocks.Fresh.tape_reach",
     "Caller.MachineCode.Blocks.Fresh.role_clock", "Caller.MachineCode.Blocks.Fresh.role_tape",
+    "Caller.MachineCode.Blocks.Fresh.calls_present", "Caller.MachineCode.Blocks.Fresh.role_calls", "Caller.MachineCode.Blocks.Fresh.find_call",
+    "Caller.MachineCode.Blocks.Fresh.cut_call", "Caller.MachineCode.Blocks.Fresh.split_call", "Caller.MachineCode.Blocks.Fresh.cut_labels",
+    "Caller.MachineCode.Blocks.Fresh.sections_valid", "Caller.MachineCode.Blocks.Fresh.role_sections", "Caller.MachineCode.Blocks.Fresh.join_cut",
+    "Caller.MachineCode.Blocks.Fresh.join_sections", "Caller.MachineCode.Blocks.Fresh.sections_all", "Caller.MachineCode.Blocks.Fresh.role_index",
+    "Caller.MachineCode.Blocks.Fresh.recorded_role", "Caller.MachineCode.Blocks.Fresh.RecordedRole.rotation", "Caller.MachineCode.Blocks.Fresh.RecordedRole.no_accumulator",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.switch", "Caller.MachineCode.Blocks.Fresh.RecordedRole.batch", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.opening",
+    "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.middle", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.fused", "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.prefixed",
+    "Caller.MachineCode.Blocks.Fresh.RoleTokens.Check.switching", "Caller.MachineCode.Blocks.Fresh.one_turn", "Caller.MachineCode.Blocks.Fresh.one_chunk",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
