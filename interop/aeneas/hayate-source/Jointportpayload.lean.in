@@ -1,0 +1,101 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+
+/-- Read the four deferred operands from the current frame. Other services
+remain the translated comparison, statement, and commitment handlers. -/
+def physicalInputs (ad : StatementAdapters)
+    (services : Setup → Labels → Services (Item α) T) :=
+  checkedCollections ad (fun a y => Fresh.withPortReader (portReader openingCell) (services a y))
+
+theorem submitted_payload
+    (imports : (sourceTables stock (physicalInputs ad services) a y).Handles
+      obj a w (d.imports y w))
+    (raw : (instrumented d (sourceTables stock (physicalInputs ad services)) obj a y).returns
+      α t a pk w stop)
+    (got : (Fresh.portsOf stop)[n]? = some reg) :
+    let table := sourceTables stock (physicalInputs ad services)
+    let source := instrumented d table obj a y
+    let entry := source.input obj a pk w t stop
+    ∃ ev, Fresh.PortAt (source.imports w) (Fresh.decode (table a y) (fun _ c _ => c))
+      entry n ev ∧ portCells ev.taken ev.request.values =
+        some ((PortData.fields reg).encode openingCell) ∧
+      ∃ x : Caller.Records.Proof types, reg.proof = Caller.Values.opening (ProjectedTyped.project x) ∧
+        ((PortData.fields reg).encode openingCell).proof = proofCells α x := by
+  let table := sourceTables stock (physicalInputs ad services)
+  let source := instrumented d table obj a y
+  let entry := source.input obj a pk w t stop
+  obtain ⟨fuel,depth,done⟩ := raw
+  have mapped := Fresh.reads_installed radixCode (stock a y) ad translatedRosters
+    (portReader openingCell) (services a y)
+  obtain ⟨ev,atPort,read⟩ := Fresh.read_at (input := entry) imports mapped done
+    (fun _ c _ => c) rfl got
+  obtain ⟨exactCells,pv⟩ := Fresh.port_read_exact read
+  exact ⟨ev,atPort,exactCells,opening_record pv⟩
+#print axioms submitted_payload
+
+end Execution
+end
+end ProjectedTyped

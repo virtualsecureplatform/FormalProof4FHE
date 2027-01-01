@@ -1,0 +1,136 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+
+def physicalWriter (α : Type) :=
+  Caller.Records.Proof.memory (Storage.writers (α := α))
+
+def proofCells (α : Type) (x : Caller.Records.Proof types) :=
+  (physicalWriter α).value x
+
+theorem proof_cells_unique : Function.Injective (proofCells α) :=
+  fun _ _ h => ((physicalWriter α).same _ _).mp h
+
+theorem proof_cells_project (x : Caller.Records.Proof types) :
+    (physicalWriter α).put (Caller.Values.opening (ProjectedTyped.project x)) = proofCells α x := by
+  rw [← ProjectedTyped.projected (α := α) x]
+  rfl
+
+/-- A successful read identifies a Rust record. Only values in the image of
+the pinned typed writer can pass, including every nested Merkle opening. -/
+def openingCell : Fresh.FieldCodec (Item α) where
+  get d := (typedValue (proofCells α) d).map fun x =>
+    Caller.Values.opening (ProjectedTyped.project x)
+  put := (physicalWriter α).put
+  restore := by
+    intro raw val h
+    obtain ⟨z,read,eq⟩ := Option.map_eq_some_iff.mp h
+    subst val
+    rw [proof_cells_project]
+    exact typed_value read
+
+theorem opening_valid (x : Caller.Records.Proof types) :
+    (openingCell (α := α)).Valid (Caller.Values.opening (ProjectedTyped.project x)) := by
+  simp only [Fresh.FieldCodec.Valid,openingCell,proof_cells_project,unmarshal proof_cells_unique,
+    Option.map_some]
+
+theorem opening_record (ok : (openingCell (α := α)).Valid reg.proof) :
+    ∃ x : Caller.Records.Proof types,
+      reg.proof = Caller.Values.opening (ProjectedTyped.project x) ∧
+      ((PortData.fields reg).encode openingCell).proof = proofCells α x := by
+  obtain ⟨x,_,h⟩ := Option.map_eq_some_iff.mp ok
+  refine ⟨x,h.symm,?_⟩
+  change (physicalWriter α).put reg.proof = _
+  rw [← h,proof_cells_project]
+
+theorem opening_projected (opened : reg.Opens obj a w b v k o) (x : Caller.Records.Proof types)
+    (eq : reg.proof = Caller.Values.opening (ProjectedTyped.project x)) :
+    o.proof = ProjectedTyped.project x := by
+  have rhs := congrArg PortData.proof (Fresh.fields_of_opening opened)
+  exact Caller.Values.opening_injective (rhs.symm.trans eq)
+
+theorem physical_opening_iff (opened : reg.Opens obj a w b v k o) :
+    portReader openingCell mem args = some (PortData.fields reg) ↔
+      portCells mem args = some ((PortData.fields reg).encode openingCell) ∧
+      ∃ x : Caller.Records.Proof types, o.proof = ProjectedTyped.project x := by
+  rw [Fresh.read_opening_iff opened]
+  refine and_congr_right fun _ => ⟨fun ok => ?_,?_⟩
+  · obtain ⟨z,h,_⟩ := opening_record (reg := reg) ok
+    exact ⟨z,opening_projected opened z h⟩
+  · rintro ⟨z,h⟩
+    change Fresh.FieldCodec.Valid _ (PortData.fields reg).proof
+    rw [Fresh.fields_of_opening opened]
+    change Fresh.FieldCodec.Valid _ (Caller.Values.opening o.proof)
+    rw [h]
+    exact opening_valid z
+#print axioms proof_cells_unique
+#print axioms proof_cells_project
+#print axioms opening_valid
+#print axioms opening_record
+#print axioms opening_projected
+#print axioms physical_opening_iff
+end Execution
+end
+end ProjectedTyped
