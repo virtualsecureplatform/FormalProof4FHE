@@ -1,0 +1,101 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open RustMachine (got consumed shapeBytes columns_first)
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open HayateRustPrime renaming watched → packedLabel
+open HayateRustMessages (Note publish)
+variable {pkt : Packet n} {state : Buffer} {start : Nat} {o₀ : HayatePackedMessages.Offset}
+    {ops : List Token} {ms : List Note} {addr out : Bytes}
+open HayateParentBytes (secondary)
+open HayateLocations (Version)
+open Caller.Messages (marks mark Mark marks_append copies packetMarks trialMarks)
+variable {v : Version} {num : Nat} {label : Slice U8} {vars width : Usize} {ev : MVec}
+theorem Packed.note_marks (v : Version) (num : Nat) {pattern : List Mark}
+    (step : ts = .append addr out :: us)
+    (tag : marks (secondary v num) [.append addr []] = pattern) :
+    marks (secondary v num) ts = pattern ++ marks (secondary v num) us := by
+  rw [step,←List.singleton_append,marks_append]
+  exact congrArg (· ++ marks (secondary v num) us) tag
+
+/-- Read the exact visible message sequence and keep the caller's remainder.
+The length of the round loop follows from the internal dimension check. -/
+theorem Packed.packet_marks (v : Version) (num : Nat) (geo : Geometry sh n d) (pos : 0 < d)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us)) :
+    marks (secondary v num) ts = packetMarks n ++ marks (secondary v num) us := by
+  obtain ⟨q,rep,eq,accepted,fst,snd,third⟩ := as_zero draw
+  obtain ⟨degree,t₁,t₂,t₃,points,mix,claim,red,initial,checked,sampled,
+    reduced,er,verify,publicEq⟩ := curves.zero_path accepted
+  obtain ⟨degreeEq,l₁,tag₁,post₁⟩ := curves.zero_header initial
+  obtain ⟨_,_,pointWords,tag₂,len₂,demand₂,pointsEq⟩ := curves.sampled_points geo sampled
+  obtain ⟨l₃,t₄,coin,tag₃,post₃,firstChallenge,firstPair,firstVal⟩ :=
+    curves.reduced_first reduced
+  obtain ⟨_,_,mixWords,tag₄,len₄,demand₄,mixEq⟩ :=
+    curves.first_coins geo.width firstChallenge
+  have redSpec := curves.reduction geo er
+  obtain ⟨t₆,⟨rounds,hrounds⟩,bind,turns⟩ := curves.packed_run redSpec pos verify
+  obtain ⟨l₅,l₆,t₅,tag₅,tag₆,post₅,post₆⟩ := curves.packed_header bind
+  have post₁ := consumed (addr := data l₁) (out := shapeBytes sh) post₁
+  have post₃ := consumed (addr := data l₃) (out := HayateRustPrime.matrix
+    ((Vec.deref proof.first).val.map (fun v : Vec Raw => v.val))) post₃
+  have post₅ := consumed (addr := data l₅) (out := shapeBytes red) post₅
+  have post₆ := consumed (addr := data l₆) (out := HayateRustPrime.line (Vec.deref claim).val) post₆
+  have ask₂ := got tag₂ len₂ demand₂
+  have ask₄ := got tag₄ len₄ demand₄
+  rw [tag₁] at post₁
+  rw [tag₃] at post₃
+  rw [tag₅] at post₅
+  rw [tag₆] at post₆
+  have all := Packed.round_marks v num turns
+  unfold curves.Lines at hrounds
+  have len := congrArg List.length hrounds
+  simp only [List.length_map,List.length_ofFn] at len
+  change proof.rest.rounds.val.length = n at len
+  rw [len] at all
+  rw [Packed.note_marks v num (pattern := []) post₁ (by unfold secondary; split <;> decide +kernel),
+    Packed.called_marks v num ask₂ (by decide +kernel),
+    Packed.note_marks v num (pattern := [.matrix]) post₃ (by unfold secondary; split <;> decide +kernel),
+    Packed.called_marks v num ask₄ (by decide +kernel),
+    Packed.note_marks v num (pattern := []) post₅ (by unfold secondary; split <;> decide +kernel),
+    Packed.note_marks v num (pattern := []) post₆ (by unfold secondary; split <;> decide +kernel),
+    all,Packed.packet_form,List.append_assoc]
+  rfl
+#print axioms Packed.note_marks
+#print axioms Packed.packet_marks
+end Execution
+end
+end ProjectedTyped

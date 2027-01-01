@@ -1,0 +1,107 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : curves.Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open Caller.Physical (factors)
+open Caller (Opening)
+open HayateRustPrime renaming watched → packedLabel
+open HayatePackedMessages (Offset)
+variable {state : Buffer} {start : Nat} {base : Offset} {ops : List Token}
+    {op : Opening r} {unit : ProductData n (factors b)}
+    {manyData : FoldData n (factors b) g}
+open Caller.Messages (piece piece_append Recorded Located)
+open Caller.Physical (cell)
+variable {keys : List Bytes} {logs : List Token} {k₀ : Nat}
+open HayateParentBytes (secondary)
+open HayateLocations (Version)
+open Caller.Messages (marks mark Mark marks_append copies packetMarks trialMarks frontMarks)
+variable {v : Version} {total : Nat}
+open curves (fold_weights_loop gold)
+theorem Packed.row_marks (v : Version) (total : Nat) (geo : Geometry sh n d)
+    (pos : 0 < d)
+    (path : SharedPath zeroReader sh batch weights count i ts us qs) :
+    marks (secondary v total) ts = copies (packetMarks n) qs.length ++
+      marks (secondary v total) us := by
+  induction path with
+  | stop => rfl
+  | step _ _ request _ _ _ _ ih =>
+    rw [Packed.packet_marks v total geo pos request,ih,List.length_cons,
+      Packed.copy_cons,List.append_assoc]
+
+theorem Packed.fold_marks (v : Version) (total : Nat)
+    (geo : Geometry sh n d) (pos : 0 < d)
+    (positive : 0 < num.val) (degree : deg.val = 6)
+    (draw : curves.fold_weights gold packedFeedback ts num deg b = ok (rows,us))
+    (pass : curves.verify_shared zeroReader gold us sh batch rows.deref count = ok (.Ok out,vs)) :
+    marks (secondary v total) ts = frontMarks num.val n ++ marks (secondary v total) vs := by
+  have path := curves.shared_path pass
+  have size : out.val.length = rows.val.length := by
+    simpa only [Nat.zero_add] using remaining_products (weights := rows) path
+  have body := Packed.row_marks v total geo pos path
+  rw [size] at body
+  rcases curves.derived_weights positive degree draw with ⟨one,rfl,powers⟩ | ⟨many,_,_,tag,get,_⟩
+  · rw [powers.size] at body
+    simpa only [one,frontMarks,trialMarks,ne_eq,not_true_eq_false,decide_false,Bool.false_eq_true,
+      ite_false,copies,List.nil_append] using body
+  have ne : utf8 (curves.tauTag b) ≠ HayateFlow.identity := by cases b <;> decide +kernel
+  have call := RustMachine.got tag (show (6#usize).val = 6 from rfl) get
+  rw [Packed.fold_count many degree draw] at body
+  rw [Packed.called_marks v total call ne,body,frontMarks,trialMarks,
+    ite_eq_left (decide_eq_true (show num.val ≠ 1 by omega)),List.cons_append]
+#print axioms Packed.row_marks
+#print axioms Packed.fold_marks
+end Execution
+end
+end ProjectedTyped

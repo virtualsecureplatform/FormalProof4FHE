@@ -1,0 +1,124 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open HayateSwitch.Joint hiding decode
+open HayateRustAccepted (Surface)
+open RustMachine.Typed (types)
+open WhirMultiProof (Raw baseValue)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open HayateProfiles (Tape)
+open HayateSwitch.Wire (Bytes)
+open InputIndexedOracle (World)
+open HayateFlow (Cursor)
+open HayateRustAccess (page)
+open HayateRustTokens (Token)
+open HayateCubic (Pool)
+open Caller.Feedback (Read)
+open NativeTranscript (utf8)
+open HayateHadamard (shape Factor)
+open HayateRustPrime (Packet line matrix)
+open HayateCoins (vector)
+open stream (data)
+open curves (Row MatrixPair Geometry ProductCheck MVec)
+open RustMachine (packedFeedback primeTokens independent unpack_turn play_prefix shifted
+  Consumes CalledPrime as_zero zeroReader)
+variable {w : World} {x y z : Cursor} {ts us vs : List Token} {ds : List Bytes}
+    {n d : Nat} {k : Usize} {rs e o : Vec Raw} {q : MatrixPair Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {name : String}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw} {sub : ProductCheck}
+    {lineData : Fin 46 → Raw} {tail : Fin n → Fin 46 → Raw}
+open Caller.Documents (ProductData FoldData)
+open Caller.Records (BatchedCanonicalRelationProof ZeroProof SharedKeyFoldedRelationProof)
+open HayatePacked (Rows nodes)
+open curves (SharedPath Weighted SharedData WordsList Messages)
+open HayateHadamard (Data mix)
+open HayateBundles (Tuple)
+open HayateSingle (part sole)
+variable {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {count : Usize} {qs : List MVec} {weights : curves.Messages} {limit : n ≤ 68}
+    {out : curves.Subs} {u : BatchedCanonicalRelationProof types}
+    {m g i j r dim : Nat} {cols : Data r dim n d g}
+    {pkt : Packet n} {values : curves.Messages} {bs : List Bool}
+    {X : Type} {zz : ZeroProof types} {t : Packed.Turn n} {term : Packed.Terminal X}
+open HayateRustSeries (flatten)
+open HayateAtomic (F)
+open RustMachine (zero_spent product_prefix remaining_products)
+variable {packets : Fin m → Packet n} {rows : WordsList} {taus : Fin m → F}
+    {b : Bool} {num deg : Usize} {ls : List Bytes} {a : Bytes}
+open Caller.Messages (Buffer Emits Prints AtRun PacketAt)
+open Caller.Physical (factors)
+open Caller (Opening)
+open HayateRustPrime renaming watched → packedLabel
+open HayatePackedMessages (Offset)
+variable {state : Buffer} {start : Nat} {base : Offset} {ops : List Token}
+    {op : Opening r} {unit : ProductData n (factors b)}
+    {manyData : FoldData n (factors b) g}
+open Caller.Messages (piece piece_append Recorded Located)
+open Caller.Physical (cell)
+variable {keys : List Bytes} {logs : List Token} {k₀ : Nat}
+open HayateParentBytes (secondary)
+open HayateLocations (Version)
+open Caller.Messages (marks mark Mark marks_append copies packetMarks trialMarks frontMarks)
+variable {v : Version} {total : Nat}
+open curves (fold_weights_loop gold)
+open HayateExtract (advance increment pushed)
+/-- Count pushes along the translated loop. This needs no hypothesis on
+the contents or the length of the challenge vector. -/
+theorem Packed.fold_pushes {init : WordsList} {i : Usize}
+    (le : i.val ≤ k.val) (size : init.val.length = i.val)
+    (draw : fold_weights_loop gold num init k rs i = ok rows) :
+    rows.val.length = k.val := by
+  induction dist : k.val-i.val using Nat.strong_induction_on generalizing init i with
+  | ind m ih =>
+    rw [fold_weights_loop,loop.eq_1] at draw
+    cases e : fold_weights_loop.body gold num k rs init i with
+    | fail | div => simp only [e] at draw; contradiction
+    | ok result =>
+      simp only [e] at draw
+      dsimp only [fold_weights_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < k.val at lt
+        obtain ⟨a,ea,e⟩ := advance e
+        obtain ⟨u,eu,e⟩ := advance e
+        obtain ⟨r,er,e⟩ := advance e
+        obtain ⟨j,ej,e⟩ := advance e
+        have step := increment ej
+        rw [←Result.ok.inj e] at draw
+        apply ih (k.val-j.val) (by omega) (by omega) _ draw rfl
+        rw [step,pushed er,List.length_append,size]
+        rfl
+      next ge =>
+        change ¬i.val < k.val at ge
+        rw [←Result.ok.inj e] at draw
+        rw [←Result.ok.inj draw,size]
+        omega
+
+theorem Packed.fold_count (many : 1 < num.val) (degree : deg.val = 6)
+    (draw : curves.fold_weights gold packedFeedback ts num deg b = ok (rows,us)) :
+    rows.val.length = 6 := by
+  dsimp only [curves.fold_weights] at draw
+  have six : deg ≥ 6#usize := Nat.le_of_eq degree.symm
+  have large : ¬num ≤ 1#usize := Nat.not_le_of_lt many
+  rw [ite_eq_right large,ite_eq_left six] at draw
+  obtain ⟨_,eq,draw⟩ := advance draw
+  cases eq
+  cases b <;> simp only [Bool.false_eq_true,↓reduceIte] at draw <;>
+    obtain ⟨l,_,draw⟩ := advance draw <;>
+    obtain ⟨⟨coins,w⟩,_,draw⟩ := advance draw <;>
+    obtain ⟨a,ea,draw⟩ := advance draw <;> cases ea <;>
+    obtain ⟨r,er,draw⟩ := advance draw <;> cases draw <;>
+    exact Packed.fold_pushes (Nat.zero_le _) rfl er
+#print axioms Packed.fold_pushes
+#print axioms Packed.fold_count
+end Execution
+end
+end ProjectedTyped
