@@ -65,24 +65,24 @@ NAND and wired entry points of v17.
 
 [`Experiment.pq128_service_traces`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
 gives the bound for [`checkedLoans`](../interop/aeneas/hayate-source/Jointloanhandlers.lean.in)
-under a checked source inventory and two conditions on each decoded,
-successful, incorrect submission.
+under a checked source inventory and
+[`OrderedReads`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
+for each decoded, successful, incorrect submission. The remaining
+condition supplies the protocol form and relates its operations to
+the two openings and the recorded transcript.
 
-1. [`SizedCommitments`](../interop/aeneas/hayate-source/Jointheaderdigests.lean.in)
-   requires one row per gate with 17 rotation and 14 switching digits,
-   two rotation and twelve switching carry entries. It also checks the
-   number of initial accumulator commitments for the protocol.
-2. [`OrderedReads`](../interop/aeneas/hayate-source/Jointreadtraces.lean.in)
-   requires a protocol form and the operation order for the openings
-   matching the two recorded proof cells.
-
-[`ReadAt.roots`](../interop/aeneas/hayate-source/Jointreadroots.lean.in)
-derives both commitment lists under the dimension condition.
+[`ReadAt.sized`](../interop/aeneas/hayate-source/Jointdirectsized.lean.in)
+derives [the commitment dimensions](../interop/aeneas/hayate-source/Jointheaderdigests.lean.in)
+from that form and the two reads. Each gate has 17 rotation and 14
+switching coefficients, two rotation carry commitments and twelve
+switching carry commitments. Lean also derives the initial accumulator
+count for the selected version.
 [`submitted_columns`](../interop/aeneas/hayate-source/Jointoraclecells.lean.in)
-supplies its key-column hypothesis from the checked methods.
-The result supplies the root equalities used by
+recovers the key columns from the checked methods. Together these
+facts let [`ReadAt.roots`](../interop/aeneas/hayate-source/Jointreadroots.lean.in)
+supply both commitment lists to
 [`Experiment.pq128_service_header_order`](../interop/aeneas/hayate-source/Jointbyheaderorder.lean.in).
-Lean already derives the Lift flag and single-gate table index.
+The proof also derives the Lift flag and single-gate table index.
 
 [`Experiment.pq128_service_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
 installs [`physicalInputs`](../interop/aeneas/hayate-source/Jointportpayload.lean.in).
@@ -141,6 +141,32 @@ extension degree 6. The Rust checker returns the original slices even
 when its dimension guard skips validation. Applying the stronger
 [`accepted_schedule`](../interop/aeneas/hayate-source/Support.lean.in)
 therefore also requires dimension and gate-count facts.
+
+### Deriving the commitment dimensions
+
+For all four entry points, the proofs of the
+[rotation](../interop/aeneas/hayate-source/Jointrotationmeasured.lean.in) and
+[switching](../interop/aeneas/hayate-source/Jointswitchcount.lean.in)
+counts recover the total lengths at the schedule checker. The
+[width proof](../interop/aeneas/hayate-source/Jointmeasuredwidth.lean.in)
+combines each total with the coefficient, accumulator and public
+column counts to determine the remaining carry width.
+
+* In v16 direct verification the
+  [rotation guard](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDirectLength.lean)
+  checks the submitted vector length against 17. The
+  [switching proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshBinderLength.lean)
+  follows the vector through the call to `bind_virtual_input_ntt`.
+  Its successful comparison requires 13 digits plus one. The checked
+  switching total bounds the length before the machine word comparison.
+* For v16 batch and both v17 entries,
+  [`ReadAt.batch_sized`](../interop/aeneas/hayate-source/Jointbatchsized.lean.in)
+  combines the two roles. The
+  [row proof](../interop/aeneas/hayate-source/Jointgridmeasure.lean.in)
+  recovers the rectangular arrays from the collectors. The
+  [rotation dimension proof](../interop/aeneas/hayate-source/Jointrotationnumbers.lean.in)
+  traces the configuration and gate count to the calls, including the
+  Lift layout query.
 
 ### From proof fields to the public commitment lists
 

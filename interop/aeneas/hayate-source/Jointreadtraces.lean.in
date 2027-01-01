@@ -76,12 +76,11 @@ def OrderedReads (d : Device T) (tables : Tables α T) (cfg : Suite l r)
       ReadAt d tables obj t a y pk w stop 1 second y₀ →
       OrderAt (t := t) form obj a y pk w stop first second x₀ y₀
 
-theorem header_order_of_reads
+theorem header_order_of_reads (inventory : d.source.Checked)
     (imports : (sourceTables stock (checkedLoans ad services) a y).Handles
       obj a w (d.imports y w))
     (raw : (instrumented d (sourceTables stock (checkedLoans ad services)) obj a y).returns
       α t a pk w stop)
-    (fit : SizedCommitments t)
     (ordered : OrderedReads d (sourceTables stock (checkedLoans ad services)) cfg obj t a y pk w stop) :
     HeaderAndOrder d (sourceTables stock (checkedLoans ad services)) cfg obj t a y pk w stop := by
   obtain ⟨form,proof⟩ := ordered
@@ -89,6 +88,8 @@ theorem header_order_of_reads
     cfg.small imports raw
   refine ⟨form,?_⟩
   intro h first second x y ports left right
+  have fit := ReadAt.sized (ad := ad) (stock := stock) (services := services)
+    inventory imports raw left right form
   exact ⟨ReadAt.roots (ad := ad) (stock := stock) (services := services)
       (b := true) imports raw left cols form.domain fit,
     ReadAt.roots (ad := ad) (stock := stock) (services := services)
@@ -104,18 +105,17 @@ def Experiment.TracesChecked (g : Experiment k T R) (stock : Setup → Labels �
              let rt := instrumented d tables obj a y
              g.decode a y z = some t → ∀ stop,
                rt.returns α t a (g.key a) w stop → ¬ t.correct (g.key a) y.id →
-               SizedCommitments t ∧
                OrderedReads d tables cfg obj t a y (g.key a) w stop
 
 theorem Experiment.TracesChecked.header_order
+    (inventory : ∀ a, (g.device a).source.Checked)
     (proof : g.TracesChecked stock ad services obj cfg)
     (imports : ∀ a y w, (sourceTables stock (checkedLoans ad services) a y).Handles
       obj a w ((g.device a).imports y w)) :
     g.HeaderOrdered stock ad (loanServices services) obj cfg := by
   intro a w z t d y tables rt parsed stop raw bad
-  obtain ⟨fit,ordered⟩ := proof a w z t parsed stop raw bad
   exact header_order_of_reads (stock := stock) (ad := ad) (services := services)
-    (imports a y w) raw fit ordered
+    (inventory a) (imports a y w) raw (proof a w z t parsed stop raw bad)
 
 variable [Fintype R] [DecidableEq R]
 
@@ -126,7 +126,7 @@ theorem Experiment.pq128_of_traces
     (proof : g.TracesChecked stock ad services obj cfg)
     (adv : Setup → Long full n R) (q : Nat) (hq : q ≤ 2^64) :
     risk adv q g.failure ≤ 1 / (2:ℝ)^128 :=
-  g.pq128_of_header_order inventory imports (proof.header_order imports) adv q hq
+  g.pq128_of_header_order inventory imports (proof.header_order inventory imports) adv q hq
 
 theorem Experiment.pq128_service_traces
     (inventory : ∀ a, (g.device a).source.Checked)
