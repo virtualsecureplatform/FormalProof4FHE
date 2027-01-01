@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitInstallBasis", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshLimitInstallMethods", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1446,6 +1446,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.AtEntry.slot_bound", "Caller.MachineCode.Blocks.Fresh.CountServices.inputs", "Caller.MachineCode.Blocks.Fresh.AtEntry.wrapper_live",
     "Caller.MachineCode.Blocks.Fresh.CountServices.bounded", "Caller.MachineCode.Blocks.Fresh.LookupRole.service_charged",
     "Caller.MachineCode.Blocks.Fresh.BasisStorage.of_origin", "Caller.MachineCode.Blocks.Fresh.cost_base", "Caller.MachineCode.Blocks.Fresh.cost_regular",
+    "Caller.MachineCode.Blocks.Fresh.cost_allows", "Caller.MachineCode.Blocks.Fresh.wrapper_watches", "Caller.MachineCode.Blocks.Fresh.CostEdit.admissible",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.read", "Caller.MachineCode.Blocks.Fresh.CostContract.protect", "Caller.MachineCode.Blocks.Fresh.CostContract.row",
+    "Caller.MachineCode.Blocks.Fresh.stack_cost_frame", "Caller.MachineCode.Blocks.Fresh.CostContract.slots", "Caller.MachineCode.Blocks.Fresh.CostContract.virtual",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.inputs", "Caller.MachineCode.Blocks.Fresh.iter_cost_frame", "Caller.MachineCode.Blocks.Fresh.CostContract.iter",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.vectors", "Caller.MachineCode.Blocks.Fresh.CostContract.ordinal", "Caller.MachineCode.Blocks.Fresh.CostContract.used",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.services",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

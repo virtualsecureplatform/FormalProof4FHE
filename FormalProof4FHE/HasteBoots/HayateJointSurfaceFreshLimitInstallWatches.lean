@@ -1,0 +1,72 @@
+module
+public import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshLimitInstallBasis
+
+@[expose] public section
+/-! At each stacked digest site, intersect the live caller-local and row allocation guards. -/
+namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
+open HayateRustCalls (Value)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcCall (Reply Request)
+open HayateRustUllbcEffects (Change)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+noncomputable section
+set_option maxHeartbeats 3600000
+set_option maxRecDepth 64000
+namespace MachineCode.Blocks.Fresh
+open Erasure (Base State)
+open Logged (Router)
+open Loop.Wiring.Prelude (Radix Other)
+open Cells (Output Choice)
+variable {α S T : Type} {i j k d : Nat} {keep : List Nat} {b : Bool}
+    {lib : Imports S} {mem : Heap} {req : Request} {xs : List Datum}
+    {ans : Reply} {ch : Change} {it : DigestIter} {f : PureFn}
+    {radix : Radix} {other : Other} {s : LinkServices α T}
+    {machine : Imports (State α T)} {x y : Base T}
+    {device : Imports (Base T)} {table : Router α T}
+    {obj : Setup → Bool → Value α} {setup : Setup} {w : World}
+
+inductive CostWatch where
+  | localSlots (keep : List Nat)
+  | row (d : Nat) (keep : List Nat)
+
+def CostWatch.allows (m : Heap) (args : List Datum) (change : Change) : CostWatch → Bool
+  | .localSlots keep => allowedWrite false keep m args change
+  | .row d keep => rowWrite keep d m args change
+
+def wrapperWatches (b : Bool) (j : Nat) : List (Bool × CostWatch) :=
+  [(digitPrefix.contains j,.localSlots [2]),(j == 30,.localSlots (slotShield b)),
+   ((slotInterval b).contains j,.row (rowSlot (stackFrame b)) (slotShield b))]
+
+def costWatches (i j : Nat) : List (Bool × CostWatch) :=
+  match i with
+  | 14 => wrapperWatches true j
+  | 16 => wrapperWatches false j
+  | 22 => [(slotPrior.contains j,.localSlots [4]),((rowPrior 22).contains j,.localSlots [5])]
+  | 24 => [((0 :: requestPrelude).contains j,.localSlots [11]),
+           (requestChecks.contains j,.row 6 [6,8,27]),(usedSites.contains j,.row 6 usedKeep)]
+  | 62 => [(DigestIter.slots.active j,.localSlots [8]),(j == 0,.localSlots [2]),
+           (vectorPass j,.localSlots [3]),(j == 19,.localSlots [3,34])]
+  | 76 => [(preflightPath.contains j,.row 4 [1,4])]
+  | 77 => [(DigestIter.used.active j,.localSlots [10]),(j == 0,.localSlots [1])]
+  | 86 => [(issueActive j,.localSlots issueSlots)]
+  | 90 => [(contextPrior.contains j,.localSlots [4])]
+  | 91 => [(DigestIter.contexts.active j,.localSlots [7]),(j == 0 || j == 2,.localSlots [1])]
+  | _ => []
+
+def costWrites (i j : Nat) (mem : Heap) (req : Request) (ans : Reply) :=
+  ans.changes.all fun change => (costWatches i j).all fun watch =>
+    !watch.1 || watch.2.allows mem req.values change
+
+theorem cost_allows {watch : CostWatch} (ok : costWrites i j mem req ans = true)
+    (active : (true,watch) ∈ costWatches i j) (inside : ch ∈ ans.changes) :
+    watch.allows mem req.values ch = true := by
+  exact List.all_eq_true.mp (List.all_eq_true.mp ok ch inside) _ active
+
+theorem wrapper_watches (b : Bool) (j : Nat) :
+    costWatches (stackFrame b) j = wrapperWatches b j := by cases b <;> rfl
+
+
+end MachineCode.Blocks.Fresh
+end
+end FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
