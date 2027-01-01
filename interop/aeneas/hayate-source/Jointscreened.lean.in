@@ -64,6 +64,7 @@ variable {g : Experiment k T R} {d : Device T} {y : Labels}
     {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
     {stop : Reported α T} {log : Caller.CallLog (Item α)}
 
+
 theorem ScreenReturn.observed
     (inventory : d.source.Checked)
     (imports : (sourceTables stock services a y).Handles obj a w (d.imports y w))
@@ -90,8 +91,16 @@ def Experiment.Screened (g : Experiment k T R) (stock : Setup → Labels → Oth
                (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
                ScreenReturn d stock services obj a y (g.key a) t w stop cfg
 
-theorem Experiment.Screened.observed
-    (checked : g.Screened stock services obj cfg)
+/-- The reader is fixed by the computed labels and decoded proof. Its
+review needs only the successful instrumented returns giving a failure
+at these labels. -/
+theorem Experiment.of_reviewed
+    (checked : ∀ a w z t, let d := g.device a
+             let y := d.labels a w
+             g.decode a y z = some t → ∀ stop,
+               (instrumented d (sourceTables stock services) obj a y).returns α t a (g.key a) w stop →
+               ¬ t.correct (g.key a) y.id →
+               (watch stop).Reviewed cfg obj y.bank a (g.key a) w)
     (inventory : ∀ a, (g.device a).source.Checked)
     (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
     Caller.Game.Screened cfg g.key obj g.failure := by
@@ -118,10 +127,25 @@ theorem Experiment.Screened.observed
   have proof := checked a u z t
   dsimp only at proof
   rw [labels] at proof
-  exact (proof parsed stop raw).observed inv (imports a y u) raw bad
+  let o := monitor tables obj a y
+  exact ⟨_,o.replay (d := logged) (imports a y u).realizes.implements raw,
+    proof parsed stop raw bad⟩
+
+theorem Experiment.Screened.observed
+    (checked : g.Screened stock services obj cfg)
+    (inventory : ∀ a, (g.device a).source.Checked)
+    (imports : ∀ a y w, (sourceTables stock services a y).Handles obj a w ((g.device a).imports y w)) :
+    Caller.Game.Screened cfg g.key obj g.failure := by
+  apply g.of_reviewed _ inventory imports
+  intro a w z t d y parsed stop raw bad
+  exact (checked a w z t parsed stop raw).reviewed (inventory a) (imports a _ w) raw bad
 
 #print axioms ScreenReturn.observed
+
+#print axioms Experiment.of_reviewed
+
 #print axioms Experiment.Screened.observed
+
 end Execution
 end
 end ProjectedTyped
