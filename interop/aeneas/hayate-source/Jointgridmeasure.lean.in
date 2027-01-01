@@ -1,0 +1,114 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+open HayateLocations (Version)
+open HayateParentBytes (direct initialCount carryCount)
+open Caller.Manifest (Rectangle Sized session dimension vector_exact)
+open HayateStatementWords (Acc Gate)
+open Caller.Roster (order block keys tail coefficients carries initial)
+variable {q : Arrays} {v : Version} {bank : HayateSetupBytes.Setup} {u w : Digest}
+    {gs : Fin k → Gate v} {ac : Fin k → Acc}
+open HayateRustSchedule (branch)
+theorem PublicGrid.rectangle {d : Nat}
+    (rows : PublicGrid mem cs ss) (checked : support.Rectangular cs k d) :
+    Rectangle k d ss := by
+  refine ⟨rows.length_eq.symm.trans checked.size,?_⟩
+  intro row h
+  obtain ⟨i,hi,rfl⟩ := List.mem_iff_getElem.mp h
+  have ok := hi.trans_eq rows.length_eq.symm
+  exact (rows.get ok hi).loads.length_eq.symm.trans
+    (checked.width i _ (List.getElem?_eq_getElem ok))
+
+theorem batch_initial_size {input : Datum} {z : BatchRefs}
+    (many : s ≠ .direct16)
+    (view : Fresh.InitialView (collectorSite true s.kind) mem ptr (some input))
+    (parsed : initialRefs mem input = some z.accumulators)
+    (shape : support.RootShape z.gates.val z.keys.val.length z.coefficients z.accumulators z.borrows) :
+    (maybeRefs z.accumulators).length = initialCount (branch s.kind) z.gates.val := by
+  cases s with
+  | direct16 => contradiction
+  | batch16 =>
+    obtain ⟨slice,eq,p,taken,held⟩ := view
+    cases Option.some.inj eq
+    cases Option.some.inj held
+    rw [initialRefs] at parsed
+    obtain ⟨rs,_,eq⟩ := Option.map_eq_some_iff.mp parsed
+    rw [←eq]
+    exact shape.inputsSize rs eq.symm
+  | nand17 | wired17 =>
+    cases Option.some.inj view
+    rw [←Option.some.inj (show some none = some z.accumulators from parsed)]
+    rfl
+
+structure BatchDimensions (b : Bool) (q : Arrays) (v : Version) (k : Nat) : Prop where
+  digits : Rectangle k (if b then 17 else 14) (digitRows b q)
+  extras : ∃ n, Rectangle k n (carryRows b q)
+  initial : b = true → q.initial.length = initialCount v k
+
+theorem batch_dimensions {z : BatchRefs} (pf : Object s) (many : s ≠ .direct16)
+    (loan : LoanedPacket b s (stored α s pf) ev)
+    (source : z.Sourced ev.taken ev.request.values)
+    (shape : support.RootShape z.gates.val z.keys.val.length z.coefficients z.accumulators z.borrows)
+    (keys : LocalColumns ev.taken (collectorSite b s.kind) (setupDigests b bank)) :
+    BatchDimensions b (arrays s pf) (branch s.kind) z.gates.val := by
+  obtain ⟨ℓ,cell,hd,ha,hb,hk⟩ := loan
+  obtain ⟨p,n,input,r,t,q,m,values,left,parsed,right,columns⟩ := source
+  have owned : PacketCell α s pf ev.taken ℓ := cell
+  have group : (collectorSite b s.kind).single = false := by
+    cases s <;> cases b <;> first | rfl | contradiction
+  rw [values,group] at hd ha hb hk
+  have digits := owned.digit_rows pf b
+  have extra := owned.carry_rows pf b
+  simp only [groupCell,group,Bool.false_eq_true,ite_false] at digits extra
+  have out := Fresh.packet_outer b s ℓ
+  have sizes := (keys z.keys (full_columns hk columns)).loads.length_eq
+  rw [List.length_map] at sizes
+  refine ⟨?_,?_,?_⟩
+  · have rect := (full_grid (ptr := (collectorSite b s.kind).digitRef (packetRef b s ℓ))
+      hd out digits left).rectangle shape.coefficients
+    rw [sizes] at rect
+    cases b <;> simpa only [setupDigests,Bool.false_eq_true,ite_true,ite_false,List.length_ofFn] using rect
+  · obtain ⟨n,rect⟩ := shape.extras
+    exact ⟨n,(full_grid (ptr := (collectorSite b s.kind).carryRef (packetRef b s ℓ))
+      hb out extra right).rectangle rect⟩
+  · rintro rfl
+    exact (batch_initial pf many owned ha parsed).loads.length_eq.symm.trans
+      (batch_initial_size (s := s) many ha parsed shape)
+#print axioms PublicGrid.rectangle
+#print axioms batch_initial_size
+#print axioms batch_dimensions
+end Execution
+end
+end ProjectedTyped

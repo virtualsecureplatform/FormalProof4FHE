@@ -1,0 +1,87 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+open HayateLocations (Version)
+open HayateParentBytes (direct initialCount carryCount)
+open Caller.Manifest (Rectangle Sized session dimension vector_exact)
+open HayateStatementWords (Acc Gate)
+open Caller.Roster (order block keys tail coefficients carries initial)
+variable {q : Arrays} {v : Version} {bank : HayateSetupBytes.Setup} {u w : Digest}
+    {gs : Fin k → Gate v} {ac : Fin k → Acc}
+open HayateRustSchedule (branch)
+structure RoleSizes (b : Bool) (q : Arrays) (v : Version) (k : Nat) : Prop where
+  digits : Rectangle k (if b then 17 else 14) (digitRows b q)
+  carries : Rectangle k (if b then 2 else 12) (carryRows b q)
+  initial : b = true → q.initial.length = initialCount v k
+
+theorem role_sizes (main : RoleSizes true q v k) (key : RoleSizes false q v k) :
+    Sized q v k :=
+  ⟨main.digits,key.digits,main.initial rfl,main.carries,key.carries⟩
+
+theorem batch_measured (nonempty : 0 < k) (shape : BatchDimensions b q v k)
+    (size : (batchDigests b q (setupDigests b bank)).length = expectedRoots b v k) :
+    RoleSizes b q v k := by
+  obtain ⟨n,rect⟩ := shape.extras
+  have len := batch_width (ds := setupDigests b bank) shape.digits rect shape.initial
+  have exactSize := expected_width nonempty (len.symm.trans size)
+  rw [exactSize] at rect
+  exact ⟨shape.digits,rect,shape.initial⟩
+
+theorem direct_measured (pf : Object .direct16)
+    (digits : ((digitRows b (arrays .direct16 pf)).headD []).length = if b then 17 else 14)
+    (size : (submittedDigests b .direct16 pf bank).length = expectedRoots b .fused 1) :
+    RoleSizes b (arrays .direct16 pf) .fused 1 := by
+  have rect : ∀ (xs : List Digest) d, xs.length = d → Rectangle 1 d [xs] := by
+    intro xs d eq
+    exact ⟨rfl,by simpa using eq⟩
+  have len : ((carryRows b (arrays .direct16 pf)).headD []).length = if b then 2 else 12 := by
+    apply expected_width (bank := bank) (v := .fused) (k := 1) (by decide)
+    have start : (initialRows b (arrays .direct16 pf)).length = perInitial b .fused := by
+      cases b <;> rfl
+    rw [submittedDigests,ite_eq_left rfl,directDigests,List.length_append,List.length_append,
+      List.length_append,digits,start] at size
+    rw [←size,Nat.one_mul]
+    omega
+  constructor
+  · cases b <;> apply rect <;> exact digits
+  · cases b <;> apply rect <;> exact len
+  · intro _
+    rfl
+#print axioms role_sizes
+#print axioms batch_measured
+#print axioms direct_measured
+end Execution
+end
+end ProjectedTyped

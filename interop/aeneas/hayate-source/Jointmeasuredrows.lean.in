@@ -1,0 +1,103 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open _root_.Aeneas.Std.core.result.Result (Ok Err)
+open HayateSwitch.Joint
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcHeap (Datum Heap)
+open Caller.MachineCode.Blocks.Fresh (PureFn)
+open coordinates (plainCopy)
+open support (CanonicalVerifierOracle)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {mem : Heap} {ptr p : Addr} {xs rows : List Datum} {size idx : Nat}
+    {refs : Slice Addr} {cs br : Slice (Vec Addr)} {cols : Slice (CanonicalVerifierOracle Addr Addr)}
+    {acc : Option Addr} {inputs : Option (Slice Addr)} {gates stride : Usize}
+    {roots : Vec Addr} {out : Datum}
+open NativeRootMessage (Digest)
+open Caller.MachineCode.Blocks
+open Fresh (rootWord LoadsRoots FullView ScheduleSite collectorSite packetRef CollectorInputs LoanedPacket)
+open Loop.Wiring (Kept)
+open Caller.Records (Commitment)
+open RustMachine.Typed (types)
+open ProjectedTyped.Storage (stored writers)
+open HayateRustAccepted (Surface)
+open HayateRustEntry (Entry)
+open Caller.Manifest (Arrays)
+variable {α : Type} {s : Surface} {b : Bool} {ℓ k : Nat} {t : Submission k}
+    {rs ds : List Digest} {ss : List (List Digest)} {os qs : List Addr}
+    {after : Heap} {keep : List Nat} {ev : Caller.MachineCode.Receipt}
+open HayateLocations (Version)
+open HayateParentBytes (direct initialCount carryCount)
+open Caller.Manifest (Rectangle Sized session dimension vector_exact)
+open HayateStatementWords (Acc Gate)
+open Caller.Roster (order block keys tail coefficients carries initial)
+variable {q : Arrays} {v : Version} {bank : HayateSetupBytes.Setup} {u w : Digest}
+    {gs : Fin k → Gate v} {ac : Fin k → Acc}
+open HayateRustSchedule (branch)
+def perInitial (b : Bool) (v : Version) := if b then if v = .fused then 1 else 0 else 0
+
+def expectedRoots (b : Bool) (v : Version) (k : Nat) :=
+  if b then HayateGeometry.tables v k else HayateLocations.keyCount k
+
+theorem initial_width {i : Nat} (hit : i < k)
+    (size : b = true → q.initial.length = initialCount v k) :
+    (initialRows b q)[i]?.toList.length = perInitial b v := by
+  cases b with
+  | false => simp [initialRows,perInitial]
+  | true =>
+    have len := size rfl
+    simp only [initialRows,perInitial,ite_true]
+    cases v with
+    | fused =>
+      change q.initial.length = k at len
+      rw [List.getElem?_eq_getElem (hit.trans_eq len.symm)]
+      rfl
+    | prefixed =>
+      change q.initial.length = 0 at len
+      rw [List.getElem?_eq_none (by omega)]
+      rfl
+
+theorem rectangle_width {i n : Nat} (rect : Rectangle k n ss) (hit : i < k) :
+    (ss[i]?.getD []).length = n := by
+  have within := hit.trans_eq rect.1.symm
+  rw [List.getElem?_eq_getElem within]
+  exact rect.2 _ (List.getElem_mem within)
+
+theorem batch_width {n d : Nat}
+    (digits : Rectangle k d (digitRows b q)) (extra : Rectangle k n (carryRows b q))
+    (initial : b = true → q.initial.length = initialCount v k) :
+    (batchDigests b q ds).length = k * (d + perInitial b v + n) + ds.length := by
+  have equal (i : Nat) (h : i ∈ List.range k) :
+      (digestBlock b q i).length = d + perInitial b v + n := by
+    have hit := List.mem_range.mp h
+    rw [digestBlock,List.length_append,List.length_append,rectangle_width digits hit,
+      initial_width hit initial,rectangle_width extra hit]
+  rw [batchDigests,digits.1,List.length_append,List.length_flatMap,
+    List.map_eq_replicate_iff.mpr equal,List.sum_replicate_nat,List.length_range]
+
+theorem expected_width {n : Nat} (nonempty : 0 < k)
+    (total : k * ((if b then 17 else 14) + perInitial b v + n) +
+      (setupDigests b bank).length = expectedRoots b v k) : n = if b then 2 else 12 := by
+  have exactSize : expectedRoots b v k =
+      k * ((if b then 17 else 14) + perInitial b v + (if b then 2 else 12)) +
+        (setupDigests b bank).length := by
+    cases b <;> cases v <;>
+      simp only [expectedRoots,HayateGeometry.tables,HayateGeometry.stride,
+        HayateLocations.keyCount,setupDigests,perInitial,Bool.false_eq_true,ite_true,ite_false,
+        List.length_ofFn,reduceCtorEq] <;> omega
+  rw [exactSize] at total
+  exact Nat.add_left_cancel (Nat.eq_of_mul_eq_mul_left nonempty (Nat.add_right_cancel total))
+#print axioms initial_width
+#print axioms rectangle_width
+#print axioms batch_width
+#print axioms expected_width
+end Execution
+end
+end ProjectedTyped
