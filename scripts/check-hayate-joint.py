@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopCallbacks"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopComplete"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -671,6 +671,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.Wiring.StartData.inputs", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.live", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.slots", "Caller.MachineCode.Blocks.Loop.Wiring.Starts.perGate",
     "Caller.MachineCode.Blocks.Loop.Callbacks.validate", "Caller.MachineCode.Blocks.Loop.Callbacks.co", "Caller.MachineCode.Blocks.Loop.Callbacks.acc", "Caller.MachineCode.Blocks.Loop.Callbacks.borrows",
     "Caller.MachineCode.Blocks.Loop.Callbacks.digits",
+    "Caller.MachineCode.Blocks.Loop.Callbacks.unequal_eq", "Caller.MachineCode.Blocks.Loop.Callbacks.walk_eq", "Caller.MachineCode.Blocks.Loop.Callbacks.scan_eq", "Caller.MachineCode.Blocks.Loop.Callbacks.scan_co",
+    "Caller.MachineCode.Blocks.Loop.Callbacks.scan_acc", "Caller.MachineCode.Blocks.Loop.Callbacks.scan_borrows", "Caller.MachineCode.Blocks.Loop.Callbacks.scan_digits", "Caller.MachineCode.Blocks.Loop.Middle.nested",
+    "Caller.MachineCode.Blocks.Loop.Middle.disjoint", "Caller.MachineCode.Blocks.Loop.Middle.only_receiver", "Caller.MachineCode.Blocks.Loop.Middle.step_safe", "Caller.MachineCode.Blocks.Loop.Middle.inspect_safe",
+    "Caller.MachineCode.Blocks.Loop.Middle.perform_safe", "Caller.MachineCode.Blocks.Loop.Middle.evaluate_safe", "Caller.MachineCode.Blocks.Loop.Middle.borrowed", "Caller.MachineCode.Blocks.Loop.Middle.signatures",
+    "Caller.MachineCode.Blocks.Loop.Middle.installed", "Caller.MachineCode.Blocks.Loop.Middle.silent", "Caller.MachineCode.Blocks.Loop.Middle.fixed", "Caller.MachineCode.Blocks.Loop.Middle.intervening",
+    "Caller.MachineCode.Blocks.Loop.Middle.protects", "Caller.MachineCode.Blocks.Loop.Middle.imports",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
