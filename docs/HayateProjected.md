@@ -73,11 +73,11 @@ implies the profile byte equality.
 [`RegisterLog`](../interop/aeneas/hayate-source/Jointregisterlog.lean.in)
 separates the checks for one successful return into three parts.
 
-1. The [submitted metadata](../interop/aeneas/hayate-source/Jointmetadata.lean.in)
-   matches the computed profile, protocol, gate count and accumulator
-   count, including the declared count in v17.
-2. The log has two opening records and no trailing ordinary queries.
-   The [register checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRegisters.lean)
+1. The [submitted metadata](../interop/aeneas/hayate-source/Jointportcount.lean.in)
+   matches the computed profile and protocol. Batch and prefix proofs
+   must have no extra accumulator rows. The v17 gate count must agree
+   with the submission.
+2. The [register checks](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortRegisters.lean)
    compare both vectors of commitments with the [computed header](../interop/aeneas/hayate-source/Jointportheader.lean.in).
    They inspect the rotation height at table index 17, the plain
    switching layout tag and, for one gate, the first table of switching
@@ -87,6 +87,15 @@ separates the checks for one successful return into three parts.
    operations, the helper calls, their operands and the copied cells on
    the two recorded token lists.
 
+For all four entry points, [`counted_ports`](../interop/aeneas/hayate-source/Jointportcount.lean.in)
+proves that every successful evaluation with the specified imports has
+exactly two opening records, two closed token lists and no pending
+queries or tokens. The proof reads the [tree of Rust calls](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshRawTree.lean)
+from the evaluator and [checks the call counts](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshPortSchedule.lean)
+against the plans for all 92 methods. The control certificates rule
+out additional helper calls between the first opening and the handoff
+and between the second opening and return.
+
 The proof [tracks the two logs together](../FormalProof4FHE/HasteBoots/HayateJointSurfaceBalancedStack.lean)
 through nested evaluator calls. A successful service reply supplies
 the opening and its actual receiver. [`Balanced.selected`](../FormalProof4FHE/HasteBoots/HayateJointSurfacePortLinked.lean)
@@ -95,7 +104,8 @@ cannot pass vacuously. [`ArgumentsAt.Opens.agree`](../FormalProof4FHE/HasteBoots
 fixes the result independently of the parsing indices.
 
 The [switch helper proofs](../interop/aeneas/hayate-source/Jointportwidth.lean.in)
-derive the 2,048-word width of every final accumulator and show that
+derive the existence and 2,048-word width of every final accumulator
+row. The proof form supplies a positive gate count. The helpers also show that
 the prepared input cannot be empty. This excludes failed
 [NAND conversion or wired resolution](../interop/aeneas/hayate-source/Jointportadapt.lean.in).
 The [packed review](../interop/aeneas/hayate-source/Jointportreview.lean.in)
