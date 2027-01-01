@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceLoopRouter"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceLoopPrefix"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -633,6 +633,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Loop.prefixed_from_96", "Caller.MachineCode.Blocks.Loop.prefixed_from_103", "Caller.MachineCode.Blocks.Loop.Inputs.fused", "Caller.MachineCode.Blocks.Loop.Inputs.keyBatch",
     "Caller.MachineCode.Blocks.Loop.Inputs.prefixed", "Caller.MachineCode.Blocks.Loop.Live.slots",
     "Caller.MachineCode.Blocks.Loop.StdLib.installed", "Caller.MachineCode.Blocks.Loop.StdLib.Installed.realizes", "Caller.MachineCode.Blocks.Loop.StdLib.Realizes.instrumented", "Caller.MachineCode.Blocks.Loop.StdLib.installed_imports",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Kept.slot_eq", "Caller.MachineCode.Blocks.Loop.Wiring.Kept.trans", "Caller.MachineCode.Blocks.Loop.Wiring.Kept.thin", "Caller.MachineCode.Blocks.Loop.Wiring.Kept.write",
+    "Caller.MachineCode.Blocks.Loop.Wiring.Kept.load", "Caller.MachineCode.Blocks.Loop.Wiring.Wired.live", "Caller.MachineCode.Blocks.Loop.Wiring.fused_indexZero", "Caller.MachineCode.Blocks.Loop.Wiring.fused_width",
+    "Caller.MachineCode.Blocks.Loop.Wiring.fused_init", "Caller.MachineCode.Blocks.Loop.Wiring.fused_next", "Caller.MachineCode.Blocks.Loop.Wiring.fused_coeff", "Caller.MachineCode.Blocks.Loop.Wiring.fused_coLen",
+    "Caller.MachineCode.Blocks.Loop.Wiring.fused_final", "Caller.MachineCode.Blocks.Loop.Wiring.fused_fiLen", "Caller.MachineCode.Blocks.Loop.Wiring.fused_borrow", "Caller.MachineCode.Blocks.Loop.Wiring.fused_brLen",
+    "Caller.MachineCode.Blocks.Loop.Wiring.fused_current", "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_indexZero", "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_width", "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_init",
+    "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_next", "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_coeff", "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_coLen", "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_borrow",
+    "Caller.MachineCode.Blocks.Loop.Wiring.keyBatch_brLen", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_columns", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_coIt", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_coAny",
+    "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_final", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_fiIt", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_fiAny", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_indexZero",
+    "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_width", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_borrow", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_brIt", "Caller.MachineCode.Blocks.Loop.Wiring.prefixed_brAny",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
