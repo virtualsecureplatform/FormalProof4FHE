@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshSharedGuard", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshSharedOperands", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1852,6 +1852,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.FoldSite.packet_outer", "Caller.MachineCode.Blocks.Fresh.vec_count", "Caller.MachineCode.Blocks.Fresh.weight_count",
     "Caller.MachineCode.Blocks.Fresh.FoldPacket.check_wire", "Caller.MachineCode.Blocks.Fresh.FoldPacket.check_count", "Caller.MachineCode.Blocks.Fresh.ValidatedFold.kept",
     "Caller.MachineCode.Blocks.Fresh.FoldPacket.validated", "Caller.MachineCode.Blocks.Fresh.FoldPacket.before_shape",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.width_path", "Caller.MachineCode.Blocks.Fresh.FoldSite.width_held", "Caller.MachineCode.Blocks.Fresh.FoldProfile.of_record",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.shared_profile", "Caller.MachineCode.Blocks.Fresh.FoldProfile.kept", "Caller.MachineCode.Blocks.Fresh.FoldProfile.width_read",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.shared_width", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.shared_digits", "Caller.MachineCode.Blocks.Fresh.FoldContext.kept",
+    "Caller.MachineCode.Blocks.Fresh.FoldPacket.disjoint", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.fold_transcript", "Caller.MachineCode.Blocks.Fresh.FoldContext.var_read",
+    "Caller.MachineCode.Blocks.Fresh.FoldContext.construct", "Caller.MachineCode.Blocks.Fresh.FoldContext.borrow", "Caller.MachineCode.Blocks.Fresh.FoldContext.deref",
+    "Caller.MachineCode.Blocks.Fresh.ProductLoans.wired", "Caller.MachineCode.Blocks.Fresh.FoldContext.request", "Caller.MachineCode.Blocks.Fresh.FoldSite.shape_apart",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.rows_apart", "Caller.MachineCode.Blocks.Fresh.ProductRequest.entered", "Caller.MachineCode.Blocks.Fresh.ProductSource.sample",
+    "Caller.MachineCode.Blocks.Fresh.ProductSource.operands",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
