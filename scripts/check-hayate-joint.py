@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFactorOutcome", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFactorChecked", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1709,6 +1709,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PreCheck.kept", "Caller.MachineCode.Blocks.Fresh.PreCheck.through", "Caller.MachineCode.Blocks.Fresh.PreCheck.loans",
     "Caller.MachineCode.Blocks.Fresh.PreCheck.row_wire", "Caller.MachineCode.Blocks.Fresh.PreCheck.row_refs", "Caller.MachineCode.Blocks.Fresh.PreCheck.accepted",
     "Caller.MachineCode.Blocks.Fresh.PreCheck.outcome",
+    "Caller.MachineCode.Blocks.Fresh.FactorData.evaluate_args", "Caller.MachineCode.Blocks.Fresh.FactorReady.result", "Caller.MachineCode.Blocks.Fresh.PureStep.view_at",
+    "Caller.MachineCode.Blocks.Fresh.PureStep.after_locals", "Caller.MachineCode.Blocks.Fresh.factor_load", "Caller.MachineCode.Blocks.Fresh.factor_query",
+    "Caller.MachineCode.Blocks.Fresh.factor_direct_load", "Caller.MachineCode.Blocks.Fresh.direct_factor_columns", "Caller.MachineCode.Blocks.Fresh.direct_factor_last",
+    "Caller.MachineCode.Blocks.Fresh.direct_factor_result", "Caller.MachineCode.Blocks.Fresh.ExtractInputs.direct_checked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
