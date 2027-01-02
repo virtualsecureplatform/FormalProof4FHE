@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRequestsInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrChildren", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1948,6 +1948,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.TopState.count_wire", "Caller.MachineCode.Blocks.Fresh.TopState.count_view", "Caller.MachineCode.Blocks.Fresh.TopState.repeat_wire",
     "Caller.MachineCode.Blocks.Fresh.TopInput.repeat_entry", "Caller.MachineCode.Blocks.Fresh.TopState.invoke", "Caller.MachineCode.Blocks.Fresh.tickets_branch",
     "Caller.MachineCode.Blocks.Fresh.TopIndex.advance", "Caller.MachineCode.Blocks.Fresh.TopState.done", "Caller.MachineCode.Blocks.Fresh.LinkServices.top_methods",
+    "Caller.MachineCode.Blocks.Fresh.ExtendsTape.support", "Caller.MachineCode.Blocks.Fresh.LookupRole.current_of_linked", "Caller.MachineCode.Blocks.Fresh.plain_layers",
+    "Caller.MachineCode.Blocks.Fresh.ActionPath.layers_event", "Caller.MachineCode.Blocks.Fresh.algebra_child", "Caller.MachineCode.Blocks.Fresh.algebra_children",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
