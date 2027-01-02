@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLayerNested", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLayerInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1914,6 +1914,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.cubic_success", "Caller.MachineCode.Blocks.Fresh.LayerState.borrow_polys", "Caller.MachineCode.Blocks.Fresh.sextic_cell_fixed",
     "Caller.MachineCode.Blocks.Fresh.LayerState.cubic_wire", "Caller.MachineCode.Blocks.Fresh.LayerInput.cubic_entry", "Caller.MachineCode.Blocks.Fresh.cubic_branch",
     "Caller.MachineCode.Blocks.Fresh.LayerState.cubics",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.layer_binary", "Caller.MachineCode.Blocks.Fresh.local_vector_view", "Caller.MachineCode.Blocks.Fresh.LayerState.draws",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.equality", "Caller.MachineCode.Blocks.Fresh.LayerState.weights_view", "Caller.MachineCode.Blocks.Fresh.LayerState.pair_view",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.products", "Caller.MachineCode.Blocks.Fresh.LayerState.multiply", "Caller.MachineCode.Blocks.Fresh.layer_mismatch",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.compare", "Caller.MachineCode.Blocks.Fresh.LayerState.check", "Caller.MachineCode.Blocks.Fresh.LayerState.emit",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.mu", "Caller.MachineCode.Blocks.Fresh.layer_rhos", "Caller.MachineCode.Blocks.Fresh.layer_coordinate",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.evals", "Caller.MachineCode.Blocks.Fresh.LayerState.interpolate", "Caller.MachineCode.Blocks.Fresh.layer_return",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.finish", "Caller.MachineCode.Blocks.Fresh.LayerMethods.transition", "Caller.MachineCode.Blocks.Fresh.LinkServices.layer_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
