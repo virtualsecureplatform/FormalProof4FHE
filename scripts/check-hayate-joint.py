@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAlgebraPrepared", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAlgebraChecked", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1968,6 +1968,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Across.row", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.outer", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.ready",
     "Caller.MachineCode.Blocks.Fresh.fork_wire", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.fork", "Caller.MachineCode.Blocks.Fresh.algebra_scans",
     "Caller.MachineCode.Blocks.Fresh.AlgebraRequests.moved", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.requests", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.prepared",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraSize.kept", "Caller.MachineCode.Blocks.Fresh.shifted_one", "Caller.MachineCode.Blocks.Fresh.AlgebraSize.shift",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.kept", "Caller.MachineCode.Blocks.Fresh.AlgebraSize.top_size", "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.layers_size",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.sources_size", "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.views", "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.correct",
+    "Caller.MachineCode.Blocks.Fresh.SizeChecks.succeeded",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
