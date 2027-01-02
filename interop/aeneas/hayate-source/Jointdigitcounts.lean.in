@@ -1,0 +1,72 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+def DigitLengths (s : Surface) (p : Object s) (k : Nat) :=
+  (proofMatrices s p).length = k ∧
+    ∀ (i : Nat) row, (proofMatrices s p)[i]? = some row → (Packed.matrix row).val.length = 13
+
+theorem typed_digit_length (len : (evalRows ds).length = 13) :
+    (Packed.matrix ds).val.length = 13 := by
+  simp only [evalRows,List.length_map] at len
+  simpa only [Packed.matrix,Gkr.map,List.length_map] using len
+
+theorem typed_grid_lengths (checked : SubmittedCounts false k (evalGrid grid)) :
+    grid.val.length = k ∧
+    ∀ (i : Nat) row, grid.val[i]? = some row → (Packed.matrix row).val.length = 13 := by
+  obtain ⟨count,all⟩ := checked
+  have total : grid.val.length = k := by simpa only [evalGrid,List.length_map] using count
+  refine ⟨total,?_⟩
+  intro i row found
+  have bound := (List.getElem?_eq_some_iff.mp found).choose.trans_eq total
+  obtain ⟨xs,entry,ok⟩ := all i bound
+  simp only [evalGrid,List.getElem?_map,found,Option.map_some,Option.some.injEq,
+    Datum.vector.injEq] at entry
+  exact typed_digit_length (entry.symm ▸ ok)
+
+theorem typed_digit_counts (one : singleGate s.kind = true → k = 1)
+    (checked : SubmittedCounts (singleGate s.kind) k (submittedDigits s p)) :
+    DigitLengths s p k := by
+  cases s
+  · refine ⟨(one rfl).symm,?_⟩
+    intro i row entry
+    change [p.payload.key_switch.input_digit_evals][i]? = some row at entry
+    cases i
+    · cases entry
+      exact typed_digit_length checked
+    cases entry
+  · exact typed_grid_lengths (grid := p.payload.key_switches.input_digit_evals_per_gate) checked
+  · exact typed_grid_lengths (grid := p.payload.key_switches.input_digit_evals_per_gate) checked
+  exact typed_grid_lengths (grid := p.v17_proof.payload.key_switches.input_digit_evals_per_gate) checked
+#print axioms typed_digit_length
+#print axioms typed_grid_lengths
+#print axioms typed_digit_counts
+end Execution
+end
+end ProjectedTyped
