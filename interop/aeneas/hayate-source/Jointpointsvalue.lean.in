@@ -1,0 +1,80 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open HayateRustTokens (Token)
+open HayateRustUllbcRelocate (push pop value map_eq)
+open Fresh (PointCoordinates PointReturned PairMethod primeCells matrixPair)
+open curves (MatrixPair)
+variable {ops later : List Token} {ns : List Nat} {width num idx : Usize} {label : Slice U8}
+    {coins : Vec Raw} {zs : List (MatrixPair Raw)} {z : MatrixPair Raw}
+    {vs₀ : List Datum} {n : Nat} {seed : MVec} {z₀ : Datum × Datum}
+theorem point_relocated (rename : HayateRustUllbcHeap.Root → HayateRustUllbcHeap.Root)
+    (ev : MVec) : value rename (pointVec ev) = pointVec ev := by
+  simp only [pointVec,value,map_eq,List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro pair _
+  simp only [Function.comp_apply,pointCell,pointMatrix,columnVec,value,map_eq,List.map_cons,
+    List.map_nil,List.map_map]
+  rfl
+
+theorem replay_returned_point
+    (trace : PointReturned translatedPair (data label) num.val width.val ops points) :
+    ∃ ev : MVec, points = pointVec ev ∧
+      curves.point curves.gold packedFeedback ops num width label = ok (.Ok ev,[]) := by
+  obtain ⟨xs,coords,ret⟩ := trace
+  obtain ⟨pairs,draw,rfl⟩ := typed_coordinates coords
+  obtain ⟨out,run,words⟩ := coordinates_point draw
+  have eq : value push points = pointVec out := by rw [ret,pointVec,words]
+  exact ⟨out,by rw [←HayateRustUllbcRelocate.back points,eq,point_relocated],run⟩
+
+theorem replay_point_cell
+    (trace : PointReturned translatedPair (data label) num.val width.val ops (pointVec ev)) :
+    curves.point curves.gold packedFeedback ops num width label = ok (.Ok ev,[]) := by
+  obtain ⟨out,eq,run⟩ := replay_returned_point trace
+  rw [pointVec_injective eq,run]
+#print axioms point_relocated
+#print axioms replay_returned_point
+
+#print axioms replay_point_cell
+
+end Execution
+end
+end ProjectedTyped

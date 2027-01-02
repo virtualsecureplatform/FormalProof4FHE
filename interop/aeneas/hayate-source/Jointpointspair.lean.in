@@ -1,0 +1,112 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open HayateRustTokens (Token)
+open HayateRustUllbcRelocate (push pop value map_eq)
+open Fresh (PointCoordinates PointReturned PairMethod primeCells matrixPair)
+open curves (MatrixPair)
+variable {ops later : List Token} {ns : List Nat} {width num idx : Usize} {label : Slice U8}
+    {coins : Vec Raw} {zs : List (MatrixPair Raw)} {z : MatrixPair Raw}
+    {vs₀ : List Datum} {n : Nat} {seed : MVec} {z₀ : Datum × Datum}
+def pairOutcome : Result (core.result.Result (MatrixPair Raw) curves.ShapeError) →
+    Option (Except Unit (Datum × Datum))
+  | ok (.Ok pair) => some (.ok (pointMatrix pair.zero,pointMatrix pair.one))
+  | ok (.Err _) => some (.error ())
+  | _ => none
+
+/-- Decode exactly the slice passed by Rust and run the translated packed
+constructor. A runtime failure has no normal reply. -/
+def translatedPair : PairMethod := fun xs => do
+  let coins ← typedValue columnVec (.vector xs)
+  pairOutcome (curves.challenge_pair curves.gold coins.deref)
+
+theorem pair_outcome {r : Result (core.result.Result (MatrixPair Raw) curves.ShapeError)}
+    (good : pairOutcome r = some (.ok z₀)) :
+    ∃ pair, r = ok (.Ok pair) ∧ matrixPair z₀ = pointCell pair := by
+  cases r <;> try contradiction
+  rename_i r
+  cases r <;> cases good
+  exact ⟨_,rfl,rfl⟩
+
+theorem translated_pair (len : ns.length = width.val)
+    (good : translatedPair (primeCells ns) = some (.ok z₀)) :
+    ∃ coins : Vec Raw, coins.val = ns.map HayateRustPrime.gold ∧
+      ∃ pair, curves.challenge_pair curves.gold coins.deref = ok (.Ok pair) ∧
+        matrixPair z₀ = pointCell pair := by
+  let xs : Vec Raw := ⟨ns.map HayateRustPrime.gold,by
+    rw [List.length_map,len,Usize.max,Usize.numBits]
+    exact Nat.le_sub_one_of_lt width.hmax⟩
+  have same : Datum.vector (primeCells ns) = columnVec xs := by
+    simp only [columnVec,xs,primeCells,List.map_map]
+  simp only [translatedPair,same,unmarshal columnVec_injective,Option.bind_eq_bind,
+    Option.bind_some] at good
+  exact ⟨xs,rfl,pair_outcome good⟩
+
+theorem prime_answer (len : ns.length = width.val)
+    (words : coins.val = ns.map HayateRustPrime.gold) :
+    packedFeedback.get_vec_challenge
+      (Caller.Feedback.prime (data label) width.val ns ++ later) label width = ok (coins,later) := by
+  have fits : ns.length ≤ Usize.max := by
+    rw [len,Usize.max,Usize.numBits]
+    exact Nat.le_sub_one_of_lt width.hmax
+  change RustMachine.primeGetter (RustMachine.primeTokens (data label) width.val ns ++ later)
+    label width = _
+  simp only [RustMachine.primeTokens,List.cons_append,List.nil_append,RustMachine.primeGetter,
+    and_self,ite_true,dite_eq_left fits]
+  exact congrArg (fun x => ok (x,later)) (Subtype.ext words.symm)
+
+theorem typed_coordinates
+    (trace : PointCoordinates translatedPair (data label) width.val n ops vs₀) :
+    ∃ pairs, curves.Coordinates packedFeedback label width n ops [] pairs ∧
+      vs₀ = pairs.map pointCell := by
+  induction trace with
+  | nil => exact ⟨[],.nil,rfl⟩
+  | cons len _ good _ ih =>
+    obtain ⟨coins,words,pair,run,fields⟩ := translated_pair len good
+    obtain ⟨pairs,coords,eq⟩ := ih
+    exact ⟨_,.cons (prime_answer len words) run coords,by rw [List.map_cons,fields,eq]⟩
+#print axioms pair_outcome
+#print axioms translated_pair
+#print axioms prime_answer
+#print axioms typed_coordinates
+
+end Execution
+end
+end ProjectedTyped

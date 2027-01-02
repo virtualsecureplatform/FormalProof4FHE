@@ -1,0 +1,91 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open HayateRustTokens (Token)
+open HayateRustUllbcRelocate (push pop value map_eq)
+open Fresh (PointCoordinates PointReturned PairMethod primeCells matrixPair)
+open curves (MatrixPair)
+variable {ops later : List Token} {ns : List Nat} {width num idx : Usize} {label : Slice U8}
+    {coins : Vec Raw} {zs : List (MatrixPair Raw)} {z : MatrixPair Raw}
+    {vs₀ : List Datum} {n : Nat} {seed : MVec} {z₀ : Datum × Datum}
+variable {S : Type} {io : curves.Feedback S Raw} {s₀ s₁ : S}
+
+/-- The converse direction of point_steps. The vector starts at the current
+index, so the loop bound also justifies each checked vector push. -/
+theorem coordinates_loop (draw : curves.Coordinates io label width n s₀ s₁ zs)
+    (count : idx.val + n = num.val) (acc : seed.val.length = idx.val) :
+    ∃ out : MVec, curves.point_loop curves.gold io s₀ num width label seed idx =
+      ok (.Ok out,s₁) ∧ out.val = seed.val ++ zs := by
+  induction draw generalizing idx seed with
+  | nil =>
+    rw [Nat.add_zero] at count
+    have done : ¬idx < num := by change ¬idx.val < num.val;omega
+    refine ⟨seed,?_,(List.append_nil _).symm⟩
+    rw [curves.point_loop,loop.eq_1]
+    simp only [curves.point_loop.body,ite_eq_right done]
+  | @cons n s u t coin pair tail get formed _ ih =>
+    have lt : idx.val < num.val := by omega
+    have bound : num.val ≤ Usize.max := by
+      rw [Usize.max,Usize.numBits]
+      exact Nat.le_sub_one_of_lt num.hmax
+    obtain ⟨j,inc,eq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := idx) (y := 1#usize) (by change idx.val + 1 ≤ _;omega))
+    have step : j.val = idx.val + 1 := eq
+    obtain ⟨next,put,added⟩ := WP.spec_imp_exists
+      (Vec.push_spec seed pair (by omega))
+    obtain ⟨out,run,words⟩ := ih (idx := j) (seed := next) (by omega)
+      (by rw [added,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,?_,by rw [words,added,List.append_assoc,List.singleton_append]⟩
+    rw [curves.point_loop,loop.eq_1]
+    simp only [curves.point_loop.body,ite_eq_left (show idx < num from lt),get,bind_tc_ok,
+      formed,core.result.Result.Insts.CoreOpsTry.branch,put,inc]
+    exact run
+
+theorem coordinates_point (draw : curves.Coordinates io label width num.val s₀ s₁ zs) :
+    ∃ out : MVec, curves.point curves.gold io s₀ num width label = ok (.Ok out,s₁) ∧
+      out.val = zs := by
+  obtain ⟨out,ok,same⟩ := coordinates_loop (idx := 0#usize) (num := num)
+    (seed := Vec.with_capacity _ num) draw (Nat.zero_add _) rfl
+  exact ⟨_,ok,same⟩
+#print axioms coordinates_loop
+#print axioms coordinates_point
+end Execution
+end
+end ProjectedTyped
