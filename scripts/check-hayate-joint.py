@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshKnownDraw", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryRead", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1651,6 +1651,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.post_heap", "Caller.MachineCode.Blocks.Fresh.KnownMethods.num_vars", "Caller.MachineCode.Blocks.Fresh.KnownMethods.draw",
     "Caller.MachineCode.Blocks.Fresh.child_receipt", "Caller.MachineCode.Blocks.Fresh.known_finish", "Caller.MachineCode.Blocks.Fresh.known_reply",
     "Caller.MachineCode.Blocks.Fresh.Focus.child_receipt_at", "Caller.MachineCode.Blocks.Fresh.known_draw",
+    "Caller.MachineCode.Blocks.Fresh.direct_digit_walk", "Caller.MachineCode.Blocks.Fresh.batch_digit_walk", "Caller.MachineCode.Blocks.Fresh.once_predecessor",
+    "Caller.MachineCode.Blocks.Fresh.once_prefix", "Caller.MachineCode.Blocks.Fresh.unique_occurrence", "Caller.MachineCode.Blocks.Fresh.Occurs.segment",
+    "Caller.MachineCode.Blocks.Fresh.query_path", "Caller.MachineCode.Blocks.Fresh.digit_dominates_lookup", "Caller.MachineCode.Blocks.Fresh.query_route",
+    "Caller.MachineCode.Blocks.Fresh.Storage.query_parameters", "Caller.MachineCode.Blocks.Fresh.CipherSource.query_read", "Caller.MachineCode.Blocks.Fresh.QueryRoute.input_site",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

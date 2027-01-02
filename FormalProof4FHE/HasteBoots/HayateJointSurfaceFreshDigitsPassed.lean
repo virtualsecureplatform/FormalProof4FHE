@@ -103,6 +103,21 @@ structure SwitchChecks (lib : Imports S) (dims : Dimensions) (test : DigitTest)
   batch : ChecksBatch other dims
   inputs : InputChecks lib test
 
+theorem direct_digit_walk {m : Heap} (cols : CipherColumns true origin fields₀)
+    (start : KeyFrame true k origin) (packet₀ : KeyPacket api packet origin)
+    (isDirect : true = singleGate api.kind)
+    (data : InHeaderPacket packet (digitAddr api) (.vector digits))
+    (methods : SwitchChecks lib dims test radix other)
+    (safe : Storage lib) (prior : Before lib 19 105 origin m)
+    (path : Walk lib 19 (105 :: inputTail true) m mem) :
+    DigitRead dims test true fields₀ digits m := by
+  obtain ⟨_,q,tail⟩ := path.uncons
+  have live := safe.key_live start methods.std methods.read prior rfl
+  have made := cols.direct_retained start methods.direct safe prior rfl
+  obtain ⟨qs,slot,full,saved⟩ := direct_query_loans methods.inputs made (live.ready start)
+    (packet₀.saved live.inputs) q
+  exact ⟨qs,slot,_,made,full.accept saved isDirect data methods.inputs tail⟩
+
 theorem direct_digit_read (cols : CipherColumns true origin fields₀)
     (start : KeyFrame true k origin) (packet₀ : KeyPacket api packet origin)
     (isDirect : true = singleGate api.kind)
@@ -112,12 +127,24 @@ theorem direct_digit_read (cols : CipherColumns true origin fields₀)
     ∃ m, Before lib 19 105 origin m ∧ DigitRead dims test true fields₀ digits m := by
   obtain ⟨m,prior,path⟩ := seen.segment (srcPC := 105) (pcs := 105 :: inputTail true)
     (digit_unique true) (by decide) rfl
+  exact ⟨m,prior,direct_digit_walk cols start packet₀ isDirect data methods safe prior path⟩
+
+theorem batch_digit_walk {m : Heap} (cols : CipherColumns false origin fields₀)
+    (start : KeyFrame false k origin) (packet₀ : KeyPacket api packet origin)
+    (isBatch : false = singleGate api.kind)
+    (data : InHeaderPacket packet (digitAddr api) (.vector digits))
+    (methods : SwitchChecks lib dims test radix other)
+    (safe : Storage lib) (prior : Before lib 20 141 origin m)
+    (path : Walk lib 20 (141 :: 146 :: inputTail false) m mem) :
+    DigitRead dims test false fields₀ digits m := by
+  obtain ⟨_,t,path⟩ := path.uncons
   obtain ⟨_,q,tail⟩ := path.uncons
   have live := safe.key_live start methods.std methods.read prior rfl
-  have made := cols.direct_retained start methods.direct safe prior rfl
-  obtain ⟨qs,slot,full,saved⟩ := direct_query_loans methods.inputs made (live.ready start)
-    (packet₀.saved live.inputs) q
-  exact ⟨m,prior,qs,slot,_,made,full.accept saved isDirect data methods.inputs tail⟩
+  have ref := cols.batch_retained start methods.std methods.read methods.batch safe prior rfl
+  obtain ⟨vs,made,loan,eq,saved⟩ := batch_table_loan methods.inputs ref (live.ready start)
+    (packet₀.saved live.inputs) t
+  obtain ⟨qs,slot,full,last⟩ := batch_query_loans methods.inputs loan saved q
+  exact ⟨qs,eq.symm.trans slot,_,made,full.accept last isBatch data methods.inputs tail⟩
 
 theorem batch_digit_read (cols : CipherColumns false origin fields₀)
     (start : KeyFrame false k origin) (packet₀ : KeyPacket api packet origin)
@@ -128,14 +155,7 @@ theorem batch_digit_read (cols : CipherColumns false origin fields₀)
     ∃ m, Before lib 20 141 origin m ∧ DigitRead dims test false fields₀ digits m := by
   obtain ⟨m,prior,path⟩ := seen.segment (srcPC := 141) (pcs := 141 :: 146 :: inputTail false)
     (digit_unique false) (by decide) rfl
-  obtain ⟨_,t,path⟩ := path.uncons
-  obtain ⟨_,q,tail⟩ := path.uncons
-  have live := safe.key_live start methods.std methods.read prior rfl
-  have ref := cols.batch_retained start methods.std methods.read methods.batch safe prior rfl
-  obtain ⟨vs,made,loan,eq,saved⟩ := batch_table_loan methods.inputs ref (live.ready start)
-    (packet₀.saved live.inputs) t
-  obtain ⟨qs,slot,full,last⟩ := batch_query_loans methods.inputs loan saved q
-  exact ⟨m,prior,qs,eq.symm.trans slot,_,made,full.accept last isBatch data methods.inputs tail⟩
+  exact ⟨m,prior,batch_digit_walk cols start packet₀ isBatch data methods safe prior path⟩
 
 theorem CipherSource.digit_read (ctx : CipherSource lib pick entry packet k fields₀)
     (one : solo = true → k = 1) (shape : solo = singleGate entry.api.kind)
