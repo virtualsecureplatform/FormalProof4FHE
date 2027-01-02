@@ -90,8 +90,8 @@ structure TerminalCell where
   values : List Datum
 
 def TerminalCell.bodyCell (g : TerminalCell) := Datum.data 5 none [.bits g.body]
-def TerminalCell.extraction (g : TerminalCell) :=
-  Datum.data 83 none [g.zero,.vector g.values]
+def TerminalCell.extraction (g : TerminalCell) (opening : Datum) :=
+  Datum.data 83 none [g.zero,.vector g.values,opening]
 
 def TerminalCell.arguments (g : TerminalCell) (num width : Nat) (rows : List Datum) :=
   factorList num width g.acc g.mask g.body rows g.values
@@ -119,7 +119,7 @@ structure TerminalCell.Indexed (g : TerminalCell)
   acc : fields₀.endpoints[n]? = some (.vector g.acc)
   mask : fields₀.masks[n]? = some (.vector g.mask)
   body : fields₀.bodies[n]? = some g.bodyCell
-  proof : endRows[n]? = some g.extraction
+  proof : ∃ opening, endRows[n]? = some (g.extraction opening)
 
 def TerminalCell.Loaded (g : TerminalCell) (cfg table proof : Addr) (n : Nat) (mem : Heap) :=
   BatchRow cfg table proof n g.acc g.mask g.body g.values mem ∧

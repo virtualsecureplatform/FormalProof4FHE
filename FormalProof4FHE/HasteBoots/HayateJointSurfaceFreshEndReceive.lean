@@ -106,10 +106,11 @@ theorem TerminalCell.Indexed.receive
     change fields₀.bodies[n]?.bind Datum.present = _
     rw [row.body]
     rfl
-  have ex : (proof₀.element n).load mem = some g₀.extraction := by
+  obtain ⟨opening,submitted⟩ := row.proof
+  have ex : (proof₀.element n).load mem = some (g₀.extraction opening) := by
     rw [Addr.load,proof]
     change endRows[n]?.bind Datum.present = _
-    rw [row.proof]
+    rw [submitted]
     rfl
   have values : (proofValue proof₀ n).load mem = some (.vector g₀.values) := by
     rw [proofValue,Addr.load,ex]
