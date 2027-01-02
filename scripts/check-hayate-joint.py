@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroOuterUnpack", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroOuterChild", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1814,6 +1814,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.EqualityInput.mix_view", "Caller.MachineCode.Blocks.Fresh.query_field", "Caller.MachineCode.Blocks.Fresh.EqualityInput.query_view",
     "Caller.MachineCode.Blocks.Fresh.EqualityInput.evaluate", "Caller.MachineCode.Blocks.Fresh.EqualityInput.evaluated", "Caller.MachineCode.Blocks.Fresh.packed_continue",
     "Caller.MachineCode.Blocks.Fresh.ReturnInput.unpacked",
+    "Caller.MachineCode.Blocks.Fresh.InnerCall.hook_writer", "Caller.MachineCode.Blocks.Fresh.OuterInput.kept", "Caller.MachineCode.Blocks.Fresh.OuterInput.across",
+    "Caller.MachineCode.Blocks.Fresh.OuterInput.initial", "Caller.MachineCode.Blocks.Fresh.OuterInput.remainder", "Caller.MachineCode.Blocks.Fresh.OuterInput.config",
+    "Caller.MachineCode.Blocks.Fresh.Across.thin", "Caller.MachineCode.Blocks.Fresh.outer_degree", "Caller.MachineCode.Blocks.Fresh.OuterInput.bound",
+    "Caller.MachineCode.Blocks.Fresh.OuterInput.first_view", "Caller.MachineCode.Blocks.Fresh.OuterInput.first_check", "Caller.MachineCode.Blocks.Fresh.first_continue",
+    "Caller.MachineCode.Blocks.Fresh.OuterInput.sampled", "Caller.MachineCode.Blocks.Fresh.OuterInput.reduce_view", "Caller.MachineCode.Blocks.Fresh.OuterInput.reduction",
+    "Caller.MachineCode.Blocks.Fresh.OuterInput.initial_steps", "Caller.MachineCode.Blocks.Fresh.reduction_continue", "Caller.MachineCode.Blocks.Fresh.ForwardInput.kept",
+    "Caller.MachineCode.Blocks.Fresh.first_hook_continue", "Caller.MachineCode.Blocks.Fresh.OuterInput.forward", "Caller.MachineCode.Blocks.Fresh.ForwardInput.lower",
+    "Caller.MachineCode.Blocks.Fresh.forwarded_wire", "Caller.MachineCode.Blocks.Fresh.forwarded_entry", "Caller.MachineCode.Blocks.Fresh.ForwardInput.preserved",
+    "Caller.MachineCode.Blocks.Fresh.ForwardInput.packed_child",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
