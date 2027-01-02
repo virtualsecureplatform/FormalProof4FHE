@@ -81,7 +81,8 @@ def HeaderSite.savedSlots : HeaderSite → List Nat
   | .direct => [82]
   | .fused => [142]
   | .prefixed => [148]
-  | .single | .batched => []
+  | .single => []
+  | .batched => [76]
 
 def HeaderSite.checked (h : HeaderSite) :=
   (source h.site.1 h.site.2).any fun bb =>
