@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateOutputBatch", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateOutputRelay", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1581,6 +1581,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.output_unique", "Caller.MachineCode.Blocks.Fresh.ReadyGates.outputs", "Caller.MachineCode.Blocks.Fresh.Paired.split",
     "Caller.MachineCode.Blocks.Fresh.DirectAt.through", "Caller.MachineCode.Blocks.Fresh.ReadyGates.direct_borrow", "Caller.MachineCode.Blocks.Fresh.ReadyGates.direct_cipher",
     "Caller.MachineCode.Blocks.Fresh.OutputsAt.through", "Caller.MachineCode.Blocks.Fresh.ReadyGates.batch_cipher",
+    "Caller.MachineCode.Blocks.Fresh.borrowed_relocate", "Caller.MachineCode.Blocks.Fresh.readVector_relocate", "Caller.MachineCode.Blocks.Fresh.nested_relocate",
+    "Caller.MachineCode.Blocks.Fresh.column_relocate", "Caller.MachineCode.Blocks.Fresh.vector_view", "Caller.MachineCode.Blocks.Fresh.read_views",
+    "Caller.MachineCode.Blocks.Fresh.nested_view", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.entered", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.renew",
+    "Caller.MachineCode.Blocks.Fresh.IncomingColumn.kept", "Caller.MachineCode.Blocks.Fresh.CipherColumns.kept", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.moved",
+    "Caller.MachineCode.Blocks.Fresh.CipherColumns.finish", "Caller.MachineCode.Blocks.Fresh.CipherColumns.batch_received",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
