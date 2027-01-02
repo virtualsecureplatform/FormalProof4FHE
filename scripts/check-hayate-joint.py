@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrFlightMeasure", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrCanonicalInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1976,6 +1976,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.normal_after_try", "Caller.MachineCode.Blocks.Fresh.preflight_tag", "Caller.MachineCode.Blocks.Fresh.flight_extract",
     "Caller.MachineCode.Blocks.Fresh.FlightDims.next", "Caller.MachineCode.Blocks.Fresh.flight_returned", "Caller.MachineCode.Blocks.Fresh.AlgebraSetup.sized",
     "Caller.MachineCode.Blocks.Fresh.AlgebraChecked.kept", "Caller.MachineCode.Blocks.Fresh.AlgebraSetup.measured",
+    "Caller.MachineCode.Blocks.Fresh.FullRequests.kept", "Caller.MachineCode.Blocks.Fresh.FullRequests.prepared", "Caller.MachineCode.Blocks.Fresh.FullRequests.canonical",
+    "Caller.MachineCode.Blocks.Fresh.canonical_out", "Caller.MachineCode.Blocks.Fresh.canonical_route", "Caller.MachineCode.Blocks.Fresh.FullRequests.result",
+    "Caller.MachineCode.Blocks.Fresh.no_writes", "Caller.MachineCode.Blocks.Fresh.no_cost_writes", "Caller.MachineCode.Blocks.Fresh.LinkServices.no_writes_at",
+    "Caller.MachineCode.Blocks.Fresh.canonical_guard", "Caller.MachineCode.Blocks.Fresh.canonical_projected", "Caller.MachineCode.Blocks.Fresh.LinkServices.canonical_calls",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
