@@ -1,0 +1,126 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+variable {cfgPtr cntPtr topPtr : Addr} {i : Usize}
+open Fresh (TopMethods TopInput TopArgs TopState requestLabel requestData)
+variable {rqPtr : Addr} {mts : Vec U32} {more : Vec tuples.Ticket}
+open Fresh (AlgebraArgs AlgebraFixed AlgebraReady AlgebraChild AlgebraTrace AlgebraViews
+  LookupTape Occurs algebraFor)
+open HayateRustEntry (Entry)
+open Loop.Wiring renaming Kept → SavedSlots
+variable {pAddr : Addr} {v : Entry} {lookup₀ : LookupTape} {clock : Nat}
+    {path : List (Passage (State (Item α) T))} {hit baseHit : Passage (State (Item α) T)}
+    {start₀ : Heap} {run₀ : List Token}
+open Fresh (SizeChecks CheckedSize AlgebraSize AlgebraEntry RowStorage)
+open HayateLookupRequests (Spec)
+open Parents (Before)
+variable {num jobs width logical : Nat} {spec : Fin (jobs+1) → Spec width}
+    {trials : Vec (Vec Sextic)} {budget : U64} {bgt : Nat} {ℓ tx : Nat}
+open Fresh (AlgebraSetup AlgebraChecked)
+open Fresh (FullRequests CanonicalCalls FlightReturned)
+
+open Fresh (JobBuilder JobInputs JobMethods JobSite StableJobs jobSite)
+variable {main : Bool} {js : JobSite} {fs₀ : tuples.Forms}
+
+open Fresh (IssueCalls UnitRequests FlightInput HelperAt SixthDegree)
+open Loop.Wiring.Prelude (Radix)
+variable {radix : Radix}
+theorem request_units (table : RustMachine.Uniform rs₀ spec logical) :
+    UnitRequests (rs₀.val.map requestCell) := by
+  intro i lt
+  rw [List.length_map] at lt
+  let r := rs₀.val[i]
+  have one := table.once r (List.getElem_mem lt)
+  refine ⟨r.config.logical_len.val,r.config.table.val.map tupleRow,
+    r.source_slots.val.map tupleWord,?_⟩
+  rw [List.getElem?_map,List.getElem?_eq_getElem lt,← one]
+  rfl
+
+theorem flight_setup
+    (read : FullRequests 4 (rs₀.val.map requestCell) start₀)
+    (calls : CanonicalCalls machine (algebraFor v) copyRequests)
+    (checks : SizeChecks machine (algebraFor v) totalCheck)
+    (safe : RowStorage machine)
+    (issue : IssueCalls machine v) (cost : Fresh.CostContract machine radix)
+    (entry : AlgebraEntry (algebraArgs pAddr lk rs₀) ℓ tx start₀)
+    (table : RustMachine.Uniform rs₀ spec logical)
+    (degree : SixthDegree start₀)
+    (helper : ∀ m, Before machine (algebraFor v) 29 start₀ m →
+      ∃ root ptr, tx ≠ root ∧ HelperAt v 2 (num+1) root ptr m)
+    (fair : num+1 < 64) (short : jobs+1 < 2^64)
+    (sources : ∃ ptr, start₀ (.localSlot 3) = .pointer ptr (some width)) :
+    AlgebraSetup machine v start₀ (algebraArgs pAddr lk rs₀) (num+1) (jobs+1) width := by
+  have len : (algebraArgs pAddr lk rs₀).rows.length = jobs+1 := by
+    rw [algebraArgs,List.length_map,table.length]
+  have profile : FlightInput machine v (algebraArgs pAddr lk rs₀) tx (num+1) start₀ :=
+    ⟨degree,helper,fair,by rw [len]; omega,len.symm ▸ short,request_units table,
+      requests_fixed push rs₀⟩
+  apply lookup_setup read calls safe.clean fair short sources
+  rw [← len]
+  exact profile.returned entry safe checks.rows
+    (fun _ h => canonical_inputs read calls safe.clean h) issue cost
+#print axioms request_units
+#print axioms flight_setup
+
+end Execution
+end
+end ProjectedTyped
