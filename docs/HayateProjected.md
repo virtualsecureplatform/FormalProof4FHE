@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_terminals`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_zero`](../interop/aeneas/hayate-source/Jointbyzero.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,19 +67,19 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_terminals`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in)
+[`Experiment.pq128_service_zero`](../interop/aeneas/hayate-source/Jointbyzero.lean.in)
 installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
 [statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
 [switch operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedInstall.lean),
 [point and vector methods](../interop/aeneas/hayate-source/Jointqueryhandlers.lean.in),
 [switch claim builders](../interop/aeneas/hayate-source/Jointregisterservices.lean.in),
 [terminal methods](../interop/aeneas/hayate-source/Jointterminalhandlers.lean.in),
+[ZeroCheck and packed rounds](../interop/aeneas/hayate-source/Jointzerohandlers.lean.in),
 [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
 and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`RotationUses`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in)
-requires [`TerminalReaders`](../interop/aeneas/hayate-source/Jointterminalsource.lean.in)
-and a protocol form satisfying [`RotationReads`](../interop/aeneas/hayate-source/Jointterminalreads.lean.in).
+[`SharedUses`](../interop/aeneas/hayate-source/Jointbyzero.lean.in)
+requires a protocol form satisfying [`RotationReads`](../interop/aeneas/hayate-source/Jointterminalreads.lean.in).
 These obligations relate the remaining reader computations to the
 two openings, gate windows and lookup transcripts from that execution.
 The following steps recover the other inputs from the verifier.
@@ -188,6 +188,17 @@ The following steps recover the other inputs from the verifier.
   replaces every switch with this result. [`OrderedReads.of_openings`](../interop/aeneas/hayate-source/Jointterminalchoice.lean.in)
   uses uniqueness of the two recorded openings so that one form
   suffices for the entire return.
+* [`zero_readers`](../interop/aeneas/hayate-source/Jointzeroreaders.lean.in)
+  supplies this replay for every accepted extraction. The [Rust wrapper](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshZeroVisit.lean)
+  passes the same shape and proof into the nested verifier. Its [first
+  round](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshZeroOuterChild.lean)
+  binds the shape, records the samples and reduces the claim. The
+  [packed loop](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshZeroRoundLoop.lean)
+  records each checked lane and update. The [typed replay](../interop/aeneas/hayate-source/Jointzerorawaccepted.lean.in)
+  recovers the returned query, expected values and equalities. It also
+  proves that appending any later operations leaves them unconsumed.
+  The [ABI checks](../scripts/hayate_rust/joint_abi.py) cover the imported
+  signatures, callback captures and boxed query layout.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -299,6 +310,10 @@ derives these checks and the opening query. Its switch premise is
 For every submitted extraction at the checked geometry, the nested
 Rust zero visit must return the subclaim computed by the typed reader
 and consume exactly its recorded operations for any following suffix.
+[`pq128_service_zero`](../interop/aeneas/hayate-source/Jointbyzero.lean.in)
+derives this premise from the installed methods. The general proof needs
+positive dimension and twice the width below 2⁶⁴. The checked switch
+profile supplies eight variables and eight lanes.
 The [remaining reader obligations](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
 include GKR, both shared relations and the rotation computations.
 These obligations keep the bound conditional. The source inventory
