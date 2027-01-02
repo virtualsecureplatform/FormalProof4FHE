@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryCopy", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryDirect", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1658,6 +1658,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.digit_written", "Caller.MachineCode.Blocks.Fresh.digit_write_unit", "Caller.MachineCode.Blocks.Fresh.push_queries_allowed",
     "Caller.MachineCode.Blocks.Fresh.records_query_push", "Caller.MachineCode.Blocks.Fresh.link_protected", "Caller.MachineCode.Blocks.Fresh.LinkServices.query_methods",
     "Caller.MachineCode.Blocks.Fresh.QueryMethods.direct_copy", "Caller.MachineCode.Blocks.Fresh.QueryMethods.batch_copy",
+    "Caller.MachineCode.Blocks.Fresh.allocated_value", "Caller.MachineCode.Blocks.Fresh.load_part", "Caller.MachineCode.Blocks.Fresh.query_profile",
+    "Caller.MachineCode.Blocks.Fresh.QueryProfile.kept", "Caller.MachineCode.Blocks.Fresh.QueryProfile.enter", "Caller.MachineCode.Blocks.Fresh.query_arguments",
+    "Caller.MachineCode.Blocks.Fresh.direct_query_args", "Caller.MachineCode.Blocks.Fresh.PointCoordinates.fixed", "Caller.MachineCode.Blocks.Fresh.PointReturned.plain",
+    "Caller.MachineCode.Blocks.Fresh.PointReturned.fixed", "Caller.MachineCode.Blocks.Fresh.KnownDraw.result", "Caller.MachineCode.Blocks.Fresh.query_location",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.query_visit", "Caller.MachineCode.Blocks.Fresh.QuerySource.direct",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
