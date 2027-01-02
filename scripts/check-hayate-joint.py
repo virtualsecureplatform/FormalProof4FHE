@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSharedRoute", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSlotRoute", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2027,6 +2027,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.FormPointer.stack", "Caller.MachineCode.Blocks.Fresh.tx_unique", "Caller.MachineCode.Blocks.Fresh.first_form_root",
     "Caller.MachineCode.Blocks.Fresh.form_sent", "Caller.MachineCode.Blocks.Fresh.transmitted_forms", "Caller.MachineCode.Blocks.Fresh.ActionSource.row_wrapper",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.shared_forms",
+    "Caller.MachineCode.Blocks.Fresh.no_rejections", "Caller.MachineCode.Blocks.Fresh.VectorMethods.started", "Caller.MachineCode.Blocks.Fresh.SlotBuilder.read",
+    "Caller.MachineCode.Blocks.Fresh.VectorMethods.across", "Caller.MachineCode.Blocks.Fresh.SlotBuilder.branch", "Caller.MachineCode.Blocks.Fresh.VectorMethods.loop_size",
+    "Caller.MachineCode.Blocks.Fresh.VectorMethods.exact_size", "Caller.MachineCode.Blocks.Fresh.SizeMap.exact_size", "Caller.MachineCode.Blocks.Fresh.VectorSize.view",
+    "Caller.MachineCode.Blocks.Fresh.SliceSize.cross", "Caller.MachineCode.Blocks.Fresh.StackedVectors.commitment_count", "Caller.MachineCode.Blocks.Fresh.StackedVectors.exact_registry",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.stacked_registry",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
