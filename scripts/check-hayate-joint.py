@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFactorChecked", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshEndChecked", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1713,6 +1713,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PureStep.after_locals", "Caller.MachineCode.Blocks.Fresh.factor_load", "Caller.MachineCode.Blocks.Fresh.factor_query",
     "Caller.MachineCode.Blocks.Fresh.factor_direct_load", "Caller.MachineCode.Blocks.Fresh.direct_factor_columns", "Caller.MachineCode.Blocks.Fresh.direct_factor_last",
     "Caller.MachineCode.Blocks.Fresh.direct_factor_result", "Caller.MachineCode.Blocks.Fresh.ExtractInputs.direct_checked",
+    "Caller.MachineCode.Blocks.Fresh.PureStep.index_at", "Caller.MachineCode.Blocks.Fresh.copy_through", "Caller.MachineCode.Blocks.Fresh.BatchLayout.saved",
+    "Caller.MachineCode.Blocks.Fresh.outer_operand", "Caller.MachineCode.Blocks.Fresh.BatchLayout.read_cfg", "Caller.MachineCode.Blocks.Fresh.BatchLayout.read_shape",
+    "Caller.MachineCode.Blocks.Fresh.BatchLayout.index_ends", "Caller.MachineCode.Blocks.Fresh.BatchLayout.index_masks", "Caller.MachineCode.Blocks.Fresh.BatchLayout.index_bodies",
+    "Caller.MachineCode.Blocks.Fresh.OuterRead.saved", "Caller.MachineCode.Blocks.Fresh.OuterRead.away", "Caller.MachineCode.Blocks.Fresh.BatchRow.saved",
+    "Caller.MachineCode.Blocks.Fresh.BatchRow.inputs", "Caller.MachineCode.Blocks.Fresh.BatchLocals.saved", "Caller.MachineCode.Blocks.Fresh.PureStep.outer_view",
+    "Caller.MachineCode.Blocks.Fresh.read_batch_ends", "Caller.MachineCode.Blocks.Fresh.read_batch_mask", "Caller.MachineCode.Blocks.Fresh.read_batch_values",
+    "Caller.MachineCode.Blocks.Fresh.BatchLocals.first_column", "Caller.MachineCode.Blocks.Fresh.BatchLocals.next_columns", "Caller.MachineCode.Blocks.Fresh.batch_factor_body",
+    "Caller.MachineCode.Blocks.Fresh.batch_factor_last", "Caller.MachineCode.Blocks.Fresh.batch_factor_result", "Caller.MachineCode.Blocks.Fresh.BatchLayout.write",
+    "Caller.MachineCode.Blocks.Fresh.BatchRow.write", "Caller.MachineCode.Blocks.Fresh.zero_writeback", "Caller.MachineCode.Blocks.Fresh.BatchLocals.checked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
