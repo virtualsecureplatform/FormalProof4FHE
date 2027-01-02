@@ -1,0 +1,54 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+/-- The inner check is parametric in the active transcript and is used
+    with the recorded window of the enclosing zero proof. -/
+def ZeroRoundsReplay (machine : Imports (State (Item α) T))
+    (point : Decode (Item α) (State (Item α) T)) (input : Input (Item α) (State (Item α) T))
+    (n : Nat) (sh : curves.PackedShape Raw) (z : ZeroProof types) :=
+  ∀ ops reply,
+    Fresh.ZeroRoundsVisit machine point input n (shapeCell sh) (zeroProofCell (Packed.zero z))
+      ops reply →
+    ∃ sub, reply = okValue 336 (zeroClaim sub) ∧ ∀ tail,
+      zeroReader.verify (ops ++ tail) sh (Packed.zero z) = ok (.Ok sub,tail)
+
+theorem ZeroRoundsReplay.wrapper (boundary : Cells.Boundary machine)
+    (run : ZeroRoundsReplay machine point input₀ 1 sh z) :
+    ZeroReplay machine point input₀ sh z := by
+  intro ops reply outer
+  obtain ⟨out,inner,rfl⟩ := outer.nested boundary (shapeCell_fixed push sh) (zero_written_fixed z)
+  obtain ⟨sub,rfl,read⟩ := run _ _ inner
+  refine ⟨sub,?_,read⟩
+  change okValue 336 (value pop (zeroClaim sub)) = _
+  rw [zeroClaim_fixed]
+#print axioms ZeroRoundsReplay.wrapper
+end Execution
+end
+end ProjectedTyped
