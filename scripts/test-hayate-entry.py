@@ -620,6 +620,8 @@ def gkr_tree(types, method, mutable):
                     (510, tup(record(3), borrow(record(70)))), (631, record(632)), (762, boolean)]:
         types[i] = vector(i, elem)
     for i, name, fields in [
+        (79, "snarks::packed_decomposition::canonical::gkr::VirtualMultProof",
+         [("borrow_commitments", record(77)), ("comparisons", record(245))]),
         (122, "snarks::packed_decomposition::Config",
          [("basis_bits", u32), ("logical_len", size), ("repetitions", size)]),
         (313, gkr + "VirtualLinear", [("constant", record(5)), ("terms", record(501))]),
@@ -632,7 +634,18 @@ def gkr_tree(types, method, mutable):
     jobs = tup(record(309), record(311))
     enum(314, "core::ops::control_flow::ControlFlow", [("Continue", jobs), ("Break", record(289))])
     enum(315, "core::result::Result", [("Ok", jobs), ("Err", record(128))])
-    method(370, "snarks::packed_decomposition::canonical::gkr::registry::virtual_requests",
+    decomposition = "snarks::packed_decomposition::canonical::gkr::"
+    base = borrow(record(1))
+    digits = borrow({"Slice": record(136)})
+    roots = borrow({"Slice": record(70)})
+    prefix = [tx, borrow(record(122)), base, base]
+    enum(156, "core::result::Result", [("Ok", tup(record(55), record(148), record(24))), ("Err", record(128))])
+    method(114, decomposition + "registry::digit_oracles", [base, roots, size, boolean], tup(record(135), record(135)))
+    method(115, decomposition + "verify_pair_virtual_deferred",
+           prefix + [{"Array": [digits, length(2)]}, borrow(record(79))], record(156))
+    method(369, decomposition + "registry::ordered_sources", [digits, digits, base, roots], record(135))
+    method(969, decomposition + "verify_single_virtual_deferred", prefix + [digits, borrow(record(79))], record(156))
+    method(370, decomposition + "registry::virtual_requests",
            [borrow(record(122)), boolean, boolean], record(315))
     method(371, op + "branch", [record(315)], record(314))
     method(372, vec + "deref", [borrow(record(309))], requests)
@@ -901,8 +914,8 @@ class ProjectedEntryTest(unittest.TestCase):
             joint_abi.check(self.c)
 
     def test_gkr_preflight_signatures(self):
-        for i in (319, 370, 371, 372, 373, 374, 378, 399, 442, 500, 501, 506, 736, 746, 759, 764,
-                  770, 792, 865, 1034, 1035, 1037, 1038, 1039, 1040,
+        for i in (114, 115, 319, 369, 370, 371, 372, 373, 374, 378, 399, 442, 500, 501, 506, 736,
+                  746, 759, 764, 770, 792, 865, 969, 1034, 1035, 1037, 1038, 1039, 1040,
                   1041, 1042, 1325, 1326, 1327, 1334, 1336, 1338, 1341, 1701, 1708, 1709, 1710, 1712,
                   1713, 1721, 1946, 1947, 1948, 1949, 1950, 2368, 2369, 2370, 2371, 2372, 2376, 2513,
                   2524, 2525, 2526, 2527, 2528, 2845, 2846, 2903, 2904, 2905, 2906, 2908, 2909, 2910,
@@ -914,13 +927,30 @@ class ProjectedEntryTest(unittest.TestCase):
                 self.functions[i]["signature"]["is_unsafe"] = False
 
     def test_gkr_preflight_layouts(self):
-        for i in (122, 313, 628, 632):
+        for i in (79, 122, 313, 628, 632):
             with self.subTest(record=i):
                 fields = self.types[i]["kind"]["Struct"]
                 fields.reverse()
                 with self.assertRaisesRegex(ValueError, "setup fields"):
                     joint_abi.check_gkr_preflight(self.c)
                 fields.reverse()
+
+    def test_gkr_registry_pair_size(self):
+        pair = self.functions[115]["signature"]["inputs"][4]
+        pair["Array"][1]["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "1"
+        with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_registry_digit_count_type(self):
+        self.functions[114]["signature"]["inputs"][2] = {"Literal": {"UInt": "U32"}}
+        with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_registry_source_order(self):
+        args = self.functions[369]["signature"]["inputs"]
+        args[1], args[3] = args[3], args[1]
+        with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+            joint_abi.check_gkr_preflight(self.c)
 
     def test_gkr_stack_log_width(self):
         self.types[504]["kind"]["Enum"][1]["fields"][0]["ty"] = {"Literal": {"UInt": "Usize"}}

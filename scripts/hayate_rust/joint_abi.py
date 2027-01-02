@@ -966,12 +966,18 @@ def check_gkr_preflight(c):
     values = ("shared", ("slice", 7))
     label = ("shared", ("slice", "U8"))
     slots = ("shared", ("slice", size))
+    decomposition = "snarks::packed_decomposition::canonical::gkr::"
+    direct = ("shared", ("slice", 136))
+    roots = ("shared", ("slice", 70))
+    base = ("shared", 1)
+    prefix = (tx, ("shared", 122), base, base)
     for idx, item in [(311, 312), (501, (5, size)), (510, (3, ("shared", 70))),
                       (631, 632), (762, "Bool")]:
         decl = c.types[idx]
         require(decl["def_id"] == idx and point_kind(c, abi.vector_element(c, decl)) == item,
                 "GKR preflight vector", idx)
     abi.check_layout(c, {
+        79: (decomposition + "VirtualMultProof", (("borrow_commitments", 77), ("comparisons", 245))),
         122: ("snarks::packed_decomposition::Config",
               (("basis_bits", "U32"), ("logical_len", size), ("repetitions", size))),
         313: (lookup + "gkr::VirtualLinear", (("constant", 5), ("terms", 501))),
@@ -980,6 +986,7 @@ def check_gkr_preflight(c):
         632: ("snarks::packed_oracle::CanonicalVerifierOracle",
               (("parameters", ("shared", 628)), ("commitment", ("shared", 70)))),
     }, {
+        156: (result, (("Ok", (55, 148, 24)), ("Err", 128))),
         312: (option, (("None", None), ("Some", 313))),
         314: (flow, (("Continue", (309, 311)), ("Break", 289))),
         315: (result, (("Ok", (309, 311)), ("Err", 128))),
@@ -1003,8 +1010,12 @@ def check_gkr_preflight(c):
         1197: (result, (("Ok", 510), ("Err", 318))),
     }, point_kind)
     methods = [
+        (114, decomposition + "registry::digit_oracles", (base, roots, size, "Bool"), (135, 135)),
+        (115, decomposition + "verify_pair_virtual_deferred",
+         prefix + (("array", direct, 2), ("shared", 79)), 156),
         (319, num + "checked_shl", (size, "U32"), 169),
-        (370, "snarks::packed_decomposition::canonical::gkr::registry::virtual_requests",
+        (369, decomposition + "registry::ordered_sources", (direct, direct, base, roots), 135),
+        (370, decomposition + "registry::virtual_requests",
          (("shared", 122), "Bool", "Bool"), 315),
         (371, op + "branch", (315,), 314),
         (372, vec + "deref", (("shared", 309),), requests),
@@ -1020,6 +1031,7 @@ def check_gkr_preflight(c):
         (759, num + "checked_ilog2", (size,), 504),
         (764, "core::convert::num::ptr_try_from_impls::impl::try_from", (size,), 507),
         (865, vec + "deref", (("shared", 55),), slots),
+        (969, decomposition + "verify_single_virtual_deferred", prefix + (direct, ("shared", 79)), 156),
         (1034, opt + "ok_or_else", (504, 627), 626),
         (1035, op + "branch", (626,), 625),
         (1037, mult + "impl::context", (("shared", 628),), 630),

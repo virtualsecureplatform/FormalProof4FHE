@@ -1,0 +1,175 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+/-- The verifier copies references to parameters and commitments. Keep
+their machine addresses when instantiating the polymorphic Rust builders. -/
+abbrev AddressOracle := tuples.Oracle Addr Addr
+
+def borrowedCommitments (xs : Slice Addr) : Datum :=
+  .array (xs.val.map fun p => .pointer p none)
+
+def oracleDatum (o : AddressOracle) :=
+  Datum.data 136 none [.pointer o.«parameters» none,.pointer o.commitment none]
+
+def borrowedOracles (xs : Slice AddressOracle) := Datum.array (xs.val.map oracleDatum)
+
+theorem borrowed_commitments_inj : Function.Injective borrowedCommitments := by
+  intro x y h
+  refine Subtype.ext (List.map_injective_iff.mpr ?_ (Datum.array.inj h))
+  intro p q eq
+  exact (Datum.pointer.inj eq).1
+
+theorem borrowed_oracles_inj : Function.Injective borrowedOracles := by
+  intro x y h
+  refine Subtype.ext (List.map_injective_iff.mpr ?_ (Datum.array.inj h))
+  rintro ⟨p,c⟩ ⟨q,r⟩ eq
+  simp only [oracleDatum,Datum.data.injEq,List.cons.injEq,Datum.pointer.injEq,
+    true_and,and_true] at eq
+  rw [eq.1,eq.2]
+
+def rootAddresses (m : Heap) : Datum → Option (Slice Addr)
+  | .pointer p (some n) => do
+    let .array _ ← (p.slice n).load m | none
+    typedValue borrowedCommitments
+      (.array ((List.range n).map fun i => .pointer ((p.slice n).element i) none))
+  | _ => none
+
+def oracleSlice (m : Heap) (arg : Datum) := do
+  let rows ← borrowSlice m arg
+  typedValue borrowedOracles (.array rows)
+
+theorem root_address_length {xs : Slice Addr}
+    (ok : rootAddresses mem (.pointer p₀ (some size)) = some xs) : xs.val.length = size := by
+  rw [rootAddresses] at ok
+  obtain ⟨d,_,read⟩ := Option.bind_eq_some_iff.mp ok
+  cases d <;> try contradiction
+  have eq := congrArg List.length (Datum.array.inj (typed_value (put := borrowedCommitments) read))
+  simpa only [List.length_map,List.length_range] using eq
+
+theorem oracle_slice_length {xs : Slice AddressOracle}
+    (ok : oracleSlice mem (.pointer p₀ (some size)) = some xs) : xs.val.length = size := by
+  obtain ⟨rows,read,got⟩ := Option.bind_eq_some_iff.mp ok
+  have eq := congrArg List.length (Datum.array.inj (typed_value (put := borrowedOracles) got))
+  rw [List.length_map] at eq
+  rw [eq]
+  rw [borrowSlice,Addr.load] at read
+  obtain ⟨d,raw,read⟩ := Option.bind_eq_some_iff.mp read
+  obtain ⟨c,_,read₀⟩ := Option.bind_eq_some_iff.mp raw
+  obtain ⟨ys,_,ans⟩ := Option.bind_eq_some_iff.mp read₀
+  split at ans
+  · rename_i le
+    cases ans
+    cases read
+    exact List.length_take_of_le le
+  contradiction
+#print axioms borrowed_commitments_inj
+#print axioms borrowed_oracles_inj
+#print axioms root_address_length
+#print axioms oracle_slice_length
+end Execution
+end
+end ProjectedTyped
