@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderKeyRead", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderCountIssued", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1517,6 +1517,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.staged_key", "Caller.MachineCode.Blocks.Fresh.batch_setup_guard", "Caller.MachineCode.Blocks.Fresh.Storage.batch_setup",
     "Caller.MachineCode.Blocks.Fresh.SwitchSetup.saved", "Caller.MachineCode.Blocks.Fresh.Storage.binder_key", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.rotation_key",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.single_key", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.batched_key", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.header_key",
+    "Caller.MachineCode.Blocks.Fresh.unsigned_count", "Caller.MachineCode.Blocks.Fresh.fused_count_word", "Caller.MachineCode.Blocks.Fresh.prefix_count_word",
+    "Caller.MachineCode.Blocks.Fresh.switch_count_word", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.header", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.batched_count",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.header_count",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
