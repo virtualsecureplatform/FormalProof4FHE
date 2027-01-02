@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroSampled", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroCoins", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1750,6 +1750,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.geometry", "Caller.MachineCode.Blocks.Fresh.ShapeRef.equality_width", "Caller.MachineCode.Blocks.Fresh.Resumes.local_view",
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.equality_draw", "Caller.MachineCode.Blocks.Fresh.Resumes.returns_value", "Caller.MachineCode.Blocks.Fresh.PureStep.row",
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.equality_rows", "Caller.MachineCode.Blocks.Fresh.EqualityCalls.sampled",
+    "Caller.MachineCode.Blocks.Fresh.CoinCalls.square", "Caller.MachineCode.Blocks.Fresh.CoinCalls.counted", "Caller.MachineCode.Blocks.Fresh.CoinCalls.first_draw",
+    "Caller.MachineCode.Blocks.Fresh.mixing_wire", "Caller.MachineCode.Blocks.Fresh.sample_wire", "Caller.MachineCode.Blocks.Fresh.Resumes.coin_row",
+    "Caller.MachineCode.Blocks.Fresh.CoinCalls.matrix", "Caller.MachineCode.Blocks.Fresh.CoinCalls.first_sample", "Caller.MachineCode.Blocks.Fresh.move_observed",
+    "Caller.MachineCode.Blocks.Fresh.coin_pair", "Caller.MachineCode.Blocks.Fresh.CoinCalls.finish", "Caller.MachineCode.Blocks.Fresh.CoinCalls.sampled",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
