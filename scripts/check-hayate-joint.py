@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackRegistry", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAliasReturn", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2112,6 +2112,16 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ProductSource.lookup_values", "Caller.MachineCode.Blocks.Fresh.FoldSite.lookup_columns", "Caller.MachineCode.Blocks.Fresh.LookupColumns.finish",
     "Caller.MachineCode.Blocks.Fresh.assembled_lookup", "Caller.MachineCode.Blocks.Fresh.LookupColumns.sent", "Caller.MachineCode.Blocks.Fresh.ProductSource.lookup_built",
     "Caller.MachineCode.Blocks.Fresh.ProductSource.stack_registry",
+    "Caller.MachineCode.Blocks.Fresh.alias_errors", "Caller.MachineCode.Blocks.Fresh.AliasData.kept", "Caller.MachineCode.Blocks.Fresh.AliasOps.Cover.add",
+    "Caller.MachineCode.Blocks.Fresh.AliasOps.Cover.repeatAt", "Caller.MachineCode.Blocks.Fresh.advance_alias_safe", "Caller.MachineCode.Blocks.Fresh.AliasData.keys",
+    "Caller.MachineCode.Blocks.Fresh.AliasCursor.kept", "Caller.MachineCode.Blocks.Fresh.AliasData.started", "Caller.MachineCode.Blocks.Fresh.alias_update",
+    "Caller.MachineCode.Blocks.Fresh.AliasCursor.advance", "Caller.MachineCode.Blocks.Fresh.AliasCursor.append", "Caller.MachineCode.Blocks.Fresh.alias_active",
+    "Caller.MachineCode.Blocks.Fresh.AliasCursor.item", "Caller.MachineCode.Blocks.Fresh.AliasMethods.uniform", "Caller.MachineCode.Blocks.Fresh.AliasCursor.held_view",
+    "Caller.MachineCode.Blocks.Fresh.alias_commit", "Caller.MachineCode.Blocks.Fresh.alias_digest", "Caller.MachineCode.Blocks.Fresh.AliasData.digest",
+    "Caller.MachineCode.Blocks.Fresh.AliasCursor.search", "Caller.MachineCode.Blocks.Fresh.alias_existing", "Caller.MachineCode.Blocks.Fresh.AliasData.prior_view",
+    "Caller.MachineCode.Blocks.Fresh.alias_comparison", "Caller.MachineCode.Blocks.Fresh.AliasData.current_view", "Caller.MachineCode.Blocks.Fresh.AliasData.comparison",
+    "Caller.MachineCode.Blocks.Fresh.AliasData.same_row", "Caller.MachineCode.Blocks.Fresh.AliasCursor.select", "Caller.MachineCode.Blocks.Fresh.AliasCursor.extend",
+    "Caller.MachineCode.Blocks.Fresh.AliasMethods.finished", "Caller.MachineCode.Blocks.Fresh.AliasCursor.covered", "Caller.MachineCode.Blocks.Fresh.AliasData.returned",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
