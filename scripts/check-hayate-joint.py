@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderCountIssued", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderAtomsCells", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1520,6 +1520,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.unsigned_count", "Caller.MachineCode.Blocks.Fresh.fused_count_word", "Caller.MachineCode.Blocks.Fresh.prefix_count_word",
     "Caller.MachineCode.Blocks.Fresh.switch_count_word", "Caller.MachineCode.Blocks.Fresh.RotationNumbers.header", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.batched_count",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.header_count",
+    "Caller.MachineCode.Blocks.Fresh.mapped_cell", "Caller.MachineCode.Blocks.Fresh.AtHeader.loaded", "Caller.MachineCode.Blocks.Fresh.AtHeader.issued_fields",
+    "Caller.MachineCode.Blocks.Fresh.IssuedFields.direct_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.fused_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.prefixed_tags",
+    "Caller.MachineCode.Blocks.Fresh.IssuedFields.single_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.batched_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.tuple",
+    "Caller.MachineCode.Blocks.Fresh.HeaderCells.from_inputs",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
