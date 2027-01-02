@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRepeatInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRequestsInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1941,6 +1941,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.repeat_table", "Caller.MachineCode.Blocks.Fresh.RepeatState.product", "Caller.MachineCode.Blocks.Fresh.repeat_cleanup",
     "Caller.MachineCode.Blocks.Fresh.repeat_mismatch", "Caller.MachineCode.Blocks.Fresh.repeat_compare", "Caller.MachineCode.Blocks.Fresh.RepeatState.push_ticket",
     "Caller.MachineCode.Blocks.Fresh.RepeatState.done", "Caller.MachineCode.Blocks.Fresh.RepeatState.advance", "Caller.MachineCode.Blocks.Fresh.LinkServices.repeat_methods",
+    "Caller.MachineCode.Blocks.Fresh.TopInput.kept", "Caller.MachineCode.Blocks.Fresh.TopIndex.across", "Caller.MachineCode.Blocks.Fresh.TopState.kept",
+    "Caller.MachineCode.Blocks.Fresh.top_cleanup", "Caller.MachineCode.Blocks.Fresh.repeat_success", "Caller.MachineCode.Blocks.Fresh.TopInput.initialize",
+    "Caller.MachineCode.Blocks.Fresh.TopState.size_read", "Caller.MachineCode.Blocks.Fresh.TopState.guard", "Caller.MachineCode.Blocks.Fresh.TopState.emit",
+    "Caller.MachineCode.Blocks.Fresh.TopState.position", "Caller.MachineCode.Blocks.Fresh.config_loan", "Caller.MachineCode.Blocks.Fresh.TopState.config",
+    "Caller.MachineCode.Blocks.Fresh.TopState.count_wire", "Caller.MachineCode.Blocks.Fresh.TopState.count_view", "Caller.MachineCode.Blocks.Fresh.TopState.repeat_wire",
+    "Caller.MachineCode.Blocks.Fresh.TopInput.repeat_entry", "Caller.MachineCode.Blocks.Fresh.TopState.invoke", "Caller.MachineCode.Blocks.Fresh.tickets_branch",
+    "Caller.MachineCode.Blocks.Fresh.TopIndex.advance", "Caller.MachineCode.Blocks.Fresh.TopState.done", "Caller.MachineCode.Blocks.Fresh.LinkServices.top_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
