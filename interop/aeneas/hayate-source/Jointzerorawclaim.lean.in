@@ -1,0 +1,75 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+def putLine (xs : List Datum) : Option Bytes :=
+  (typedValue columnVec (.vector xs)).map (fun line => HayateRustPrime.line line.val)
+
+theorem put_line (claim : Vec Raw) :
+    putLine (claim.val.map linkCell) = some (HayateRustPrime.line claim.val) := by
+  have line : Datum.vector (claim.val.map linkCell) = columnVec claim := rfl
+  simp only [putLine,line,unmarshal columnVec_injective,Option.map_some]
+
+theorem bound_claim_replay
+    (run : BoundClaim shapeOperations putLine (shapeCell sh) sh.width.val
+      (claim.val.map linkCell) ops reply) :
+    reply = okValue 339 (.tuple []) ∧ ∀ tail,
+      curves.bind curves.gold packedFeedback (ops ++ tail) sh claim.deref = ok (.Ok (),tail) := by
+  obtain ⟨len,cfg,data,layout,read,rfl,rfl⟩ := run
+  simp only [shapeOperations,unmarshal shapeCell_injective,Option.map_some,Option.some.injEq] at layout
+  rw [put_line,Option.some.injEq] at read
+  subst cfg data
+  have size : claim.deref.len = sh.width := by
+    apply UScalar.eq_of_val_eq
+    rw [List.length_map] at len
+    rw [Slice.len_val]
+    exact len
+  refine ⟨rfl,?_⟩
+  intro tail
+  simp only [curves.bind,size,bne_self_eq_false,Bool.false_eq_true,ite_false,lift,bind_tc_ok]
+  change (do
+    let remaining ← consumeMessage (.append reducedLabel (shapeBytes sh) ::
+      .append expectedLabel (HayateRustPrime.line claim.val) :: tail) reducedLabel (shapeBytes sh)
+    let rest ← consumeMessage remaining expectedLabel (HayateRustPrime.line claim.val)
+    ok (core.result.Result.Ok (),rest)) = _
+  simp [consumeMessage]
+#print axioms put_line
+#print axioms bound_claim_replay
+
+end Execution
+end
+end ProjectedTyped
