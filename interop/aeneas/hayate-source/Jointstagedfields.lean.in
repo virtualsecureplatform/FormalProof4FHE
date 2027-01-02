@@ -139,8 +139,7 @@ def FieldsAt (d : Device T) (tables : Tables α T) (cfg : Suite l r)
     (obj : Setup → Bool → V α) (t : Submission k) (a : Setup) (y : Labels)
     (pk : Key) (w : World) (stop : Reported α T) :=
   ∃ form : Form t.api cfg, Reads d tables obj t a y pk w stop form ∧
-    (RustKernels.Inputs t.api t.input (argument t.api t.proof) (submittedCall (α := α) t) →
-      ∀ b, StagedFields d tables obj t a y pk w stop b)
+    (HeaderSizes α t → ∀ b, StagedFields d tables obj t a y pk w stop b)
 
 theorem FieldsAt.tuples
     (imports : (headerTables stock ad links tupleWriter a y).Handles obj a w (d.imports y w))

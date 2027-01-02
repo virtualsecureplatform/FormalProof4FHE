@@ -131,8 +131,7 @@ def TuplesAt (d : Device T) (tables : Tables α T) (cfg : Suite l r)
     (obj : Setup → Bool → V α) (t : Submission k) (a : Setup) (y : Labels)
     (pk : Key) (w : World) (stop : Reported α T) :=
   ∃ form : Form t.api cfg, Reads d tables obj t a y pk w stop form ∧
-    (RustKernels.Inputs t.api t.input (argument t.api t.proof) (submittedCall (α := α) t) →
-      ∀ b, TupleLoads d tables obj t a y pk w stop b)
+    (HeaderSizes α t → ∀ b, TupleLoads d tables obj t a y pk w stop b)
 
 theorem TuplesAt.budget (inventory : d.source.Checked)
     (imports : (headerTables stock ad links tupleWriter a y).Handles obj a w (d.imports y w))
@@ -151,7 +150,8 @@ theorem TuplesAt.budget (inventory : d.source.Checked)
     (services := actionServices (linkScripts ls)) inventory imports raw left right form
   have rows := header_rows (stock := stock) (ad := ad) (links := links)
     (writer₀ := tupleWriter) imports cfg.small raw
-  have issued := fun b => (load (ops.inputs pad) b).encoded form.domain (ops.widths pad) rows fit
+  have sizes : HeaderSizes α t := ⟨ops.inputs pad,ops.gate_shapes,ops.widths pad,rows⟩
+  have issued := fun b => (load sizes b).encoded form.domain sizes.widths sizes.count fit
   exact ⟨LookupAt.header inventory form.domain imports start (issued true),
     LookupAt.header inventory form.domain imports finish (issued false),ops⟩
 #print axioms TupleLoads.encoded
