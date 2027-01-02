@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDirectGuard", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2049,6 +2049,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.WrapperParam.batch_base", "Caller.MachineCode.Blocks.Fresh.lookupLayers.small", "Caller.MachineCode.Blocks.Fresh.WrapperParam.handoff",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.preflight_helper",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.padding_reads",
+    "Caller.MachineCode.Blocks.Fresh.registry_length", "Caller.MachineCode.Blocks.Fresh.RegistryBuilders.Valid.at_digit", "Caller.MachineCode.Blocks.Fresh.PureStep.vector_slot",
+    "Caller.MachineCode.Blocks.Fresh.RegistryMethods.rotation_digits", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.switch_digits", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct_pair",
+    "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct_single", "Caller.MachineCode.Blocks.Fresh.AtEntry.direct_digits", "Caller.MachineCode.Blocks.Fresh.RowStorage.extended",
+    "Caller.MachineCode.Blocks.Fresh.RowStorage.direct_inputs",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

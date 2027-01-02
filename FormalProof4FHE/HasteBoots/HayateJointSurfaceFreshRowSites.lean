@@ -52,9 +52,10 @@ def rowSlot : Nat → Nat
   | _ => 6
 
 def rowSlots : Nat → List Nat
-  | 13 => [1,6,17,80]
+  -- Retain the original digit slices in slot 5 for ordered_sources after the binding calls.
+  | 13 => [1,5,6,17,80]
   | 14 => [1,6,177]
-  | 15 => [1,6,68]
+  | 15 => [1,5,6,68]
   | 16 => [1,5,151]
   | 22 => [1,7,57]
   -- Preserve the helper, registry and requests, unmasked mode, preflight results,
