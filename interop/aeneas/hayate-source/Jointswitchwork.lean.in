@@ -1,0 +1,153 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open HayateStack (roundOuter)
+open Caller.Messages (piece_append switch_intro switch_end fused_end prefix_end)
+variable {p : Object s} {c : C α} {f : Form s cfg}
+    {leftOps rightOps : Streams} {ds₁ ds₂ : List Bytes}
+open Caller.Capped (Known quota)
+open Caller.Accounting (spent)
+open Caller.Messages (Before Counted FusedOrder PrefixOrder KeyOrder joint_bill
+  fused_lengths prefix_lengths key_lengths one_fused_lengths one_prefix_lengths
+  one_key_lengths batch_trials)
+variable {mh kh : Bytes} {hdr : Session cfg.version k}
+open Caller.MachineCode.Blocks.Fresh (RoleTokens)
+open Caller.Messages (marks packetMarks Turns turnList)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+variable {main key : RoleTokens} {ver : Version} {data : Bytes} {bits : Nat}
+    {lead turn digits pad : Fin k → List Token}
+open Caller.MachineCode.Blocks.Fresh (one_turn one_chunk)
+variable {left right : LookupCalls}
+open Caller.MachineCode.Blocks.Fresh (GateWindows Window)
+variable {history : GateLog s k} {views : GateWindows k}
+open Caller.MachineCode.Blocks.Fresh (FinalSamples)
+open Caller.Messages (frontMarks linked)
+open NativeTranscript (utf8)
+variable {log : ReaderLog s k} {title headerKey : String} {part : RoleTokens}
+open HayateRustUllbcHeap (Datum)
+variable {witness : Datum → Prop} {points : Datum}
+abbrev SwitchWork (k : Nat) := Opening (keyCount k) → Fin k → GateWindows k → Packed.Switch → Prop
+
+def Form.Remaining {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {s : Surface} {cfg : Suite l r} :
+    Form s cfg → Submission k → Object s → C α → Opening l.r → Opening r.r →
+      RoleTokens → RoleTokens → LookupCalls → LookupCalls → ReaderLog s k → SwitchWork k → Prop
+  | .one16 rot sw, ticket, p, c, op, back, main, key, a, b, history, use =>
+    Gkr.Calls p .fused 1 0 op back (a.streams main) (b.streams key) ∧
+    Packed.Relation op true 17 p.payload.hadamard main.shared ∧
+    Packed.GateFrame ticket c op 0 (history.rotation (by intro h; cases h)) rot
+      p.payload.accumulator p.payload.monomial ∧
+    Packed.Relation back false 7 p.payload.key_switch.product key.shared ∧
+    use back 0 history.switching sw
+  | .one17 src rot sw _, ticket, p, c, op, back, main, key, a, b, history, use =>
+    let u := src.payload p
+    Gkr.Calls p .prefixed 1 0 op back (a.streams main) (b.streams key) ∧
+    Packed.FoldedRelation op true 17 0 u.fused_hadamard main.shared ∧
+    Packed.PrefixFrames ticket c op main (history.finals src.general) rot u.fused_monomial ∧
+    Packed.FoldedRelation back false 7 0 u.key_switches.fused_product key.shared ∧
+    use back 0 history.switching sw
+  | .many16 batch rot sw, ticket, p, c, op, back, main, key, a, b, history, use =>
+    let front := history.rotation (by intro h; cases h)
+    Gkr.Calls p .fused batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
+    Packed.FoldedRelation op true 17 batch.pred p.payload.fused_hadamard main.shared ∧
+    (∀ i, Packed.BatchFrame ticket c op i front (rot i) p) ∧
+    Packed.FoldedRelation back false 7 batch.pred p.payload.key_switches.fused_product key.shared ∧
+    (∀ i, use back i history.switching (sw i))
+  | .many17 batch src rot sw _, ticket, p, c, op, back, main, key, a, b, history, use =>
+    let u := src.payload p
+    Gkr.Calls p .prefixed batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
+    Packed.FoldedRelation op true 17 batch.pred u.fused_hadamard main.shared ∧
+    Packed.PrefixFrames ticket c op main (history.finals src.general) rot u.fused_monomial ∧
+    Packed.FoldedRelation back false 7 batch.pred u.key_switches.fused_product key.shared ∧
+    (∀ i, use back i history.switching (sw i))
+
+variable {use : SwitchWork k}
+
+theorem Form.Remaining.shapes
+    (calls : f.Remaining t p c op keyOp main key left right log use) :
+    GateShapes t c := by
+  cases f with
+  | one16 =>
+    obtain ⟨_,_,⟨config,pl,ix,ac,ring,width,prepared,_⟩,_⟩ := calls
+    intro i
+    cases Subsingleton.elim i (0 : Fin 1)
+    exact prepared.dimensions width ring
+  | one17 | many17 =>
+    obtain ⟨_,_,⟨front,_⟩,_⟩ := calls
+    exact front.shapes
+  | many16 =>
+    obtain ⟨_,_,each,_⟩ := calls
+    intro i
+    obtain ⟨_,_,_,_,config,pl,ix,ac,ring,width,prepared,_⟩ := each i
+    exact prepared.dimensions width ring
+
+def CompletesSwitches (s : Surface) (p : Object s) (t : Submission k) (c : C α)
+    (use : SwitchWork k) :=
+  ∀ opened gate views sw, use opened gate views sw →
+    ∃ ac ds ex, (accumulators s p)[gate.val]? = some ac ∧
+      (proofMatrices s p)[gate.val]? = some ds ∧
+      (proofExtractions s p)[gate.val]? = some ex ∧
+      Packed.SwitchFrame t c opened gate views ac ds sw ex
+
+theorem Form.Remaining.operands
+    (h : f.Remaining t p c op keyOp main key left right log use)
+    (completed : CompletesSwitches s p t c use) :
+    f.Operands t p c op keyOp main key left right log := by
+  cases f with
+  | one16 =>
+    obtain ⟨one,two,three,four,switch⟩ := h
+    obtain ⟨ac,ds,ex,a,b,e,run⟩ := completed _ _ _ _ switch
+    have eq : p.payload.final_accumulator = ac := Option.some.inj a
+    have eq' : p.payload.key_switch.input_digit_evals = ds := Option.some.inj b
+    have eq'' : p.payload.key_switch.extraction = ex := Option.some.inj e
+    exact ⟨one,two,three,four,eq.symm ▸ eq'.symm ▸ eq''.symm ▸ run⟩
+  | one17 src _ _ _ =>
+    obtain ⟨one,two,three,four,switch⟩ := h
+    refine ⟨one,two,three,four,?_⟩
+    cases src <;> exact completed _ _ _ _ switch
+  | many16 =>
+    obtain ⟨one,two,three,four,switch⟩ := h
+    exact ⟨one,two,three,four,fun i => completed _ _ _ _ (switch i)⟩
+  | many17 _ src _ _ _ =>
+    obtain ⟨one,two,three,four,switch⟩ := h
+    refine ⟨one,two,three,four,?_⟩
+    cases src <;> exact fun i => completed _ _ _ _ (switch i)
+
+theorem CheckedSwitch.completes (checked : CheckedSwitch t points) (actual : witness points) :
+    CompletesSwitches t.api t.proof t c (Packed.SwitchUse witness t c) :=
+  fun _ _ _ _ used => used.frame actual checked
+#print axioms Form.Remaining.shapes
+
+#print axioms Form.Remaining.operands
+
+#print axioms CheckedSwitch.completes
+end Execution
+end
+end ProjectedTyped

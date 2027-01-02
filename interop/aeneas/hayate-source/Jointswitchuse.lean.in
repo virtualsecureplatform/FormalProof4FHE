@@ -1,0 +1,100 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+def Packed.InputDraw (opened : Opening (keyCount k)) (gate : Fin k)
+    (win : Window) (ev : MVec) :=
+  ∃ label : Slice U8,
+    data label = utf8 "canonical key-switch virtual input challenges v16" ∧
+    curves.point curves.gold packedFeedback win.body switchView.num_vars switchView.width label =
+      ok (.Ok ev,[]) ∧ atQuery opened gate.val 0 = Packed.question ev
+
+def Packed.DigitCopies (opened : Opening (keyCount k)) (gate : Fin k) (ds : Vec (Vec U64)) :=
+  ∀ j : Fin 13, Packed.Copy (Packed.matrix ds).val[j.val]? (atVector opened gate.val j.val 0)
+
+theorem Packed.InputDraw.frame (draw : Packed.InputDraw opened gate win ev)
+    (check : ReconstructedInput ac ds ev) (len : (Packed.matrix ds).val.length = 13)
+    (copy : Packed.DigitCopies opened gate ds) :
+    Packed.InputFrame opened gate win ac ds := by
+  obtain ⟨input,made,known⟩ := check
+  obtain ⟨label,tag,run,query⟩ := draw
+  exact ⟨switchConfig,switchView,input,ev,label,rfl,rfl,rfl,made,tag,run,len,known,query,copy⟩
+
+/-- The open obligations for a switch gate concern its output, the point
+draw on the observed query, and the values copied into the opening. -/
+structure Packed.SwitchUse (observe : Datum → Prop) (t : Submission k) (call : RustKernels.C α)
+    (opened : Opening (keyCount k)) (gate : Fin k) (views : GateWindows k)
+    (sw : Packed.Switch) : Prop where
+  args : Packed.OutputAt sw (submittedGate t.api.kind call gate.val)
+  draw : ∀ points ev, observe points → QueryCellAt (singleGate t.api.kind) points gate.val ev →
+    Packed.InputDraw opened gate (views.queries gate) ev
+  copied : ∀ ds, (proofMatrices t.api t.proof)[gate.val]? = some ds →
+    Packed.DigitCopies opened gate ds
+  late : ∀ ac ex, (accumulators t.api t.proof)[gate.val]? = some ac →
+    (proofExtractions t.api t.proof)[gate.val]? = some ex →
+    Packed.ExtractFrame opened gate (views.products gate) ac sw ex
+
+theorem Packed.SwitchUse.frame (used : Packed.SwitchUse observe t call opened gate views sw)
+    (actual : observe points) (checked : CheckedSwitch t points) :
+    ∃ ac ds ex, (accumulators t.api t.proof)[gate.val]? = some ac ∧
+      (proofMatrices t.api t.proof)[gate.val]? = some ds ∧
+      (proofExtractions t.api t.proof)[gate.val]? = some ex ∧
+      Packed.SwitchFrame t call opened gate views ac ds sw ex := by
+  obtain ⟨x,d,e,v,accum,digits,extr,query,known,len⟩ := checked.at_gate gate
+  have draw := used.draw _ _ actual query
+  exact ⟨x,d,e,accum,digits,extr,accum,used.args,draw.frame known len (used.copied d digits),
+    used.late x e accum extr⟩
+
+theorem Packed.SwitchUse.shared (used : Packed.SwitchUse observe t call opened gate views sw)
+    (actual : observe points) (checked : CheckedSwitch t points)
+    (accum : accumulators t.api t.proof = share.handoff.val)
+    (digits : proofMatrices t.api t.proof = share.back.input_digit_evals_per_gate.val)
+    (extract : proofExtractions t.api t.proof = share.back.extractions_per_gate.val) :
+    Packed.SharedFrame t call opened gate views share sw := by
+  obtain ⟨x,d,e,a,b,c,run⟩ := used.frame actual checked
+  rw [accum] at a
+  rw [digits] at b
+  rw [extract] at c
+  exact ⟨x,d,e,a,b,c,run⟩
+#print axioms Packed.InputDraw.frame
+#print axioms Packed.SwitchUse.frame
+#print axioms Packed.SwitchUse.shared
+end Execution
+end
+end ProjectedTyped
