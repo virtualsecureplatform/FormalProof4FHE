@@ -464,6 +464,73 @@ def check_switch_claims(c):
                 roster_kind(c, sig["output"]) == output, "switch claim signature", name)
 
 
+def check_extraction(c):
+    # The direct path and each batch callback consume one ZeroSubclaim and
+    # return its query. Keep the factor and terminal error types distinct.
+    base = "snarks::packed_key_switch::"
+    protocol = base + "canonical::protocol::"
+    zero = "sumcheck::packed_zero::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    size = "Usize"
+    terms = c.types[269]
+    require(terms["def_id"] == 269 and
+            roster_kind(c, abi.vector_element(c, terms)) == (5, 55), "extraction terms")
+    abi.check_layout(c, {
+        83: (protocol + "Extraction", (("zero", 192), ("value", 26), ("opening", ()))),
+        153: ("sumcheck::packed::PackedShape", (
+            ("num_vars", size), ("width", size), ("num_factors", size), ("terms", 269))),
+        192: (zero + "ZeroProof", (("first", 25), ("rest", 358))),
+        333: (zero + "ZeroSubclaim", (("query", 149), ("expected", 26), ("equality", 26))),
+        358: ("sumcheck::packed::PackedProof", (("rounds", 25),)),
+        541: (zero + "verify::closure", ()),
+        650: (protocol + "verify_batch_virtual_fused_gkr_inner::closure#4", ((None, ("mutable", 39)),)),
+    }, {
+        204: ("sumcheck::error::Error", (("Reject", 359), ("RNGError", None))),
+        359: ("core::option::Option", (("None", None), ("Some", 32))),
+        336: (result, (("Ok", 333), ("Err", 204))),
+        339: (result, (("Ok", ()), ("Err", 204))),
+        604: (flow, (("Continue", 333), ("Break", 583))),
+        605: (result, (("Ok", 333), ("Err", 183))),
+        606: (flow, (("Continue", 25), ("Break", 583))),
+        607: (result, (("Ok", 25), ("Err", 183))),
+    }, point_kind)
+
+    def view(elt):
+        return "shared", ("slice", elt)
+
+    vec = "alloc::vec::impl::"
+    branch = "core::result::impl::branch"
+    mapped = "core::result::impl::map_err"
+    args = (("mutable", 39), ("shared", 153), ("shared", 192))
+    batch = ("shared", (153, ("shared", 243), ("shared", (25, 25, 26, 639))))
+    for i, name, inputs, output in [
+        (326, vec + "index", (("shared", 26), size), ("shared", 5)),
+        (409, zero + "verify", args, 336),
+        (413, vec + "deref", (("shared", 149),), view(150)),
+        (416, zero + "impl::check", (("shared", 333), ("shared", 153), view(26)), 339),
+        (844, zero + "verify_with_rounds", args + (541,), 336),
+        (945, branch, (182,), 585),
+        (973, base + "extraction_shape_dimensions", (size, size), 153),
+        (974, mapped, (336, ("function", 975)), 605),
+        (975, base + "convert", (204,), 183),
+        (976, branch, (605,), 604),
+        (977, protocol + "checked::factors",
+         (("shared", 243), size, size, view(5), view(5), 5, view(150), view(5)), 607),
+        (978, branch, (607,), 606),
+        (979, mapped, (339, ("function", 975)), 182),
+        (1093, "snarks::virtual_queries::visit_gates",
+         (size, batch, ("shared", 357), ("mutable", 650)), 646),
+        (1754, protocol + "verify_batch_virtual_fused_gkr_inner::impl::call_mut",
+         (("mutable", 650), (size, batch, ("shared", 357))), 592),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "extraction signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -515,6 +582,7 @@ def check(c):
     check_switch_tables(c)
     check_point(c)
     check_switch_claims(c)
+    check_extraction(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)

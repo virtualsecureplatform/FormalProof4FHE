@@ -212,6 +212,65 @@ def switch_claims(types, method):
     method(1097, "core::result::impl::map_err", [record(213), record(651)], record(609))
 
 
+def extraction(types, method, mutable):
+    base = "snarks::packed_key_switch::"
+    protocol = base + "canonical::protocol::"
+    zero = "sumcheck::packed_zero::"
+    usize = {"Literal": {"UInt": "Usize"}}
+
+    def product(*args):
+        return {"Adt": {"id": "Tuple", "generics": {"types": list(args)}}}
+
+    def layout(i, name, *fields):
+        types[i] = declaration(i, name, {"Struct": [{"name": key, "ty": ty} for key, ty in fields]})
+
+    def view(i):
+        return borrow({"Slice": record(i)})
+
+    types[269] = vector(269, pair(record(5), record(55)))
+    layout(83, protocol + "Extraction", ("zero", record(192)), ("value", record(26)), ("opening", product()))
+    layout(153, "sumcheck::packed::PackedShape", ("num_vars", usize), ("width", usize),
+           ("num_factors", usize), ("terms", record(269)))
+    layout(192, zero + "ZeroProof", ("first", record(25)), ("rest", record(358)))
+    layout(333, zero + "ZeroSubclaim", ("query", record(149)), ("expected", record(26)),
+           ("equality", record(26)))
+    layout(358, "sumcheck::packed::PackedProof", ("rounds", record(25)))
+    layout(541, zero + "verify::closure")
+    layout(650, protocol + "verify_batch_virtual_fused_gkr_inner::closure#4", (None, mutable(39)))
+    types[204] = declaration(204, "sumcheck::error::Error", {"Enum": [
+        variant(0, "Reject", record(359)), dict(variant(1, "RNGError", None), fields=[])]})
+    types[359] = declaration(359, "core::option::Option", {"Enum": [
+        dict(variant(0, "None", None), fields=[]), variant(1, "Some", record(32))]})
+    for i, ok, err in [(336, record(333), 204), (339, product(), 204),
+                       (605, record(333), 183), (607, record(25), 183)]:
+        types[i] = declaration(i, "core::result::Result", {"Enum": [
+            variant(0, "Ok", ok), variant(1, "Err", record(err))]})
+    for i, ty in [(604, 333), (606, 25)]:
+        types[i] = declaration(i, "core::ops::control_flow::ControlFlow", {"Enum": [
+            variant(0, "Continue", record(ty)), variant(1, "Break", record(583))]})
+    args = [mutable(39), borrow(record(153)), borrow(record(192))]
+    method(326, "alloc::vec::impl::index", [borrow(record(26)), usize], borrow(record(5)))
+    method(409, zero + "verify", args, record(336))
+    method(413, "alloc::vec::impl::deref", [borrow(record(149))], view(150))
+    method(416, zero + "impl::check", [borrow(record(333)), borrow(record(153)), view(26)], record(339))
+    method(844, zero + "verify_with_rounds", args + [record(541)], record(336))
+    for i, src, dst in [(945, 182, 585), (976, 605, 604), (978, 607, 606)]:
+        method(i, "core::result::impl::branch", [record(src)], record(dst))
+    method(973, base + "extraction_shape_dimensions", [usize, usize], record(153))
+    method(975, base + "convert", [record(204)], record(183))
+    for i, src, dst in [(974, 336, 605), (979, 339, 182)]:
+        convert = {"FnDef": {"skip_binder": {"kind": {"Fun": {"Regular": 975}}}}}
+        method(i, "core::result::impl::map_err", [record(src), convert], record(dst))
+    method(977, protocol + "checked::factors",
+           [borrow(record(243)), usize, usize, view(5), view(5), record(5), view(150), view(5)], record(607))
+    endpoints = product(record(25), record(25), record(26), record(639))
+    shared = borrow(product(record(153), borrow(record(243)), borrow(endpoints)))
+    data = [usize, shared, borrow(record(357))]
+    method(1093, "snarks::virtual_queries::visit_gates", data + [mutable(650)], record(646))
+    method(1754, protocol + "verify_batch_virtual_fused_gkr_inner::impl::call_mut",
+           [mutable(650), product(*data)], record(592))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -333,6 +392,7 @@ class ProjectedEntryTest(unittest.TestCase):
         switch_tables(self.types, method)
         point_loop(self.types, method, mutable)
         switch_claims(self.types, method)
+        extraction(self.types, method, mutable)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -395,6 +455,40 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_extraction_signatures(self):
+        for i in (326, 409, 413, 416, 844, 945, 973, 974, 975, 976, 977, 978, 979, 1093, 1754):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "extraction signature"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_extraction_factor_query(self):
+        self.functions[977]["signature"]["inputs"][6] = borrow({"Slice": record(5)})
+        with self.assertRaisesRegex(ValueError, "extraction signature"):
+            joint_abi.check(self.c)
+
+    def test_extraction_shape_terms(self):
+        self.types[269] = vector(269, pair(record(5), record(26)))
+        with self.assertRaisesRegex(ValueError, "extraction terms"):
+            joint_abi.check(self.c)
+
+    def test_extraction_subclaim_order(self):
+        fields = self.types[333]["kind"]["Struct"]
+        fields[1], fields[2] = fields[2], fields[1]
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_extraction_closure_transcript(self):
+        self.types[650]["kind"]["Struct"][0]["ty"] = borrow(record(39))
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_extraction_check_error(self):
+        self.types[339]["kind"]["Enum"][1]["fields"][0]["ty"] = record(183)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
             joint_abi.check(self.c)
 
     def test_claim_method_identity(self):
