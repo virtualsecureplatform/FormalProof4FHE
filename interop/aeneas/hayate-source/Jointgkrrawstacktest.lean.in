@@ -1,0 +1,223 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+open HayateLeaves (Sextic)
+open Fresh (LeafOperations LeafQuery LeafChecked LeafMethods LeafGuard sexticCell)
+variable {jobs num width : Nat} {spec : Fin (jobs+1) → HayateLookupRequests.Spec width}
+    {fs : tuples.Forms} {coins : Vec tuples.Ticket} {trials : Vec (Vec Sextic)}
+    {pt cur scs : Vec Sextic} {pulled : LeafQuery} {pointRaw : dense.BroadcastQuery Raw}
+    {columns : Slice (Vec Raw)}
+    {values : List Datum} {vars : Usize}
+open Fresh (linkCell ticketCell)
+variable {lookup₀ : LookupTape}
+open Fresh (SelectClaims SelectMethods SelectionGuard SelectionInput Representatives
+  pickedClaims algebraResult)
+variable {reps : Vec Usize} {targets : Vec (Vec (Vec Raw))} {indices : List Datum}
+    {qs : Slice (dense.MatrixPair Raw)} {selected : Vec Usize × Vec (Vec (dense.MatrixPair Raw)) ×
+      Vec (Vec (Vec Raw))}
+open HayateRustUllbcRelocate (value pop map_eq)
+open HayateRustUllbcHeap (Root)
+open Fresh (LookupStageArgs WrapperReturn RoleReply DirectRegistry ProductSource productSite)
+open Loop.Wiring.Prelude (okValue)
+open support (Retained Claim Claims PolyQuery)
+open Caller.Physical (position columnsAt questionsAt)
+variable {built : Claims} {registry : List Claim} {tag : Option Usize} {stage : Claim}
+    {look : Retained} {fields : List Datum} {source₀ : List Datum} {name : Root → Root}
+open Fresh (innerResult)
+open Caller.Logged (Router)
+variable {table : Router (Item α) T} {device : Imports (Base T)}
+    {setup : Setup} {point : Decode (Item α) (State (Item α) T)}
+
+open Fresh (ProjectedAt ProjectionOps StackParent ProjectedTables splitBase SplitCalls ProjectionMethods)
+variable {cut batch gateCols rawCols : List Datum} {gateData : tuples.GateData}
+    {sc gs : Vec Sextic} {slots split bits : Usize} {l : HayateStack.Layout}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Fresh (decompositionAddr gateField aggregateField OuterRead)
+theorem stacked_claim_fixed (ren : Root → Root) (q : PolyQuery) :
+    value ren (claimQuery q) = claimQuery q := by
+  simp only [claimQuery,claimPair,claimMatrix,columnVec,value,map_eq,List.map_map,
+    Function.comp_def,List.map_cons,List.map_nil]
+  rfl
+
+def StackTest (machine : Imports (State (Item α) T))
+    (pick : Decode (Item α) (State (Item α) T)) (inet : Input (Item α) (State (Item α) T))
+    (k : Nat) (b : Bool) (lk : LookupProof types) (words : LookupTape)
+    (data : Option tuples.GateData) :=
+  ∃ coins trials pt cur sc vars q,
+    Gkr.Methods lk (lookupSpec b) (lookupLayers b k) words.requests words.top words.layers
+      coins trials pt cur ∧
+    Gkr.Compared lk (lookupSpec b) coins cur ∧
+    Gkr.Projection lk (projectionLayout b k) (basisSlots b) pt k data ∧
+    Gkr.Partition (projectionLayout b k) pt sc ∧
+    dense.scalar_query dense.gold dense.basis vars 8#usize sc.deref = ok (.Ok q) ∧
+    RoleReply machine pick inet b inet.api.kind (okValue 207 (claimQuery (supportQuery q)))
+
+theorem LookupAt.stack_test (inventory : d.source.Checked) (small : k ≤ 1024)
+    (fit : SizedCommitments t)
+    (imports : (projectionTables stock links a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (projectionTables stock links) obj a y).returns α t a pk w stop)
+    (run : LookupAt d (projectionTables stock links) obj t a y pk w stop b part front)
+    (stacked : t.api.kind ≠ .direct16)
+    (sent : front.Linked (Gkr.countBytes (Gkr.submittedLookup t.api t.proof b))) :
+    let table := projectionTables stock links
+    let rt := instrumented d table obj a y
+    StackTest (rt.imports w) (Fresh.decode (table a y) (fun _ c _ => c))
+      (rt.input obj a pk w t stop) k b (Gkr.submittedLookup t.api t.proof b) front
+      (Gkr.gates t.api t.proof b) := by
+  intro table rt
+  let machine := rt.imports w
+  let input := rt.input obj a pk w t stop
+  let job := selectionJobs (projectionLinks links)
+  let ls := digitLayers (jobLayers job)
+  let services := actionServices (linkScripts ls)
+  have init : Started input := ⟨rfl,rfl⟩
+  have source := action_source (stock := productStock stock) (ad := translatedAdapters) (d := d)
+    (scripts := linkScripts ls) imports
+  have info := (linked_handlers (stock := productStock stock) (ad := translatedAdapters) (d := d)
+    (links := ls) small imports raw).1
+  obtain ⟨cost,jobs⟩ := job_handlers (stock := stock) (d := d) (links := job) imports
+  obtain ⟨extra,read,calls,methods⟩ := projection_handlers (stock := stock) (d := d) (links := links) b imports
+  have nums := submitted_rotation_numbers (stock := productStock stock)
+    (ad := translatedAdapters) (services := services) small imports raw
+  have start : Fresh.StampOrigin machine input (submittedFields α t y a pk w).roleIds :=
+    ⟨submitted_ids table,Fresh.installed_parameters (radix := radixCode)
+      (other := productStock stock a y) (svc := loanServices services a y)
+      (ad := translatedAdapters) (r := translatedRosters) (read := portReader openingCell)
+      (checker := scheduleAt) (note := observer table obj a y w) imports,
+      info.entry.host,info.entry.storage⟩
+  have profile : ProfileWords input.heap (.root (.allocation 0)) (lookupWords b t.api.kind) :=
+    submitted_lookup_profile inventory table b t.api.kind
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,coins,trials,pt,cur,_,q,_,_,checked,comp,
+    _,_,_,_,_,_,reps,targets,_,_,call⟩ := LookupAt.wrapped_invocation (d := d)
+      (stock := stock) (links := projectionLinks links) inventory small fit imports raw run sent
+  have tag : pickedReply t.api.kind pt (claimPacket reps q targets) =
+      okValue 367 (.vector (pt.val.map sexticCell)) := by
+    cases h : t.api.kind <;> first | rfl | contradiction
+  erw [tag] at call
+  have parent := source.stack_parent init small info start profile nums extra (jobs _) calls
+    (cost.services info.storage info.entry)
+    (stack_plan (checkedStock (terminalStock stock) endpointPlan a y)) stacked call
+  obtain ⟨rows,eq⟩ := Gkr.stacked_rows stacked t.proof b
+  have fields := Gkr.projection_fields α stacked eq
+  have size := source.stack_row_count init small info start profile nums extra read stacked
+    parent fields
+  rw [List.length_map] at size
+  obtain ⟨cut,batch,pulled,test,reply⟩ := source.stack_lookup_reply stacked parent fields
+    methods cost imports.cleanup
+  obtain ⟨proj,sc,vars,u,part₀,query,rfl,_⟩ :=
+    stacked_projection (lk := Gkr.submittedLookup t.api t.proof b) checked.point_size size test
+  rw [eq]
+  refine ⟨coins,trials,pt,cur,sc,vars,u,checked,comp,proj,part₀,query,?_⟩
+  have same : Datum.vector (leafQuery u).matrices = claimQuery (supportQuery u) :=
+    (encoded_query u).symm
+  rw [same,okValue,value,map_eq,List.map_cons,List.map_nil,stacked_claim_fixed] at reply
+  exact reply
+#print axioms stacked_claim_fixed
+#print axioms LookupAt.stack_test
+end Execution
+end
+end ProjectedTyped
