@@ -1,0 +1,93 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {sub : curves.PackedSubclaim Raw} {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+theorem fold_body
+    (check : batch.checks.val[index₀.val]? = some z₁)
+    (verify : ∀ tail, zeroReader.verify (ops ++ tail) sh z₁ = ok (.Ok sub₀,tail))
+    (read : weights.val[index₀.val]? = some row)
+    (factors : curves.product_factors curves.gold sh.width batch row.deref count index₀ = ok rows)
+    (pass : curves.ZeroSubclaim.check curves.gold sub₀ sh rows.deref = ok (.Ok ()))
+    (acc : qs.val.length = index₀.val) :
+    ∃ next : Subs, ∃ j : Usize, next.val = qs.val ++ [sub₀.query] ∧
+      j.val = index₀.val + 1 ∧ ∀ tail, curves.verify_shared_loop.body zeroReader curves.gold
+        sh batch weights.deref count (ops ++ tail) qs index₀ = ok (.cont (tail,next,j)) := by
+  have fit : index₀.val < weights.val.length := List.getElem?_eq_some_iff.mp read |>.choose
+  have lt : index₀ < weights.deref.len := by
+    change index₀.val < weights.deref.len.val
+    rw [Slice.len_val]
+    exact fit
+  have room : index₀.val < Usize.max := fit.trans_le weights.property
+  obtain ⟨j,inc,eq⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := index₀) (y := 1#usize) (by change index₀.val + 1 ≤ _;omega))
+  obtain ⟨next,put,added⟩ := WP.spec_imp_exists (Vec.push_spec qs sub₀.query (by omega))
+  have selected : Vec.index (core.slice.index.SliceIndexUsizeSlice (curves.ZeroProof Raw))
+      batch.checks index₀ = ok z₁ := vec_index check
+  refine ⟨next,j,added,eq,?_⟩
+  intro tail
+  simp only [curves.verify_shared_loop.body,ite_eq_left lt,selected,verify,
+    core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok,vec_index read,factors,pass,
+    put,inc]
+#print axioms fold_body
+
+end Execution
+end
+end ProjectedTyped
