@@ -119,6 +119,49 @@ def switch_tables(types, method):
     method(1085, base + "all_known", check + [view(581), view(149), view(25)], record(182))
 
 
+def point_loop(types, method, mutable):
+    types[148] = vector(148, record(149))
+    msg = {"Ref": ["Static", {"Adt": {"id": {"Builtin": "Str"}}}, "Shared"]}
+    types[372] = declaration(372, "algebra::matrix_weighted::ShapeError", {
+        "Struct": [{"name": None, "ty": msg}]})
+    base = "snarks::packed_key_switch::canonical::protocol::"
+    types[647] = declaration(647, base + "verify_batch_virtual_fused_gkr_inner::closure#1", {
+        "Struct": [{"name": None, "ty": mutable(39)}]})
+    for i, ok, err in [(399, 149, 372), (402, 150, 372), (592, 149, 183),
+                       (634, 37, 372), (646, 148, 183)]:
+        types[i] = declaration(i, "core::result::Result", {"Enum": [
+            variant(0, "Ok", record(ok)), variant(1, "Err", record(err))]})
+    for i, pair_ty, residual in [(591, 149, 583), (645, 148, 583), (661, 150, 634)]:
+        types[i] = declaration(i, "core::ops::control_flow::ControlFlow", {"Enum": [
+            variant(0, "Continue", record(pair_ty)), variant(1, "Break", record(residual))]})
+    for i, src, dst in [(956, 592, 591), (1082, 646, 645), (1154, 402, 661)]:
+        method(i, "core::result::impl::branch", [record(src)], record(dst))
+    usize = {"Literal": {"UInt": "Usize"}}
+    unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+    label = borrow({"Slice": {"Literal": {"UInt": "U8"}}})
+    fields = borrow({"Slice": record(5)})
+    vec = "alloc::vec::impl::"
+    method(73, vec + "deref", [borrow(record(26))], fields)
+    method(109, entry_abi.WHIR + "batchfold::projected::impl::num_vars", [borrow(record(1))], usize)
+    method(486, "helper::transcript::impl::get_vec_challenge", [mutable(39), label, usize], record(26))
+    method(584, "snarks::virtual_queries::point", [mutable(39), usize, usize, label], record(399))
+    method(587, "sumcheck::packed::challenge_pair", [fields], record(402))
+    method(602, vec + "with_capacity", [usize], record(149))
+    method(604, vec + "push", [mutable(149), record(150)], unit)
+    method(955, base + "virtual_public_input_query",
+           [mutable(39), borrow(record(1)), borrow(record(581))], record(592))
+    method(1081, "snarks::virtual_queries::visit_gates",
+           [usize, borrow(record(1)), borrow(record(639)), mutable(647)], record(646))
+    method(1083, vec + "deref", [borrow(record(639))], borrow({"Slice": record(581)}))
+    method(1084, vec + "deref", [borrow(record(148))], borrow({"Slice": record(149)}))
+    method(1155, "core::result::impl::from_residual", [record(634)], record(399))
+    method(1652, "helper::transcript::impl::append_message",
+           [mutable(39), label, borrow(pair(record(3), record(26)))], unit)
+    convert = {"FnDef": {"skip_binder": {"kind": {"Fun": {"Regular": 1654}}}}}
+    method(1653, "core::result::impl::map_err", [record(399), convert], record(592))
+    method(1654, "snarks::packed_key_switch::convert", [record(372)], record(183))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -238,6 +281,7 @@ class ProjectedEntryTest(unittest.TestCase):
             method(it, "core::slice::impl::iter", [borrow({"Slice": record(row)})], record(dest))
 
         switch_tables(self.types, method)
+        point_loop(self.types, method, mutable)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -300,6 +344,46 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_point_method_identity(self):
+        for i in (73, 109, 486, 584, 587, 602, 604, 955, 956, 1081, 1082, 1083, 1084,
+                  1154, 1155, 1652, 1653, 1654):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "point signature"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_point_challenge_label(self):
+        self.functions[486]["signature"]["inputs"][1] = borrow({"Slice": record(5)})
+        with self.assertRaisesRegex(ValueError, "point signature"):
+            joint_abi.check(self.c)
+
+    def test_point_mutable_vec(self):
+        self.functions[604]["signature"]["inputs"][0] = borrow(record(149))
+        with self.assertRaisesRegex(ValueError, "point signature"):
+            joint_abi.check(self.c)
+
+    def test_point_error_mapping(self):
+        fn = self.functions[1653]["signature"]["inputs"][1]["FnDef"]
+        fn["skip_binder"]["kind"]["Fun"]["Regular"] = 952
+        with self.assertRaisesRegex(ValueError, "point signature"):
+            joint_abi.check(self.c)
+
+    def test_point_result_error(self):
+        self.types[402]["kind"]["Enum"][1]["fields"][0]["ty"] = record(183)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_point_visitor_capture(self):
+        self.types[647]["kind"]["Struct"][0]["ty"] = borrow(record(39))
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_point_grid(self):
+        self.types[148] = vector(148, record(150))
+        with self.assertRaisesRegex(ValueError, "point grid"):
             joint_abi.check(self.c)
 
     def test_range_next_name(self):
