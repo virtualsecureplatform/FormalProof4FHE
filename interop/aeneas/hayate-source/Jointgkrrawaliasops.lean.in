@@ -1,0 +1,238 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+open HayateLeaves (Sextic)
+open Fresh (LeafOperations LeafQuery LeafChecked LeafMethods LeafGuard sexticCell)
+variable {jobs num width : Nat} {spec : Fin (jobs+1) → HayateLookupRequests.Spec width}
+    {fs : tuples.Forms} {coins : Vec tuples.Ticket} {trials : Vec (Vec Sextic)}
+    {pt cur scs : Vec Sextic} {pulled : LeafQuery} {pointRaw : dense.BroadcastQuery Raw}
+    {columns : Slice (Vec Raw)}
+    {values : List Datum} {vars : Usize}
+open Fresh (linkCell ticketCell)
+variable {lookup₀ : LookupTape}
+open Fresh (SelectClaims SelectMethods SelectionGuard SelectionInput Representatives
+  pickedClaims algebraResult)
+variable {reps : Vec Usize} {targets : Vec (Vec (Vec Raw))} {indices : List Datum}
+    {qs : Slice (dense.MatrixPair Raw)} {selected : Vec Usize × Vec (Vec (dense.MatrixPair Raw)) ×
+      Vec (Vec (Vec Raw))}
+open HayateRustUllbcRelocate (value pop map_eq)
+open HayateRustUllbcHeap (Root)
+open Fresh (LookupStageArgs WrapperReturn RoleReply DirectRegistry ProductSource productSite)
+open Loop.Wiring.Prelude (okValue)
+open support (Retained Claim Claims PolyQuery)
+open Caller.Physical (position columnsAt questionsAt)
+variable {built : Claims} {registry : List Claim} {tag : Option Usize} {stage : Claim}
+    {look : Retained} {fields : List Datum} {source₀ : List Datum} {name : Root → Root}
+open Fresh (innerResult)
+open Caller.Logged (Router)
+variable {table : Router (Item α) T} {device : Imports (Base T)}
+    {setup : Setup} {point : Decode (Item α) (State (Item α) T)}
+
+open Fresh (ProjectedAt ProjectionOps StackParent ProjectedTables splitBase SplitCalls ProjectionMethods)
+variable {cut batch gateCols rawCols : List Datum} {gateData : tuples.GateData}
+    {sc gs : Vec Sextic} {slots split bits : Usize} {l : HayateStack.Layout}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Fresh (decompositionAddr gateField aggregateField OuterRead)
+open Fresh (foldSite AssemblyCalls StagesRead RegisteredLookup)
+open HayateDeferredLayout (sub)
+open HayateStageOrder (direct)
+open HayateGateProjection (whereAt)
+open support (Answers PackedRows)
+variable {answer : Answers} {job : ManyBuild} {g col : Nat}
+open HayateFirstSource (kept ids table pos)
+open Fresh (putFields claimCell)
+variable {lookupCols : Vec (Vec Raw)} {retained : Vec Usize} {slotIdx j : Nat}
+open Fresh (AliasOps stampCell AliasMethods AliasData aliasResult)
+variable {keys : Nat → Digest} {grid : Nat → List Datum} {held : List Nat} {digest : Digest}
+    {reused later : Vec Raw} {cnt : Nat} {rootKeys : List Digest} {mark : Vec Bool}
+/-- Only the root is inspected by source_representative. Its parameter
+    field is therefore instantiated at Unit. -/
+abbrev RootOracle := tuples.Oracle Digest Unit
+
+def aliasKeys (src : Slice RootOracle) :=
+  Datum.vector (src.val.map fun r => stampCell r.commitment)
+
+def searchKeys (keys held : List Datum) (goal : Datum) : Option (Option Nat) := do
+  let src ← typedValue aliasKeys (.vector keys)
+  let ids ← typedValue repTable (.vector held)
+  let digest ← typedValue stampCell goal
+  match tuples.source_representative (tuples.shared Digest) (tuples.compares Digest)
+      src ids.deref digest with
+  | .ok result => some (result.map UScalar.val)
+  | _ => none
+
+def checkRows (left right : List Datum) : Option Bool := do
+  let first ← typedValue columnVec (.vector left)
+  let second ← typedValue columnVec (.vector right)
+  match tuples.consistent_source tuples.datum first.deref second.deref with
+  | .ok bit => some bit
+  | _ => none
+
+def translatedAlias : AliasOps := ⟨searchKeys,checkRows⟩
+
+theorem alias_stamp_inj : Function.Injective stampCell := by
+  intro x y h
+  apply Fresh.root_word_inj
+  rw [Fresh.root_stamp,Fresh.root_stamp,h]
+
+theorem alias_key_match {src : Slice RootOracle} {u : Usize}
+    (read : aliasKeys src = .vector ((List.range cnt).map fun j => stampCell (keys j)))
+    (found : (src.val[u.val]?).map (·.commitment) = some digest) :
+    u.val < cnt ∧ keys u.val = digest := by
+  have data := Datum.vector.inj read
+  obtain ⟨r,atR,eq⟩ := Option.map_eq_some_iff.mp found
+  have size := congrArg List.length data
+  rw [List.length_map,List.length_map,List.length_range] at size
+  have lt : u.val < cnt := (List.getElem?_eq_some_iff.mp atR).choose.trans_eq size
+  have hit := congrArg (fun l => l[u.val]?) data
+  simp only [List.getElem?_map,atR,List.getElem?_range lt,Option.map_some,
+    Option.some.injEq] at hit
+  exact ⟨lt,(alias_stamp_inj hit).symm.trans eq⟩
+
+theorem alias_positions (read : repTable reps = .vector (held.map Datum.bits)) :
+    support.numbers reps = held := by
+  apply List.map_injective_iff.mpr (show Function.Injective Datum.bits from fun _ _ h => Datum.bits.inj h)
+  rw [support.numbers,List.map_map]
+  exact Datum.vector.inj read
+
+theorem translated_alias_sound : translatedAlias.Sound := by
+  intro roots n kept₀ goal k h
+  change searchKeys _ _ _ = some (some k) at h
+  obtain ⟨src,read,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨ids,seen,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨digest,atRoot,h⟩ := Option.bind_eq_some_iff.mp h
+  have key := alias_stamp_inj (typed_value atRoot)
+  have order := alias_positions (typed_value seen)
+  split at h <;> try contradiction
+  next out run =>
+    obtain ⟨j,rfl,rfl⟩ := Option.map_eq_some_iff.mp (Option.some.inj h)
+    obtain ⟨mem,found⟩ := tuples.matched_root (src := src) (xs := ids.deref) (j := j)
+      (root := digest) 0 (Nat.zero_le _) run
+    rw [key] at found
+    rw [←order]
+    exact ⟨List.mem_map.mpr ⟨j,mem,rfl⟩,alias_key_match (typed_value read) found⟩
+
+theorem translated_rows_same
+    (check : translatedAlias.same (reused.val.map linkCell) (later.val.map linkCell) = some true) :
+    reused.val.map WhirMultiProof.baseValue = later.val.map WhirMultiProof.baseValue := by
+  change checkRows _ _ = some true at check
+  have a := unmarshal columnVec_injective reused
+  have b := unmarshal columnVec_injective later
+  change typedValue columnVec (.vector (reused.val.map linkCell)) = some reused at a
+  change typedValue columnVec (.vector (later.val.map linkCell)) = some later at b
+  simp only [checkRows,a,b,Option.bind_eq_bind,Option.bind_some] at check
+  split at check <;> cases check
+  exact tuples.consistent (by assumption)
+#print axioms alias_stamp_inj
+#print axioms alias_key_match
+#print axioms alias_positions
+#print axioms translated_alias_sound
+#print axioms translated_rows_same
+
+end Execution
+end
+end ProjectedTyped
