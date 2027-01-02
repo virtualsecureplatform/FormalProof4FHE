@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDirectHandlers", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSeedInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1897,6 +1897,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.direct_rows_present", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.direct_lift", "Caller.MachineCode.Blocks.Fresh.rotation_accepted",
     "Caller.MachineCode.Blocks.Fresh.rotation_stage_args", "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_registry", "Caller.MachineCode.Blocks.Fresh.ProductSource.direct_registry",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.rotation_build_methods",
+    "Caller.MachineCode.Blocks.Fresh.coin_returns", "Caller.MachineCode.Blocks.Fresh.records_coin", "Caller.MachineCode.Blocks.Fresh.Resumes.coin",
+    "Caller.MachineCode.Blocks.Fresh.SeedMethods.start_tree", "Caller.MachineCode.Blocks.Fresh.Resumes.coordinate", "Caller.MachineCode.Blocks.Fresh.Resumes.interpolate",
+    "Caller.MachineCode.Blocks.Fresh.seed_values_wire", "Caller.MachineCode.Blocks.Fresh.SeedMethods.seed", "Caller.MachineCode.Blocks.Fresh.LinkServices.seed_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
