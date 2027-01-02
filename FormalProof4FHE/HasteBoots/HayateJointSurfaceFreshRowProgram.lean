@@ -59,8 +59,9 @@ def sharedRoots : Nat → List Nat
 def sharedSlots : Nat → List Nat
   | 13 => [1,4,53,81,82,83]
   | 15 => [1,4,43,69,70,71]
-  | 14 => [1,3,5,38,140,143,145,178,179]
-  | 16 => [1,3,4,35,114,117,119,152,153]
+  -- Stacked lookup geometry remains live until split_point and scalar_query.
+  | 14 => [1,3,4,5,34,38,40,65,140,142,143,145,178,179]
+  | 16 => [1,3,4,32,35,37,39,114,116,117,119,152,153]
   | i => rowSlots i
 
 def withinRows (i : Nat) (mem : Heap) (req : Request) (ans : Reply) :=

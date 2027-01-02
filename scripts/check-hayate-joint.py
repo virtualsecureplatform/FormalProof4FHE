@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrPairRegistry", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackParent", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2087,6 +2087,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.switch_lookup_args", "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_lookup_live", "Caller.MachineCode.Blocks.Fresh.ProductSource.switch_lookup_live",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.role_reply", "Caller.MachineCode.Blocks.Fresh.pair_frame", "Caller.MachineCode.Blocks.Fresh.ActionSource.direct_lookup_reply",
     "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_lookup_registry", "Caller.MachineCode.Blocks.Fresh.ProductSource.switch_lookup_registry", "Caller.MachineCode.Blocks.Fresh.ProductSource.lookup_registry",
+    "Caller.MachineCode.Blocks.Fresh.AtEntry.stack_ring", "Caller.MachineCode.Blocks.Fresh.split_intervals", "Caller.MachineCode.Blocks.Fresh.StackBase.at_consumer",
+    "Caller.MachineCode.Blocks.Fresh.SplitCalls.lane", "Caller.MachineCode.Blocks.Fresh.StackInputs.read", "Caller.MachineCode.Blocks.Fresh.StackInputs.rotation_log",
+    "Caller.MachineCode.Blocks.Fresh.StackInputs.switch_log", "Caller.MachineCode.Blocks.Fresh.StackInputs.split", "Caller.MachineCode.Blocks.Fresh.SplitParams.kept",
+    "Caller.MachineCode.Blocks.Fresh.StackInputs.layout", "Caller.MachineCode.Blocks.Fresh.InnerCall.external_writer", "Caller.MachineCode.Blocks.Fresh.RowLive.stack_return",
+    "Caller.MachineCode.Blocks.Fresh.SplitParams.relay", "Caller.MachineCode.Blocks.Fresh.StackReady.kept", "Caller.MachineCode.Blocks.Fresh.StackInputs.returned",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.stack_parent",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
