@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRelationReject", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRelationInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1880,6 +1880,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RelationBase.rows_cell", "Caller.MachineCode.Blocks.Fresh.RelationReady.wire", "Caller.MachineCode.Blocks.Fresh.RelationReady.zero",
     "Caller.MachineCode.Blocks.Fresh.relation_zero_branch", "Caller.MachineCode.Blocks.Fresh.relation_checked", "Caller.MachineCode.Blocks.Fresh.relation_guard",
     "Caller.MachineCode.Blocks.Fresh.relation_check_pass",
+    "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.invoked", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.deref", "Caller.MachineCode.Blocks.Fresh.RelationReady.kept",
+    "Caller.MachineCode.Blocks.Fresh.RelationReady.accepted", "Caller.MachineCode.Blocks.Fresh.Resumes.drop_block", "Caller.MachineCode.Blocks.Fresh.relation_return",
+    "Caller.MachineCode.Blocks.Fresh.RelationBase.output_claims", "Caller.MachineCode.Blocks.Fresh.Occurs.resume_after", "Caller.MachineCode.Blocks.Fresh.RelationInput.accepted",
+    "Caller.MachineCode.Blocks.Fresh.direct_entry", "Caller.MachineCode.Blocks.Fresh.DirectStart.relation", "Caller.MachineCode.Blocks.Fresh.DirectStart.hadamard",
+    "Caller.MachineCode.Blocks.Fresh.relation_replay", "Caller.MachineCode.Blocks.Fresh.hadamard_reply", "Caller.MachineCode.Blocks.Fresh.direct_replay",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.relation_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
