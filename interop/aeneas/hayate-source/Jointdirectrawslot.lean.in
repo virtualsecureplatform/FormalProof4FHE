@@ -77,7 +77,7 @@ theorem StageLog.direct_slot (adapters : Scheduling lib scheduleAt)
   rw [show directStageSlot b = (directSchedule b).stages.vector by cases b <;> rfl]
   exact slot
 
-theorem ReadAt.direct_stage (inventory : d.source.Checked)
+theorem ReadAt.direct_indexed (inventory : d.source.Checked)
     (imports : (sourceTables stock (checkedParameters ad services) a y).Handles
       obj a w (d.imports y w))
     (seen : ReadAt d (sourceTables stock (checkedParameters ad services)) obj t a y pk w stop n reg cs)
@@ -85,7 +85,7 @@ theorem ReadAt.direct_stage (inventory : d.source.Checked)
     (one : t.api.kind = .direct16) :
     let tables := sourceTables stock (checkedParameters ad services)
     let rt := instrumented d tables obj a y
-    ∃ registry : Registry, Packed.Stages opened registry.val ∧
+    ∃ registry : Registry, cs.stages = registry.val.map claimData ∧ Packed.Stages opened registry.val ∧
       DirectRegistry (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
         (rt.input obj a pk w t stop) (n == 0) (registry.val.map claimData) := by
   have lift : (n == 0) = true → cs.layouts.isSome = true := by
@@ -107,8 +107,24 @@ theorem ReadAt.direct_stage (inventory : d.source.Checked)
   have adapters := (schedule_handlers (stock := stock) (ad := ad) (services := hs)
     (d := d) imports).1
   obtain ⟨registry,slots,stored⟩ := trace.direct_slot adapters visit
-  exact ⟨registry,seen.claims (registry := registry) accepted stored,slots⟩
+  exact ⟨registry,stored,seen.claims (registry := registry) accepted stored,slots⟩
+
+theorem ReadAt.direct_stage (inventory : d.source.Checked)
+    (imports : (sourceTables stock (checkedParameters ad services) a y).Handles
+      obj a w (d.imports y w))
+    (seen : ReadAt d (sourceTables stock (checkedParameters ad services)) obj t a y pk w stop n reg cs)
+    (accepted : reg.Opens obj a w b version k opened)
+    (one : t.api.kind = .direct16) :
+    let tables := sourceTables stock (checkedParameters ad services)
+    let rt := instrumented d tables obj a y
+    ∃ registry : Registry, Packed.Stages opened registry.val ∧
+      DirectRegistry (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
+        (rt.input obj a pk w t stop) (n == 0) (registry.val.map claimData) := by
+  obtain ⟨registry,_,record,read⟩ := ReadAt.direct_indexed (stock := stock) (ad := ad)
+    (services := services) inventory imports seen accepted one
+  exact ⟨registry,record,read⟩
 #print axioms StageLog.direct_slot
+#print axioms ReadAt.direct_indexed
 #print axioms ReadAt.direct_stage
 end Execution
 end

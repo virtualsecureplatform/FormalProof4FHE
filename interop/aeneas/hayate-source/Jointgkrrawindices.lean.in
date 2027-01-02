@@ -1,0 +1,190 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+open HayateLeaves (Sextic)
+open Fresh (LeafOperations LeafQuery LeafChecked LeafMethods LeafGuard sexticCell)
+variable {jobs num width : Nat} {spec : Fin (jobs+1) → HayateLookupRequests.Spec width}
+    {fs : tuples.Forms} {coins : Vec tuples.Ticket} {trials : Vec (Vec Sextic)}
+    {pt cur scs : Vec Sextic} {pulled : LeafQuery} {pointRaw : dense.BroadcastQuery Raw}
+    {columns : Slice (Vec Raw)}
+    {values : List Datum} {vars : Usize}
+open Fresh (linkCell ticketCell)
+variable {lookup₀ : LookupTape}
+open Fresh (SelectClaims SelectMethods SelectionGuard SelectionInput Representatives
+  pickedClaims algebraResult)
+variable {reps : Vec Usize} {targets : Vec (Vec (Vec Raw))} {indices : List Datum}
+    {qs : Slice (dense.MatrixPair Raw)} {selected : Vec Usize × Vec (Vec (dense.MatrixPair Raw)) ×
+      Vec (Vec (Vec Raw))}
+open HayateRustUllbcRelocate (value pop map_eq)
+open HayateRustUllbcHeap (Root)
+open Fresh (LookupStageArgs WrapperReturn RoleReply DirectRegistry ProductSource productSite)
+open Loop.Wiring.Prelude (okValue)
+open support (Retained Claim Claims PolyQuery)
+open Caller.Physical (position columnsAt questionsAt)
+variable {built : Claims} {registry : List Claim} {tag : Option Usize} {stage : Claim}
+    {look : Retained} {fields : List Datum} {source₀ : List Datum} {name : Root → Root}
+open Fresh (innerResult)
+open Caller.Logged (Router)
+variable {table : Router (Item α) T} {device : Imports (Base T)}
+    {setup : Setup} {point : Decode (Item α) (State (Item α) T)}
+
+open Fresh (ProjectedAt ProjectionOps StackParent ProjectedTables splitBase SplitCalls ProjectionMethods)
+variable {cut batch gateCols rawCols : List Datum} {gateData : tuples.GateData}
+    {sc gs : Vec Sextic} {slots split bits : Usize} {l : HayateStack.Layout}
+open Caller.Records (FusedBatchVirtualMultProof)
+open Fresh (decompositionAddr gateField aggregateField OuterRead)
+open Fresh (foldSite AssemblyCalls StagesRead RegisteredLookup)
+open HayateDeferredLayout (sub)
+open HayateStageOrder (direct)
+open HayateGateProjection (whereAt)
+open support (Answers PackedRows)
+variable {answer : Answers} {job : ManyBuild} {g col : Nat}
+open HayateFirstSource (kept ids table pos)
+open Fresh (putFields claimCell)
+variable {lookupCols : Vec (Vec Raw)} {retained : Vec Usize} {slotIdx j : Nat}
+variable {registry₀ : support.Registry}
+
+theorem ReadAt.registry_order {i : Nat}
+    (hit : ReadAt d tables obj t a y pk w stop i reg x₀)
+    (opened : reg.Opens obj a w b v k o)
+    (bytes : x₀.stages = registry₀.val.map claimData)
+    (schedule : Notice.RoleReader.scheduled v k b o.request o.proof) :
+    (registry₀.val.map support.requestData).map ProjectedSchedule.label =
+      HayateSourceOrder.requests v b k (HayateStageView.equal o.request.plan) := by
+  have recorded := hit.exact
+  rw [Fresh.fields_of_opening opened] at recorded
+  let src := o.request.stages.source o.proof
+  have fields : putFields claimCell (Caller.Values.stages (α := Item α) src) =
+      putFields claimCell (RustPack.stageList (α := α) registry₀) := by
+    rw [claim_fields]
+    exact (congrArg PortCells.stages recorded).trans bytes
+  have eq : Caller.Values.stages (α := Item α) src = RustPack.stageList registry₀ := by
+    have lhs := Fresh.claims_valid (α := Item α) src
+    have rhs := stored_vector (α := α) stored_claim registry₀
+    exact Option.some.inj (lhs.symm.trans ((congrArg (Fresh.claimCell (α := Item α)).sequence.get
+      (congrArg Datum.vector fields)).trans rhs))
+  rw [←ProjectedSchedule.stage_labels (α := α) registry₀,←eq,Caller.Values.registered]
+  exact schedule
+
+theorem ReadAt.direct_indices {i : Nat} {t : Submission 1}
+    (hit : ReadAt d tables obj t a y pk w stop i reg x₀)
+    (opened : reg.Opens obj a w b .fused 1 o)
+    (bytes : x₀.stages = registry₀.val.map claimData)
+    (schedule : Notice.RoleReader.scheduled .fused 1 b o.request o.proof)
+    (used : registry₀.val[position b 1]? = some stage) :
+    support.numbers stage.table_indices = kept o.request.plan (ids b) := by
+  have ordered := hit.registry_order (registry₀ := registry₀) opened bytes schedule
+  have sig := HayateSourceOrder.lookup o.request.plan .fused b 1
+  rw [←ordered,List.getElem?_map,List.getElem?_map,
+    show HayateTerminalMessages.start b 1 + 2 = position b 1 from rfl,used] at sig
+  have indices := congrArg HayateStageOrder.Request.tables (Option.some.inj sig)
+  cases b <;> exact indices
+#print axioms ReadAt.registry_order
+#print axioms ReadAt.direct_indices
+end Execution
+end
+end ProjectedTyped
