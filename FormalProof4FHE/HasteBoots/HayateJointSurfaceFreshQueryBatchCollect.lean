@@ -66,11 +66,11 @@ theorem QueryQueue.at_callback (st : QueryQueue (some 4) mem todo target) :
   | ready here _ _ _ _ => simp at here
   | _ => contradiction
 
-theorem QueryQueue.collect (methods : QueryMethods machine compute)
+theorem QueryQueue.collect {g : Visitor} (methods : RowMethods machine g)
     (std : ReadOnly machine) (safe : Storage machine)
-    (run : Execution (handler machine fuel depth) machine.cleanup 64 post stop pc mem start path)
-    (ret : passed 64 post)
-    (status : Visitor.known.Status total (Visitor.keyCell pin) [] pc mem n)
+    (run : Execution (handler machine fuel depth) machine.cleanup g.method post stop pc mem start path)
+    (ret : passed g.method post)
+    (status : g.Status total (Visitor.keyCell pin) [] pc mem n)
     (replies : queryReplies path = todo.map queryRowReply)
     (st : QueryQueue pc mem todo target) :
     post (.localSlot 0) = okValue 646 (.vector target) := by
@@ -80,7 +80,7 @@ theorem QueryQueue.collect (methods : QueryMethods machine compute)
     subst todo
     exact st.at_exit
   | @cons p ps valid rest ih =>
-    have returns (last : p.next = none) : passed 64 p.after := by
+    have returns (last : p.next = none) : passed g.method p.after := by
       rw [←(rest.end_state last).1]
       exact ret
     have advance := status.advance safe valid returns
@@ -94,8 +94,8 @@ theorem QueryQueue.collect (methods : QueryMethods machine compute)
         obtain ⟨reply,tail⟩ := List.cons.inj replies
         rw [site] at status st
         obtain ⟨acc,cell,goal⟩ := st.at_callback
-        obtain ⟨saved,ptr⟩ := after_query_call safe valid site status.entering.1
-        have next := Visitor.edge (g := .known) valid returns
+        obtain ⟨saved,ptr⟩ := after_query_call methods.vector safe valid site status.entering.1
+        have next := Visitor.edge (g := g) valid returns
         rw [site] at next
         exact ih advance tail (.waiting (List.mem_singleton.mp next) (saved.trans cell) ptr reply goal)
     have split : queryReplies (p::ps) = queryReplies ps := by simp [queryReplies,Visitor.turns,site]

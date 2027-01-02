@@ -76,20 +76,20 @@ theorem VisitorInput.write (data : VisitorInput pin mem ptr num width) (r : Datu
 
 def visitorCursor := Datum.pointer (.root (.localSlot 5)) none
 
-theorem visitor_callback
-    (safe : Storage lib) (valid : p.Valid (handler lib fuel depth) lib.cleanup 64)
+theorem visitor_callback {g : Visitor} (vector : g ≠ .rotation)
+    (safe : Storage lib) (valid : p.Valid (handler lib fuel depth) lib.cleanup g.method)
     (site : p.number = 4) (event : p.event = some ev)
-    (ready : Visitor.known.Loaded total (Visitor.keyCell pin) [] p.mem) :
-    FixedArgs 64 4 p.mem p.middle ev.request.values ∧
+    (ready : g.Loaded total (Visitor.keyCell pin) [] p.mem) :
+    FixedArgs g.method 4 p.mem p.middle ev.request.values ∧
     SavedSlots [2,3,5] p.mem ev.taken ∧ ev.taken (.localSlot 12) = visitorCursor ∧
     ∃ r, SavedSlots [2,3,5,12] (replace ev.taken (.allocation (Visitor.keyCell pin)) r) p.after := by
-  have sig : (source 64 4).any (fun b =>
+  have sig : (source g.method 4).any (fun b =>
       b.body.all (Loop.Wiring.Scratch.operation [2,3,5]) && match b.exit with
       | .call inv .. => staticTarget inv.func &&
         inv.args.all (Loop.Wiring.Scratch.allowed [2,3,5,12]) &&
         Loop.Wiring.Scratch.writable [2,3,5,12] inv.dest
-      | _ => false) = true := by decide +kernel
-  have child : childDest 64 4 = some (78,15) := by decide +kernel
+      | _ => false) = true := by cases g <;> first | contradiction | decide +kernel
+  have child : childDest g.method 4 = some (g.callback,15) := by cases g <;> first | contradiction | decide +kernel
   have called := valid.called
   rw [event] at called
   obtain ⟨⟨_,_,kind⟩,call⟩ := called.visible
@@ -101,17 +101,17 @@ theorem visitor_callback
   rw [site] at ops
   have kept := (locals_kept valid.localRun body).trans (held.thin (other := [2,3,5]) (by decide))
   have ref : p.middle (.localSlot 12) = visitorCursor :=
-    ops.ops.set (idx := 4) (len := 1) (by decide +kernel) (by intro; rfl)
+    ops.ops.set (idx := 4) (len := 1) (by cases g <;> first | contradiction | decide +kernel) (by intro; cases g <;> first | contradiction | rfl)
   refine ⟨ops,kept,(held.slot_eq (by decide)).trans ref,?_⟩
-  have recv := Visitor.receiver (g := .known) ops ready.ref
+  have recv := Visitor.receiver (g := g) ops ready.ref
   have cap := (kept.allocations _).trans ready.fields
-  have ret := safe.worker_preserves Visitor.known.active frame
+  have ret := safe.worker_preserves g.active frame
     (transcript := 2 * Visitor.keyCell pin + 1) (tail := [])
-    ⟨MachineCode.arg frame.size recv,(mirror 78 _ _ _).trans (congrArg (value push) cap),by
+    ⟨MachineCode.arg frame.size recv,(mirror g.callback _ _ _).trans (congrArg (value push) cap),by
       have diff := ready.diff
-      change 2 * Visitor.known.cell + 1 ≠ 2 * Visitor.keyCell pin + 1
+      change 2 * g.cell + 1 ≠ 2 * Visitor.keyCell pin + 1
       omega⟩
-  obtain ⟨r,eq⟩ := worker_effects Visitor.known.active recv cap ret
+  obtain ⟨r,eq⟩ := worker_effects g.active recv cap ret
     (reply_iff.mp frame.returned).2 call.changed
   have end₀ := valid.leaves
   rw [kind,HayateRustUllbcExit.leave] at end₀

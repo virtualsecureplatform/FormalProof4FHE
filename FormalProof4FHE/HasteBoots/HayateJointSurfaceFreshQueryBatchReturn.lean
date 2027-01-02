@@ -92,7 +92,8 @@ theorem collected_queries (methods : QueryMethods machine compute)
     (results : ∀ i, PointReturned compute knownChallenge num width (frames i).body (.vector (rows i))) :
     ans.value = okValue 646 (queryVector rows) ∧
     SampledInputs false compute num width frames (queryVector rows) := by
-  have out := QueryQueue.collect methods std safe child.2.2.2 child.2.2.1
+  have out := QueryQueue.collect (g := .known)
+    ⟨by intro h; contradiction,methods.empty,methods.push⟩ std safe child.2.2.2 child.2.2.1
     (.start rfl loaded) replies (.start rfl rfl)
   have exported := HayateRustUllbcBranchReads.present (reply_iff.mp child.2.1.returned).1
   constructor

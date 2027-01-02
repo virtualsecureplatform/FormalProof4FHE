@@ -82,15 +82,15 @@ theorem QueryQueue.at_exit (st : QueryQueue none mem [] target) :
     mem (.localSlot 0) = okValue 646 (.vector target) := by
   cases st <;> simp_all
 
-theorem keep_query_buffer (tr : Transition lib 64 j mem after)
+theorem keep_query_buffer {g : Visitor} (vector : g ≠ .rotation) (tr : Transition lib g.method j mem after)
     (std : ReadOnly lib) (site : j ∈ [2,3,15,17])
     (next : pc ∈ Visitor.edges j) (cell : mem (.localSlot 5) = .vector acc)
     (goal : target = acc ++ todo.map Datum.vector) :
     QueryQueue pc after todo target := by
-  have known : Loop.Wiring.Prelude.clear [5] 64 j = true ∧
+  have known : Loop.Wiring.Prelude.clear [5] g.method j = true ∧
       Visitor.edges j ⊆ [some 2,some 3,some 4,some 5,some 15,some 17] := by
     simp only [List.mem_cons,List.not_mem_nil,or_false] at site
-    rcases site with rfl | rfl | rfl | rfl <;> decide +kernel
+    rcases site with rfl | rfl | rfl | rfl <;> cases g <;> first | contradiction | decide +kernel
   exact .buffer (known.2 next) (((tr.kept std known.1).slot_eq List.mem_cons_self).trans cell) goal
 
 end MachineCode.Blocks.Fresh

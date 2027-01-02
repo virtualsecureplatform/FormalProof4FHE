@@ -64,7 +64,7 @@ theorem VisitorInput.next (data : VisitorInput pin p.mem ptr num width)
     VisitorInput pin p.after ptr num width := by
   by_cases site : p.number = 4
   · obtain ⟨ev,hit,_⟩ := Visitor.reported (g := .known) valid site ()
-    obtain ⟨_,held,_,r,out⟩ := visitor_callback safe valid site hit (ready site)
+    obtain ⟨_,held,_,r,out⟩ := visitor_callback (g := .known) (by intro h; contradiction) safe valid site hit (ready site)
     exact ((data.kept (held.thin (by decide))).write r).kept (out.thin (by decide))
   have checked : (methods 64).blocks.all (fun b =>
       [4,5,13,19].contains b.number || plainBlock [2,3] 64 b.number) = true := by decide +kernel

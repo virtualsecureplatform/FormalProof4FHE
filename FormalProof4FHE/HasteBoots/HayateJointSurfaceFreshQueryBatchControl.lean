@@ -59,41 +59,52 @@ variable {pin total : Nat} {table₀ : Addr} {fields₀ : HeaderData}
     {dims : Dimensions} {test₀ : DigitTest} {mid₀ : Heap}
 variable {acc target : List Datum} {todo : List (List Datum)} {vs : List Datum}
     {step : Passage (State α T)} {path : List (Passage (State α T))}
-theorem QueryMethods.empty_queries (methods : QueryMethods machine compute)
-    (tr : Transition machine 64 0 mem after) : after (.localSlot 5) = .vector [] := by
+/-- Both matrix visitors allocate a vector, then push each callback's output.
+The rotation loop has a different return type. -/
+structure RowMethods (machine : Imports (State α T)) (g : Visitor) : Prop where
+  vector : g ≠ .rotation
+  empty : ReadOnlyAt machine g.method 0 emptySources
+  push : Records machine g.method 11 (quietEdit pushQueries)
+
+variable {g : Visitor}
+
+theorem RowMethods.empty_queries (methods : RowMethods machine g)
+    (tr : Transition machine g.method 0 mem after) : after (.localSlot 5) = .vector [] := by
   obtain ⟨_,_,_,valid,num,rfl,rfl⟩ := tr
-  obtain ⟨ev,call,_⟩ := read_only_call methods.empty valid num (d := 5) (fn := 489) rfl
+  obtain ⟨ev,call,_⟩ := read_only_call methods.empty valid num (d := 5) (fn := 489) (by
+      have vector := methods.vector
+      cases g <;> first | contradiction | rfl)
   exact call.stored.trans (Option.some.inj call.value).symm
 
 def queryControl (vs : List Datum) := okValue 591 (.vector vs)
 
-theorem query_branch (tr : Transition lib 64 7 mem after)
+theorem query_branch (vector : g ≠ .rotation) (tr : Transition lib g.method 7 mem after)
     (std : ReadOnly lib) (reply : mem (.localSlot 15) = queryRowReply vs) :
     SavedSlots [5,12] mem after ∧ after (.localSlot 14) = queryControl vs := by
-  refine ⟨tr.kept std (by decide +kernel),tr.observed ?_⟩
+  refine ⟨tr.kept std (by cases g <;> first | contradiction | decide +kernel),tr.observed ?_⟩
   intro _ _ _
   rw [←overwrite reply]
-  rfl
+  cases g <;> first | contradiction | rfl
 
-theorem query_continues (valid : p.Valid (handler lib fuel depth) lib.cleanup 64)
+theorem query_continues (vector : g ≠ .rotation) (valid : p.Valid (handler lib fuel depth) lib.cleanup g.method)
     (site : p.number = 10) (control : p.mem (.localSlot 14) = queryControl vs) :
     p.next = some 11 := by
-  have shape : (source 64 10).any (fun b => quiet b.exit) = true := rfl
+  have shape : (source g.method 10).any (fun b => quiet b.exit) = true := by cases g <;> rfl
   simp only [←site,valid.hit,Option.any_some] at shape
-  have selected : (plainStep lib.cleanup 64 10 p.mem).map Prod.fst = some (some 11) := by
+  have selected : (plainStep lib.cleanup g.method 10 p.mem).map Prod.fst = some (some 11) := by
     rw [←overwrite control]
-    rfl
+    cases g <;> first | contradiction | rfl
   simpa only [plainStep,←site,valid.hit,Option.bind_eq_bind,Option.bind_some,shape,ite_true,
     valid.localRun,←Loop.quiet_frame valid.called shape,valid.leaves,Option.map_some,
     Option.some.injEq] using selected
 
-theorem query_pack (tr : Transition lib 64 5 mem after)
+theorem query_pack (vector : g ≠ .rotation) (tr : Transition lib g.method 5 mem after)
     (buffer : mem (.localSlot 5) = .vector acc) :
     after (.localSlot 0) = okValue 646 (.vector acc) := by
   apply tr.observed
   intro _ _ _
   rw [←overwrite buffer]
-  rfl
+  cases g <;> first | contradiction | rfl
 
 end MachineCode.Blocks.Fresh
 end

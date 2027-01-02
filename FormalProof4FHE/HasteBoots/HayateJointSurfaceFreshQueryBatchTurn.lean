@@ -117,7 +117,7 @@ theorem visitor_turn_draw
   have nested : VisitedFrame (monitored table obj setup w device) (decode table point)
       input fuel depth' 78 p.start ev.taken ev.request.values m ev.answer p.stop mark.call ps :=
     ⟨.child visit.1 visit.2.1 visit.2.2.1 visit.2.2.2 member hit link event,child,pass,run⟩
-  have held := (visitor_callback storage valid turn.site event turn.ready).2.1
+  have held := (visitor_callback (g := .known) (by intro h; contradiction) storage valid turn.site event turn.ready).2.1
   have callback := visitor_enter ops args turn.ready turn.index held child.size
   obtain ⟨z,vs,read,ret,trace⟩ := callback_draw source methods std stable bound nested callback active
   have result := child_receipt (k := 78) (d := 15) valid turn.site event (by decide +kernel)

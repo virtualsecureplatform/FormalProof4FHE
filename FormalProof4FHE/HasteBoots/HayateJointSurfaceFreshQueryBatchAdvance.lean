@@ -59,15 +59,15 @@ variable {pin total : Nat} {table₀ : Addr} {fields₀ : HeaderData}
     {dims : Dimensions} {test₀ : DigitTest} {mid₀ : Heap}
 variable {acc target : List Datum} {todo : List (List Datum)} {vs : List Datum}
     {step : Passage (State α T)} {path : List (Passage (State α T))}
-theorem QueryQueue.non_callback (methods : QueryMethods machine compute)
+theorem QueryQueue.non_callback {g : Visitor} (methods : RowMethods machine g)
     (std : ReadOnly machine)
-    (valid : step.Valid (handler machine fuel depth) machine.cleanup 64)
-    (returns : step.next = none → passed 64 step.after)
+    (valid : step.Valid (handler machine fuel depth) machine.cleanup g.method)
+    (returns : step.next = none → passed g.method step.after)
     (non : step.number ≠ 4)
     (st : QueryQueue (some step.number) step.mem todo target) :
     QueryQueue step.next step.after todo target := by
-  have next := Visitor.edge (g := .known) valid returns
-  have tr : Transition machine 64 step.number step.mem step.after := ⟨_,_,_,valid,rfl,rfl,rfl⟩
+  have next := Visitor.edge (g := g) valid returns
+  have tr : Transition machine g.method step.number step.mem step.after := ⟨_,_,_,valid,rfl,rfl,rfl⟩
   cases st with
   | start eq goal =>
     rw [Option.some.inj eq] at tr next
@@ -76,18 +76,20 @@ theorem QueryQueue.non_callback (methods : QueryMethods machine compute)
     have site : step.number ∈ [2,3,4,5,15,17] := by simpa using here
     by_cases pack : step.number = 5
     · rw [pack] at tr next
-      exact .done (List.mem_singleton.mp next) (query_pack tr cell) goal
-    exact keep_query_buffer tr std (by simpa [non,pack] using site) next cell goal
+      exact .done (List.mem_singleton.mp next) (query_pack (g := g) methods.vector tr cell) goal
+    exact keep_query_buffer (g := g) methods.vector tr std (by simpa [non,pack] using site) next cell goal
   | waiting eq cell ptr reply goal =>
     rw [Option.some.inj eq] at tr next
-    obtain ⟨kept,result⟩ := query_branch tr std reply
+    obtain ⟨kept,result⟩ := query_branch (g := g) methods.vector tr std reply
     exact .ready (.inl (List.mem_singleton.mp next)) ((kept.slot_eq (by decide)).trans cell)
       ((kept.slot_eq (by decide)).trans ptr) result goal
   | ready here cell ptr control goal =>
     rcases here with eq | eq
-    · have advance := query_continues valid (Option.some.inj eq) control
+    · have advance := query_continues (g := g) methods.vector valid (Option.some.inj eq) control
       rw [Option.some.inj eq] at tr
-      have kept := tr.kept std (keep := [5,12,14]) (by decide +kernel)
+      have kept := tr.kept std (keep := [5,12,14]) (by
+        have vector := methods.vector
+        cases g <;> first | contradiction | decide +kernel)
       exact .ready (.inr advance) ((kept.slot_eq (by decide)).trans cell)
         ((kept.slot_eq (by decide)).trans ptr) ((kept.slot_eq (by decide)).trans control) goal
     rw [Option.some.inj eq] at tr next

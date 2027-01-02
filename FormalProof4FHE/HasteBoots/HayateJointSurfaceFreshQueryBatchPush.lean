@@ -59,17 +59,22 @@ variable {pin total : Nat} {table₀ : Addr} {fields₀ : HeaderData}
     {dims : Dimensions} {test₀ : DigitTest} {mid₀ : Heap}
 variable {acc target : List Datum} {todo : List (List Datum)} {vs : List Datum}
     {step : Passage (State α T)} {path : List (Passage (State α T))}
-theorem QueryMethods.push_query (methods : QueryMethods machine compute)
-    (tr : Transition machine 64 11 mem after)
+variable {g : Visitor}
+
+theorem RowMethods.push_query (methods : RowMethods machine g)
+    (tr : Transition machine g.method 11 mem after)
     (cell : mem (.localSlot 5) = .vector acc)
     (ptr : mem (.localSlot 12) = visitorCursor)
     (control : mem (.localSlot 14) = queryControl vs) :
     after (.localSlot 5) = .vector (acc ++ [.vector vs]) := by
-  have wire : Wired 64 11 mem [visitorCursor,.vector vs] [5] := by
+  have wire : Wired g.method 11 mem [visitorCursor,.vector vs] [5] := by
     rw [←overwrite ptr,←overwrite control]
-    exact ⟨rfl,fun _ => rfl,fun _ => rfl,rfl⟩
+    have vector := methods.vector
+    cases g <;> first | contradiction | exact ⟨rfl,fun _ => rfl,fun _ => rfl,rfl⟩
   obtain ⟨p,_,_,valid,num,rfl,rfl⟩ := tr
-  have sig : producer 64 11 = some (11,495) := rfl
+  have sig : producer g.method 11 = some (11,495) := by
+      have vector := methods.vector
+      cases g <;> first | contradiction | rfl
   obtain ⟨ev,event,_,sent,placed,_⟩ := Loop.produced sig valid num
   obtain ⟨args,saved⟩ := wire.live valid num event
   have called := valid.called
@@ -87,12 +92,12 @@ theorem QueryMethods.push_query (methods : QueryMethods machine compute)
   rw [placed,←wrote]
   rfl
 
-theorem after_query_call (safe : Storage lib)
-    (valid : p.Valid (handler lib fuel depth) lib.cleanup 64)
-    (site : p.number = 4) (ready : Visitor.known.Loaded total (Visitor.keyCell pin) [] p.mem) :
+theorem after_query_call (vector : g ≠ .rotation) (safe : Storage lib)
+    (valid : p.Valid (handler lib fuel depth) lib.cleanup g.method)
+    (site : p.number = 4) (ready : g.Loaded total (Visitor.keyCell pin) [] p.mem) :
     p.after (.localSlot 5) = p.mem (.localSlot 5) ∧ p.after (.localSlot 12) = visitorCursor := by
-  obtain ⟨ev,event,_⟩ := Visitor.reported (g := .known) valid site ()
-  obtain ⟨_,before,ref,_,kept⟩ := visitor_callback safe valid site event ready
+  obtain ⟨ev,event,_⟩ := Visitor.reported (g := g) valid site ()
+  obtain ⟨_,before,ref,_,kept⟩ := visitor_callback vector safe valid site event ready
   exact ⟨(kept.slot_eq (by decide)).trans (before.slot_eq (by decide)),
     (kept.slot_eq (by decide)).trans ref⟩
 
