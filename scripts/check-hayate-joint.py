@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStampContract", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStampRoleFinal", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1542,6 +1542,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.BundleFact.next", "Caller.MachineCode.Blocks.Fresh.BundleFact.reach", "Caller.MachineCode.Blocks.Fresh.ParameterMethods.position",
     "Caller.MachineCode.Blocks.Fresh.rotation_parent",
     "Caller.MachineCode.Blocks.Fresh.child_front",
+    "Caller.MachineCode.Blocks.Fresh.HeaderData.ordered", "Caller.MachineCode.Blocks.Fresh.RoleIds.enter", "Caller.MachineCode.Blocks.Fresh.RoleIds.existing",
+    "Caller.MachineCode.Blocks.Fresh.RoleIds.kept", "Caller.MachineCode.Blocks.Fresh.RoleIds.secure", "Caller.MachineCode.Blocks.Fresh.role_array_push",
+    "Caller.MachineCode.Blocks.Fresh.RoleIds.slice", "Caller.MachineCode.Blocks.Fresh.StampMethods.array", "Caller.MachineCode.Blocks.Fresh.parameter_push",
+    "Caller.MachineCode.Blocks.Fresh.ParameterSet.enter", "Caller.MachineCode.Blocks.Fresh.ParameterSet.kept", "Caller.MachineCode.Blocks.Fresh.ParameterSet.existing",
+    "Caller.MachineCode.Blocks.Fresh.StampOrigin.rotation", "Caller.MachineCode.Blocks.Fresh.stamp_frame", "Caller.MachineCode.Blocks.Fresh.stage_prefix",
+    "Caller.MachineCode.Blocks.Fresh.stage_final_call",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
