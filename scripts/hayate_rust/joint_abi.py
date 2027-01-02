@@ -660,6 +660,47 @@ def check_zero(c):
                 zero_kind(c, sig["output"]) == output, "ZeroCheck signature", name)
 
 
+def check_folded(c):
+    """Pin the degree-six weight generator and the folded product verifier for both roles."""
+    protocol = "snarks::packed_key_switch::canonical::protocol::"
+    folded = protocol + "folded::"
+    checks = c.types[191]
+    require(checks["def_id"] == 191 and abi.declaration(c, abi.vector_element(c, checks)) == 192,
+            "folded zero proofs")
+    abi.check_layout(c, {
+        185: (protocol + "SharedKeyFoldedRelationProof", (
+            ("checks", 191), ("key_values", 24), ("gate_coeff_ntt_values", 23))),
+    }, {
+        203: ("core::result::Result", (("Ok", 148), ("Err", 204))),
+        360: ("core::ops::control_flow::ControlFlow", (("Continue", 333), ("Break", 361))),
+    }, point_kind)
+
+    size = "Usize"
+    tx = ("mutable", 39)
+    backend = ("shared", 1)
+    proof = ("shared", 185)
+    result = "core::result::impl::"
+    for i, name, inputs, output in [
+        (110, "snarks::packed_pbs::canonical::shape", (size, size, size), 153),
+        (162, folded + "fold_weights", (tx, size, size, "Bool"), 25),
+        (179, folded + "verify_shared",
+         (tx, backend, ("shared", 153), proof, ("shared", ("slice", 26)), size), 203),
+        (321, "algebra::goldilocks::impl::one", (), 5),
+        (483, "alloc::vec::impl::new", (), 25),
+        (484, folded + "powers", (5, size), 26),
+        (490, "alloc::vec::impl::index", (("shared", 191), size), ("shared", 192)),
+        (491, result + "branch", (336,), 360),
+        (492, result + "from_residual", (361,), 203),
+        (493, folded + "factors", (backend, size, proof, ("shared", ("slice", 5)), size, size), 25),
+        (965, "snarks::packed_key_switch::product_shape_dimensions", (size, size, size), 153),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "folded signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -713,6 +754,7 @@ def check(c):
     check_switch_claims(c)
     check_extraction(c)
     check_zero(c)
+    check_folded(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)

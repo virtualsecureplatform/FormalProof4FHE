@@ -366,6 +366,36 @@ def zero_check(types, method, mutable):
     method(2591, packed + "round_values", [fields, fields], record(26))
 
 
+def folded_check(types, method, mutable):
+    protocol = "snarks::packed_key_switch::canonical::protocol::"
+    folded = protocol + "folded::"
+    size = {"Literal": {"UInt": "Usize"}}
+    tx = mutable(39)
+    backend = borrow(record(1))
+    proof = borrow(record(185))
+    types[191] = vector(191, record(192))
+    types[185] = declaration(185, protocol + "SharedKeyFoldedRelationProof", {"Struct": [
+        {"name": "checks", "ty": record(191)}, {"name": "key_values", "ty": record(24)},
+        {"name": "gate_coeff_ntt_values", "ty": record(23)}]})
+    types[203] = declaration(203, "core::result::Result", {"Enum": [
+        variant(0, "Ok", record(148)), variant(1, "Err", record(204))]})
+    types[360] = declaration(360, "core::ops::control_flow::ControlFlow", {"Enum": [
+        variant(0, "Continue", record(333)), variant(1, "Break", record(361))]})
+    method(110, "snarks::packed_pbs::canonical::shape", [size, size, size], record(153))
+    method(162, folded + "fold_weights", [tx, size, size, {"Literal": "Bool"}], record(25))
+    method(179, folded + "verify_shared",
+           [tx, backend, borrow(record(153)), proof, borrow({"Slice": record(26)}), size], record(203))
+    method(321, "algebra::goldilocks::impl::one", [], record(5))
+    method(483, "alloc::vec::impl::new", [], record(25))
+    method(484, folded + "powers", [record(5), size], record(26))
+    method(490, "alloc::vec::impl::index", [borrow(record(191)), size], borrow(record(192)))
+    method(491, "core::result::impl::branch", [record(336)], record(360))
+    method(492, "core::result::impl::from_residual", [record(361)], record(203))
+    method(493, folded + "factors",
+           [backend, size, proof, borrow({"Slice": record(5)}), size, size], record(25))
+    method(965, "snarks::packed_key_switch::product_shape_dimensions", [size, size, size], record(153))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -489,6 +519,7 @@ class ProjectedEntryTest(unittest.TestCase):
         switch_claims(self.types, method)
         extraction(self.types, method, mutable)
         zero_check(self.types, method, mutable)
+        folded_check(self.types, method, mutable)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -551,6 +582,44 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_folded_signatures(self):
+        for i in (110, 162, 179, 321, 483, 484, 490, 491, 492, 493, 965):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "folded signature"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_folded_weight_role(self):
+        self.functions[162]["signature"]["inputs"][3] = {"Literal": {"UInt": "Usize"}}
+        with self.assertRaisesRegex(ValueError, "folded signature"):
+            joint_abi.check(self.c)
+
+    def test_folded_weights_slice(self):
+        self.functions[179]["signature"]["inputs"][4] = borrow({"Slice": record(5)})
+        with self.assertRaisesRegex(ValueError, "folded signature"):
+            joint_abi.check(self.c)
+
+    def test_folded_proof_depth(self):
+        self.types[185]["kind"]["Struct"][2]["ty"] = record(24)
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_folded_zero_proof(self):
+        self.types[191] = vector(191, record(358))
+        with self.assertRaisesRegex(ValueError, "folded zero proofs"):
+            joint_abi.check(self.c)
+
+    def test_folded_query_depth(self):
+        self.types[203]["kind"]["Enum"][0]["fields"][0]["ty"] = record(149)
+        with self.assertRaises(ValueError):
+            joint_abi.check(self.c)
+
+    def test_folded_zero_residual(self):
+        self.types[360]["kind"]["Enum"][1]["fields"][0]["ty"] = record(583)
+        with self.assertRaises(ValueError):
             joint_abi.check(self.c)
 
     def test_zero_signatures(self):
