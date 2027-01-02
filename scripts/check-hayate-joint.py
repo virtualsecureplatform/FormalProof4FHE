@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroVisit", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroBind", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1737,6 +1737,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.result_report", "Caller.MachineCode.Blocks.Fresh.nested_result", "Caller.MachineCode.Blocks.Fresh.ZeroStart.forward",
     "Caller.MachineCode.Blocks.Fresh.passage_head", "Caller.MachineCode.Blocks.Fresh.quiet_state", "Caller.MachineCode.Blocks.Fresh.zero_finish",
     "Caller.MachineCode.Blocks.Fresh.ZeroVisit.nested",
+    "Caller.MachineCode.Blocks.Fresh.records_append", "Caller.MachineCode.Blocks.Fresh.LinkServices.shape_calls", "Caller.MachineCode.Blocks.Fresh.Resumes.validate",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.reduce_shape", "Caller.MachineCode.Blocks.Fresh.Resumes.no_failure", "Caller.MachineCode.Blocks.Fresh.borrowed_bytes",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.append_read", "Caller.MachineCode.Blocks.Fresh.degree_cleanup", "Caller.MachineCode.Blocks.Fresh.degree_passed",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.control", "Caller.MachineCode.Blocks.Fresh.ShapeRef.kept", "Caller.MachineCode.Blocks.Fresh.ShapeRef.positive",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.initial_degree", "Caller.MachineCode.Blocks.Fresh.Resumes.discard_slot", "Caller.MachineCode.Blocks.Fresh.reduced_degree",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.reduced", "Caller.MachineCode.Blocks.Fresh.ShapeRef.message", "Caller.MachineCode.Blocks.Fresh.ShapeCalls.bound_zero",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
