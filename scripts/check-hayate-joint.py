@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackParent", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrProjectionReturn", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2093,6 +2093,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.StackInputs.layout", "Caller.MachineCode.Blocks.Fresh.InnerCall.external_writer", "Caller.MachineCode.Blocks.Fresh.RowLive.stack_return",
     "Caller.MachineCode.Blocks.Fresh.SplitParams.relay", "Caller.MachineCode.Blocks.Fresh.StackReady.kept", "Caller.MachineCode.Blocks.Fresh.StackInputs.returned",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.stack_parent",
+    "Caller.MachineCode.Blocks.Fresh.projection_errors", "Caller.MachineCode.Blocks.Fresh.projected_point_map", "Caller.MachineCode.Blocks.Fresh.projected_point_branch",
+    "Caller.MachineCode.Blocks.Fresh.projected_point_tag", "Caller.MachineCode.Blocks.Fresh.projected_point_move", "Caller.MachineCode.Blocks.Fresh.projected_point",
+    "Caller.MachineCode.Blocks.Fresh.projected_scalar_map", "Caller.MachineCode.Blocks.Fresh.projected_scalar_branch", "Caller.MachineCode.Blocks.Fresh.projected_scalar_tag",
+    "Caller.MachineCode.Blocks.Fresh.projected_scalar_move", "Caller.MachineCode.Blocks.Fresh.projected_scalar_accepted", "Caller.MachineCode.Blocks.Fresh.projected_test_map",
+    "Caller.MachineCode.Blocks.Fresh.projected_test_branch", "Caller.MachineCode.Blocks.Fresh.projected_test_tag", "Caller.MachineCode.Blocks.Fresh.projected_test_move",
+    "Caller.MachineCode.Blocks.Fresh.projected_test_accepted", "Caller.MachineCode.Blocks.Fresh.projection_passed", "Caller.MachineCode.Blocks.Fresh.CostContract.gate_append",
+    "Caller.MachineCode.Blocks.Fresh.projection_return",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

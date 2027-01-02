@@ -36,7 +36,9 @@ def CostWatch.allows (m : Heap) (args : List Datum) (change : Change) : CostWatc
 
 def wrapperWatches (b : Bool) (j : Nat) : List (Bool × CostWatch) :=
   [(digitPrefix.contains j,.localSlots [2]),(j == 30,.localSlots (slotShield b)),
-   ((slotInterval b).contains j,.row (rowSlot (stackFrame b)) (slotShield b))]
+   ((slotInterval b).contains j,.row (rowSlot (stackFrame b)) (slotShield b)),
+   -- The scalar matrices must survive the final gate-table transcript write.
+   (j == stackPC b 189,.localSlots [stackReg b 204])]
 
 /-- Borrowed inputs and derived helper, registry and slice slots live until the
     stacked lookup call. A method result is written separately from its effects. -/
