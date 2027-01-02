@@ -111,8 +111,8 @@ theorem builder_path (init : KeyOrigin lib entry packet k) (one : solo = true �
     (read : Occurs ps (prepareDigitPC solo) p) (sample : p.mem (.localSlot (queryLocal solo)) = pts)
     (seen : Occurs ps (stageCheck solo) r)
     (slot₀ : r.mem (.localSlot (stageLocal solo)) = .vector reg) :
-    ∃ m m', BuildAt solo entry.api packet pts m ∧
-      Walk lib (endpointMethod solo) (buildRoute solo ++ [buildEnd solo]) m m' ∧
+    ∃ first m', Occurs ps (buildStart solo) first ∧ BuildAt solo entry.api packet pts first.mem ∧
+      Walk lib (endpointMethod solo) (buildRoute solo ++ [buildEnd solo]) first.mem m' ∧
       m' (.localSlot (stageLocal solo)) = .vector reg := by
   have same : endpointMethod solo = (keySite solo).path.method := by cases solo <;> rfl
   have run := visit.2.2.2
@@ -127,7 +127,7 @@ theorem builder_path (init : KeyOrigin lib entry packet k) (one : solo = true �
   obtain ⟨end₀,hit,held⟩ := staged init.storage run seen slot₀
   obtain ⟨r,first,steps⟩ := hit.segment (pcs := buildRoute solo) (src := buildStart solo)
     run (build_incoming solo) visit.2.1.top (by cases solo <;> rfl)
-  exact ⟨_,_,begin₀.from_check init.storage run read first,
+  exact ⟨_,_,first,begin₀.from_check init.storage run read first,
     steps.append (.cons (hit.move run) (.nil _)),held⟩
 
 end MachineCode.Blocks.Fresh

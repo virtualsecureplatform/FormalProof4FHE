@@ -84,7 +84,7 @@ theorem ExecutedQuery.registered (init : KeyOrigin machine input₀ packet k)
     Registered build solo pts digits reg := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,early,frame,read,arg⟩ := sample
   cases role_path_unique init visit frame (by cases solo <;> decide)
-  obtain ⟨m,m',ready,path,stages⟩ := builder_path init one methods visit read (arg.trans live)
+  obtain ⟨_,_,_,ready,path,stages⟩ := builder_path init one methods visit read (arg.trans live)
     seen slot₀
   refine ⟨rows,live,?_⟩
   cases solo

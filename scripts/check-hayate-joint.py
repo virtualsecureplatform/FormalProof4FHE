@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBuildRegister", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshOutputRegister", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1688,6 +1688,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.batch_inputs", "Caller.MachineCode.Blocks.Fresh.BuildAt.direct_input", "Caller.MachineCode.Blocks.Fresh.direct_build",
     "Caller.MachineCode.Blocks.Fresh.BuildAt.batch_input", "Caller.MachineCode.Blocks.Fresh.transferred_local", "Caller.MachineCode.Blocks.Fresh.assembler_moves",
     "Caller.MachineCode.Blocks.Fresh.batch_build", "Caller.MachineCode.Blocks.Fresh.ExecutedQuery.registered",
+    "Caller.MachineCode.Blocks.Fresh.local_take", "Caller.MachineCode.Blocks.Fresh.first_output_point", "Caller.MachineCode.Blocks.Fresh.step_output",
+    "Caller.MachineCode.Blocks.Fresh.packet_carried", "Caller.MachineCode.Blocks.Fresh.direct_ends", "Caller.MachineCode.Blocks.Fresh.group_outputs",
+    "Caller.MachineCode.Blocks.Fresh.batch_end_pair", "Caller.MachineCode.Blocks.Fresh.batch_ends", "Caller.MachineCode.Blocks.Fresh.ExecutedQuery.both",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
