@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrCanonicalInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrJobSent", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1980,6 +1980,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.canonical_out", "Caller.MachineCode.Blocks.Fresh.canonical_route", "Caller.MachineCode.Blocks.Fresh.FullRequests.result",
     "Caller.MachineCode.Blocks.Fresh.no_writes", "Caller.MachineCode.Blocks.Fresh.no_cost_writes", "Caller.MachineCode.Blocks.Fresh.LinkServices.no_writes_at",
     "Caller.MachineCode.Blocks.Fresh.canonical_guard", "Caller.MachineCode.Blocks.Fresh.canonical_projected", "Caller.MachineCode.Blocks.Fresh.LinkServices.canonical_calls",
+    "Caller.MachineCode.Blocks.Fresh.JobSite.path_ok", "Caller.MachineCode.Blocks.Fresh.job_produced", "Caller.MachineCode.Blocks.Fresh.JobMethods.built",
+    "Caller.MachineCode.Blocks.Fresh.JobValues.saved", "Caller.MachineCode.Blocks.Fresh.JobValues.borrowed", "Caller.MachineCode.Blocks.Fresh.JobValues.reborrow",
+    "Caller.MachineCode.Blocks.Fresh.JobMethods.before_views", "Caller.MachineCode.Blocks.Fresh.JobMethods.tables", "Caller.MachineCode.Blocks.Fresh.JobData.fixed",
+    "Caller.MachineCode.Blocks.Fresh.JobMethods.delivered",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
