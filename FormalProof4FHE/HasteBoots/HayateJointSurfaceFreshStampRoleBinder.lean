@@ -74,13 +74,14 @@ variable {addr p₀ : Addr} {start stop : S} {ps₀ : List (Passage S)}
 open Loop.Wiring renaming Kept → SavedSlots, Outer → OuterAddr
 variable {f : PureFn}
 open Parents (outer_push Existing Foreign walk_kept retain)
-variable {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
+variable {words : List ProfileWord} {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
     {m₀ : Heap} {startPC : Nat}
 
-theorem ParameterSet.stage_kept (params : ParameterSet mem ptr 411 ids)
+theorem ParameterSet.stage_kept (params : ParameterSet mem ptr 411 ids words)
     (secure : SecureRef true ptr) (held : Shielded true keep mem after) :
-    ParameterSet after ptr 411 ids :=
-  ⟨params.roles.secure secure held,(held (.allocation 411) rfl).trans params.cell⟩
+    ParameterSet after ptr 411 ids words :=
+  ⟨params.roles.secure secure held,(held (.allocation 411) rfl).trans params.cell,
+    params.geometry.secure secure held⟩
 
 def BinderParameters (mem : Heap) (ids : Fin 4 → Digest) :=
   StageInput mem 823 ∧ ∃ ptr, ParameterSet mem ptr 823 ids

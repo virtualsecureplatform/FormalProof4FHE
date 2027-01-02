@@ -74,12 +74,13 @@ variable {addr p₀ : Addr} {start stop : S} {ps₀ : List (Passage S)}
 open Loop.Wiring renaming Kept → SavedSlots, Outer → OuterAddr
 variable {f : PureFn}
 open Parents (outer_push Existing Foreign walk_kept retain)
-variable {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
+variable {words : List ProfileWord} {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
     {m₀ : Heap} {startPC : Nat}
 
-theorem StampOrigin.relay_parameters (init : StampOrigin lib entry ids)
+theorem StampOrigin.relay_fields (init : StampOrigin lib entry ids)
+    (geom : ProfileWords entry.heap (.root (.allocation 0)) words)
     (seen : Reach lib pick entry (relayId solo) x mem xs ans y a) :
-    RelayParameters (enter (relayId solo) mem xs) ids := by
+    RelayParameters (enter (relayId solo) mem xs) ids words := by
   obtain ⟨i,j,_,_,_,_,_,_,parent,batch,single,call⟩ :=
     parent_frame seen (by cases entry.api <;> cases solo <;> decide)
   cases solo with
@@ -87,29 +88,34 @@ theorem StampOrigin.relay_parameters (init : StampOrigin lib entry ids)
     change (i == 5 && j == 290) = true at single
     simp only [Bool.and_eq_true,beq_iff_eq] at single
     obtain ⟨rfl,rfl⟩ := single
-    exact init.storage.direct_params call (init.rotation (v := .direct16) parent)
+    exact init.storage.direct_params call (init.rotation_fields (v := .direct16) geom parent)
   | false =>
     change Parents.allowed i j 18 = true at batch
     simp only [Parents.allowed,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at batch
     obtain ⟨_,prior,sent⟩ := call
     rcases batch with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-    · have input := init.rotation (v := .batch) parent
+    · have input := init.rotation_fields (v := .batch) geom parent
       obtain ⟨_,earlier,walk⟩ := prior.segment (srcPC := 369) (pcs := Parents.batchTail)
         Parents.batch_closed.2 (by decide) rfl
       exact batch_params (pre := false) walk sent init.host.foreign
         (input.existing (Parents.batch_preserved init.host.foreign init.host.drops earlier))
-    have input := init.rotation (v := .general17) parent
+    have input := init.rotation_fields (v := .general17) geom parent
     obtain ⟨_,earlier,walk⟩ := prior.segment (srcPC := 519) (pcs := Parents.nandTail)
       Parents.nand_closed.2 (by decide) rfl
     exact batch_params (pre := true) walk sent init.host.foreign
       (input.existing (Parents.nand_preserved init.host.foreign init.host.drops init.host.boxes earlier))
 
-def SwitchParameters (mem : Heap) (ids : Fin 4 → Digest) :=
-  StageInput mem 411 ∧ ∃ ptr, SecureRef true ptr ∧ ParameterSet mem ptr 411 ids
+theorem StampOrigin.relay_parameters (init : StampOrigin lib entry ids)
+    (seen : Reach lib pick entry (relayId solo) x mem xs ans y a) :
+    RelayParameters (enter (relayId solo) mem xs) ids :=
+  init.relay_fields (by intro w h; contradiction) seen
 
-theorem RelayParameters.forward (relay : RelayParameters mem ids)
+def SwitchParameters (mem : Heap) (ids : Fin 4 → Digest) (words : List ProfileWord := []) :=
+  StageInput mem 411 ∧ ∃ ptr, SecureRef true ptr ∧ ParameterSet mem ptr 411 ids words
+
+theorem RelayParameters.forward (relay : RelayParameters mem ids words)
     (call : Nested lib (relayId solo) 0 (keySite solo).path.method mem after) :
-    SwitchParameters after ids := by
+    SwitchParameters after ids words := by
   obtain ⟨ref,ptr,out,params⟩ := relay
   obtain ⟨here,before,sent⟩ := call
   obtain rfl := relay_starts before
@@ -124,9 +130,10 @@ theorem RelayParameters.forward (relay : RelayParameters mem ids)
   exact ⟨(args 1 9 (by cases solo <;> rfl)).trans (congrArg (value push) setup),
     _,secure_twice out,params.enter copy⟩
 
-theorem StampOrigin.switch_parameters (init : StampOrigin lib entry ids)
+theorem StampOrigin.switch_fields (init : StampOrigin lib entry ids)
+    (geom : ProfileWords entry.heap (.root (.allocation 0)) words)
     (seen : Reach lib pick entry (keySite solo).path.method x mem xs ans y a) :
-    SwitchParameters (enter (keySite solo).path.method mem xs) ids := by
+    SwitchParameters (enter (keySite solo).path.method mem xs) ids words := by
   obtain ⟨i,j,_,_,_,_,_,_,parent,batch,single,call⟩ :=
     parent_frame seen (by cases entry.api <;> cases solo <;> decide)
   have edge : i = relayId solo ∧ j = 0 := by
@@ -138,7 +145,12 @@ theorem StampOrigin.switch_parameters (init : StampOrigin lib entry ids)
       change (i == 17 && j == 0) = true at single
       simpa [relayId] using single
   obtain ⟨rfl,rfl⟩ := edge
-  exact (init.relay_parameters parent).forward call
+  exact (init.relay_fields geom parent).forward call
+
+theorem StampOrigin.switch_parameters (init : StampOrigin lib entry ids)
+    (seen : Reach lib pick entry (keySite solo).path.method x mem xs ans y a) :
+    SwitchParameters (enter (keySite solo).path.method mem xs) ids :=
+  init.switch_fields (by intro w h; contradiction) seen
 
 end MachineCode.Blocks.Fresh
 end

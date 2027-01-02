@@ -77,38 +77,76 @@ open Parents (outer_push Existing Foreign walk_kept retain)
 variable {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
     {m₀ : Heap} {startPC : Nat}
 
-def rolesFact (ids : Fin 4 → Digest) : BundleFact where
-  holds m addr := RoleIds m addr ids
-  enter h copy := h.enter copy
+/-- Selected machine words from the geometry of a public role. -/
+structure ProfileWord where
+  role : Fin 4
+  field : Nat
+  bits : Nat
+
+def geometryWord (p : Addr) (slot : Nat) : Addr :=
+  (profileGeometry p).field (.adt 16 none) slot
+
+def ProfileWord.location (w : ProfileWord) (ptr : Addr) :=
+  geometryWord (profileRole ptr w.role) w.field
+
+def ProfileWords (mem : Heap) (ptr : Addr) (words : List ProfileWord) :=
+  ∀ w ∈ words, (w.location ptr).load mem = some (.bits w.bits)
+
+variable {words : List ProfileWord}
+
+theorem ProfileWords.enter (stored : ProfileWords mem ptr words) (out : OuterAddr ptr)
+    (copy : ambient k mem after) :
+    ProfileWords after (migrate push ptr) words :=
+  fun w h => copy.load (a₀ := w.location ptr) out (stored w h)
+
+theorem ProfileWords.kept (stored : ProfileWords mem ptr words) (out : OuterAddr ptr)
+    (keep₀ : SavedSlots keep mem after) : ProfileWords after ptr words :=
+  fun w h => (keep₀.load (a₀ := w.location ptr) out).trans (stored w h)
+
+theorem ProfileWords.existing (stored : ProfileWords mem ptr words) (out : OuterAddr ptr)
+    (held : Existing mem after) : ProfileWords after ptr words :=
+  fun w h => held.load (a₀ := w.location ptr) out (stored w h)
+
+theorem ProfileWords.secure (stored : ProfileWords mem ptr words) (out : SecureRef true ptr)
+    (held : Shielded true keep mem after) : ProfileWords after ptr words :=
+  fun w h => (held.load (ptr := w.location ptr) out).trans (stored w h)
+
+def rolesFact (ids : Fin 4 → Digest) (words : List ProfileWord) : BundleFact where
+  holds m addr := RoleIds m addr ids ∧ ProfileWords m addr words
+  enter h copy := ⟨h.1.enter copy,h.2.enter h.1.1 copy⟩
 
 def parameterRef (n : Nat) := Datum.pointer (.root (.allocation n)) none
 
 def stageAddr (n : Nat) := Addr.field (.root (.allocation n)) (.adt 43 none) 8
 
-structure ParameterSet (mem : Heap) (ptr : Addr) (n : Nat) (ids : Fin 4 → Digest) : Prop where
+structure ParameterSet (mem : Heap) (ptr : Addr) (n : Nat) (ids : Fin 4 → Digest)
+    (words : List ProfileWord := []) : Prop where
   roles : RoleIds mem ptr ids
   cell : mem (.allocation n) = parameterRecord ptr
+  geometry : ProfileWords mem ptr words
 
 theorem parameter_push (a : Addr) :
     value push (parameterRecord a) = parameterRecord (migrate push a) := rfl
 
-theorem ParameterSet.enter (params : ParameterSet mem ptr n ids) (copy : ambient k mem after) :
-    ParameterSet after (migrate push ptr) (2*n+1) ids := by
-  refine ⟨params.roles.enter copy,?_⟩
+theorem ParameterSet.enter (params : ParameterSet mem ptr n ids words) (copy : ambient k mem after) :
+    ParameterSet after (migrate push ptr) (2*n+1) ids words := by
+  refine ⟨params.roles.enter copy,?_,params.geometry.enter params.roles.1 copy⟩
   obtain ⟨t,ys,held,rfl⟩ := copy
   exact (mirror k t ys (.allocation n)).trans
     ((congrArg (value push) ((held.allocations _).trans params.cell)).trans (parameter_push ptr))
 
-theorem ParameterSet.kept (params : ParameterSet mem ptr n ids) (saved : SavedSlots keep mem after) :
-    ParameterSet after ptr n ids :=
-  ⟨params.roles.kept saved,(saved.allocations _).trans params.cell⟩
+theorem ParameterSet.kept (params : ParameterSet mem ptr n ids words) (saved : SavedSlots keep mem after) :
+    ParameterSet after ptr n ids words :=
+  ⟨params.roles.kept saved,(saved.allocations _).trans params.cell,
+    params.geometry.kept params.roles.1 saved⟩
 
-theorem ParameterSet.existing (params : ParameterSet mem ptr n ids) (saved : Existing mem after) :
-    ParameterSet after ptr n ids :=
-  ⟨params.roles.existing saved,(saved.occupied n (by rw [params.cell]; nofun)).trans params.cell⟩
+theorem ParameterSet.existing (params : ParameterSet mem ptr n ids words) (saved : Existing mem after) :
+    ParameterSet after ptr n ids words :=
+  ⟨params.roles.existing saved,(saved.occupied n (by rw [params.cell]; nofun)).trans params.cell,
+    params.geometry.existing params.roles.1 saved⟩
 
-def RotationParameters (mem : Heap) (ids : Fin 4 → Digest) :=
-  mem (.localSlot 1) = parameterRef 102 ∧ ∃ ptr, ParameterSet mem ptr 102 ids
+def RotationParameters (mem : Heap) (ids : Fin 4 → Digest) (words : List ProfileWord := []) :=
+  mem (.localSlot 1) = parameterRef 102 ∧ ∃ ptr, ParameterSet mem ptr 102 ids words
 
 structure StampOrigin (lib : Imports S) (entry : Input α S) (ids : Fin 4 → Digest) : Prop where
   data : RoleIds entry.heap (.root (.allocation 0)) ids
@@ -116,14 +154,21 @@ structure StampOrigin (lib : Imports S) (entry : Input α S) (ids : Fin 4 → Di
   host : Parents.Host lib
   storage : Storage lib
 
+theorem StampOrigin.rotation_fields (init : StampOrigin lib entry ids)
+    (geom : ProfileWords entry.heap (.root (.allocation 0)) words)
+    (seen : Reach lib pick entry (role true v) x mem xs ans y a) :
+    RotationParameters (enter (role true v) mem xs) ids words := by
+  obtain ⟨i,_,_,_,_,_,_,parent,prev,call⟩ := rotation_parent seen
+  obtain ⟨ptr,ref,data⟩ := BundleFact.reach (prop₀ := rolesFact ids words)
+    ⟨init.data,geom⟩ init.host.foreign prev (by omega)
+  obtain ⟨copy,cell,loan⟩ := init.parameters.position parent init.host.foreign ref call
+  obtain ⟨roles,loaded⟩ := data
+  exact ⟨loan,_,roles.enter copy,cell.trans (parameter_push ptr),loaded.enter roles.1 copy⟩
+
 theorem StampOrigin.rotation (init : StampOrigin lib entry ids)
     (seen : Reach lib pick entry (role true v) x mem xs ans y a) :
-    RotationParameters (enter (role true v) mem xs) ids := by
-  obtain ⟨i,_,_,_,_,_,_,parent,prev,call⟩ := rotation_parent seen
-  obtain ⟨ptr,ref,data⟩ := BundleFact.reach (prop₀ := rolesFact ids)
-    init.data init.host.foreign prev (by omega)
-  obtain ⟨copy,cell,loan⟩ := init.parameters.position parent init.host.foreign ref call
-  exact ⟨loan,_,(show RoleIds _ ptr ids from data).enter copy,cell.trans (parameter_push ptr)⟩
+    RotationParameters (enter (role true v) mem xs) ids :=
+  init.rotation_fields (by intro w h; contradiction) seen
 
 end MachineCode.Blocks.Fresh
 end

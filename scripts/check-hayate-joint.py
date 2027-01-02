@@ -1642,6 +1642,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PointMethods.push_pair", "Caller.MachineCode.Blocks.Fresh.PointMethods.advance_point", "Caller.MachineCode.Blocks.Fresh.PointLoop.finish_point",
     "Caller.MachineCode.Blocks.Fresh.PointCoordinates.length", "Caller.MachineCode.Blocks.Fresh.PointMethods.point_suffix", "Caller.MachineCode.Blocks.Fresh.bytes_fixed",
     "Caller.MachineCode.Blocks.Fresh.point_enter", "Caller.MachineCode.Blocks.Fresh.PointMethods.returned_point", "Caller.MachineCode.Blocks.Fresh.PointReturned.exported",
+    "Caller.MachineCode.Blocks.Fresh.ProfileWords.enter", "Caller.MachineCode.Blocks.Fresh.ProfileWords.kept", "Caller.MachineCode.Blocks.Fresh.ProfileWords.existing",
+    "Caller.MachineCode.Blocks.Fresh.ProfileWords.secure", "Caller.MachineCode.Blocks.Fresh.StampOrigin.rotation_fields", "Caller.MachineCode.Blocks.Fresh.StampOrigin.relay_fields",
+    "Caller.MachineCode.Blocks.Fresh.StampOrigin.switch_fields",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

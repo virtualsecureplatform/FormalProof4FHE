@@ -74,28 +74,28 @@ variable {addr p₀ : Addr} {start stop : S} {ps₀ : List (Passage S)}
 open Loop.Wiring renaming Kept → SavedSlots, Outer → OuterAddr
 variable {f : PureFn}
 open Parents (outer_push Existing Foreign walk_kept retain)
-variable {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
+variable {words : List ProfileWord} {ids : Fin 4 → Digest} {ord : List (Fin 4)} {solo pre : Bool}
     {m₀ : Heap} {startPC : Nat}
 
 def StageInput (mem : Heap) (n : Nat) := mem (.localSlot 2) = .pointer (stageAddr n) none
 
-def RelayParameters (mem : Heap) (ids : Fin 4 → Digest) :=
-  StageInput mem 205 ∧ ∃ ptr, OuterAddr ptr ∧ ParameterSet mem (migrate push ptr) 205 ids
+def RelayParameters (mem : Heap) (ids : Fin 4 → Digest) (words : List ProfileWord := []) :=
+  StageInput mem 205 ∧ ∃ ptr, OuterAddr ptr ∧ ParameterSet mem (migrate push ptr) 205 ids words
 
-theorem RotationParameters.existing (params : RotationParameters mem ids)
-    (held : Existing mem after) : RotationParameters after ids := by
+theorem RotationParameters.existing (params : RotationParameters mem ids words)
+    (held : Existing mem after) : RotationParameters after ids words := by
   obtain ⟨ref,p,cell⟩ := params
   exact ⟨held.parameters.trans ref,p,cell.existing held⟩
 
-theorem ParameterSet.relay (params : ParameterSet mem ptr 102 ids)
+theorem ParameterSet.relay (params : ParameterSet mem ptr 102 ids words)
     (copy : ambient k mem after) (ref : StageInput after 205) :
-    RelayParameters after ids :=
+    RelayParameters after ids words :=
   ⟨ref,ptr,params.roles.1,params.enter copy⟩
 
 set_option maxHeartbeats 18000000 in
 theorem Storage.direct_params (safe : Storage lib)
     (nested : Nested lib 5 290 17 origin after)
-    (input₀ : RotationParameters origin ids) : RelayParameters after ids := by
+    (input₀ : RotationParameters origin ids words) : RelayParameters after ids words := by
   obtain ⟨mem,before,sent⟩ := nested
   obtain ⟨start,prior,path⟩ := before.segment (srcPC := 286) (pcs := [286])
     (transcript_unique _ rfl) (by decide) rfl
@@ -120,8 +120,8 @@ theorem Storage.direct_params (safe : Storage lib)
 set_option maxHeartbeats 23000000 in
 theorem batch_params (walk : Walk lib (relayMethod pre) (relayTail pre) mem m₀)
     (sent : Sends (relayMethod pre) (relayPc pre) 18 m₀ after)
-    (safe : Foreign lib) (input₀ : RotationParameters mem ids) :
-    RelayParameters after ids := by
+    (safe : Foreign lib) (input₀ : RotationParameters mem ids words) :
+    RelayParameters after ids words := by
   obtain ⟨ref,a,params⟩ := input₀
   have held := walk_kept (keep := [4]) walk safe (by cases pre <;> decide +kernel)
   unfold relayTail at walk
