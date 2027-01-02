@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_gate_fields`](../interop/aeneas/hayate-source/Jointbygatefields.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_operands`](../interop/aeneas/hayate-source/Jointbycipher.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,17 +67,18 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_gate_fields`](../interop/aeneas/hayate-source/Jointbygatefields.lean.in)
+[`Experiment.pq128_service_operands`](../interop/aeneas/hayate-source/Jointbycipher.lean.in)
 installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
 [statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
+[switch operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedInstall.lean),
 [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
 and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`SwitchFieldsAt`](../interop/aeneas/hayate-source/Jointgatefields.lean.in)
-requires a protocol form, the reader operands and the accumulator,
-mask and body fields of the reached switch header. The latter can use
-the sizes recovered from the readers. The proof derives the following
-facts about that same execution.
+[`OperandReads`](../interop/aeneas/hayate-source/Jointbycipher.lean.in)
+requires a protocol form and [`Reads`](../interop/aeneas/hayate-source/Jointheaderreads.lean.in).
+The latter checks the translated reader computations against the two
+openings, gate windows and lookup transcripts from that execution.
+The proof derives the following facts.
 
 * [`HeaderSizes.roster`](../interop/aeneas/hayate-source/Jointgateroster.lean.in)
   recovers the public statements in gate order, including the output
@@ -89,6 +90,16 @@ facts about that same execution.
   identifies the coefficient rows, initial data, final accumulators and
   borrow commitments in the proof heap. The [context proof](../interop/aeneas/hayate-source/Jointnormalized.lean.in)
   follows the parameters and the digest calls for both roles.
+* The [switch proof](../interop/aeneas/hayate-source/Jointcipherfields.lean.in)
+  follows the final accumulators and the public output masks and bodies
+  through the handoff. For batches the [two arrays of slices](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateOutputTables.lean)
+  refer to the original rows in order. The [relay](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateOutputRelay.lean)
+  preserves their contents. Both [error branches](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedResult.lean)
+  exclude tuple extraction. The [direct binder](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedBinder.lean)
+  reborrows the two vectors. The [batch header](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedBatchHeader.lean)
+  reads the first three fields of the checked tuple. The table constructor
+  supplies the fourth component or an error. The installed methods compute
+  the other fields from the heap.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -174,6 +185,8 @@ takes the two stacked cost checks as hypotheses.
 takes both header messages as premises. [`pq128_service_tuples`](../interop/aeneas/hayate-source/Jointbytuples.lean.in) derives them
 from [`TupleLoads`](../interop/aeneas/hayate-source/Jointtupleloads.lean.in),
 which requires that the reached tuples contain the submitted fields.
+[`pq128_service_gate_fields`](../interop/aeneas/hayate-source/Jointbygatefields.lean.in)
+keeps only the switch normalization fields as a header premise.
 All these bounds still require
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
 This relates the translated computations at the specified positions
