@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRoleReached", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRoleTransfer", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2035,6 +2035,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RoleProfile.of_parameters", "Caller.MachineCode.Blocks.Fresh.RoleProfile.sent", "Caller.MachineCode.Blocks.Fresh.RoleProfile.direct_main",
     "Caller.MachineCode.Blocks.Fresh.RoleProfile.direct_key", "Caller.MachineCode.Blocks.Fresh.RoleProfile.borrow", "Caller.MachineCode.Blocks.Fresh.RoleProfile.wrapper",
     "Caller.MachineCode.Blocks.Fresh.StampOrigin.lookup_rotation", "Caller.MachineCode.Blocks.Fresh.StampOrigin.lookup_switch", "Caller.MachineCode.Blocks.Fresh.ActionSource.wrapper_param",
+    "Caller.MachineCode.Blocks.Fresh.pair_digit_loan", "Caller.MachineCode.Blocks.Fresh.shared_wrapper_loan", "Caller.MachineCode.Blocks.Fresh.SharedRows.wrapper",
+    "Caller.MachineCode.Blocks.Fresh.JobMethods.late_guard", "Caller.MachineCode.Blocks.Fresh.JobMethods.start_guard", "Caller.MachineCode.Blocks.Fresh.JobMethods.helper_loan",
+    "Caller.MachineCode.Blocks.Fresh.JobMethods.helper_sent", "Caller.MachineCode.Blocks.Fresh.WrapperParam.sent", "Caller.MachineCode.Blocks.Fresh.InnerParams.direct",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
