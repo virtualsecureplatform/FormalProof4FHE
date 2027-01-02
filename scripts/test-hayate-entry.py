@@ -721,6 +721,40 @@ def gkr_tree(types, method, mutable):
         method(issue, mult + "issue_requests", args_.copy(), record(761))
         method(ordinal, mult + "ordinal_sources", [registry, slots], record(src))
         method(ordinal + 1, lookup + "canonical::bind", [tx, config, helper, registry], record(1117))
+    claims = tup(record(55), record(148), record(24))
+    types[368] = declaration(368, "algebra::matrix_weighted::BroadcastQuery", {"Struct": [
+        {"name": "query", "ty": record(149)}, {"name": "post_matrix", "ty": record(376)}]})
+    for i in (774, 920):
+        types[i] = declaration(i, mult + "verify_inner_algebra::closure#3", {"Struct": []})
+    enum(376, option, [("None", None), ("Some", record(268))])
+    for i, output, err in [(317, claims, 318), (367, record(28), 318), (371, record(368), 372),
+                           (782, record(368), 318), (784, record(28), 372), (786, record(55), 318)]:
+        enum(i, "core::result::Result", [("Ok", output), ("Err", record(err))])
+    for i, ty, fn, output in [(781, 782, 1369, record(368)), (783, 367, 1374, record(28)),
+                              (785, 786, 1382, record(55)), (787, 317, 1384, claims)]:
+        enum(i, "core::ops::control_flow::ControlFlow", [("Continue", output), ("Break", record(520))])
+        method(fn, op + "branch", [record(ty)], record(i))
+    method(513, "snarks::packed_extension::scalar_query", [size, size, values], record(371))
+    method(625, vec + "index", [borrow(record(55)), size], borrow(size))
+    method(1329, op + "from_residual", [record(520)], record(521))
+    method(1365, op + "map_err", [record(371), callback(1366)], record(782))
+    method(1366, lookup + "convert", [record(372)], record(318))
+    method(1371, vec + "index", [borrow(record(762)), size], borrow(boolean))
+    method(1372, verify + "project_terminal", [borrow(record(368)), size, table], record(784))
+    method(1373, op + "map_err", [record(784), callback(1366)], record(367))
+    tickets = borrow({"Slice": ticket})
+    method(1376, vec + "deref", [borrow(record(763))], tickets)
+    method(1377, verify + "terminal", [requests, terms, tickets, values, values], boolean)
+    method(1378, transcript + "impl::append_message", [mutable(560), label, borrow(record(25))], tup())
+    method(1379, lookup + "finish_child", [mutable(39), mutable(560)], tup())
+    mask = borrow({"Slice": boolean})
+    method(1380, vec + "deref", [borrow(record(762))], mask)
+    method(1716, op + "map_err", [record(769), record(920)], record(773))
+    for oracle, params, unique, select in [(136, 1, 1381, 1383), (632, 628, 1726, 1727)]:
+        method(unique, mult + "unique_used_sources",
+               [borrow({"Slice": record(oracle)}), mask, table], record(786))
+        method(select, mult + "selected_claims",
+               [borrow(record(params)), record(55), borrow({"Slice": record(150)}), table], record(317))
 
 
 class ProjectedEntryTest(unittest.TestCase):
@@ -912,6 +946,45 @@ class ProjectedEntryTest(unittest.TestCase):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
             joint_abi.check(self.c)
+
+    def test_gkr_leaf_signatures(self):
+        for i in (513, 625, 1329, 1365, 1366, 1369, 1371, 1372, 1373, 1374, 1376, 1377,
+                  1378, 1379, 1380, 1381, 1382, 1383, 1384, 1716, 1726, 1727):
+            with self.subTest(function=i):
+                self.functions[i]["signature"]["is_unsafe"] = True
+                with self.assertRaisesRegex(ValueError, "GKR leaf signature"):
+                    joint_abi.check_gkr_leaf(self.c)
+                self.functions[i]["signature"]["is_unsafe"] = False
+
+    def test_gkr_leaf_post_matrix(self):
+        self.types[376]["kind"]["Enum"][1]["fields"][0]["ty"] = record(150)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check_gkr_leaf(self.c)
+
+    def test_gkr_leaf_query_order(self):
+        self.types[368]["kind"]["Struct"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check_gkr_leaf(self.c)
+
+    def test_gkr_leaf_forms_before_coins(self):
+        args = self.functions[1377]["signature"]["inputs"]
+        args[1], args[2] = args[2], args[1]
+        with self.assertRaisesRegex(ValueError, "GKR leaf signature"):
+            joint_abi.check_gkr_leaf(self.c)
+
+    def test_gkr_leaf_registry_type(self):
+        self.functions[1726]["signature"]["inputs"][0] = borrow({"Slice": record(136)})
+        with self.assertRaisesRegex(ValueError, "GKR leaf signature"):
+            joint_abi.check_gkr_leaf(self.c)
+
+    def test_gkr_leaf_selected_claim_order(self):
+        for i in (317, 787):
+            with self.subTest(record=i):
+                types = self.types[i]["kind"]["Enum"][0]["fields"][0]["ty"]["Adt"]["generics"]["types"]
+                types[1], types[2] = types[2], types[1]
+                with self.assertRaisesRegex(ValueError, "setup payload"):
+                    joint_abi.check_gkr_leaf(self.c)
+                types[1], types[2] = types[2], types[1]
 
     def test_gkr_preflight_signatures(self):
         for i in (114, 115, 319, 369, 370, 371, 372, 373, 374, 378, 399, 442, 500, 501, 506, 736,

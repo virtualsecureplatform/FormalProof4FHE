@@ -1104,6 +1104,74 @@ def check_gkr_preflight(c):
                 point_kind(c, sig["output"]) == output, "GKR preflight signature", i, name)
 
 
+def check_gkr_leaf(c):
+    """Pin the final layer handoff, scalar query, source projection and claims."""
+    lookup = "snarks::packed_extension_lookup::"
+    mult = lookup + "canonical::mult_gkr::"
+    verifier = mult + "verifier::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    op = "core::result::impl::"
+    vec = "alloc::vec::impl::"
+    claims = (55, 148, 24)
+    size = "Usize"
+    values = ("shared", ("slice", 7))
+    columns = ("shared", ("slice", 26))
+    tickets = ("shared", ("slice", (size, 764)))
+    query = ("shared", ("slice", 150))
+    mask = ("shared", ("slice", "Bool"))
+    abi.check_layout(c, {
+        368: ("algebra::matrix_weighted::BroadcastQuery", (("query", 149), ("post_matrix", 376))),
+        774: (mult + "verify_inner_algebra::closure#3", ()),
+        920: (mult + "verify_inner_algebra::closure#3", ()),
+    }, {
+        317: (result, (("Ok", claims), ("Err", 318))),
+        367: (result, (("Ok", 28), ("Err", 318))),
+        371: (result, (("Ok", 368), ("Err", 372))),
+        376: ("core::option::Option", (("None", None), ("Some", 268))),
+        781: (flow, (("Continue", 368), ("Break", 520))),
+        782: (result, (("Ok", 368), ("Err", 318))),
+        783: (flow, (("Continue", 28), ("Break", 520))),
+        784: (result, (("Ok", 28), ("Err", 372))),
+        785: (flow, (("Continue", 55), ("Break", 520))),
+        786: (result, (("Ok", 55), ("Err", 318))),
+        787: (flow, (("Continue", claims), ("Break", 520))),
+    }, point_kind)
+    methods = [
+        (513, "snarks::packed_extension::scalar_query", (size, size, values), 371),
+        (625, vec + "index", (("shared", 55), size), ("shared", size)),
+        (1329, op + "from_residual", (520,), 521),
+        (1365, op + "map_err", (371, ("function", 1366)), 782),
+        (1366, lookup + "convert", (372,), 318),
+        (1369, op + "branch", (782,), 781),
+        (1371, vec + "index", (("shared", 762), size), ("shared", "Bool")),
+        (1372, verifier + "project_terminal", (("shared", 368), size, columns), 784),
+        (1373, op + "map_err", (784, ("function", 1366)), 367),
+        (1374, op + "branch", (367,), 783),
+        (1376, vec + "deref", (("shared", 763),), tickets),
+        (1377, verifier + "terminal", (("shared", ("slice", 310)), ("shared", ("slice", 312)),
+                                       tickets, values, values), "Bool"),
+        (1378, "helper::transcript::impl::append_message",
+         (("mutable", 560), ("shared", ("slice", "U8")), ("shared", 25)), ()),
+        (1379, lookup + "finish_child", (("mutable", 39), ("mutable", 560)), ()),
+        (1380, vec + "deref", (("shared", 762),), mask),
+        (1382, op + "branch", (786,), 785),
+        (1384, op + "branch", (317,), 787),
+        (1716, op + "map_err", (769, 920), 773),
+    ]
+    for oracle, params, unique, select in [(136, 1, 1381, 1383), (632, 628, 1726, 1727)]:
+        methods.append((unique, mult + "unique_used_sources",
+                        (("shared", ("slice", oracle)), mask, columns), 786))
+        methods.append((select, mult + "selected_claims",
+                        (("shared", params), 55, query, columns), 317))
+    for i, name, inputs, output in methods:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "GKR leaf signature", i, name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -1162,6 +1230,7 @@ def check(c):
     check_gkr_tree(c)
     check_gkr_products(c)
     check_gkr_preflight(c)
+    check_gkr_leaf(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)
