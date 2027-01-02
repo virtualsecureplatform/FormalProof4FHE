@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshExtractRows", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshExtractExport", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1692,6 +1692,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.packet_carried", "Caller.MachineCode.Blocks.Fresh.direct_ends", "Caller.MachineCode.Blocks.Fresh.group_outputs",
     "Caller.MachineCode.Blocks.Fresh.batch_end_pair", "Caller.MachineCode.Blocks.Fresh.batch_ends", "Caller.MachineCode.Blocks.Fresh.ExecutedQuery.both",
     "Caller.MachineCode.Blocks.Fresh.records_extract_push", "Caller.MachineCode.Blocks.Fresh.LinkServices.row_methods", "Caller.MachineCode.Blocks.Fresh.RowMethods.exported",
+    "Caller.MachineCode.Blocks.Fresh.extract_location", "Caller.MachineCode.Blocks.Fresh.RecordedRole.extract_visit", "Caller.MachineCode.Blocks.Fresh.SessionRole.extract_visit",
+    "Caller.MachineCode.Blocks.Fresh.extract_unique", "Caller.MachineCode.Blocks.Fresh.extract_transfer", "Caller.MachineCode.Blocks.Fresh.read_subclaim",
+    "Caller.MachineCode.Blocks.Fresh.direct_point", "Caller.MachineCode.Blocks.Fresh.batch_grid", "Caller.MachineCode.Blocks.Fresh.target_allowed",
+    "Caller.MachineCode.Blocks.Fresh.same_result", "Caller.MachineCode.Blocks.Fresh.no_failed_cleanup", "Caller.MachineCode.Blocks.Fresh.cannot_reject",
+    "Caller.MachineCode.Blocks.Fresh.successful_path", "Caller.MachineCode.Blocks.Fresh.callback_code", "Caller.MachineCode.Blocks.Fresh.zero_code",
+    "Caller.MachineCode.Blocks.Fresh.return_before_drop", "Caller.MachineCode.Blocks.Fresh.result_saved", "Caller.MachineCode.Blocks.Fresh.callback_point",
+    "Caller.MachineCode.Blocks.Fresh.callback_path", "Caller.MachineCode.Blocks.Fresh.callback_export",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
