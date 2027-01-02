@@ -1,0 +1,100 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+def cubicCell (p : transitions.Cubic) :=
+  Datum.data 668 none [sexticCell p.c0,sexticCell p.c1,sexticCell p.c2,sexticCell p.c3]
+
+theorem cubic_inj : Function.Injective cubicCell := by
+  rintro ⟨a,b,c,d⟩ ⟨w,x,y,z⟩ h
+  simp only [cubicCell,Datum.data.injEq,List.cons.injEq,sextic_inj.eq_iff,
+    true_and,and_true] at h
+  obtain ⟨rfl,rfl,rfl,rfl⟩ := h
+  rfl
+
+theorem cubic_written (α : Type) (p : CubicPoly types) :
+    (CubicPoly.memory (writers (α := α))).value p = cubicCell (Gkr.cubic p) := by
+  let e := (writers (α := α)).extension
+  change Datum.data 668 none [e.value p.c0,e.value p.c1,e.value p.c2,e.value p.c3] = _
+  unfold e
+  erw [sextic_written α p.c0,sextic_written α p.c1,sextic_written α p.c2,sextic_written α p.c3]
+  rfl
+
+theorem cubic_fixed (name : Root → Root) (p : transitions.Cubic) :
+    value name (cubicCell p) = cubicCell p := by
+  simp only [cubicCell,value,map_eq,List.map_cons,List.map_nil,sextic_fixed]
+
+theorem cast_index (i : Usize) :
+    castIndex i.val = (UScalar.cast .U64 i).val := by
+  rw [castIndex,Nat.mod_mod,UScalar.cast_val_eq]
+  rfl
+
+def cubicBytes (k j : Nat) (p : transitions.Cubic) :=
+  (HayateGkrMessages.poly k j).encode (transitions.coefs p)
+
+def cubicOperations : CubicOperations where
+  total cell := do
+    let p ← typedValue cubicCell cell
+    match transitions.CubicPoly.boolean_sum transitions.field p with
+    | .ok s => some s
+    | _ => none
+  different a b := do
+    let x ← typedValue sexticCell a
+    let y ← typedValue sexticCell b
+    match transitions.field.corecmpPartialEqInst.ne x y with
+    | .ok flag => some flag
+    | _ => none
+  encode k j cell := (typedValue cubicCell cell).map (cubicBytes k j)
+  eval cell u := do
+    let p ← typedValue cubicCell cell
+    let x ← typedValue sexticCell u
+    match transitions.CubicPoly.eval transitions.field p x with
+    | .ok s => some s
+    | _ => none
+#print axioms cubic_inj
+#print axioms cubic_written
+#print axioms cubic_fixed
+#print axioms cast_index
+end Execution
+end
+end ProjectedTyped

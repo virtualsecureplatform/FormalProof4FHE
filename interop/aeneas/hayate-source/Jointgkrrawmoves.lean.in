@@ -1,0 +1,85 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+theorem scalar_read_more (ns : List Nat) (tail : List Token) {label : Bytes} {key : Slice U8}
+    (eq : stream.data key = label) :
+    popCoin (Caller.Feedback.coin label ns ++ tail) key =
+      ok (HayateRustChannel.reply ns,tail) := by
+  change popCoin (coinTokens label ns ++ tail) key = _
+  simp only [popCoin,coinTokens,RustMachine.extension,List.cons_append,List.nil_append]
+  rw [ite_eq_left ⟨trivial,eq.symm⟩]
+
+theorem cubic_sum
+    (run : cubicOperations.total (cubicCell poly) = some sum₀) :
+    transitions.CubicPoly.boolean_sum transitions.field poly = ok sum₀ := by
+  simp only [cubicOperations,unmarshal cubic_inj,Option.bind_eq_bind,Option.bind_some] at run
+  split at run <;> try contradiction
+  cases run
+  assumption
+
+theorem sextic_compare {flag : Bool}
+    (run : cubicOperations.different (sexticCell sum₀) (sexticCell claim) = some flag) :
+    transitions.field.corecmpPartialEqInst.ne sum₀ claim = ok flag := by
+  simp only [cubicOperations,unmarshal sextic_inj,Option.bind_eq_bind,Option.bind_some] at run
+  split at run <;> try contradiction
+  cases run
+  assumption
+
+theorem cubic_eval
+    (run : cubicOperations.eval (cubicCell poly) (drawnCell ns) = some next₀) :
+    transitions.CubicPoly.eval transitions.field poly (HayateRustChannel.reply ns) = ok next₀ := by
+  simp only [cubicOperations,drawnCell,unmarshal cubic_inj,unmarshal sextic_inj,
+    Option.bind_eq_bind,Option.bind_some] at run
+  split at run <;> try contradiction
+  cases run
+  assumption
+#print axioms scalar_read_more
+#print axioms cubic_sum
+
+#print axioms sextic_compare
+#print axioms cubic_eval
+
+end Execution
+end
+end ProjectedTyped
