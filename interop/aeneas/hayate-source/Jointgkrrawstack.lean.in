@@ -1,0 +1,179 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+def paddedLinks (links : Setup → Labels → LinkServices (Item α) T) :=
+  fun a y => (links a y).padded
+
+def paddedTables (stock : Setup → Labels → Other)
+    (links : Setup → Labels → LinkServices (Item α) T) :=
+  flightTables stock (paddedLinks links)
+
+theorem padded_handlers (b : Bool)
+    (imports : (paddedTables stock links a y).Handles obj a w (d.imports y w)) :
+    let machine := (instrumented d (paddedTables stock links) obj a y).imports w
+    SharedRows machine ∧ StackLog machine ∧ BatchDepth machine b := by
+  intro machine
+  constructor
+  · exact LinkServices.shared_rows (radix := radixCode) (other := productStock stock a y)
+      (s := (jobBudget (flightLinks (paddedLinks links)) a y).costed radixCode)
+      (ad := translatedAdapters) (r := translatedRosters)
+      (reader := portReader openingCell) (checker := scheduleAt) imports
+  exact LinkServices.padding_reads b (s := links a y) (make := makeJobs)
+      (canon := copyRequests) (total := totalCheck) (rep := repeatOperations) (opsDraw := drawOperations)
+      (tree := treeOperations) (cub := cubicOperations) (lay := layerOperations)
+      (builder := buildRotation)
+      (product := productBuilder) (pw := powerMethods) (factors₀ := translatedFold)
+      (batch := shapeOperations) (ar := atomicRows) (alg := firstOperations)
+      (putLine := putLine) (arith := laneOperations) (updateRound := updatedTargets)
+      (checkRows := proofDimensions) (outerOps := outerOperations)
+      (checks := translatedEnd) (shape := translatedShape) (radix := radixCode)
+      (other := budgetStock (checkedStock (terminalStock stock) endpointPlan) a y)
+      (test₀ := translatedDigitTest) (dims := translatedTables)
+      (compute := translatedPair) (build := translatedBuilders)
+      (ad := translatedAdapters) (r := translatedRosters) (reader := portReader openingCell)
+      (checker := scheduleAt) (schedule := initialSchedule) (writer₀ := Fresh.tupleWriter) imports
+
+theorem padded_geometry (inventory : d.source.Checked) (small : k ≤ 1024)
+    (imports : (paddedTables stock links a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (paddedTables stock links) obj a y).returns α t a pk w stop) :
+    let table := paddedTables stock links
+    let rt := instrumented d table obj a y
+    let machine := rt.imports w
+    let input := rt.input obj a pk w t stop
+    let point := Fresh.decode (table a y) (fun _ c _ => c)
+    JobRoute machine point input b origin → AlgebraEntry args₀ ℓ tx origin →
+      (∀ m, Before machine (algebraFor t.api.kind) 29 origin m →
+        ∃ root ptr, tx ≠ root ∧ HelperAt t.api.kind 2 (lookupLayers b k + 1) root ptr m) ∧
+      (t.api.kind ≠ .direct16 → Fresh.SliceSize 3 (Fresh.basisSlots b) origin) := by
+  intro table rt machine input point route entry
+  let job := flightLinks (paddedLinks links)
+  let ls := digitLayers (jobLayers job)
+  let services := actionServices (linkScripts ls)
+  have init : Started input := ⟨rfl,rfl⟩
+  have source := action_source (stock := productStock stock) (ad := translatedAdapters) (d := d)
+    (scripts := linkScripts ls) imports
+  have info := (linked_handlers (stock := productStock stock) (ad := translatedAdapters) (d := d)
+    (links := ls) small imports raw).1
+  obtain ⟨cost,jobs⟩ := job_handlers (stock := stock) (d := d) (links := job) imports
+  obtain ⟨extra,service,calls⟩ := padded_handlers (stock := stock) (d := d) (links := links) b imports
+  have nums := submitted_rotation_numbers (stock := productStock stock)
+    (ad := translatedAdapters) (services := services) small imports raw
+  have start : Fresh.StampOrigin machine input (submittedFields α t y a pk w).roleIds :=
+    ⟨submitted_ids table,Fresh.installed_parameters (radix := radixCode)
+      (other := productStock stock a y) (svc := loanServices services a y)
+      (ad := translatedAdapters) (r := translatedRosters) (read := portReader openingCell)
+      (checker := scheduleAt) (note := observer table obj a y w) imports,
+      info.entry.host,info.entry.storage⟩
+  constructor
+  · intro m prior
+    exact source.preflight_helper init small info start
+      (submitted_lookup_profile inventory table b t.api.kind) nums extra (jobs _) calls service
+      (cost.jobs info.storage.clean) route entry prior
+  exact source.stacked_registry init info route (cost.services info.storage info.entry)
+    (stack_plan (checkedStock (terminalStock stock) endpointPlan a y))
+#print axioms padded_handlers
+#print axioms padded_geometry
+end Execution
+end
+end ProjectedTyped
