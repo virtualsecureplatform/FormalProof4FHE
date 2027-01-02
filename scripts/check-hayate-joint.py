@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderContextSource", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStampFinish", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1528,6 +1528,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.context_extract_failure", "Caller.MachineCode.Blocks.Fresh.ToHeader.no_failure", "Caller.MachineCode.Blocks.Fresh.context_no_error",
     "Caller.MachineCode.Blocks.Fresh.context_success", "Caller.MachineCode.Blocks.Fresh.context_staged", "Caller.MachineCode.Blocks.Fresh.context_slot",
     "Caller.MachineCode.Blocks.Fresh.ContextReturned.field",
+    "Caller.MachineCode.Blocks.Fresh.Frame.finishes", "Caller.MachineCode.Blocks.Fresh.Finishes.end_state", "Caller.MachineCode.Blocks.Fresh.Finishes.step",
+    "Caller.MachineCode.Blocks.Fresh.Finishes.plain", "Caller.MachineCode.Blocks.Fresh.stamp_admissible", "Caller.MachineCode.Blocks.Fresh.StampSlice.kept",
+    "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.wired", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.saved", "Caller.MachineCode.Blocks.Fresh.StampMethods.seed",
+    "Caller.MachineCode.Blocks.Fresh.foreign_writes", "Caller.MachineCode.Blocks.Fresh.StampMethods.step", "Caller.MachineCode.Blocks.Fresh.stamp_borrow",
+    "Caller.MachineCode.Blocks.Fresh.stamp_receiver", "Caller.MachineCode.Blocks.Fresh.stamp_value", "Caller.MachineCode.Blocks.Fresh.StampMethods.read",
+    "Caller.MachineCode.Blocks.Fresh.StampMethods.push", "Caller.MachineCode.Blocks.Fresh.StampMethods.push_digest", "Caller.MachineCode.Blocks.Fresh.stamp_back",
+    "Caller.MachineCode.Blocks.Fresh.StampMethods.tick", "Caller.MachineCode.Blocks.Fresh.StampMethods.exhausted", "Caller.MachineCode.Blocks.Fresh.StampMethods.finish",
+    "Caller.MachineCode.Blocks.Fresh.stamp_fixed_vector", "Caller.MachineCode.Blocks.Fresh.stamp_reply", "Caller.MachineCode.Blocks.Fresh.StampMethods.result",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
