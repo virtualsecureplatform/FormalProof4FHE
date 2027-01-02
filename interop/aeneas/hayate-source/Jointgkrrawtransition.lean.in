@@ -1,0 +1,90 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+def layerAnswer (pt cur rhos : Vec Sextic) :=
+  layerResult (pt.val.map sexticCell) (cur.val.map sexticCell) (rhos.val.map sexticCell)
+
+theorem layer_replay
+    (inc : index₀ + 1#usize = ok layer₀)
+    (log : LayerLog treeOperations cubicOperations layerOperations
+      (readsCubics layer₀ proof₀.sumcheck) layer₀.val (proof₀.sumcheck.val.map cubicCell)
+      (proof₀.child_evals.val.map evalCell) (pt.val.map sexticCell) (cur.val.map sexticCell) ops ret) :
+    ∃ a b rhos, ret = layerAnswer a b rhos ∧ ∀ tail,
+      transitions.transition transitions.field treeReader (ops ++ tail) index₀ proof₀
+        pt.deref cur.deref none = ok (.Ok (a,b,rhos),tail) := by
+  obtain ⟨h₀,h₁,h₂,ns,_,_,rounds,_,_,bytes,m,_,_,mix,⟨rhos,rfl,cubics⟩,check,
+    emit,coord,interp,rfl,rfl⟩ := log
+  obtain ⟨n₀,n₁,n₂⟩ := layer_lengths (pt := pt) (cur := cur) (proof₀ := proof₀) (layer₀ := layer₀)
+    h₀ h₁ h₂
+  obtain ⟨w,combine,rfl⟩ := layer_mix (cur := cur) mix
+  obtain ⟨_,_,_,eq,mul,result,terminal⟩ :=
+    layer_check (pt := pt) (rhos := rhos) (wts := w) (proof₀ := proof₀) check
+  simp only [layerOperations,unmarshal_evals,Option.map_some,Option.some.injEq,cast_index] at emit
+  subst bytes
+  unfold drawnCell at coord interp
+  obtain ⟨a,point₀,rfl⟩ := tree_point (r := rhos.deref) rfl coord
+  obtain ⟨b,claims,rfl⟩ := tree_values (top := proof₀.child_evals.deref) rfl interp
+  refine ⟨a,b,rhos,rfl,?_⟩
+  intro tail
+  have printed (data : Bytes) (ops : List Token) :
+      consumeMessage (.append pairLabel data :: ops) pairLabel data = ok ops := by
+    simp [consumeMessage]
+  rw [transitions.transition]
+  simp only [List.append_assoc,List.cons_append,inc,bind_tc_ok,n₀,n₁,n₂,bne_self_eq_false,
+    Bool.false_eq_true,ite_false,lift,treeReader]
+  erw [scalar_read_more ns _ (label := alphaLabel) (by rfl),bind_tc_ok,combine,bind_tc_ok]
+  erw [cubics,bind_tc_ok]
+  simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok,eq,mul,result,
+    terminal,Bool.false_eq_true,ite_false]
+  erw [printed,bind_tc_ok,scalar_read_more m tail (label := muLabel) (by rfl),bind_tc_ok]
+  simp only [point₀,claims,bind_tc_ok]
+#print axioms layer_replay
+
+end Execution
+end
+end ProjectedTyped

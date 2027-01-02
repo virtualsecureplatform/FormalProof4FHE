@@ -1,0 +1,89 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+theorem layer_accepted
+    (methods : LayerMethods machine treeOperations cubicOperations layerOperations)
+    (cubic : CubicMethods machine cubicOperations)
+    (clean : machine.cleanup = Parents.discard)
+    (frame : Frame machine fuel depth 83 x₀ mem args post ans y₀) (pass : passed 83 post)
+    (input : LayerInput la (enter 83 mem args))
+    (idx : la.index = index₀.val)
+    (polys₀ : la.polys = proof₀.sumcheck.val.map cubicCell)
+    (pairs₀ : la.pairs = proof₀.child_evals.val.map evalCell)
+    (point₀ : la.coords = pt.val.map sexticCell)
+    (claims : la.claims = cur.val.map sexticCell)
+    (room : index₀.val < Usize.max) :
+    ∃ ops a b rhos, SameSession x₀ y₀ ops ∧ ans.value = layerAnswer a b rhos ∧ ∀ tail,
+      transitions.transition transitions.field treeReader (ops ++ tail) index₀ proof₀
+        pt.deref cur.deref none = ok (.Ok (a,b,rhos),tail) := by
+  obtain ⟨k,inc,eq⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := index₀) (y := 1#usize) (by change index₀.val + 1 ≤ _;omega))
+  have size : la.index+1 = k.val := by rw [idx,eq];rfl
+  have bound : la.index+1 < 2^64 := by
+    rw [size]
+    apply Nat.lt_of_lt_of_le k.hmax
+    rw [UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h]
+    decide
+  have check := checked_cubics cubic clean k proof₀.sumcheck
+  rw [←size,←polys₀] at check
+  obtain ⟨ops,ret,same,written,log⟩ := methods.transition check clean frame pass input bound
+  rw [size,polys₀,pairs₀,point₀,claims] at log
+  obtain ⟨a,b,rhos,rfl,read⟩ :=
+    layer_replay (proof₀ := proof₀) (pt := pt) (cur := cur) inc log
+  refine ⟨_,_,_,_,same,?_,read⟩
+  rw [written]
+  change okValue 965 (.tuple [value pop (sexticSeq a.deref),value pop (sexticSeq b.deref),
+    value pop (sexticSeq rhos.deref)]) = _
+  rw [sextic_vec_fixed,sextic_vec_fixed,sextic_vec_fixed]
+  rfl
+#print axioms layer_accepted
+
+end Execution
+end
+end ProjectedTyped

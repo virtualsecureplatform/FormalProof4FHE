@@ -1,0 +1,111 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+theorem unmarshal_point (p : Vec Sextic) :
+    typedValue sexticSeq (.vector (p.val.map sexticCell)) = some p.deref :=
+  unmarshal sextic_seq_inj _
+
+theorem unmarshal_evals (p : Vec tuples.Pair) :
+    typedValue evalSeq (.vector (p.val.map evalCell)) = some p.deref :=
+  unmarshal eval_seq_inj _
+
+theorem layer_mix
+    (run : layerOperations.combine (cur.val.map sexticCell) (drawnCell ns) =
+      some (weights,claim)) :
+    ∃ w : Vec Sextic, transitions.combine_values transitions.field cur.deref
+      (HayateRustChannel.reply ns) = ok (w,claim) ∧ weights = w.val.map sexticCell := by
+  simp only [layerOperations,drawnCell,unmarshal_point,unmarshal sextic_inj,
+    Option.bind_eq_bind,Option.bind_some] at run
+  split at run <;> try contradiction
+  cases run
+  exact ⟨_,by assumption,rfl⟩
+
+theorem layer_check
+    (run : FinalLayerCheck cubicOperations layerOperations (pt.val.map sexticCell)
+      (rhos.val.map sexticCell) (wts.val.map sexticCell) (proof₀.child_evals.val.map evalCell) claim) :
+    ∃ eq₀ prod expected, transitions.equality transitions.field pt.deref rhos.deref = ok eq₀ ∧
+      transitions.combine_products transitions.field wts.deref proof₀.child_evals.deref = ok prod ∧
+      transitions.field.coreopsarithMulInst.mul eq₀ prod = ok expected ∧
+      transitions.field.corecmpPartialEqInst.ne expected claim = ok false := by
+  obtain ⟨a,b,c,eq,mix,mul,checked⟩ := run
+  refine ⟨a,b,c,?_,?_,?_,sextic_compare checked⟩
+  · simp only [layerOperations,unmarshal_point,Option.bind_eq_bind,Option.bind_some] at eq
+    split at eq <;> try contradiction
+    cases eq
+    assumption
+  · simp only [layerOperations,unmarshal_point,unmarshal_evals,Option.bind_eq_bind,Option.bind_some] at mix
+    split at mix <;> try contradiction
+    cases mix
+    assumption
+  simp only [layerOperations,unmarshal sextic_inj,Option.bind_eq_bind,Option.bind_some] at mul
+  split at mul <;> try contradiction
+  cases mul
+  assumption
+
+theorem layer_lengths
+    (h₀ : (proof₀.sumcheck.val.map cubicCell).length = layer₀.val)
+    (h₁ : (pt.val.map sexticCell).length = layer₀.val)
+    (h₂ : (proof₀.child_evals.val.map evalCell).length = (cur.val.map sexticCell).length) :
+    proof₀.sumcheck.len = layer₀ ∧ pt.deref.len = layer₀ ∧ proof₀.child_evals.len = cur.deref.len := by
+  simp only [List.length_map] at h₀ h₁ h₂
+  refine ⟨UScalar.eq_of_val_eq ?_,UScalar.eq_of_val_eq ?_,UScalar.eq_of_val_eq ?_⟩
+  · rw [Vec.len_val]; exact h₀
+  · rw [Slice.len_val]; exact h₁
+  rw [Vec.len_val,Slice.len_val]
+  exact h₂
+#print axioms unmarshal_point
+#print axioms unmarshal_evals
+#print axioms layer_mix
+
+#print axioms layer_check
+
+#print axioms layer_lengths
+
+end Execution
+end
+end ProjectedTyped
