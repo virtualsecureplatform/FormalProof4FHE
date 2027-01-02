@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrProjectionReturn", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrProjectionInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2100,6 +2100,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.projected_test_branch", "Caller.MachineCode.Blocks.Fresh.projected_test_tag", "Caller.MachineCode.Blocks.Fresh.projected_test_move",
     "Caller.MachineCode.Blocks.Fresh.projected_test_accepted", "Caller.MachineCode.Blocks.Fresh.projection_passed", "Caller.MachineCode.Blocks.Fresh.CostContract.gate_append",
     "Caller.MachineCode.Blocks.Fresh.projection_return",
+    "Caller.MachineCode.Blocks.Fresh.ProjectionInput.kept", "Caller.MachineCode.Blocks.Fresh.ProjectionMethods.point_view", "Caller.MachineCode.Blocks.Fresh.ProjectionInput.partition",
+    "Caller.MachineCode.Blocks.Fresh.ProjectionInput.parts", "Caller.MachineCode.Blocks.Fresh.ProjectionMethods.query", "Caller.MachineCode.Blocks.Fresh.ProjectionInput.issued",
+    "Caller.MachineCode.Blocks.Fresh.ProjectionInput.high_view", "Caller.MachineCode.Blocks.Fresh.ProjectionInput.gates_view", "Caller.MachineCode.Blocks.Fresh.ProjectionInput.columns_view",
+    "Caller.MachineCode.Blocks.Fresh.ProjectionInput.gate_test", "Caller.MachineCode.Blocks.Fresh.ProjectionInput.returned", "Caller.MachineCode.Blocks.Fresh.ActionSource.stack_lookup_reply",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.projection_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
