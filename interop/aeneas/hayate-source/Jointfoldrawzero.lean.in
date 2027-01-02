@@ -60,20 +60,22 @@ open Caller.Records (SharedKeyFoldedRelationProof)
 variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
     {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
 open Storage (writers stored)
-def foldZero (sh : curves.PackedShape Raw) (batch : SharedData) : Fresh.ZeroJudgment :=
-  fun idx ops q e eq =>
-    ∃ z sub, batch.checks.val[idx]? = some z ∧ subclaimCell q e eq = zeroClaim sub ∧
-      ∀ tail, zeroReader.verify (ops ++ tail) sh z = ok (.Ok sub,tail)
-
 theorem zeroProof_fixed (name : HayateRustUllbcHeap.Root → HayateRustUllbcHeap.Root)
     (z : curves.ZeroProof Raw) : value name (zeroProofCell z) = zeroProofCell z := by
   simp only [zeroProofCell,packedRoundCell,value,map_eq,List.map_cons,List.map_nil,
     field_grid_fixed]
 
-theorem accepted_zeros (methods : CheckedOuter machine)
+def zeroList (sh : curves.PackedShape Raw) (proofs : List (curves.ZeroProof Raw)) :
+    Fresh.ZeroJudgment :=
+  fun idx ops q e eq =>
+    ∃ z sub, proofs[idx]? = some z ∧ subclaimCell q e eq = zeroClaim sub ∧
+      ∀ tail, zeroReader.verify (ops ++ tail) sh z = ok (.Ok sub,tail)
+
+theorem accepted_zero_list (proofs : List (curves.ZeroProof Raw))
+    (methods : CheckedOuter machine)
     (pos : 0 < sh.num_vars.val) (bound : 2*sh.width.val < 2^64) :
-    AcceptedZeros machine (shapeCell sh) (batch.checks.val.map zeroProofCell)
-      (foldZero sh batch) := by
+    AcceptedZeros machine (shapeCell sh) (proofs.map zeroProofCell)
+      (zeroList sh proofs) := by
   intro i v line
   obtain ⟨z,atIndex,rfl⟩ := table_get line
   refine ⟨rfl,shapeCell_fixed push sh,zeroProof_fixed push z,?_⟩
@@ -85,7 +87,17 @@ theorem accepted_zeros (methods : CheckedOuter machine)
   change ∃ _ _ _ _, _ ∧ okValue 336 (value pop (zeroClaim sub)) = _ ∧ _
   rw [zeroClaim_fixed,zeroClaim_cell]
   exact ⟨ops,_,_,_,clock,rfl,z,sub,atIndex,(zeroClaim_cell sub).symm,run⟩
+
+def foldZero (sh : curves.PackedShape Raw) (batch : SharedData) : Fresh.ZeroJudgment :=
+  zeroList sh batch.checks.val
+
+theorem accepted_zeros (methods : CheckedOuter machine)
+    (pos : 0 < sh.num_vars.val) (bound : 2*sh.width.val < 2^64) :
+    AcceptedZeros machine (shapeCell sh) (batch.checks.val.map zeroProofCell)
+      (foldZero sh batch) :=
+  accepted_zero_list batch.checks.val methods pos bound
 #print axioms zeroProof_fixed
+#print axioms accepted_zero_list
 #print axioms accepted_zeros
 end Execution
 end

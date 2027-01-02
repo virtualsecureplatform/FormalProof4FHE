@@ -4995,6 +4995,7 @@ THEOREMS = [
     "ProjectedTyped.Execution.TypedFold.checks",
     "ProjectedTyped.Execution.TypedFold.checked",
     "ProjectedTyped.Execution.zeroProof_fixed",
+    "ProjectedTyped.Execution.accepted_zero_list",
     "ProjectedTyped.Execution.accepted_zeros",
     "ProjectedTyped.Execution.fold_body",
     "ProjectedTyped.Execution.fold_loop",
