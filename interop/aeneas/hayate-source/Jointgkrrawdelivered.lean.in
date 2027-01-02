@@ -1,0 +1,180 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+open HayateLeaves (Sextic)
+open Fresh (LeafOperations LeafQuery LeafChecked LeafMethods LeafGuard sexticCell)
+variable {jobs num width : Nat} {spec : Fin (jobs+1) → HayateLookupRequests.Spec width}
+    {fs : tuples.Forms} {coins : Vec tuples.Ticket} {trials : Vec (Vec Sextic)}
+    {pt cur scs : Vec Sextic} {pulled : LeafQuery} {pointRaw : dense.BroadcastQuery Raw}
+    {columns : Slice (Vec Raw)}
+    {values : List Datum} {vars : Usize}
+open Fresh (linkCell ticketCell)
+variable {lookup₀ : LookupTape}
+open Fresh (SelectClaims SelectMethods SelectionGuard SelectionInput Representatives
+  pickedClaims algebraResult)
+variable {reps : Vec Usize} {targets : Vec (Vec (Vec Raw))} {indices : List Datum}
+    {qs : Slice (dense.MatrixPair Raw)} {selected : Vec Usize × Vec (Vec (dense.MatrixPair Raw)) ×
+      Vec (Vec (Vec Raw))}
+open HayateRustUllbcRelocate (value pop map_eq)
+open HayateRustUllbcHeap (Root)
+open Fresh (LookupStageArgs WrapperReturn RoleReply DirectRegistry ProductSource productSite)
+open Loop.Wiring.Prelude (okValue)
+open support (Retained Claim Claims PolyQuery)
+open Caller.Physical (position columnsAt questionsAt)
+variable {built : Claims} {registry : List Claim} {tag : Option Usize} {stage : Claim}
+    {look : Retained} {fields : List Datum} {source₀ : List Datum} {name : Root → Root}
+
+structure Gkr.Delivered (o : Opening n) (b : Bool) (k : Nat)
+    (q : dense.BroadcastQuery Raw) (ys : Vec (Vec (Vec Raw))) : Prop where
+  query : Caller.Physical.question o b k = dense.question q
+  columns : columnsAt o (position b k) = ys.val.map Packed.columnWords
+
+theorem Packed.Stage.delivered
+    (read : Packed.Stage o (position b k) stage)
+    (issued : support.IssuedStage stage (asRetained reps pointRaw targets).2 tag) :
+    Gkr.Delivered o b k pointRaw targets := by
+  constructor
+  · rw [←dense_question]
+    exact read.asked_at (i := 0) (by rw [issued.1]; rfl)
+  rw [read.copied,issued.2.1]
+  rfl
+
+theorem lookup_registered
+    (sent : LookupStageArgs buildRotation translatedBuilders b fields (built.val.map claimData))
+    (which : Datum.tuple fields = claimPacket reps pointRaw targets) :
+    ∃ l, built.val[position b 1]? = some l ∧
+      support.IssuedStage l (asRetained reps pointRaw targets).2 none := by
+  rw [claim_packet] at which
+  obtain ⟨args,read,count,seen⟩ := sent
+  cases b
+  · obtain ⟨c,rfl,pass⟩ := single_registry read
+    have matched : putRetained c.retained = .tuple fields := Option.some.inj seen
+    obtain ⟨_,_,_,l,_,eq,_,terms,_⟩ := support.direct_switch pass
+    rw [eq,←put_retained_inj (matched.trans which)]
+    exact ⟨l,rfl,terms.terminal⟩
+  obtain ⟨c,rfl,pass⟩ := rotation_registry read
+  have matched : putRetained c.retained = .tuple fields := Option.some.inj seen
+  obtain ⟨_,_,l,_,_,_,_,_,_,eq,terms,_⟩ := support.direct_rotation pass
+  rw [eq,←put_retained_inj (matched.trans which)]
+  exact ⟨l,rfl,terms.terminal⟩
+
+theorem lookup_delivered
+    (record : Packed.Stages o built.val)
+    (sent : LookupStageArgs buildRotation translatedBuilders b fields (built.val.map claimData))
+    (which : Datum.tuple fields = claimPacket reps pointRaw targets) :
+    Gkr.Delivered o b 1 pointRaw targets := by
+  obtain ⟨_,hit,issued⟩ := lookup_registered sent which
+  exact (record.stage hit).delivered issued
+#print axioms Packed.Stage.delivered
+
+#print axioms lookup_registered
+
+#print axioms lookup_delivered
+
+end Execution
+end
+end ProjectedTyped
