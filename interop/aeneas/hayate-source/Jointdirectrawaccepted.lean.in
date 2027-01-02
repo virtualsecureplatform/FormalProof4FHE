@@ -1,0 +1,115 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {sub : curves.PackedSubclaim Raw} {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+open Caller.Records (BatchedCanonicalRelationProof)
+open Fresh (DirectLog directReply relationCell DirectStart singleClaim singleColumns)
+variable {u : BatchedCanonicalRelationProof types} {b : Bool}
+open curves (Geometry)
+open Fresh (RelationMethods)
+open HayateRustUllbcHeap (Root)
+def directClaim (p : BatchedCanonicalRelationProof types) (q : MVec) :=
+  singleClaim (pointVec q) (directRows p)
+
+theorem directClaim_fixed (name : Root → Root) (p : BatchedCanonicalRelationProof types)
+    (q : MVec) : value name (directClaim p q) = directClaim p q := by
+  rw [directClaim,singleClaim,value,map_eq,List.map_cons,List.map_cons,List.map_nil,value,
+    map_eq,List.map_cons,List.map_nil,pointVec_fixed]
+  simp only [directRows,singleColumns,columnVec,value,map_eq,List.map_cons,List.map_nil,
+    List.map_map,Function.comp_def]
+  rfl
+
+theorem direct_reply (b : Bool) (p : BatchedCanonicalRelationProof types) (q : MVec) :
+    directReply b (q.val.map pointCell) (directRows p) =
+      okValue (if b then 152 else 308) (directClaim p q) := by
+  cases b
+  · change okValue 308 (value pop (directClaim p q)) = _
+    rw [directClaim_fixed]
+    rfl
+  change okValue 152 (value pop (value pop (directClaim p q))) = _
+  rw [directClaim_fixed,directClaim_fixed]
+  rfl
+
+theorem direct_accepted_log
+    (run : DirectLog b (zeroList sh [Packed.zero u.zero]) translatedEnd (shapeCell sh)
+      (directRows u) ops reply) :
+    ∃ sub : ProductCheck,
+      zeroReader.verify ops sh (Packed.zero u.zero) = ok (.Ok sub,[]) ∧
+      curves.ZeroSubclaim.check curves.gold sub sh (Packed.matrix u.values).deref = ok (.Ok ()) ∧
+      reply = okValue (if b then 152 else 308) (directClaim u sub.query) := by
+  obtain ⟨q,e,eq,⟨z,sub,hit,cell,read⟩,checked,ret⟩ := run
+  have same : Packed.zero u.zero = z := Option.some.inj hit
+  subst z
+  have pass := read []
+  rw [List.append_nil] at pass
+  rw [cell] at checked
+  refine ⟨sub,pass,checked_subclaim checked,?_⟩
+  rw [zeroClaim_cell] at cell
+  unfold subclaimCell at cell
+  cases cell
+  exact ret.trans (direct_reply b u sub.query)
+#print axioms directClaim_fixed
+#print axioms direct_reply
+#print axioms direct_accepted_log
+
+end Execution
+end
+end ProjectedTyped
