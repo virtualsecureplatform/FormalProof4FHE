@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrCubicInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLayerNested", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1906,6 +1906,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.CubicState.compare", "Caller.MachineCode.Blocks.Fresh.CubicState.emit", "Caller.MachineCode.Blocks.Fresh.CubicState.evaluate",
     "Caller.MachineCode.Blocks.Fresh.CubicState.push", "Caller.MachineCode.Blocks.Fresh.CubicState.loop", "Caller.MachineCode.Blocks.Fresh.CubicMethods.rounds",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.cubic_methods",
+    "Caller.MachineCode.Blocks.Fresh.LayerInput.kept", "Caller.MachineCode.Blocks.Fresh.LayerState.across", "Caller.MachineCode.Blocks.Fresh.LayerState.kept",
+    "Caller.MachineCode.Blocks.Fresh.LayerInput.polys_read", "Caller.MachineCode.Blocks.Fresh.LayerInput.pairs_read", "Caller.MachineCode.Blocks.Fresh.Resumes.vector_size",
+    "Caller.MachineCode.Blocks.Fresh.LayerInput.size", "Caller.MachineCode.Blocks.Fresh.layer_shape_error", "Caller.MachineCode.Blocks.Fresh.LayerGuard.check",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.coords", "Caller.MachineCode.Blocks.Fresh.LayerInput.dimensions", "Caller.MachineCode.Blocks.Fresh.LayerState.values",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.alpha", "Caller.MachineCode.Blocks.Fresh.LayerState.mix", "Caller.MachineCode.Blocks.Fresh.layer_cleanup",
+    "Caller.MachineCode.Blocks.Fresh.cubic_success", "Caller.MachineCode.Blocks.Fresh.LayerState.borrow_polys", "Caller.MachineCode.Blocks.Fresh.sextic_cell_fixed",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.cubic_wire", "Caller.MachineCode.Blocks.Fresh.LayerInput.cubic_entry", "Caller.MachineCode.Blocks.Fresh.cubic_branch",
+    "Caller.MachineCode.Blocks.Fresh.LayerState.cubics",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
