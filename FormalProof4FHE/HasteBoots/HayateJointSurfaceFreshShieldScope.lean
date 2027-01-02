@@ -62,17 +62,19 @@ open Loop.Wiring.Prelude (Walk)
 open Loop (indexAt countWith)
 open Parents (segment localPointer)
 variable {pcs : List Nat} {back : Incoming} {origin : Heap}
-def scopedFrame (i : Nat) := [5,19,20,42,60,44,64,65,50,78,79].contains i
+def scopedFrame (i : Nat) := [5,9,19,20,42,60,44,64,65,50,78,79].contains i
 
 def inKey (i : Nat) := i == 19 || i == 20
 
 /-- Preserve parameters, setup, gate inputs, configuration, proof, lengths,
 digits, normalized switch inputs, widths, fold weights, shared proof references,
 returned queries, extraction dimensions, terminal subclaims and claim lists.
+Method 9 keeps the direct relation input, normalized shape and returned subclaim.
 Method 79 also retains its gate index, extraction slice and borrowed arguments.
 The parameter loans in slots 430 and 35 cross a call before the switch handoff. -/
 def reserved : Nat → List Nat
   | 5 => [1,2,3,4,38,39,49,82,85,134,162,165,199,224,271,299,411,393,428,430,432]
+  | 9 => [1,2,4,24,105]
   | 19 => [1,2,3,7,8,9,10,11,12,34,35,36,37,41,45,54,118,160,184,188,219,234,239,295]
   | 20 => [1,2,3,4,5,6,7,8,46,47,55,63,65,67,76,88,89,90,91,236,276,281,383,387,469]
   | 42 | 60 => [2]

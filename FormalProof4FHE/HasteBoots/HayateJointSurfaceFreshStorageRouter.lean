@@ -99,7 +99,7 @@ theorem bounded_scan
 theorem scoped_ordinary (active : scopedFrame i = true) :
     Parents.allocating i j = false ∧ Parents.sliceFn i j = none ∧ Parents.monitored i = false := by
   simp [scopedFrame] at active
-  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl,rfl⟩
+  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl,rfl⟩
 
 theorem storage_installed
     (ok : (assembled radix other (scheduledInputs ad r read checker (protectedInputs radix svc))).Handles
