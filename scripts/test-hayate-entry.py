@@ -271,6 +271,101 @@ def extraction(types, method, mutable):
            [mutable(650), product(*data)], record(592))
 
 
+def zero_check(types, method, mutable):
+    zero = "sumcheck::packed_zero::"
+    packed = "sumcheck::packed::"
+    unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+    usize = {"Literal": {"UInt": "Usize"}}
+    flag = {"Literal": "Bool"}
+    diagnostic = borrow({"Adt": {"id": {"Builtin": "Str"}}})
+    one = {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", "1"]}}}}
+    singleton = {"Array": [record(150), one]}
+
+    def instance(i, *params):
+        types[i]["item_meta"]["name"].append({"Instantiated": {"skip_binder": {"types": list(params)}}})
+
+    def triple(*items):
+        return {"Adt": {"id": "Tuple", "generics": {"types": list(items)}}}
+
+    types[804] = declaration(804, packed + "PackedSubclaim", {
+        "Struct": [{"name": "query", "ty": record(149)}, {"name": "expected", "ty": record(26)}]})
+    types[807] = declaration(807, zero + "verify_with_rounds::closure", {
+        "Struct": [{"name": None, "ty": mutable(541)}]})
+    instance(541, record(5))
+    instance(807, record(5), record(541))
+    types[19] = declaration(19, "alloc::alloc::Global", {"Struct": []})
+    for i, name, params in [
+        (808, "alloc::boxed::Box", (record(809), record(19))),
+        (809, "core::mem::maybe_uninit::MaybeUninit", (singleton,)),
+        (811, "core::ptr::unique::Unique", (record(809),)),
+        (813, "core::mem::manually_drop::ManuallyDrop", (singleton,)),
+        (814, "core::mem::maybe_dangling::MaybeDangling", (singleton,)),
+    ]:
+        types[i] = declaration(i, name, "Opaque")
+        instance(i, *params)
+
+    reduction = triple(record(150), record(26), record(26))
+    for i, ty in [(361, record(37)), (491, usize), (803, reduction), (806, record(804)), (979, record(150))]:
+        types[i] = declaration(i, "core::result::Result", {"Enum": [
+            variant(0, "Ok", ty), variant(1, "Err", record(204))]})
+    for i, ty in [(362, unit), (693, usize), (802, reduction), (805, record(804)), (978, record(150))]:
+        types[i] = declaration(i, "core::ops::control_flow::ControlFlow", {"Enum": [
+            variant(0, "Continue", ty), variant(1, "Break", record(361))]})
+
+    fields = borrow({"Slice": record(5)})
+    rows = borrow({"Slice": record(26)})
+    query = borrow({"Slice": record(150)})
+    label = borrow({"Slice": {"Literal": {"UInt": "U8"}}})
+    shape = borrow(record(153))
+    tx = mutable(39)
+    vec = "alloc::vec::impl::"
+    transcript = "helper::transcript::impl::"
+    convert = {"FnDef": {"skip_binder": {"kind": {"Fun": {"Regular": 2051}}}}}
+    for i, src, dst in [(494, 339, 362), (1256, 491, 693), (1443, 803, 802),
+                        (1446, 806, 805), (2052, 979, 978)]:
+        method(i, "core::result::impl::branch", [record(src)], record(dst))
+    for i, dst in [(1257, 491), (1439, 336), (2053, 803), (2058, 806)]:
+        method(i, "core::result::impl::from_residual", [record(361)], record(dst))
+    for i, label_type in [(2042, shape), (2048, borrow(rows)), (2538, borrow(fields)), (2590, borrow(record(26)))]:
+        method(i, transcript + "append_message", [tx, label, label_type], unit)
+    for i, name, closure in [(1437, "verify", 541), (2041, "verify_with_rounds", 807)]:
+        method(i, zero + name + "::impl::call_mut",
+               [mutable(closure), triple(tx, usize, borrow(record(150)))], record(339))
+    method(227, "core::num::impl::checked_mul", [usize, usize], record(169))
+    method(236, "core::slice::impl::len", [fields], usize)
+    method(323, "algebra::goldilocks::impl::add", [record(5), record(5)], record(5))
+    method(485, vec + "push", [mutable(25), record(26)], unit)
+    method(488, "core::slice::impl::len", [rows], usize)
+    method(532, vec + "with_capacity", [usize], record(25))
+    method(741, packed + "impl::validate", [shape], record(491))
+    method(762, "core::num::impl::checked_add", [usize, usize], record(169))
+    method(858, packed + "reject", [diagnostic], record(204))
+    method(1178, "algebra::goldilocks::impl::eq", [borrow(record(5)), borrow(record(5))], flag)
+    method(1438, zero + "bind", [tx, shape], record(491))
+    method(1440, zero + "check_first", [shape, usize, rows], record(339))
+    method(1441, zero + "sample_points", [tx, shape], record(25))
+    method(1442, zero + "reduce", [tx, shape, rows], record(803))
+    method(1444, zero + "reduced_shape", [shape], record(153))
+    method(1445, packed + "verify_with_rounds", [tx, shape, fields, borrow(record(358)), record(807)], record(806))
+    method(1447, zero + "evaluate_public_equality", [usize, rows, fields, query], record(26))
+    method(1448, "alloc::boxed::impl::new_uninit", [], record(808))
+    method(1449, "alloc::boxed::box_assume_init_into_vec_unsafe", [record(808)], record(149))
+    method(1450, vec + "extend", [mutable(149), record(149)], unit)
+    method(2043, packed + "proof_dimensions", [usize, usize, rows], flag)
+    method(2045, transcript + "uses_atomic_zerocheck", [borrow(record(39))], flag)
+    method(2046, "core::option::impl::expect", [record(169), diagnostic], usize)
+    method(2047, zero + "equality_rows", [fields, usize, usize], record(25))
+    method(2049, zero + "first_challenges", [tx, usize, flag], pair(record(26), record(26)))
+    method(2050, "core::result::impl::map_err", [record(402), convert], record(979))
+    method(2051, packed + "shape_error", [record(372)], record(204))
+    method(2054, zero + "first_claim", [usize, rows, fields, fields], record(26))
+    method(2059, packed + "bind", [tx, shape, fields], record(339))
+    method(2060, packed + "verify_rounds", [tx, usize, record(26), rows, record(807)], record(806))
+    method(2584, zero + "coin_row", [fields, usize, usize], record(26))
+    method(2589, packed + "check_round", [usize, fields, fields], record(339))
+    method(2591, packed + "round_values", [fields, fields], record(26))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -393,6 +488,7 @@ class ProjectedEntryTest(unittest.TestCase):
         point_loop(self.types, method, mutable)
         switch_claims(self.types, method)
         extraction(self.types, method, mutable)
+        zero_check(self.types, method, mutable)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -455,6 +551,90 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_zero_signatures(self):
+        for i in (227, 236, 323, 485, 488, 494, 532, 741, 762, 858, 1178, 1256, 1257, 1437,
+                  *range(1438, 1451), *range(2041, 2044), *range(2045, 2055), *range(2058, 2061),
+                  2538, 2584, 2589, 2590, 2591):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "ZeroCheck signature"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_zero_box_count(self):
+        item = joint_abi.args(self.types[809])["types"][0]
+        item["Array"][1] = {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", "2"]}}}}
+        with self.assertRaisesRegex(ValueError, "ZeroCheck query box"):
+            joint_abi.check(self.c)
+
+    def test_zero_box_payload(self):
+        joint_abi.args(self.types[814])["types"][0] = record(150)
+        with self.assertRaisesRegex(ValueError, "ZeroCheck query box"):
+            joint_abi.check(self.c)
+
+    def test_zero_allocator(self):
+        self.types[19]["def_id"] = 18
+        with self.assertRaisesRegex(ValueError, "ZeroCheck allocator"):
+            joint_abi.check(self.c)
+
+    def test_zero_callback_argument(self):
+        inputs = self.functions[2041]["signature"]["inputs"][1]["Adt"]["generics"]["types"]
+        inputs[0] = borrow(record(39))
+        with self.assertRaisesRegex(ValueError, "ZeroCheck signature"):
+            joint_abi.check(self.c)
+
+    def test_zero_closure_instance(self):
+        joint_abi.args(self.types[807])["types"][1] = record(650)
+        with self.assertRaisesRegex(ValueError, "ZeroCheck callback"):
+            joint_abi.check(self.c)
+
+    def test_zero_closure_borrow(self):
+        self.types[807]["kind"]["Struct"][0]["ty"] = borrow(record(541))
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_zero_atomic_observer(self):
+        self.functions[2045]["signature"]["inputs"][0]["Ref"][2] = "Mut"
+        with self.assertRaisesRegex(ValueError, "ZeroCheck signature"):
+            joint_abi.check(self.c)
+
+    def test_zero_append_matrix_reference(self):
+        self.functions[2048]["signature"]["inputs"][2] = borrow({"Slice": record(26)})
+        with self.assertRaisesRegex(ValueError, "ZeroCheck signature"):
+            joint_abi.check(self.c)
+
+    def test_zero_public_equality_input_order(self):
+        inputs = self.functions[1447]["signature"]["inputs"]
+        inputs[1], inputs[2] = inputs[2], inputs[1]
+        with self.assertRaisesRegex(ValueError, "ZeroCheck signature"):
+            joint_abi.check(self.c)
+
+    def test_zero_packed_subclaim(self):
+        self.types[804]["kind"]["Struct"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check(self.c)
+
+    def test_zero_reduction_payload(self):
+        self.types[803]["kind"]["Enum"][0]["fields"][0]["ty"] = pair(record(150), record(26))
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_zero_challenge_error(self):
+        self.types[979]["kind"]["Enum"][1]["fields"][0]["ty"] = record(372)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_zero_branch_residual(self):
+        self.types[805]["kind"]["Enum"][1]["fields"][0]["ty"] = record(583)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_zero_shape_error_function(self):
+        fn = self.functions[2050]["signature"]["inputs"][1]["FnDef"]
+        fn["skip_binder"]["kind"]["Fun"]["Regular"] = 1654
+        with self.assertRaisesRegex(ValueError, "ZeroCheck signature"):
             joint_abi.check(self.c)
 
     def test_extraction_signatures(self):

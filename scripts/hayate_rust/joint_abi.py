@@ -531,6 +531,135 @@ def check_extraction(c):
                 point_kind(c, sig["output"]) == output, "extraction signature", name)
 
 
+def zero_kind(c, ty):
+    # FnMut takes a tuple containing a mutable transcript. Keep the nested
+    # borrow mode and distinguish the borrowed error diagnostic from bytes.
+    t = c.resolve(ty)
+    if t.get("Adt", {}).get("id") == "Tuple":
+        return tuple(zero_kind(c, x) for x in t["Adt"]["generics"]["types"])
+    if "Ref" in t:
+        _, target, mode = t["Ref"]
+        if c.resolve(target).get("Adt", {}).get("id") == {"Builtin": "Str"}:
+            require(mode == "Shared", "ZeroCheck diagnostic")
+            return "&str"
+    return point_kind(c, ty)
+
+
+def check_zero(c):
+    """Pin the atomic ZeroCheck and packed verification operations used by the reader."""
+    packed = "sumcheck::packed::"
+    zero = "sumcheck::packed_zero::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    size = "Usize"
+    triple = (150, 26, 26)
+    abi.check_layout(c, {
+        804: (packed + "PackedSubclaim", (("query", 149), ("expected", 26))),
+        807: (zero + "verify_with_rounds::closure", ((None, ("mutable", 541)),)),
+    }, {
+        361: (result, (("Ok", 37), ("Err", 204))),
+        362: (flow, (("Continue", ()), ("Break", 361))),
+        491: (result, (("Ok", size), ("Err", 204))),
+        693: (flow, (("Continue", size), ("Break", 361))),
+        802: (flow, (("Continue", triple), ("Break", 361))),
+        803: (result, (("Ok", triple), ("Err", 204))),
+        805: (flow, (("Continue", 804), ("Break", 361))),
+        806: (result, (("Ok", 804), ("Err", 204))),
+        978: (flow, (("Continue", 150), ("Break", 361))),
+        979: (result, (("Ok", 150), ("Err", 204))),
+    }, zero_kind)
+    # The singleton query moves through Box<MaybeUninit<[MatrixPair; 1]>>.
+    # Check every opaque wrapper whose projected fields occur in the store.
+    singleton = ("array", 150, 1)
+    for i, name, params in [
+        (808, "alloc::boxed::Box", (809, 19)),
+        (809, "core::mem::maybe_uninit::MaybeUninit", (singleton,)),
+        (811, "core::ptr::unique::Unique", (809,)),
+        (813, "core::mem::manually_drop::ManuallyDrop", (singleton,)),
+        (814, "core::mem::maybe_dangling::MaybeDangling", (singleton,)),
+    ]:
+        decl = c.types[i]
+        require(decl["def_id"] == i and path(decl) == name and decl["kind"] == "Opaque" and
+                tuple(zero_kind(c, x) for x in args(decl)["types"]) == params,
+                "ZeroCheck query box", i)
+    require(c.types[19]["def_id"] == 19 and path(c.types[19]) == "alloc::alloc::Global",
+            "ZeroCheck allocator")
+    for i, params in [(541, (5,)), (807, (5, 541))]:
+        require(tuple(zero_kind(c, x) for x in args(c.types[i])["types"]) == params,
+                "ZeroCheck callback", i)
+
+    def view(elt):
+        return "shared", ("slice", elt)
+
+    num = "core::num::impl::"
+    vec = "alloc::vec::impl::"
+    field = "algebra::goldilocks::impl::"
+    transcript = "helper::transcript::impl::"
+    send = transcript + "append_message"
+    branch = "core::result::impl::branch"
+    residual = "core::result::impl::from_residual"
+    tx = ("mutable", 39)
+    shape = ("shared", 153)
+    label = view("U8")
+    callback = tx, size, ("shared", 150)
+    fields, rows = view(5), view(26)
+    for i, name, inputs, output in [
+        (227, num + "checked_mul", (size, size), 169),
+        (236, "core::slice::impl::len", (fields,), size),
+        (323, field + "add", (5, 5), 5),
+        (485, vec + "push", (("mutable", 25), 26), ()),
+        (488, "core::slice::impl::len", (rows,), size),
+        (494, branch, (339,), 362),
+        (532, vec + "with_capacity", (size,), 25),
+        (741, packed + "impl::validate", (shape,), 491),
+        (762, num + "checked_add", (size, size), 169),
+        (858, packed + "reject", ("&str",), 204),
+        (1178, field + "eq", (("shared", 5), ("shared", 5)), "Bool"),
+        (1256, branch, (491,), 693),
+        (1257, residual, (361,), 491),
+        (1437, zero + "verify::impl::call_mut", (("mutable", 541), callback), 339),
+        (1438, zero + "bind", (tx, shape), 491),
+        (1439, residual, (361,), 336),
+        (1440, zero + "check_first", (shape, size, rows), 339),
+        (1441, zero + "sample_points", (tx, shape), 25),
+        (1442, zero + "reduce", (tx, shape, rows), 803),
+        (1443, branch, (803,), 802),
+        (1444, zero + "reduced_shape", (shape,), 153),
+        (1445, packed + "verify_with_rounds", (tx, shape, fields, ("shared", 358), 807), 806),
+        (1446, branch, (806,), 805),
+        (1447, zero + "evaluate_public_equality", (size, rows, fields, view(150)), 26),
+        (1448, "alloc::boxed::impl::new_uninit", (), 808),
+        (1449, "alloc::boxed::box_assume_init_into_vec_unsafe", (808,), 149),
+        (1450, vec + "extend", (("mutable", 149), 149), ()),
+        (2041, zero + "verify_with_rounds::impl::call_mut", (("mutable", 807), callback), 339),
+        (2042, send, (tx, label, shape), ()),
+        (2043, packed + "proof_dimensions", (size, size, rows), "Bool"),
+        (2045, transcript + "uses_atomic_zerocheck", (("shared", 39),), "Bool"),
+        (2046, "core::option::impl::expect", (169, "&str"), size),
+        (2047, zero + "equality_rows", (fields, size, size), 25),
+        (2048, send, (tx, label, ("shared", rows)), ()),
+        (2049, zero + "first_challenges", (tx, size, "Bool"), (26, 26)),
+        (2050, "core::result::impl::map_err", (402, ("function", 2051)), 979),
+        (2051, packed + "shape_error", (372,), 204),
+        (2052, branch, (979,), 978),
+        (2053, residual, (361,), 803),
+        (2054, zero + "first_claim", (size, rows, fields, fields), 26),
+        (2058, residual, (361,), 806),
+        (2059, packed + "bind", (tx, shape, fields), 339),
+        (2060, packed + "verify_rounds", (tx, size, 26, rows, 807), 806),
+        (2538, send, (tx, label, ("shared", fields)), ()),
+        (2584, zero + "coin_row", (fields, size, size), 26),
+        (2589, packed + "check_round", (size, fields, fields), 339),
+        (2590, send, (tx, label, ("shared", 26)), ()),
+        (2591, packed + "round_values", (fields, fields), 26),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(zero_kind(c, x) for x in sig["inputs"]) == inputs and
+                zero_kind(c, sig["output"]) == output, "ZeroCheck signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -583,6 +712,7 @@ def check(c):
     check_point(c)
     check_switch_claims(c)
     check_extraction(c)
+    check_zero(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)
