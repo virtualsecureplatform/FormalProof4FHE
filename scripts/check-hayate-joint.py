@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBuildCarry", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshBuildRegister", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1682,6 +1682,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Occurs.interval", "Caller.MachineCode.Blocks.Fresh.unique_check", "Caller.MachineCode.Blocks.Fresh.to_build",
     "Caller.MachineCode.Blocks.Fresh.to_stages", "Caller.MachineCode.Blocks.Fresh.BuildAt.transfer", "Caller.MachineCode.Blocks.Fresh.BuildAt.from_check",
     "Caller.MachineCode.Blocks.Fresh.staged",
+    "Caller.MachineCode.Blocks.Fresh.build_incoming", "Caller.MachineCode.Blocks.Fresh.ExecutedQuery.unique", "Caller.MachineCode.Blocks.Fresh.builder_path",
+    "Caller.MachineCode.Blocks.Fresh.build_failure", "Caller.MachineCode.Blocks.Fresh.build_success", "Caller.MachineCode.Blocks.Fresh.direct_accepted",
+    "Caller.MachineCode.Blocks.Fresh.batch_accepted", "Caller.MachineCode.Blocks.Fresh.pair_inputs", "Caller.MachineCode.Blocks.Fresh.group_inputs",
+    "Caller.MachineCode.Blocks.Fresh.batch_inputs", "Caller.MachineCode.Blocks.Fresh.BuildAt.direct_input", "Caller.MachineCode.Blocks.Fresh.direct_build",
+    "Caller.MachineCode.Blocks.Fresh.BuildAt.batch_input", "Caller.MachineCode.Blocks.Fresh.transferred_local", "Caller.MachineCode.Blocks.Fresh.assembler_moves",
+    "Caller.MachineCode.Blocks.Fresh.batch_build", "Caller.MachineCode.Blocks.Fresh.ExecutedQuery.registered",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
