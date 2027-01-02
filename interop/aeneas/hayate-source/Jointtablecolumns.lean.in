@@ -1,0 +1,189 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Fresh (HeaderSite HeaderWriter HeaderMethods HeaderCells EncodedHeader
+  headerSite headerTitle HeaderCall OpeningHeader PublishedAt)
+open Caller.Messages (HeaderBlock)
+variable {writer₀ : HeaderWriter} {bs : Bytes}
+open Fresh (tupleWriter wireFields headerFields headerList headerArray gateCell linkCell
+  stampCell keyCell switchCell)
+open HayateRustSchedule (branch)
+open RustMachine (gateCount)
+open Caller.Manifest (Sized vector vector_exact Rectangle)
+variable {calls₁ calls₂ : LookupCalls} {log₀ : ReaderLog s k}
+    {p : Object s} {f₀ : Form s cfg}
+open wiring.Concrete (raw)
+open Fresh (HeaderData collectedHeader headerGrid)
+open HayateStatementWords (Gate Acc)
+open Caller.Records (Commitment)
+open RustKernels (Public)
+variable {inp : Public s} {data₀ : HayateSetupBytes.Setup} {x₁ x₂ : Digest}
+open Fresh (sessionBytes)
+variable {rawData : HeaderData}
+open Fresh (HeaderPacket InHeaderPacket coefficientAddr borrowAddr endpointAddr initialAddr
+  ToHeader ReachedTuple ReadTuple TupleReady)
+variable {ℓ : Nat}
+open RustMachine (submittedGate gate16 gate17 WireGeneral WireStatement)
+open wiring (Goldilocks)
+variable {gate : Fin k} {pl : wiring.Plan} {ix : Vec Goldilocks} {config : wiring.Config}
+    {stmt : WireStatement} {gen : WireGeneral}
+open RustMachine (nativeConfig)
+variable {out₀ : Vec WireGeneral} {ss₀ : Slice WireStatement}
+open HayateRustUllbcRelocate (value map_eq push)
+open Fresh (GateValuesAt GatesFixed GateArgument GateOrigin PreparedGates ProgramCells
+  ProgramFrame gateContents ownGate NandResponse ProgramResponse)
+open wiring (WiredProgram CT)
+open PublicMemory (contents)
+variable {circuit : WiredProgram Goldilocks} {zs : Slice (CT Goldilocks)}
+    {cells : List Datum} {m₀ : Heap} {arg₀ : WireArgs} {out₁ : Vec WireStatement}
+    {pkg : Object .wired17}
+open Fresh (ProjectedRows StableCipher CipherSource CipherMethods cipherStock)
+variable {dims : Setup → Labels → Fresh.Dimensions}
+open WhirMultiProof (Raw)
+open curves.endpoints (PackedTable View Config)
+open Fresh (Dimensions TableResult Constructed readColumn inputMode scalarMode)
+variable {acc mask body tab : Datum} {solo : Bool} {ac : Vec U64}
+    {i : Nat} {tbl : PackedTable Raw}
+variable {va vm : Vec (Vec Raw)} {vb : Vec Raw} {ts₀ : Vec (PackedTable Raw)}
+    {res : curves.PublicBatch}
+theorem copy_column {X : Type} {xs ys : Vec X} (lx : xs.val.length = n)
+    (ly : ys.val.length = n)
+    (both : ∀ i < n, ∃ v, xs.val[i]? = some v ∧ ys.val[i]? = some v) : xs = ys := by
+  apply Subtype.ext
+  apply List.ext_getElem (lx.trans ly.symm)
+  intro i left right
+  obtain ⟨v,h₁,h₂⟩ := both i (left.trans_eq lx)
+  exact Option.some.inj ((List.getElem?_eq_getElem left).symm.trans
+    (h₁.trans (h₂.symm.trans (List.getElem?_eq_getElem right))))
+
+/-- Rust pushes one mask, one body and one table per accumulator. Equal
+input lengths ensure that no trailing mask or body was dropped. -/
+theorem batch_identity
+    (run : curves.endpoints.batch curves.gold switchView switchConfig va.deref vm.deref vb.deref =
+      ok (.Ok res))
+    (masks : vm.val.length = va.val.length) (bodies : vb.val.length = va.val.length) :
+    res.1 = va ∧ res.2.1 = vm ∧ res.2.2.1 = vb ∧
+    res.2.2.2.val.length = va.val.length := by
+  have p := curves.prepared_batch run
+  obtain ⟨l₁,l₂,l₃,l₄⟩ := p.length
+  refine ⟨copy_column l₁ rfl ?_,copy_column l₂ masks ?_,copy_column l₃ bodies ?_,l₄⟩
+  all_goals
+    intro j h
+    obtain ⟨a,m,b,t,ea,em,eb,ha,hm,hb,_⟩ := p.entry j h
+  · exact ⟨a,ha,ea⟩
+  · exact ⟨m,hm,em⟩
+  exact ⟨b,hb,eb⟩
+
+theorem batch_prepared (built : Constructed translatedTables false rawData tab)
+    (masks : rawData.masks.length = rawData.endpoints.length)
+    (bodies : rawData.bodies.length = rawData.endpoints.length) :
+    ∃ (a m : Vec (Vec Raw)) (b : Vec Raw) (inputs : Vec (PackedTable Raw)),
+      columnGrid a = rawData.ends false ∧ columnGrid m = rawData.outMasks false ∧
+      columnVec b = rawData.outBodies false ∧ tab = tableGrid inputs ∧
+      curves.endpoints.batch curves.gold switchView switchConfig a.deref m.deref b.deref =
+        ok (.Ok (a,m,b,inputs)) ∧ inputs.val.length = rawData.endpoints.length := by
+  obtain ⟨a,m,b,⟨a',m',b',inputs⟩,ha,hm,hb,run,eq⟩ := batch_built built
+  have la : a.val.length = rawData.endpoints.length :=
+    by simpa only [List.length_map] using congrArg List.length (Datum.vector.inj ha)
+  have lm : m.val.length = rawData.masks.length :=
+    by simpa only [List.length_map] using congrArg List.length (Datum.vector.inj hm)
+  have lb : b.val.length = rawData.bodies.length :=
+    by simpa only [List.length_map] using congrArg List.length (Datum.vector.inj hb)
+  obtain ⟨ea,em,eb,lt⟩ := batch_identity run
+    (lm.trans (masks.trans la.symm)) (lb.trans (bodies.trans la.symm))
+  change a' = a at ea
+  change m' = m at em
+  change b' = b at eb
+  subst a' m' b'
+  exact ⟨a,m,b,inputs,ha,hm,hb,eq,run,lt.trans la⟩
+#print axioms copy_column
+#print axioms batch_identity
+
+#print axioms batch_prepared
+end Execution
+end
+end ProjectedTyped

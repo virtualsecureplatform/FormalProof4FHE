@@ -1,0 +1,183 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Fresh (HeaderSite HeaderWriter HeaderMethods HeaderCells EncodedHeader
+  headerSite headerTitle HeaderCall OpeningHeader PublishedAt)
+open Caller.Messages (HeaderBlock)
+variable {writer₀ : HeaderWriter} {bs : Bytes}
+open Fresh (tupleWriter wireFields headerFields headerList headerArray gateCell linkCell
+  stampCell keyCell switchCell)
+open HayateRustSchedule (branch)
+open RustMachine (gateCount)
+open Caller.Manifest (Sized vector vector_exact Rectangle)
+variable {calls₁ calls₂ : LookupCalls} {log₀ : ReaderLog s k}
+    {p : Object s} {f₀ : Form s cfg}
+open wiring.Concrete (raw)
+open Fresh (HeaderData collectedHeader headerGrid)
+open HayateStatementWords (Gate Acc)
+open Caller.Records (Commitment)
+open RustKernels (Public)
+variable {inp : Public s} {data₀ : HayateSetupBytes.Setup} {x₁ x₂ : Digest}
+open Fresh (sessionBytes)
+variable {rawData : HeaderData}
+open Fresh (HeaderPacket InHeaderPacket coefficientAddr borrowAddr endpointAddr initialAddr
+  ToHeader ReachedTuple ReadTuple TupleReady)
+variable {ℓ : Nat}
+open RustMachine (submittedGate gate16 gate17 WireGeneral WireStatement)
+open wiring (Goldilocks)
+variable {gate : Fin k} {pl : wiring.Plan} {ix : Vec Goldilocks} {config : wiring.Config}
+    {stmt : WireStatement} {gen : WireGeneral}
+open RustMachine (nativeConfig)
+variable {out₀ : Vec WireGeneral} {ss₀ : Slice WireStatement}
+open HayateRustUllbcRelocate (value map_eq push)
+open Fresh (GateValuesAt GatesFixed GateArgument GateOrigin PreparedGates ProgramCells
+  ProgramFrame gateContents ownGate NandResponse ProgramResponse)
+open wiring (WiredProgram CT)
+open PublicMemory (contents)
+variable {circuit : WiredProgram Goldilocks} {zs : Slice (CT Goldilocks)}
+    {cells : List Datum} {m₀ : Heap} {arg₀ : WireArgs} {out₁ : Vec WireStatement}
+    {pkg : Object .wired17}
+open Fresh (ProjectedRows StableCipher CipherSource CipherMethods cipherStock)
+variable {dims : Setup → Labels → Fresh.Dimensions}
+open WhirMultiProof (Raw)
+open curves.endpoints (PackedTable View Config)
+open Fresh (Dimensions TableResult Constructed readColumn inputMode scalarMode)
+variable {acc mask body tab : Datum} {solo : Bool} {ac : Vec U64}
+    {i : Nat} {tbl : PackedTable Raw}
+/-- The projected setup fixes 8 variables with 8 lanes for the input
+and a single switching proof in radix 32. -/
+def switchView : curves.endpoints.View := ⟨8#usize,8#usize⟩
+
+def switchConfig : curves.endpoints.Config := ⟨1024#usize,728#usize,5#u32,1#usize⟩
+
+/-- Aeneas retains Rust rejection. The error diagnostic is erased. -/
+def tableReply {X E : Type} (put : X → Datum) (live : ∀ x, (put x).present = some (put x)) :
+    Result (core.result.Result X E) → Option TableResult
+  | .ok (.Ok x) => some (.ok (put x) (live x))
+  | .ok (.Err _) => some (.error (.data 183 none [.tuple []]) rfl)
+  | _ => none
+
+theorem tableReply_success {X E : Type} {put : X → Datum}
+    {live : ∀ x, (put x).present = some (put x)} {r : Result (core.result.Result X E)}
+    {h : tab.present = some tab} (read : tableReply put live r = some (.ok tab h)) :
+    ∃ x, r = ok (.Ok x) ∧ tab = put x := by
+  cases r <;> try contradiction
+  rename_i u
+  cases u <;> cases read
+  exact ⟨_,rfl,rfl⟩
+
+def switchedTable (solo : Bool) (acc mask body : Datum) : Option TableResult := do
+  if solo then
+    let a ← typedValue columnVec acc
+    let m ← typedValue columnVec mask
+    let b ← typedValue linkCell body
+    tableReply (fun x : curves.Endpoint => tableCell x.2.2.2) (fun _ => rfl)
+      (curves.endpoints.endpoint curves.gold switchView switchConfig a.deref m.deref b)
+  else
+    let a ← typedValue columnGrid acc
+    let m ← typedValue columnGrid mask
+    let b ← typedValue columnVec body
+    tableReply (fun x : curves.PublicBatch => tableGrid x.2.2.2) (fun _ => rfl)
+      (curves.endpoints.batch curves.gold switchView switchConfig a.deref m.deref b.deref)
+
+def translatedTables : Fresh.Dimensions := fun solo m xs => do
+  let a ← xs[2]?.bind (readColumn (inputMode solo) m)
+  let b ← xs[3]?.bind (readColumn (inputMode solo) m)
+  let c ← xs[4]?.bind (readColumn (scalarMode solo) m)
+  switchedTable solo a b c
+
+theorem constructed_table (built : Constructed translatedTables solo rawData tab) :
+    ∃ h, switchedTable solo (rawData.ends solo) (rawData.outMasks solo)
+      (rawData.outBodies solo) = some (.ok tab h) := by
+  obtain ⟨h,m,xs,read,ea,eb,ec⟩ := built
+  simp only [translatedTables,ea,eb,ec,Option.bind_eq_bind,Option.bind_some] at read
+  exact ⟨h,read⟩
+#print axioms tableReply_success
+#print axioms constructed_table
+end Execution
+end
+end ProjectedTyped
