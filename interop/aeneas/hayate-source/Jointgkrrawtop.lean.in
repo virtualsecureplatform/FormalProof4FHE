@@ -1,0 +1,159 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize} {table : List Datum}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+variable {cfgPtr cntPtr topPtr : Addr} {i : Usize}
+open Fresh (TopMethods TopInput TopArgs TopState requestLabel requestData)
+variable {rqPtr : Addr} {mts : Vec U32} {more : Vec tuples.Ticket}
+theorem top_loop
+    {i : Usize} {coins : Vec tuples.Ticket} {mem : Heap} {x₀ : State (Item α) T}
+    (calls : TopMethods machine)
+    (rep : RepeatMethods machine repeatOperations layerOperations cubicOperations)
+    (draw : DrawMethods machine drawOperations) (growth : SessionGrowth machine)
+    (clean : machine.cleanup = Parents.discard)
+    (st : TopState (topArgs id rqPtr cntPtr topPtr rs₀ mults top) i.val
+      (coins.val.map ticketDatum) mem)
+    (ran : Resumes machine 68 post y₀ (some 5) mem x₀) (pass : passed 68 post)
+    (le : i.val ≤ rs₀.val.length) :
+    ∃ ops, ∃ fin : Vec tuples.Ticket, SameSession x₀ y₀ ops ∧
+      post (.localSlot 0) = ticketsResult (fin.val.map ticketDatum) ∧
+      tuples.top_products_loop tuples.raw tuples.field tuples.scale play ticketPost ops rs₀ mults top
+        coins i = ok (.Ok fin,[]) := by
+  obtain ⟨_,_,s₁,args,pos,size,fit,tail⟩ := st.size_read calls ran
+  let ta := topArgs id rqPtr cntPtr topPtr rs₀ mults top
+  have len : ta.rows.length = rs₀.val.length := List.length_map _
+  obtain ⟨_,state₀,more⟩ := args.guard pos size tail (le.trans_eq len.symm) fit
+  change ta.rows.length < _ at fit
+  rw [len] at fit
+  by_cases lt : i.val < rs₀.val.length
+  · rw [ite_eq_left (lt.trans_eq len.symm)] at more
+    let rq := rs₀.val[i.val]
+    have read : rs₀.val[i.val]? = some rq := List.getElem?_eq_getElem lt
+    have row : ta.rows[i.val]? = some (requestCell rq) := by
+      unfold ta topArgs
+      rw [List.getElem?_map,read];rfl
+    have preserve : ∀ ms, ta.mults[i.val]? = some (.vector ms) →
+        value push (.vector ms) = .vector ms := by
+      intro ms hit
+      obtain ⟨v,_,rfl⟩ := count_read (mults := mults) hit
+      exact count_table_fixed push v.deref
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,s₂,src,frame,pass₀,input,tickets,prev,result,after⟩ :=
+      state₀.invoke (logical := rq.config.logical_len.val) (rows := rq.config.table.val.map tupleRow)
+        (reps := rq.config.repetitions.val) (slots := rq.source_slots.val.map tupleWord)
+        row (repeat_config_fixed push rq.config) preserve (eval_seq_fixed push top)
+        (tickets_fixed push coins) calls clean more pass
+    obtain ⟨mts,count,rfl⟩ := count_read (mults := mults) src
+    obtain ⟨ops,next,s₃,stored,step⟩ := repeat_accepted (coins := coins)
+      (i := i) (cfg := rq.config) (mt := mts.deref) (top := top)
+      (id := 2*id+1)
+      (cfgPtr := HayateRustUllbcRelocate.address push (Fresh.requestPointer ta i.val))
+      (cntPtr := HayateRustUllbcRelocate.address push (Fresh.countsPointer ta i.val))
+      (topPtr := HayateRustUllbcRelocate.address push topPtr)
+      rep draw growth clean frame pass₀ input tickets
+    obtain ⟨j,inc,body⟩ := top_body (rs₀ := rs₀) (mults := mults) read count step
+    obtain ⟨_,updated,rest⟩ := prev.advance (result.trans stored) (by omega) after
+    rw [←inc] at updated
+    obtain ⟨ts,fin,s₄,ret,run⟩ := top_loop calls rep draw growth clean updated rest pass (by omega)
+    refine ⟨_,fin,((s₁.join s₂).join s₃).join s₄,ret,?_⟩
+    rw [tuples.top_products_loop,loop.eq_1]
+    simp only [List.cons_append,List.nil_append,body]
+    exact run
+  rw [ite_eq_right (show ¬i.val < ta.rows.length from by rw [len];exact lt)] at more
+  obtain ⟨stored,rfl⟩ := state₀.done more
+  have end₀ : ¬i < rs₀.len := by
+    change ¬i.val < rs₀.len.val
+    rw [Slice.len_val]
+    exact lt
+  refine ⟨[],coins,s₁,stored,?_⟩
+  rw [tuples.top_products_loop,loop.eq_1]
+  simp only [tuples.top_products_loop.body,ite_eq_right end₀]
+termination_by rs₀.val.length - i.val
+decreasing_by omega
+
+theorem top_accepted
+    (calls : TopMethods machine)
+    (rep : RepeatMethods machine repeatOperations layerOperations cubicOperations)
+    (draw : DrawMethods machine drawOperations) (growth : SessionGrowth machine)
+    (clean : machine.cleanup = Parents.discard)
+    (frame : Frame machine fuel depth 68 x₀ mem args post ans y₀) (pass : passed 68 post)
+    (input : TopInput (topArgs id rqPtr cntPtr topPtr rs₀ mults top) (enter 68 mem args)) :
+    ∃ ops, ∃ fin : Vec tuples.Ticket, SameSession x₀ y₀ ops ∧
+      ans.value = ticketsResult (fin.val.map ticketDatum) ∧
+      tuples.top_products tuples.raw tuples.field tuples.scale play ticketPost
+        ops rs₀ mults top = ok (.Ok fin,[]) := by
+  obtain ⟨_,_,s₁,st,rest⟩ := input.initialize calls (Fresh.Frame.resumes frame)
+  obtain ⟨ops,fin,same,ret,read⟩ :=
+    top_loop (coins := Vec.with_capacity _ top.len) (i := 0#usize)
+      calls rep draw growth clean st rest pass (Nat.zero_le _)
+  have stored := HayateRustUllbcBranchReads.present (reply_iff.mp frame.returned).1
+  have back := congrArg (value pop) stored
+  rw [HayateRustUllbcRelocate.back,ret] at back
+  refine ⟨ops,fin,s₁.join same,back.symm.trans ?_,read⟩
+  change okValue 767 (value pop (.vector (fin.val.map ticketDatum))) = _
+  rw [tickets_fixed]
+  rfl
+#print axioms top_loop
+
+#print axioms top_accepted
+
+end Execution
+end
+end ProjectedTyped
