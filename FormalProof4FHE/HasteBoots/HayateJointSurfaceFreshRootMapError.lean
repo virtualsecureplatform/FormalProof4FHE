@@ -70,27 +70,31 @@ def mapsError (i j : Nat) : Option (Nat × Nat × Nat × Nat) := do
   let .call inv .. := b.exit | none
   mapSignature i j inv
 
-variable {fromTag : Nat}
+variable {fromTag : Nat} {reason : Datum}
 
-theorem mapped_unit {f : HayateRustUllbcResult.Payload} {id : Nat}
-    (ran : Results.evaluate f id (.mapErr fromTag ty) mem (.data fromTag (some 1) [.tuple []] :: xs)
+theorem mapped_error {f : HayateRustUllbcResult.Payload} {id : Nat}
+    (ran : Results.evaluate f id (.mapErr fromTag ty) mem (.data fromTag (some 1) [reason] :: xs)
       = some output) :
     ∃ e, e.present = some e ∧ output = .data ty (some 1) [e] := by
   rw [Results.evaluate,Results.unpack] at ran
   split at ran <;> try contradiction
-  cases xs with
-  | nil => contradiction
-  | cons closure rest =>
-    cases rest
-    case cons => contradiction
-    change ((f id mem (some closure) (.tuple [])).bind Datum.present).bind
-      (fun e => some (Datum.data ty (some 1) [e])) = some output at ran
-    obtain ⟨e,got,eq⟩ := Option.bind_eq_some_iff.mp ran
-    obtain ⟨v,_,found⟩ := Option.bind_eq_some_iff.mp got
-    exact ⟨e,by cases v <;> cases found <;> rfl,(Option.some.inj eq).symm⟩
+  cases live : reason.present with
+  | none => rw [live] at ran; contradiction
+  | some v =>
+    rw [live] at ran
+    cases xs with
+    | nil => contradiction
+    | cons closure rest =>
+      cases rest
+      case cons => contradiction
+      change ((f id mem (some closure) v).bind Datum.present).bind
+        (fun e => some (Datum.data ty (some 1) [e])) = some output at ran
+      obtain ⟨e,got,eq⟩ := Option.bind_eq_some_iff.mp ran
+      obtain ⟨v,_,found⟩ := Option.bind_eq_some_iff.mp got
+      exact ⟨e,by cases v <;> cases found <;> rfl,(Option.some.inj eq).symm⟩
 
 theorem map_call (sig : mapSignature i j inv = some (src,dst,fromTag,ty))
-    (read : mem (.localSlot src) = .data fromTag (some 1) [.tuple []])
+    (read : mem (.localSlot src) = .data fromTag (some 1) [reason])
     (ok : InvocationAt (MachineCode.dispatch lib child) i j x mem inv req current ans written after y) :
     ∃ e, e.present = some e ∧ after (.localSlot dst) = .data ty (some 1) [e] := by
   obtain ⟨arg,_,_,resolved,_⟩ := HayateRustUllbcCall.prepared ok.prepared
@@ -108,7 +112,7 @@ theorem map_call (sig : mapSignature i j inv = some (src,dst,fromTag,ty))
       obtain ⟨input,rest,_,values,_,_⟩ := Results.result_tag ran
       have same := Results.receiver_value head ok.prepared func values
       rw [values,←same,read] at ran
-      obtain ⟨e,present,err⟩ := mapped_unit ran
+      obtain ⟨e,present,err⟩ := mapped_error ran
       have placed := ok.placed
       rw [dest] at placed
       have store : replace written (.localSlot dst) ans.value = after := Option.some.inj placed
@@ -117,10 +121,10 @@ theorem map_call (sig : mapSignature i j inv = some (src,dst,fromTag,ty))
     contradiction
   contradiction
 
-theorem map_error_step (tr : Transition lib i j mem after)
+theorem map_failure_step (tr : Transition lib i j mem after)
     (sig : mapsError i j = some (src,dst,fromTag,ty))
     (read : ((source i j).bind fun b => localSteps b.body mem).map
-      (fun m => m (.localSlot src)) = some (.data fromTag (some 1) [.tuple []])) :
+      (fun m => m (.localSlot src)) = some (.data fromTag (some 1) [reason])) :
     ∃ e, e.present = some e ∧ after (.localSlot dst) = .data ty (some 1) [e] := by
   obtain ⟨p,fuel,depth,valid,rfl,rfl,rfl⟩ := tr
   simp only [mapsError,valid.hit,Option.bind_eq_bind,Option.bind_some] at sig
@@ -141,6 +145,13 @@ theorem map_error_step (tr : Transition lib i j mem after)
     rw [pos,leave] at leaveEq
     rw [←(Prod.mk.inj (Option.some.inj leaveEq)).2]
     exact result
+
+theorem map_error_step (tr : Transition lib i j mem after)
+    (sig : mapsError i j = some (src,dst,fromTag,ty))
+    (read : ((source i j).bind fun b => localSteps b.body mem).map
+      (fun m => m (.localSlot src)) = some (.data fromTag (some 1) [.tuple []])) :
+    ∃ e, e.present = some e ∧ after (.localSlot dst) = .data ty (some 1) [e] :=
+  map_failure_step tr sig read
 
 end MachineCode.Blocks.Fresh
 end

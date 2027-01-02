@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshShapeInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFactorAccepted", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1027,7 +1027,8 @@ THEOREMS = [
     "Caller.Balanced.registers",
     "Caller.MachineCode.Blocks.Fresh.Occurs.valid", "Caller.MachineCode.Blocks.Fresh.Occurs.move", "Caller.MachineCode.Blocks.Fresh.Occurs.previous",
     "Caller.MachineCode.Blocks.Fresh.required_visit", "Caller.MachineCode.Blocks.Fresh.Occurs.cross", "Caller.MachineCode.Blocks.Fresh.direct_path",
-    "Caller.MachineCode.Blocks.Fresh.batch_path", "Caller.MachineCode.Blocks.Fresh.batch_stages", "Caller.MachineCode.Blocks.Fresh.mapped_unit",
+    "Caller.MachineCode.Blocks.Fresh.batch_path", "Caller.MachineCode.Blocks.Fresh.batch_stages", "Caller.MachineCode.Blocks.Fresh.mapped_error",
+    "Caller.MachineCode.Blocks.Fresh.map_failure_step",
     "Caller.MachineCode.Blocks.Fresh.map_call", "Caller.MachineCode.Blocks.Fresh.map_error_step", "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.rejected",
     "Caller.MachineCode.Blocks.Fresh.BatchSite.Stages.accepted",
     "Caller.MachineCode.Blocks.Fresh.rosters_installed", "Caller.MachineCode.Blocks.Fresh.frame_plan", "Caller.MachineCode.Blocks.Fresh.planned_visit",
@@ -1703,6 +1704,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Storage.extraction_profile", "Caller.MachineCode.Blocks.Fresh.direct_geometry", "Caller.MachineCode.Blocks.Fresh.batch_geometry",
     "Caller.MachineCode.Blocks.Fresh.batch_shape_inputs", "Caller.MachineCode.Blocks.Fresh.end_shape", "Caller.MachineCode.Blocks.Fresh.EndColumns.saved",
     "Caller.MachineCode.Blocks.Fresh.CipherColumns.terminal", "Caller.MachineCode.Blocks.Fresh.CipherSource.extract_inputs", "Caller.MachineCode.Blocks.Fresh.LinkServices.shape_methods",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.factor_methods", "Caller.MachineCode.Blocks.Fresh.end_error", "Caller.MachineCode.Blocks.Fresh.factor_success",
+    "Caller.MachineCode.Blocks.Fresh.factor_accepted", "Caller.MachineCode.Blocks.Fresh.zero_accepted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
