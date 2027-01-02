@@ -1,0 +1,135 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize} {table : List Datum}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+def repeatConfig (cfg : tuples.Config Raw) :=
+  Datum.data 500 none [tupleWord cfg.logical_len,tupleTable cfg.table.deref,tupleWord cfg.repetitions]
+
+def requestCell := Gkr.requestDatum repeatConfig
+def countWord (x : U32) := Datum.bits x.val
+def countTable (mt : Slice U32) := Datum.vector (mt.val.map countWord)
+def countVector (mt : Vec U32) := countTable mt.deref
+
+def ticketDatum (t : tuples.Ticket) :=
+  ticketCell t.1.val (t.2.powers.val.map sexticCell) t.2.r
+
+def repeatArgs (id : Nat) (cfgPtr cntPtr topPtr : Addr) (i : Usize)
+    (cfg : tuples.Config Raw) (mt : Slice U32) (top : Slice tuples.Pair) : RepeatArgs :=
+  ⟨id,i.val,cfgPtr,cntPtr,topPtr,cfg.logical_len.val,cfg.table.val.map tupleRow,
+    cfg.repetitions.val,mt.val.map countWord,top.val.map evalCell⟩
+
+theorem repeat_config_inj : Function.Injective repeatConfig := by
+  rintro ⟨n,t,j⟩ ⟨m,w,k⟩ eq
+  simp only [repeatConfig,Datum.data.injEq,List.cons.injEq,tuple_word_inj.eq_iff,
+    tuple_table_inj.eq_iff,true_and,and_true] at eq
+  obtain ⟨rfl,e,rfl⟩ := eq
+  have h : t = w := Subtype.ext (congrArg Subtype.val e)
+  rw [h]
+
+theorem count_table_inj : Function.Injective countTable :=
+  fun _ _ h => Subtype.ext (List.map_injective_iff.mpr
+    (show Function.Injective countWord from fun _ _ h => UScalar.eq_of_val_eq (Datum.bits.inj h))
+    (Datum.vector.inj h))
+
+theorem repeat_config_fixed (name : Root → Root) (cfg : tuples.Config Raw) :
+    value name (repeatConfig cfg) = repeatConfig cfg := by
+  simp only [repeatConfig,tupleWord,value,map_eq,List.map_cons,List.map_nil,tuple_table_fixed]
+
+theorem request_fixed (name : Root → Root) (rq : tuples.Request Raw) :
+    value name (requestCell rq) = requestCell rq := by
+  simp only [requestCell,Gkr.requestDatum,value,map_eq,List.map_cons,List.map_nil,
+    repeat_config_fixed,List.map_map]
+  rfl
+
+theorem count_table_fixed (name : Root → Root) (mt : Slice U32) :
+    value name (countTable mt) = countTable mt := by
+  rw [countTable,value,map_eq,List.map_map]
+  rfl
+
+theorem count_vector_written (α : Type) (v : Vec U32) :
+    (writers.vec (writers (α := α)).uint32).value v = countVector v := by
+  change Datum.vector ((v.val.map (fields (α := α)).uint32.emit).map
+    (writers (α := α)).uint32.put) = _
+  erw [List.map_map]
+  rfl
+
+theorem ticket_fixed (name : Root → Root) (t : tuples.Ticket) :
+    value name (ticketDatum t) = ticketDatum t := by
+  change Datum.tuple [.bits t.1.val,.data 764 none [value name (sexticSeq t.2.powers.deref),
+    value name (sexticCell t.2.r)]] = _
+  rw [sextic_vec_fixed,sextic_fixed]
+  rfl
+
+theorem tickets_fixed (name : Root → Root) (coins : Vec tuples.Ticket) :
+    value name (.vector (coins.val.map ticketDatum)) = .vector (coins.val.map ticketDatum) := by
+  rw [value,map_eq,List.map_map]
+  exact congrArg Datum.vector (List.map_congr_left fun t _ => ticket_fixed name t)
+#print axioms repeat_config_inj
+#print axioms count_table_inj
+#print axioms repeat_config_fixed
+#print axioms request_fixed
+#print axioms count_table_fixed
+#print axioms count_vector_written
+#print axioms ticket_fixed
+#print axioms tickets_fixed
+end Execution
+end
+end ProjectedTyped

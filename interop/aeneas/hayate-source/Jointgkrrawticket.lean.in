@@ -1,0 +1,120 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize} {table : List Datum}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+theorem repeat_indices
+    (row : (top.val.map evalCell)[coins.val.length]? = some (pairCell lhs rhs)) :
+    coins.val.length < top.val.length ∧ ∃ p, top.index_usize coins.len = ok p ∧
+      p.index_usize 0#usize = ok lhs ∧ p.index_usize 1#usize = ok rhs := by
+  rw [List.getElem?_map] at row
+  obtain ⟨p,hp,eq⟩ := Option.map_eq_some_iff.mp row
+  have fit : coins.val.length < top.val.length := List.getElem?_eq_some_iff.mp hp |>.choose
+  obtain ⟨x,y,left,right,cell⟩ := pair_indices p
+  obtain ⟨rfl,rfl⟩ := pair_cell_inj (eq.symm.trans cell)
+  refine ⟨fit,p,?_,left,right⟩
+  obtain ⟨q,hit,hq⟩ := WP.spec_imp_exists (Slice.index_usize_spec top coins.len
+    (by rw [Vec.len_val];exact fit))
+  have read : top.val[coins.len.val]? = some p := by rw [Vec.len_val];exact hp
+  rw [hit,hq]
+  rw [List.getElem?_eq_getElem (by rw [Vec.len_val];exact fit)] at read
+  exact congrArg ok (Option.some.inj read)
+
+theorem repeat_body
+    (lt : j.val < cfg.repetitions.val)
+    (size : tuples.Config.num_columns tuples.raw cfg = ok col)
+    (step : ∀ tail, tuples.tuple_draw tuples.raw tuples.field tuples.scale play (ops ++ tail)
+      col cfg.table.deref = ok ((pw,tbl,u),tail))
+    (check : RepeatCheck repeatOperations layerOperations cubicOperations
+      (tbl.val.map sexticCell) (mt.val.map countWord) (top.val.map evalCell) u
+      (coins.val.map ticketDatum).length)
+    (i : Usize) :
+    ∃ next : Vec tuples.Ticket, ∃ k : Usize,
+      next.val.map ticketDatum = coins.val.map ticketDatum ++
+        [ticketCell i.val (pw.val.map sexticCell) u] ∧
+      k.val = j.val + 1 ∧ ∀ tail,
+      tuples.repeated_products_loop.body tuples.raw tuples.field tuples.scale play i cfg mt top
+        (ops ++ tail) coins j = ok (.cont (tail,next,k)) := by
+  obtain ⟨_,_,x,y,row,mul,product,terminal⟩ := check
+  rw [List.length_map] at row
+  obtain ⟨fit,_,atPair,left,right⟩ := repeat_indices (coins := coins) (top := top) row
+  obtain ⟨k,inc,eq⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize)
+    (by
+      change j.val + 1 ≤ _
+      rw [Usize.max,Usize.numBits]
+      exact Nat.le_trans lt (Nat.le_sub_one_of_lt cfg.repetitions.hmax)))
+  obtain ⟨next,put,added⟩ := WP.spec_imp_exists
+    (Vec.push_spec coins (i,⟨pw,u⟩) (fit.trans_le top.property))
+  refine ⟨next,k,?_,eq,?_⟩
+  · rw [added,List.map_append];rfl
+  intro tail
+  have good : j < cfg.repetitions := lt
+  have final₀ : tuples.field.corecmpPartialEqInst.ne x y = ok false := sextic_compare terminal
+  simp only [tuples.repeated_products_loop.body,tuples.Config.impl.repetitions,
+    bind_tc_ok,ite_eq_left good,size,tuples.Config.impl.table,step,atPair,left,right,
+    pair_product mul,repeat_product (tbl := tbl) (mt := mt) product,final₀,
+    Bool.false_eq_true,ite_false,put,inc]
+#print axioms repeat_indices
+
+#print axioms repeat_body
+
+end Execution
+end
+end ProjectedTyped

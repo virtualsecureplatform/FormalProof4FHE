@@ -1,0 +1,144 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize} {table : List Datum}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+variable {cfgPtr cntPtr topPtr : Addr} {i : Usize}
+theorem repeat_loop
+    {j : Usize} {coins : Vec tuples.Ticket} {mem : Heap} {x₀ : State (Item α) T}
+    (calls : RepeatMethods machine repeatOperations layerOperations cubicOperations)
+    (draw : DrawMethods machine drawOperations) (growth : SessionGrowth machine)
+    (clean : machine.cleanup = Parents.discard)
+    (st : RepeatState (repeatArgs id cfgPtr cntPtr topPtr i cfg mt top) j.val
+      (coins.val.map ticketDatum) mem)
+    (ran : Resumes machine 82 post y₀ (some 1) mem x₀) (pass : passed 82 post)
+    (le : j.val ≤ cfg.repetitions.val) :
+    ∃ ops, ∃ fin : Vec tuples.Ticket, SameSession x₀ y₀ ops ∧ post (.localSlot 0) = ticketsResult (fin.val.map ticketDatum) ∧ ∀ suffix,
+      tuples.repeated_products_loop tuples.raw tuples.field tuples.scale play (ops ++ suffix) i cfg mt top
+        coins j = ok (.Ok fin,suffix) := by
+  have bound : cfg.repetitions.val < 2^64 := by
+    apply Nat.lt_of_lt_of_le cfg.repetitions.hmax
+    rw [UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h]
+    decide
+  obtain ⟨_,_,s₁,args,pos,size,tail⟩ := st.size_read calls ran
+  obtain ⟨_,state₀,more⟩ := args.guard pos size tail le bound
+  change Resumes machine 82 post y₀ (some (if j.val < cfg.repetitions.val then 6 else 7)) _ _ at more
+  by_cases lt : j.val < cfg.repetitions.val
+  · rw [ite_eq_left lt] at more
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,s₂,cols,frame,input,prev,result,after⟩ :=
+      state₀.invoke (tuple_table_fixed push cfg.table.deref) calls more
+    obtain ⟨col,columns,rfl⟩ := repeat_columns (cfg := cfg) cols
+    obtain ⟨ops,pw,tbl,u,s₃,stored,step⟩ :=
+      draw_accepted (col := col) (rows := cfg.table.deref) draw growth frame input
+    obtain ⟨_,m,s₄,updated,check,rest⟩ :=
+      prev.advance (pw := pw.val.map sexticCell) (table := tbl.val.map sexticCell)
+        (u₀ := u) (result.trans stored) (top_rows top) (Nat.lt_of_le_of_lt lt bound)
+        calls clean after pass
+    obtain ⟨next,k,added,inc,body⟩ := repeat_body (coins := coins) (top := top) (mt := mt)
+      lt columns step check i
+    rw [←inc] at updated
+    have next₀ : RepeatState (repeatArgs id cfgPtr cntPtr topPtr i cfg mt top) k.val
+        (next.val.map ticketDatum) m := by rw [added]; exact updated
+    obtain ⟨ts,fin,s₅,ret,run⟩ := repeat_loop calls draw growth clean next₀ rest pass (by omega)
+    refine ⟨_,fin,(((s₁.silent s₂).join s₃).silent s₄).join s₅,ret,?_⟩
+    intro suffix
+    rw [tuples.repeated_products_loop,loop.eq_1]
+    simp only [List.nil_append,List.append_assoc,body]
+    exact run suffix
+  rw [ite_eq_right lt] at more
+  obtain ⟨stored,rfl⟩ := state₀.done more
+  have end₀ : ¬j < cfg.repetitions := lt
+  refine ⟨[],coins,s₁,stored,?_⟩
+  intro suffix
+  rw [tuples.repeated_products_loop,loop.eq_1]
+  simp only [List.nil_append,tuples.repeated_products_loop.body,tuples.Config.impl.repetitions,bind_tc_ok,
+    ite_eq_right end₀]
+termination_by cfg.repetitions.val - j.val
+decreasing_by omega
+
+theorem repeat_accepted
+    (calls : RepeatMethods machine repeatOperations layerOperations cubicOperations)
+    (draw : DrawMethods machine drawOperations) (growth : SessionGrowth machine)
+    (clean : machine.cleanup = Parents.discard)
+    (frame : Frame machine fuel depth 82 x₀ mem args post ans y₀) (pass : passed 82 post)
+    (input : RepeatInput (repeatArgs id cfgPtr cntPtr topPtr i cfg mt top) (enter 82 mem args))
+    (tickets : enter 82 mem args (.localSlot 6) = .vector (coins.val.map ticketDatum)) :
+    ∃ ops, ∃ fin : Vec tuples.Ticket, SameSession x₀ y₀ ops ∧
+      ans.value = ticketsResult (fin.val.map ticketDatum) ∧ ∀ tail,
+      tuples.repeated_products tuples.raw tuples.field tuples.scale play (ops ++ tail) i cfg mt top
+        coins = ok (.Ok fin,tail) := by
+  obtain ⟨_,st,rest⟩ := input.initialize tickets (Fresh.Frame.resumes frame)
+  obtain ⟨ops,fin,same,ret,read⟩ :=
+    repeat_loop (coins := coins) (j := 0#usize) calls draw growth clean st rest pass (Nat.zero_le _)
+  have stored := HayateRustUllbcBranchReads.present (reply_iff.mp frame.returned).1
+  have back := congrArg (value pop) stored
+  rw [HayateRustUllbcRelocate.back,ret] at back
+  refine ⟨ops,fin,same,back.symm.trans ?_,read⟩
+  change okValue 767 (value pop (.vector (fin.val.map ticketDatum))) = _
+  rw [tickets_fixed]
+  rfl
+#print axioms repeat_loop
+
+#print axioms repeat_accepted
+
+end Execution
+end
+end ProjectedTyped
