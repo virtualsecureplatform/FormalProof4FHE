@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_tuples`](../interop/aeneas/hayate-source/Jointbytuples.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_gate_fields`](../interop/aeneas/hayate-source/Jointbygatefields.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,15 +67,28 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_tuples`](../interop/aeneas/hayate-source/Jointbytuples.lean.in)
-installs the [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
-and the [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
+[`Experiment.pq128_service_gate_fields`](../interop/aeneas/hayate-source/Jointbygatefields.lean.in)
+installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
+[statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
+[header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
+and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`TuplesAt`](../interop/aeneas/hayate-source/Jointtupleloads.lean.in) requires a
-protocol form, the fields loaded from two tuples and the translated reader operands.
-The checks refer to the executed openings and gate visits. The proof
-derives the following facts about that same execution.
+[`SwitchFieldsAt`](../interop/aeneas/hayate-source/Jointgatefields.lean.in)
+requires a protocol form, the reader operands and the accumulator,
+mask and body fields of the reached switch header. The latter can use
+the sizes recovered from the readers. The proof derives the following
+facts about that same execution.
 
+* [`HeaderSizes.roster`](../interop/aeneas/hayate-source/Jointgateroster.lean.in)
+  recovers the public statements in gate order, including the output
+  slice used for wired resolution and the successful NAND conversion.
+  The [rotation proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourcePrepared.lean)
+  follows these values from the submitted heap to the rotation tuple.
+  It uses the projected backend's identity normalization of field words.
+* [`submitted_packet`](../interop/aeneas/hayate-source/Jointheaderpacket.lean.in)
+  identifies the coefficient rows, initial data, final accumulators and
+  borrow commitments in the proof heap. The [context proof](../interop/aeneas/hayate-source/Jointnormalized.lean.in)
+  follows the parameters and the digest calls for both roles.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -149,17 +162,19 @@ executes the iterator and vector transitions and validates the shapes of
 the returned registry data. At the five projection sites it accepts silent
 replies without writes. The [write guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallWatches.lean)
 also preserve live locals and allocations across other calls. For example,
-the rotation configurations in slots 60 and 40 and the switch decomposition
-in slot 55 must survive foreign calls. The [script filter](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallFilter.lean)
+the rotation configurations in slots 60 and 40, the statement
+values in slots 82, 142 and 148, and the switch decomposition in slot
+55 must survive foreign calls. See the [rotation guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsEffects.lean)
+and [local write guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshShieldScope.lean). The [script filter](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallFilter.lean)
 preserves the transcript and result of every permitted script. For a
 more general table, [`pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
 takes the two stacked cost checks as hypotheses.
 
 [`pq128_service_budget`](../interop/aeneas/hayate-source/Jointbybudget.lean.in)
-takes both header messages as premises. The tuple theorem derives them
+takes both header messages as premises. [`pq128_service_tuples`](../interop/aeneas/hayate-source/Jointbytuples.lean.in) derives them
 from [`TupleLoads`](../interop/aeneas/hayate-source/Jointtupleloads.lean.in),
 which requires that the reached tuples contain the submitted fields.
-Both theorems still require
+All these bounds still require
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
 This relates the translated computations at the specified positions
 to terminal checks and the queries and values copied to the openings.
