@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroPackedAccepted", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroOuterUnpack", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1805,6 +1805,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.PackedInput.clone_wire", "Caller.MachineCode.Blocks.Fresh.PackedInput.copied", "Caller.MachineCode.Blocks.Fresh.PackedInput.rows_view",
     "Caller.MachineCode.Blocks.Fresh.PackedInput.round_wire", "Caller.MachineCode.Blocks.Fresh.round_arguments", "Caller.MachineCode.Blocks.Fresh.PackedInput.visited",
     "Caller.MachineCode.Blocks.Fresh.PackedServices.accepted",
+    "Caller.MachineCode.Blocks.Fresh.newQuery_admissible", "Caller.MachineCode.Blocks.Fresh.extendQuery_admissible", "Caller.MachineCode.Blocks.Fresh.LinkServices.outer_calls",
+    "Caller.MachineCode.Blocks.Fresh.outer_cleanup", "Caller.MachineCode.Blocks.Fresh.outer_bound", "Caller.MachineCode.Blocks.Fresh.outer_first",
+    "Caller.MachineCode.Blocks.Fresh.outer_reduced", "Caller.MachineCode.Blocks.Fresh.outer_packed", "Caller.MachineCode.Blocks.Fresh.Resumes.observe",
+    "Caller.MachineCode.Blocks.Fresh.OuterCalls.allocated_query", "Caller.MachineCode.Blocks.Fresh.query_store", "Caller.MachineCode.Blocks.Fresh.initialized_query",
+    "Caller.MachineCode.Blocks.Fresh.OuterCalls.singleton_query", "Caller.MachineCode.Blocks.Fresh.OuterCalls.extend_query", "Caller.MachineCode.Blocks.Fresh.outer_return",
+    "Caller.MachineCode.Blocks.Fresh.OuterCalls.finish", "Caller.MachineCode.Blocks.Fresh.EqualityInput.kept", "Caller.MachineCode.Blocks.Fresh.EqualityInput.points_view",
+    "Caller.MachineCode.Blocks.Fresh.EqualityInput.mix_view", "Caller.MachineCode.Blocks.Fresh.query_field", "Caller.MachineCode.Blocks.Fresh.EqualityInput.query_view",
+    "Caller.MachineCode.Blocks.Fresh.EqualityInput.evaluate", "Caller.MachineCode.Blocks.Fresh.EqualityInput.evaluated", "Caller.MachineCode.Blocks.Fresh.packed_continue",
+    "Caller.MachineCode.Blocks.Fresh.ReturnInput.unpacked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
