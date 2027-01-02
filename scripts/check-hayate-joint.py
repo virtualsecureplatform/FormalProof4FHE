@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLeafLoop", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLeafSources", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2062,6 +2062,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.leaf_tag", "Caller.MachineCode.Blocks.Fresh.leaf_move", "Caller.MachineCode.Blocks.Fresh.leaf_walk",
     "Caller.MachineCode.Blocks.Fresh.leaf_region", "Caller.MachineCode.Blocks.Fresh.accepted_leaf_loop", "Caller.MachineCode.Blocks.Fresh.LeafInput.kept",
     "Caller.MachineCode.Blocks.Fresh.leaf_input",
+    "Caller.MachineCode.Blocks.Fresh.LeafInput.point_view", "Caller.MachineCode.Blocks.Fresh.LeafInput.scalar_result", "Caller.MachineCode.Blocks.Fresh.leaf_scalar_map",
+    "Caller.MachineCode.Blocks.Fresh.leaf_scalar_branch", "Caller.MachineCode.Blocks.Fresh.leaf_scalar_tag", "Caller.MachineCode.Blocks.Fresh.leaf_scalar_move",
+    "Caller.MachineCode.Blocks.Fresh.leaf_scalar_accepted", "Caller.MachineCode.Blocks.Fresh.LeafInput.query", "Caller.MachineCode.Blocks.Fresh.leaf_projection_map",
+    "Caller.MachineCode.Blocks.Fresh.leaf_projection_branch", "Caller.MachineCode.Blocks.Fresh.leaf_projection_tag", "Caller.MachineCode.Blocks.Fresh.leaf_projection_move",
+    "Caller.MachineCode.Blocks.Fresh.leaf_projection_accepted", "Caller.MachineCode.Blocks.Fresh.LeafInput.source_view", "Caller.MachineCode.Blocks.Fresh.LeafInput.project_result",
+    "Caller.MachineCode.Blocks.Fresh.LeafInput.project",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
