@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrFlightInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSharedForms", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1966,7 +1966,7 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.live", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.held", "Caller.MachineCode.Blocks.Fresh.algebra_start_guard",
     "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.prefix", "Caller.MachineCode.Blocks.Fresh.ActionSource.algebra_entry", "Caller.MachineCode.Blocks.Fresh.transition_inner",
     "Caller.MachineCode.Blocks.Fresh.Across.row", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.outer", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.ready",
-    "Caller.MachineCode.Blocks.Fresh.fork_wire", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.fork", "Caller.MachineCode.Blocks.Fresh.algebra_scans",
+    "Caller.MachineCode.Blocks.Fresh.fork_wire", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.fork_shared", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.fork", "Caller.MachineCode.Blocks.Fresh.algebra_scans",
     "Caller.MachineCode.Blocks.Fresh.AlgebraRequests.moved", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.requests", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.prepared",
     "Caller.MachineCode.Blocks.Fresh.AlgebraSize.kept", "Caller.MachineCode.Blocks.Fresh.shifted_one", "Caller.MachineCode.Blocks.Fresh.AlgebraSize.shift",
     "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.kept", "Caller.MachineCode.Blocks.Fresh.AlgebraSize.top_size", "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.layers_size",
@@ -2020,6 +2020,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.IssueInput.sent", "Caller.MachineCode.Blocks.Fresh.IssueCalls.preflight", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.sent_preflight",
     "Caller.MachineCode.Blocks.Fresh.FlightInput.returned",
     "Caller.MachineCode.Blocks.Fresh.cost_read", "Caller.MachineCode.Blocks.Fresh.LinkServices.issue_methods",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.shared_rows", "Caller.MachineCode.Blocks.Fresh.SharedRows.at_site", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.shared",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.flight_helper", "Caller.MachineCode.Blocks.Fresh.SharedForms.kept", "Caller.MachineCode.Blocks.Fresh.SharedForms.held",
+    "Caller.MachineCode.Blocks.Fresh.SharedForms.through_lookup",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

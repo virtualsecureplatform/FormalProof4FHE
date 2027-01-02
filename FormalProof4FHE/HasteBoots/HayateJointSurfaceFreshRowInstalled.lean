@@ -69,7 +69,9 @@ theorem LinkServices.row_storage
     cases eq
     obtain ⟨tag,resp⟩ := ok.response _ _ _ _ _ _ _ executed
     rw [row_select live] at resp
-    exact row_action _ resp
+    have held := row_action _ resp
+    exact List.all_eq_true.mpr fun _ h =>
+      (Bool.and_eq_true_iff.mp (List.all_eq_true.mp held _ h)).1
   intro v
   refine read_only_method ok ?_
   intro x m q

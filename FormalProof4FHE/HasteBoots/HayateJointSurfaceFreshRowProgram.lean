@@ -48,8 +48,25 @@ open Cells (Output)
 open HayateFlow (Cursor)
 variable {u v₀ : Base T} {tag : Erasure.Note α} {state : T} {initial stop₀ : Cursor}
     {ts : List Token} {logs : List Bytes} {out : Output i j mem req} {rule : ActionRule}
+/-- Shared inputs remain readable across the lookup wrappers. Preserve the
+    allocation behind each borrow as well as its local reference. -/
+def sharedRoots : Nat → List Nat
+  | 13 | 15 => [4]
+  | 14 | 16 => [3]
+  | 23 | 24 => [2,5]
+  | _ => []
+
+def sharedSlots : Nat → List Nat
+  | 13 => [1,4,53,81,82,83]
+  | 15 => [1,4,43,69,70,71]
+  | 14 => [1,3,5,38,140,143,145,178,179]
+  | 16 => [1,3,4,35,114,117,119,152,153]
+  | i => rowSlots i
+
 def withinRows (i : Nat) (mem : Heap) (req : Request) (ans : Reply) :=
-  ans.changes.all (rowWrite (rowSlots i) (rowSlot i) mem req.values)
+  ans.changes.all fun c =>
+    rowWrite (rowSlots i) (rowSlot i) mem req.values c &&
+    (sharedRoots i).all fun d => rowWrite (sharedSlots i) d mem req.values c
 
 def rowOutput (result : Output i j mem req) : Output i j mem req :=
   if withinRows i mem req result.answer then result else .pure .vacant

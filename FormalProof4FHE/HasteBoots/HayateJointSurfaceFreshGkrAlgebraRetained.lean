@@ -145,10 +145,11 @@ theorem fork_wire (ver : Entry) (txRef : mem (.localSlot 123) = txCell tx)
   · rfl
   exact ⟨fun _ => rfl,fun _ => rfl,rfl⟩
 
-theorem AlgebraEntry.fork
+theorem AlgebraEntry.fork_shared {root : Nat}
     (st : AlgebraEntry g ℓ tx mem)
     (safe : RowStorage lib) (walk : Walk lib (algebraFor ver) [86,88] mem after) :
-    RowKept algebraKeep ℓ mem after := by
+    tx ≠ root → RowKept algebraKeep root mem after := by
+  intro apart₀
   obtain ⟨m,a,b⟩ := walk.uncons
   obtain ⟨mid,ev,read⟩ := pure_step (d := 125) (fn := 1349) a
     (safe.slice ver) (by cases ver <;> rfl)
@@ -173,7 +174,13 @@ theorem AlgebraEntry.fork
   have live := wire.saved
   rw [←eq] at live
   have keep₀ := child.writer (id := tx) rfl (by rw [args];rfl) live (by decide)
-  exact (row_kept (read.kept (by cases ver <;> rfl) (by decide))).trans (keep₀.row st.apart₀)
+  exact (row_kept (read.kept (by cases ver <;> rfl) (by decide))).trans (keep₀.row apart₀)
+
+theorem AlgebraEntry.fork
+    (st : AlgebraEntry g ℓ tx mem)
+    (safe : RowStorage lib) (walk : Walk lib (algebraFor ver) [86,88] mem after) :
+    RowKept algebraKeep ℓ mem after :=
+  st.fork_shared safe walk st.apart₀
 
 end MachineCode.Blocks.Fresh
 end
