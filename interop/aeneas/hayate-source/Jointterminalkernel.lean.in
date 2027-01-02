@@ -1,0 +1,112 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open HayateRustTokens (Token)
+open HayateRustUllbcRelocate (push pop value map_eq)
+open Fresh (PointCoordinates PointReturned PairMethod primeCells matrixPair)
+open curves (MatrixPair)
+variable {ops later : List Token} {ns : List Nat} {width num idx : Usize} {label : Slice U8}
+    {coins : Vec Raw} {zs : List (MatrixPair Raw)} {z : MatrixPair Raw}
+    {vs₀ : List Datum} {n : Nat} {seed : MVec} {z₀ : Datum × Datum}
+open Caller.MachineCode (Imports Frame)
+open Caller.MachineCode.Erasure (State written)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcHashState (encode)
+open Fresh (drawArgs PointMethods SameSession issued)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+variable {T : Type} {machine : Imports (State α T)} {start stop : State α T}
+    {fuel depth : Nat} {mem post : Heap} {ans : Reply} {ptr tr : Addr}
+open PublicMemory (sizes sizes_inj)
+open Fresh (linkCell subclaimCell)
+open curves (ProductCheck Geometry)
+variable {sh : curves.PackedShape Raw} {sub : ProductCheck} {q₀ : Datum}
+open Fresh (EndChecks)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (keyConfig)
+open curves.endpoints (Config)
+variable {fc : Vec (Vec Raw)} {v₀ a₀ m₀ : Vec Raw} {b₀ : Raw} {rv : List Datum}
+def factorRows : Result (core.result.Result (Vec (Vec Raw)) curves.ShapeError) →
+    Option (Option (List Datum))
+  | .ok (.Ok vs) => some (some (vs.val.map columnVec))
+  | .ok (.Err _) => some none
+  | _ => none
+
+theorem factorRows_success {r : Result (core.result.Result (Vec (Vec Raw)) curves.ShapeError)}
+    (done : factorRows r = some (some rv)) :
+    ∃ vs, r = ok (.Ok vs) ∧ columnGrid vs = .vector rv := by
+  cases r <;> try contradiction
+  rename_i x
+  cases x <;> cases done
+  exact ⟨_,rfl,rfl⟩
+
+def translatedFactors (xs : List Datum) : Option (Option (List Datum)) := do
+  let [.data 243 none [.bits ring,.bits lwe,.bits bits,.bits rep],.bits w,.bits n,
+    acc,mask,body,query,value] := xs | none
+  let cfg : Config := ⟨← fromBits .Usize ring,← fromBits .Usize lwe,← fromBits .U32 bits,
+    ← fromBits .Usize rep⟩
+  let width ← fromBits .Usize w
+  let vars ← fromBits .Usize n
+  let ac ← typedValue columnVec acc
+  let a ← typedValue columnVec mask
+  let b ← typedValue linkCell body
+  let q ← typedValue pointVec query
+  let v ← typedValue columnVec value
+  factorRows (curves.endpoints.factors curves.gold cfg width vars ac.deref a.deref b
+    q.deref v.deref packedBias)
+
+def translatedZeroCheck (sub sh rows : Datum) : Option Bool := do
+  let claim ← typedValue zeroClaim sub
+  let shape ← typedValue shapeCell sh
+  let values ← typedValue columnGrid rows
+  inputDecision (curves.ZeroSubclaim.check curves.gold claim shape values.deref)
+
+def translatedEnd : EndChecks := ⟨translatedFactors,translatedZeroCheck⟩
+
+theorem checked_subclaim
+    (done : translatedZeroCheck (zeroClaim sub) (shapeCell sh) (columnGrid fc) = some true) :
+    curves.ZeroSubclaim.check curves.gold sub sh fc.deref = ok (.Ok ()) := by
+  simp only [translatedZeroCheck,unmarshal zeroClaim_injective,unmarshal shapeCell_injective,
+    unmarshal columnGrid_injective,Option.bind_eq_bind,Option.bind_some] at done
+  exact inputDecision_passed done
+#print axioms factorRows_success
+#print axioms checked_subclaim
+
+end Execution
+end
+end ProjectedTyped

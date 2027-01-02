@@ -1,0 +1,103 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open HayateRustTokens (Token)
+open HayateRustUllbcRelocate (push pop value map_eq)
+open Fresh (PointCoordinates PointReturned PairMethod primeCells matrixPair)
+open curves (MatrixPair)
+variable {ops later : List Token} {ns : List Nat} {width num idx : Usize} {label : Slice U8}
+    {coins : Vec Raw} {zs : List (MatrixPair Raw)} {z : MatrixPair Raw}
+    {vs₀ : List Datum} {n : Nat} {seed : MVec} {z₀ : Datum × Datum}
+open Caller.MachineCode (Imports Frame)
+open Caller.MachineCode.Erasure (State written)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcHashState (encode)
+open Fresh (drawArgs PointMethods SameSession issued)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+variable {T : Type} {machine : Imports (State α T)} {start stop : State α T}
+    {fuel depth : Nat} {mem post : Heap} {ans : Reply} {ptr tr : Addr}
+open PublicMemory (sizes sizes_inj)
+open Fresh (linkCell subclaimCell)
+open curves (ProductCheck Geometry)
+variable {sh : curves.PackedShape Raw} {sub : ProductCheck} {q₀ : Datum}
+def zeroClaim (sub : ProductCheck) :=
+  Datum.data 333 none [pointVec sub.query,columnVec sub.expected,columnVec sub.equality]
+
+theorem zeroClaim_injective : Function.Injective zeroClaim := by
+  rintro ⟨a,b,c⟩ ⟨d,e,f⟩ eq
+  simp only [zeroClaim,Datum.data.injEq,List.cons.injEq,pointVec_injective.eq_iff,
+    columnVec_injective.eq_iff,true_and,and_true] at eq
+  obtain ⟨rfl,rfl,rfl⟩ := eq
+  rfl
+
+theorem zeroClaim_cell (sub : ProductCheck) :
+    zeroClaim sub = subclaimCell (sub.query.val.map pointCell)
+      (sub.expected.val.map linkCell) (sub.equality.val.map linkCell) := rfl
+
+theorem pointVec_fixed (name : HayateRustUllbcHeap.Root → HayateRustUllbcHeap.Root) (v : MVec) :
+    value name (pointVec v) = pointVec v := by
+  have stable : value name ∘ pointCell = pointCell := by
+    funext p
+    simp only [Function.comp_apply,pointCell,pointMatrix,columnVec,value,map_eq,
+      List.map_cons,List.map_nil,List.map_map]
+    rfl
+  rw [pointVec,value,map_eq,List.map_map,stable]
+
+theorem shapeCell_fixed (name : HayateRustUllbcHeap.Root → HayateRustUllbcHeap.Root)
+    (sh : curves.PackedShape Raw) : value name (shapeCell sh) = shapeCell sh := by
+  have stable : value name ∘ termCell = termCell := by
+    funext t
+    simp only [Function.comp_apply,termCell,sizes,value,map_eq,List.map_cons,List.map_nil,
+      List.map_map]
+    rfl
+  simp only [shapeCell,value,map_eq,List.map_cons,List.map_nil,List.map_map,stable]
+
+theorem zeroClaim_fixed (name : HayateRustUllbcHeap.Root → HayateRustUllbcHeap.Root)
+    (sub : ProductCheck) : value name (zeroClaim sub) = zeroClaim sub := by
+  simp only [zeroClaim,value,map_eq,List.map_cons,List.map_nil,pointVec_fixed,columnVec,List.map_map]
+  rfl
+#print axioms zeroClaim_injective
+#print axioms zeroClaim_cell
+#print axioms pointVec_fixed
+#print axioms shapeCell_fixed
+#print axioms zeroClaim_fixed
+end Execution
+end
+end ProjectedTyped
