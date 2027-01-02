@@ -99,6 +99,7 @@ structure AlgebraChecked (g : AlgebraArgs) (n j d : Nat)
   checks : CheckedSize g n j d total
   dimension : mem (.localSlot 74) = .bits n
   lanes : mem (.localSlot 75) = .bits 8
+  transcript : mem (.localSlot 1) = origin (.localSlot 1)
   pool : mem (.localSlot 3) = origin (.localSlot 3)
   forms : mem (.localSlot 5) = origin (.localSlot 5)
 
@@ -106,7 +107,8 @@ theorem AlgebraChecked.kept
     (st : AlgebraChecked g n j d total origin mem)
     (save : SavedSlots algebraKeep mem after) : AlgebraChecked g n j d total origin after :=
   ⟨st.ready.kept save,st.checks,(save.slot_eq (by decide)).trans st.dimension,
-    (save.slot_eq (by decide)).trans st.lanes,(save.slot_eq (by decide)).trans st.pool,
+    (save.slot_eq (by decide)).trans st.lanes,(save.slot_eq (by decide)).trans st.transcript,
+    (save.slot_eq (by decide)).trans st.pool,
     (save.slot_eq (by decide)).trans st.forms⟩
 
 theorem AlgebraSetup.measured
@@ -126,6 +128,7 @@ theorem AlgebraSetup.measured
     ((held.slot_eq (by decide)).trans input.ready.rows)
     ((held.slot_eq (by decide)).trans input.ready.requests),checks,
     (held.slot_eq (by decide)).trans input.dimension,(held.slot_eq (by decide)).trans input.lanes,
+    (held.slot_eq (by decide)).trans (save.slot_eq (by decide)),
     (held.slot_eq (by decide)).trans (save.slot_eq (by decide)),
     (held.slot_eq (by decide)).trans (save.slot_eq (by decide))⟩
 

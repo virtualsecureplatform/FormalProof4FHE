@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLeafGuard", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSelectionResult", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2072,6 +2072,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LeafInput.prepare", "Caller.MachineCode.Blocks.Fresh.CompareReady.terminal", "Caller.MachineCode.Blocks.Fresh.leaf_required",
     "Caller.MachineCode.Blocks.Fresh.LeafInput.finish", "Caller.MachineCode.Blocks.Fresh.leaf_checked", "Caller.MachineCode.Blocks.Fresh.LinkServices.leaf_methods",
     "Caller.MachineCode.Blocks.Fresh.CostContract.stacked_leaf_guard", "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_checked", "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_leaf_guard",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraChecked.selection", "Caller.MachineCode.Blocks.Fresh.SelectionInput.held", "Caller.MachineCode.Blocks.Fresh.SelectionInput.pair",
+    "Caller.MachineCode.Blocks.Fresh.SelectionInput.closed", "Caller.MachineCode.Blocks.Fresh.selection_errors", "Caller.MachineCode.Blocks.Fresh.SelectMethods.representatives",
+    "Caller.MachineCode.Blocks.Fresh.SelectionInput.query_view", "Caller.MachineCode.Blocks.Fresh.SelectionInput.source_view", "Caller.MachineCode.Blocks.Fresh.SelectionInput.selected",
+    "Caller.MachineCode.Blocks.Fresh.SelectionInput.prepared", "Caller.MachineCode.Blocks.Fresh.selected_branch", "Caller.MachineCode.Blocks.Fresh.selected_tag",
+    "Caller.MachineCode.Blocks.Fresh.selected_move", "Caller.MachineCode.Blocks.Fresh.selected_success", "Caller.MachineCode.Blocks.Fresh.selected_return",
+    "Caller.MachineCode.Blocks.Fresh.SelectMethods.retained", "Caller.MachineCode.Blocks.Fresh.SelectionInput.representatives", "Caller.MachineCode.Blocks.Fresh.SelectionInput.returned",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

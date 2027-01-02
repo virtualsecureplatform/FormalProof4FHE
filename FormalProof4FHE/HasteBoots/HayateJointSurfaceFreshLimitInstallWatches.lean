@@ -56,16 +56,23 @@ def leafCheckSites : List Nat :=
   [136,141,146,150,153,155,156,157,158,159,160,161,164,167,170,173,176,180,186,
    192,197,198,200,201,203,206,211]
 
+/-- State carried across appending the source table, finishing the child
+    transcript and reading the representative list. -/
+def selectionKeep := [1,3,6,7,88,208,209,268]
+def selectionSites : List Nat := [221,223,228,229]
+
 def costWatches (i j : Nat) : List (Bool × CostWatch) :=
   match i with
   | 14 => wrapperWatches true j
   | 16 => wrapperWatches false j
   | 22 => [(slotPrior.contains j,.localSlots [4]),((rowPrior 22).contains j,.localSlots [5]),
            ((rowPrior 22).contains j,.localSlots stackParameters)]
-  | 23 => [(leafCheckSites.contains j,.localSlots leafKeep)]
+  | 23 => [(leafCheckSites.contains j,.localSlots leafKeep),
+           (selectionSites.contains j,.localSlots selectionKeep)]
   | 24 => [((0 :: requestPrelude).contains j,.localSlots [11]),
            (requestChecks.contains j,.row 6 [6,8,27]),(usedSites.contains j,.row 6 usedKeep),
-           (leafCheckSites.contains j,.localSlots leafKeep)]
+           (leafCheckSites.contains j,.localSlots leafKeep),
+           (selectionSites.contains j,.localSlots selectionKeep)]
   | 62 => [(DigestIter.slots.active j,.localSlots [8]),(j == 0,.localSlots [2]),
            (vectorPass j,.localSlots [3]),(j == 19,.localSlots [3,34])]
   | 66 | 76 => [(preflightPath.contains j,.row 4 [1,4]),
