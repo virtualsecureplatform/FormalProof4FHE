@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDirectGuard", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDirectInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2053,6 +2053,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RegistryMethods.rotation_digits", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.switch_digits", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct_pair",
     "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct_single", "Caller.MachineCode.Blocks.Fresh.AtEntry.direct_digits", "Caller.MachineCode.Blocks.Fresh.RowStorage.extended",
     "Caller.MachineCode.Blocks.Fresh.RowStorage.direct_inputs",
+    "Caller.MachineCode.Blocks.Fresh.PureStep.direct_roots", "Caller.MachineCode.Blocks.Fresh.pair_views", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.paired_views",
+    "Caller.MachineCode.Blocks.Fresh.RegistryMethods.single_views", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.collected", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct_lengths",
+    "Caller.MachineCode.Blocks.Fresh.RegistrySize.jobs", "Caller.MachineCode.Blocks.Fresh.RegistrySize.sent", "Caller.MachineCode.Blocks.Fresh.direct_inner_slice",
+    "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct", "Caller.MachineCode.Blocks.Fresh.ActionSource.direct_registry", "Caller.MachineCode.Blocks.Fresh.LinkServices.registry_reads",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
