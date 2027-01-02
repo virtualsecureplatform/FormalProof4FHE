@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSizeInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrFlightMeasure", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1973,6 +1973,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.sources_size", "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.views", "Caller.MachineCode.Blocks.Fresh.AlgebraBudget.correct",
     "Caller.MachineCode.Blocks.Fresh.SizeChecks.succeeded",
     "Caller.MachineCode.Blocks.Fresh.row_read", "Caller.MachineCode.Blocks.Fresh.row_cost_read", "Caller.MachineCode.Blocks.Fresh.LinkServices.size_checks",
+    "Caller.MachineCode.Blocks.Fresh.normal_after_try", "Caller.MachineCode.Blocks.Fresh.preflight_tag", "Caller.MachineCode.Blocks.Fresh.flight_extract",
+    "Caller.MachineCode.Blocks.Fresh.FlightDims.next", "Caller.MachineCode.Blocks.Fresh.flight_returned", "Caller.MachineCode.Blocks.Fresh.AlgebraSetup.sized",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraChecked.kept", "Caller.MachineCode.Blocks.Fresh.AlgebraSetup.measured",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

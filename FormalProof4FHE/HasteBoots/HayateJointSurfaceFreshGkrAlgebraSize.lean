@@ -116,6 +116,7 @@ structure AlgebraSize (g : AlgebraArgs) (n j d : Nat) (m : Heap) : Prop where
   jobs : Loop.Word m 76 j
   pool : ∃ ptr, m (.localSlot 3) = .pointer ptr (some d)
   small : n < 64
+  lanes : m (.localSlot 75) = .bits 8
 
 def sizeKeep := 76 :: algebraKeep
 def budgetKeep := 93 :: sizeKeep
@@ -126,7 +127,7 @@ theorem AlgebraSize.kept (st : AlgebraSize g n j d mem)
   exact ⟨st.ready.kept (save.thin (List.subset_cons_of_subset _ (by exact fun _ h => h))),
     (save.slot_eq (by decide)).trans st.dimension,
     ⟨(save.slot_eq (by decide)).trans st.jobs.1,st.jobs.2⟩,
-    ⟨ptr,(save.slot_eq (by decide)).trans pool⟩,st.small⟩
+    ⟨ptr,(save.slot_eq (by decide)).trans pool⟩,st.small,(save.slot_eq (by decide)).trans st.lanes⟩
 
 def shiftedOne (n : Nat) := ((BitVec.ofNat 64 1) <<< ((BitVec.ofNat 64 n).toNat % 64)).toNat
 
