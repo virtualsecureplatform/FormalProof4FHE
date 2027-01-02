@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRoleTransfer", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackEntry", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2038,6 +2038,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.pair_digit_loan", "Caller.MachineCode.Blocks.Fresh.shared_wrapper_loan", "Caller.MachineCode.Blocks.Fresh.SharedRows.wrapper",
     "Caller.MachineCode.Blocks.Fresh.JobMethods.late_guard", "Caller.MachineCode.Blocks.Fresh.JobMethods.start_guard", "Caller.MachineCode.Blocks.Fresh.JobMethods.helper_loan",
     "Caller.MachineCode.Blocks.Fresh.JobMethods.helper_sent", "Caller.MachineCode.Blocks.Fresh.WrapperParam.sent", "Caller.MachineCode.Blocks.Fresh.InnerParams.direct",
+    "Caller.MachineCode.Blocks.Fresh.StackLog.checked", "Caller.MachineCode.Blocks.Fresh.logarithm_value", "Caller.MachineCode.Blocks.Fresh.wrappedDepth_eq",
+    "Caller.MachineCode.Blocks.Fresh.stacked_record", "Caller.MachineCode.Blocks.Fresh.StackLog.assembled", "Caller.MachineCode.Blocks.Fresh.stacked_fields",
+    "Caller.MachineCode.Blocks.Fresh.InnerParams.stacked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
