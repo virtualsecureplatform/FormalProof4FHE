@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateCheckedBatchHeader", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateCheckedInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1597,6 +1597,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.checked_branch", "Caller.MachineCode.Blocks.Fresh.checked_tag", "Caller.MachineCode.Blocks.Fresh.extracted_success",
     "Caller.MachineCode.Blocks.Fresh.checked_batch", "Caller.MachineCode.Blocks.Fresh.BatchRefs.saved", "Caller.MachineCode.Blocks.Fresh.BatchValues.refs",
     "Caller.MachineCode.Blocks.Fresh.CipherColumns.batch_refs", "Caller.MachineCode.Blocks.Fresh.BatchRefs.header", "Caller.MachineCode.Blocks.Fresh.CipherSource.batch_header",
+    "Caller.MachineCode.Blocks.Fresh.IncomingColumn.vector_data", "Caller.MachineCode.Blocks.Fresh.CipherColumns.single_data", "Caller.MachineCode.Blocks.Fresh.SingleData.returned",
+    "Caller.MachineCode.Blocks.Fresh.CipherColumns.single_cells", "Caller.MachineCode.Blocks.Fresh.deref_output", "Caller.MachineCode.Blocks.Fresh.EndpointCells.refs",
+    "Caller.MachineCode.Blocks.Fresh.SingleRefs.sent", "Caller.MachineCode.Blocks.Fresh.CipherColumns.binder", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.header",
+    "Caller.MachineCode.Blocks.Fresh.CipherColumns.single_header", "Caller.MachineCode.Blocks.Fresh.CipherSource.single_header", "Caller.MachineCode.Blocks.Fresh.CipherSource.header",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.cipher_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
