@@ -1,0 +1,133 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+open Fresh (PowerMethods WeightMethods PowerLog WeightLog WeightInput powerCell foldLabel)
+variable {main : Bool} {tau : Raw} {idx₀ : Nat} {q₁ : WordsList}
+open Fresh (FoldSite FoldVisit ProductSource ProductRequest InHeaderPacket ProductBuilder SharedInput)
+open HayateRustAccepted (Surface)
+open Caller (Opening)
+open curves (Geometry)
+variable {api : Surface} {fs : FoldSite} {packet : Datum} {ℓ k g : Nat} {n₀ : Usize}
+    {r : Nat} {op : Opening r}
+open Caller.Physical (factors cell)
+variable {ev₁ ev₂ : Caller.MachineCode.Receipt}
+open Caller.Physical (atQuery atVector questionsAt columnsAt)
+open HayateDeferredLayout (item sub empty)
+open HayateTerminalMessages renaming start → offset
+open RustMachine (pairCast)
+open support (Claim Claims Answers PackedRows PolyQuery)
+open HayateRustFactorTables (termIndex)
+variable {job : ManyBuild} {registry : List Claim} {stage : Claim} {s col i : Nat}
+    {column : Answers} {event : MVec} {question : PolyQuery} {out : Subs}
+variable {built : Claims} {start₀ borrow poly : Nat}
+open Caller.Records (BatchedCanonicalRelationProof)
+open Fresh (DirectLog directReply relationCell DirectStart singleClaim singleColumns)
+variable {u : BatchedCanonicalRelationProof types} {b : Bool}
+open support (ProductRows Retained)
+variable {prod : ProductRows} {look : Retained}
+open Fresh (DirectStageArgs RotationStageArgs SwitchStageArgs)
+open support (AccRows MonoRows baseField)
+variable {reg : List Datum}
+def putAcc (acc : AccRows) : Datum :=
+  .tuple [putProduct acc.1,putProduct acc.2.1,claimQuery acc.2.2]
+
+def putMono (mono : MonoRows) : Datum :=
+  .tuple [putProduct mono.1,putProduct mono.2.1,putProduct mono.2.2]
+
+structure RotationBuild where
+  digits : Usize
+  width : Usize
+  polySize : Usize
+  borrows : Usize
+  product : ProductRows
+  retained : Retained
+  acc : AccRows
+  mono : MonoRows
+
+def RotationBuild.operands (b : RotationBuild) : List Datum :=
+  [.bits b.digits.val,.bits b.width.val,.bits b.polySize.val,.bits b.borrows.val,.bits 1,
+    putProduct b.product,putRetained b.retained,putAcc b.acc,putMono b.mono]
+
+/-- The projected profile proves the lift operand is true at the call site.
+The extra result abstracts virtual_half_stage in the translation. It is
+unreachable on this branch, so we supply an error as its unused argument. -/
+def RotationBuild.run (b : RotationBuild) :=
+  support.build_role0_virtual_stage_claims baseField b.digits b.width (.Err .Factors)
+    b.polySize b.borrows true b.product b.retained b.acc b.mono
+
+theorem RotationBuild.unused_half (b : RotationBuild)
+    (extra : core.result.Result Claim support.ClaimError) :
+    support.build_role0_virtual_stage_claims baseField b.digits b.width extra
+      b.polySize b.borrows true b.product b.retained b.acc b.mono = b.run := by
+  rfl
+
+def buildRotation := callTyped RotationBuild.operands RotationBuild.run returnedClaims
+
+theorem rotation_registry (read : buildRotation args = some (some (built.val.map claimData))) :
+    ∃ b : RotationBuild, args = b.operands ∧ b.run = ok (.Ok built) := by
+  obtain ⟨b,r,eq,pass,put⟩ := callTyped_read read
+  exact ⟨b,eq,pass.trans (congrArg Result.ok (returned_registry put))⟩
+#print axioms RotationBuild.unused_half
+#print axioms rotation_registry
+end Execution
+end
+end ProjectedTyped

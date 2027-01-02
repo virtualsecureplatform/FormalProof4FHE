@@ -1,0 +1,115 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item V)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustEntry (Entry)
+open HayateRustVerifiers (role)
+open Caller (ArgumentsAt)
+open Caller.Inventory (Labels)
+open Caller.MachineCode
+open Caller.MachineCode.Blocks
+open Cells (Services)
+open Loop.Wiring.Prelude (Other ReadOnly)
+open Fresh (StatementAdapters PortCells portReader rootBorrow borrowOne liftedSlice)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+variable {α T S : Type} {k n : Nat} {t : Submission k} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {stop : Reported α T}
+    {d : Device T} {y : Labels} {ad : StatementAdapters}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {reg : ArgumentsAt (Item α)} {cs : PortCells} {lib : Imports S}
+    {b : Bool} {v : Entry} {ps : List (Passage S)}
+open Fresh (ScheduleRefs ScheduleSite BorrowSite)
+open _root_.Aeneas.Std.core.result.Result (Ok)
+open HayateRustUllbcCall (Request)
+variable {s : ScheduleSite} {q : Passage S} {e ev : Caller.MachineCode.Receipt} {z : Heap}
+    {refs : ScheduleRefs} {rows : List Datum} {bs : BorrowSite} {r₀ : Passage S}
+open HayateRustUllbcCall (Reply)
+variable {pick : Decode α S} {entry : Input α S} {fuel depth : Nat} {x y₀ : S}
+    {mem post : Heap} {xs : List Datum} {ans : Reply} {call : HayateRustCalls.Call α}
+    {cfg : ScheduleArgs}
+open HayateRustUllbcHeap renaming Address → Addr
+open Fresh (Occurs ReadMethod directPc directMethod directSlot BatchSite inputSlots PureCollectors)
+open Loop.Wiring.Prelude (ReadOnly)
+variable {site : BatchSite} {os : List Addr} {base : Heap}
+open Fresh (rotationPath LayoutMethods GeometryRead)
+variable {lift : Bool}
+open Fresh (Scheduling borrowSlice claimCell putFields tableAt2 leadingTable)
+open RustPack (stageList claims)
+open support (Registry)
+variable {p : Passage S} {m : Heap} {data : ScheduleData}
+open Fresh (keySite endpointMethod stageCheck stageLocal)
+open HayateRustRoles (singleGate)
+variable {solo : Bool}
+open Fresh (FoldSite StagesRead foldSite)
+open Caller (Opening)
+open HayateLocations (Version)
+variable {fs : FoldSite} {u : Nat} {opened : Opening u} {version : Version}
+open Fresh (DirectRegistry directCheckPC directStageSlot)
+open HayateRustVerifiers (role)
+def directSchedule (b : Bool) : ScheduleSite := if b then .direct else .singleKey
+
+theorem StageLog.direct_slot (adapters : Scheduling lib scheduleAt)
+    (visit : VisitedFrame lib pick entry fuel depth (role b .direct16) x mem xs post ans y₀ call ps)
+    (seen : StageLog lib (directSchedule b) cs ps) :
+    ∃ registry : Registry, DirectRegistry lib pick entry b (registry.val.map claimData) ∧
+      cs.stages = registry.val.map claimData := by
+  obtain ⟨p,member,ev,m,q,e,z,refs,cfg,data,_,cert,_,_,loaded,_,got⟩ := seen
+  have method : (role b .direct16) = (directSchedule b).path.method := by cases b <;> rfl
+  have use := visit
+  rw [method] at use
+  obtain ⟨rows,slot,_,read⟩ := cert.stage_input use.2.2.2 adapters
+  have sent := loaded.2.1
+  rw [read,Option.map_some,scheduleStages,claim_fields] at sent
+  rw [Datum.array.inj (Option.some.inj sent)] at slot
+  refine ⟨data.stages,⟨_,_,_,_,_,_,_,_,_,_,q,visit,?_,?_⟩,got.trans (claim_fields_lift _)⟩
+  · rw [show directCheckPC b = (directSchedule b).path.check by cases b <;> rfl]
+    exact cert.seen
+  rw [show directStageSlot b = (directSchedule b).stages.vector by cases b <;> rfl]
+  exact slot
+
+theorem ReadAt.direct_stage (inventory : d.source.Checked)
+    (imports : (sourceTables stock (checkedParameters ad services) a y).Handles
+      obj a w (d.imports y w))
+    (seen : ReadAt d (sourceTables stock (checkedParameters ad services)) obj t a y pk w stop n reg cs)
+    (accepted : reg.Opens obj a w b version k opened)
+    (one : t.api.kind = .direct16) :
+    let tables := sourceTables stock (checkedParameters ad services)
+    let rt := instrumented d tables obj a y
+    ∃ registry : Registry, Packed.Stages opened registry.val ∧
+      DirectRegistry (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
+        (rt.input obj a pk w t stop) (n == 0) (registry.val.map claimData) := by
+  have lift : (n == 0) = true → cs.layouts.isSome = true := by
+    intro index
+    have eq : n = 0 := beq_iff_eq.mp index
+    subst n
+    exact ReadAt.lifted (d := d) (stock := stock) (ad := ad) (services := services)
+      inventory imports seen
+  let hs := protectedMethods (parameterServices services)
+  have path : (rootBorrow (n == 0) t.api.kind cs.layouts.isSome).schedule =
+      some (directSchedule (n == 0)) := by
+    cases h : n == 0
+    · rw [one]; rfl
+    rw [lift h]
+    rw [one]; rfl
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,visit,trace⟩ := ReadAt.stage_log (stock := stock)
+    (ad := ad) (services := hs) imports seen path
+  rw [one] at visit
+  have adapters := (schedule_handlers (stock := stock) (ad := ad) (services := hs)
+    (d := d) imports).1
+  obtain ⟨registry,slots,stored⟩ := trace.direct_slot adapters visit
+  exact ⟨registry,seen.claims (registry := registry) accepted stored,slots⟩
+#print axioms StageLog.direct_slot
+#print axioms ReadAt.direct_stage
+end Execution
+end
+end ProjectedTyped
