@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDigitCountGrid", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDigitCountInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1622,6 +1622,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.CountMethods.scan_saved", "Caller.MachineCode.Blocks.Fresh.single_count_path", "Caller.MachineCode.Blocks.Fresh.CountMethods.single_length",
     "Caller.MachineCode.Blocks.Fresh.CountMethods.single_count", "Caller.MachineCode.Blocks.Fresh.outer_count_path", "Caller.MachineCode.Blocks.Fresh.outer_count_required",
     "Caller.MachineCode.Blocks.Fresh.batch_before_count", "Caller.MachineCode.Blocks.Fresh.batch_outer_length", "Caller.MachineCode.Blocks.Fresh.batch_outer_count",
+    "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.element_length", "Caller.MachineCode.Blocks.Fresh.CountMethods.batch_row", "Caller.MachineCode.Blocks.Fresh.batch_row_path",
+    "Caller.MachineCode.Blocks.Fresh.CountMethods.sized_row", "Caller.MachineCode.Blocks.Fresh.CountMethods.next_gate", "Caller.MachineCode.Blocks.Fresh.BatchAdvance.exit",
+    "Caller.MachineCode.Blocks.Fresh.BatchAdvance.enter", "Caller.MachineCode.Blocks.Fresh.gate_loop_cert", "Caller.MachineCode.Blocks.Fresh.CountMethods.gate_locals",
+    "Caller.MachineCode.Blocks.Fresh.GatePrefix.next", "Caller.MachineCode.Blocks.Fresh.CountMethods.checked_all", "Caller.MachineCode.Blocks.Fresh.gate_exit_required",
+    "Caller.MachineCode.Blocks.Fresh.batch_before_exit", "Caller.MachineCode.Blocks.Fresh.CountMethods.submitted", "Caller.MachineCode.Blocks.Fresh.extraction_count",
+    "Caller.MachineCode.Blocks.Fresh.read_middle", "Caller.MachineCode.Blocks.Fresh.LinkServices.count_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
