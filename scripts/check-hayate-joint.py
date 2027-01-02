@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshAssemblyStart", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshAssemblyInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1865,6 +1865,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.FoldSite.claims_region", "Caller.MachineCode.Blocks.Fresh.FoldSite.product_copied", "Caller.MachineCode.Blocks.Fresh.FoldSite.product_returned",
     "Caller.MachineCode.Blocks.Fresh.FoldSite.keep_slot", "Caller.MachineCode.Blocks.Fresh.ProductSource.preserves", "Caller.MachineCode.Blocks.Fresh.FoldPacket.assembly",
     "Caller.MachineCode.Blocks.Fresh.ProductSource.assembly_start",
+    "Caller.MachineCode.Blocks.Fresh.AssemblyBase.saved", "Caller.MachineCode.Blocks.Fresh.AssemblyStart.moves", "Caller.MachineCode.Blocks.Fresh.outer_column",
+    "Caller.MachineCode.Blocks.Fresh.AssemblyStart.column", "Caller.MachineCode.Blocks.Fresh.BuildMethods.assembly", "Caller.MachineCode.Blocks.Fresh.AssemblyStart.coefficients",
+    "Caller.MachineCode.Blocks.Fresh.CoefficientsAt.key_columns", "Caller.MachineCode.Blocks.Fresh.KeyColumnsAt.loaded", "Caller.MachineCode.Blocks.Fresh.ColumnsReady.saved",
+    "Caller.MachineCode.Blocks.Fresh.ColumnsReady.finish", "Caller.MachineCode.Blocks.Fresh.AssemblyStart.loaded", "Caller.MachineCode.Blocks.Fresh.read_column_vector",
+    "Caller.MachineCode.Blocks.Fresh.assembled_columns", "Caller.MachineCode.Blocks.Fresh.ColumnsReady.sent", "Caller.MachineCode.Blocks.Fresh.FoldSite.claim_failure",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.claim_success", "Caller.MachineCode.Blocks.Fresh.FoldSite.claims_accepted", "Caller.MachineCode.Blocks.Fresh.ProductSource.registered",
+    "Caller.MachineCode.Blocks.Fresh.ProductSource.from_registry", "Caller.MachineCode.Blocks.Fresh.LinkServices.assembly_calls",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
