@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLayerInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLayersInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1921,6 +1921,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LayerState.mu", "Caller.MachineCode.Blocks.Fresh.layer_rhos", "Caller.MachineCode.Blocks.Fresh.layer_coordinate",
     "Caller.MachineCode.Blocks.Fresh.LayerState.evals", "Caller.MachineCode.Blocks.Fresh.LayerState.interpolate", "Caller.MachineCode.Blocks.Fresh.layer_return",
     "Caller.MachineCode.Blocks.Fresh.LayerState.finish", "Caller.MachineCode.Blocks.Fresh.LayerMethods.transition", "Caller.MachineCode.Blocks.Fresh.LinkServices.layer_methods",
+    "Caller.MachineCode.Blocks.Fresh.LayersInput.kept", "Caller.MachineCode.Blocks.Fresh.LayersState.across", "Caller.MachineCode.Blocks.Fresh.LayersState.kept",
+    "Caller.MachineCode.Blocks.Fresh.layers_cleanup", "Caller.MachineCode.Blocks.Fresh.layer_success", "Caller.MachineCode.Blocks.Fresh.LayersInput.width_read",
+    "Caller.MachineCode.Blocks.Fresh.LayersInput.initialize", "Caller.MachineCode.Blocks.Fresh.LayersState.size_read", "Caller.MachineCode.Blocks.Fresh.LayersState.guard",
+    "Caller.MachineCode.Blocks.Fresh.LayersState.position", "Caller.MachineCode.Blocks.Fresh.LayersState.point_view", "Caller.MachineCode.Blocks.Fresh.LayersState.claims_view",
+    "Caller.MachineCode.Blocks.Fresh.LayersState.layer_wire", "Caller.MachineCode.Blocks.Fresh.LayersState.layer_entry", "Caller.MachineCode.Blocks.Fresh.LayersState.invoke",
+    "Caller.MachineCode.Blocks.Fresh.layer_branch", "Caller.MachineCode.Blocks.Fresh.layer_move", "Caller.MachineCode.Blocks.Fresh.layer_push",
+    "Caller.MachineCode.Blocks.Fresh.LayersState.advance", "Caller.MachineCode.Blocks.Fresh.LayersState.done", "Caller.MachineCode.Blocks.Fresh.LinkServices.layers_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
