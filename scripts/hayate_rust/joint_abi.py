@@ -346,8 +346,8 @@ def point_kind(c, ty):
 
 
 def check_point(c):
-    # matrixPoint and the direct and batch callers of virtual_public_input_query.
-    # The shape error crosses a map_err boundary before either caller branches.
+    # matrixPoint, virtual_public_input_query and both consumers. Context and
+    # shape errors cross different map_err boundaries on this path.
     grid = c.types[148]
     require(grid["def_id"] == 148 and abi.declaration(c, abi.vector_element(c, grid)) == 149,
             "point grid")
@@ -358,6 +358,7 @@ def check_point(c):
     abi.check_layout(c, {
         647: (base + "verify_batch_virtual_fused_gkr_inner::closure#1", ((None, ("mutable", 39)),)),
     }, {
+        279: (result, (("Ok", 3), ("Err", 121))),
         399: (result, (("Ok", 149), ("Err", 372))),
         402: (result, (("Ok", 150), ("Err", 372))),
         591: (flow, (("Continue", 149), ("Break", 583))),
@@ -366,21 +367,34 @@ def check_point(c):
         645: (flow, (("Continue", 148), ("Break", 583))),
         646: (result, (("Ok", 148), ("Err", 183))),
         661: (flow, (("Continue", 150), ("Break", 634))),
+        898: (flow, (("Continue", 3), ("Break", 583))),
+        899: (result, (("Ok", 3), ("Err", 183))),
     }, point_kind)
     label = ("shared", ("slice", "U8"))
     fields = ("shared", ("slice", 5))
     transcript = ("mutable", 39)
     params = ("shared", 1)
+    append = "helper::transcript::impl::append_message"
+    convert = "snarks::packed_key_switch::convert"
+    residual = "core::result::impl::from_residual"
     vec = "alloc::vec::impl::"
     branch = "core::result::impl::branch"
     for i, name, inputs, output in [
         (73, vec + "deref", (("shared", 26),), fields),
         (109, abi.WHIR + "batchfold::projected::impl::num_vars", (params,), "Usize"),
+        (287, abi.WHIR + "batchfold::projected::impl::context", (params,), 279),
+        (324, "alloc::slice::impl::to_vec", (fields,), 26),
+        (325, "pcs::matrix_weighted::backend::CanonicalPcs::normalize_values", (params, 26), 26),
         (486, "helper::transcript::impl::get_vec_challenge", (transcript, label, "Usize"), 26),
+        (489, vec + "with_capacity", ("Usize",), 148),
+        (495, vec + "push", (("mutable", 148), 149), ()),
+        (520, append, (transcript, label, ("shared", 24)), ()),
         (584, "snarks::virtual_queries::point", (transcript, "Usize", "Usize", label), 399),
         (587, "sumcheck::packed::challenge_pair", (fields,), 402),
         (602, vec + "with_capacity", ("Usize",), 149),
         (604, vec + "push", (("mutable", 149), 150), ()),
+        (756, append, (transcript, label, ("shared", 25)), ()),
+        (952, convert, (121,), 183),
         (955, base + "virtual_public_input_query", (transcript, params, ("shared", 581)), 592),
         (956, branch, (592,), 591),
         (1081, "snarks::virtual_queries::visit_gates",
@@ -389,11 +403,16 @@ def check_point(c):
         (1083, vec + "deref", (("shared", 639),), ("shared", ("slice", 581))),
         (1084, vec + "deref", (("shared", 148),), ("shared", ("slice", 149))),
         (1154, branch, (402,), 661),
-        (1155, "core::result::impl::from_residual", (634,), 399),
-        (1652, "helper::transcript::impl::append_message",
-         (transcript, label, ("shared", (3, 26))), ()),
+        (1155, residual, (634,), 399),
+        (1643, "core::result::impl::map_err", (279, ("function", 952)), 899),
+        (1644, branch, (899,), 898),
+        (1650, "algebra::matrix_weighted::impl::values", (("shared", 581),), fields),
+        (1651, residual, (583,), 592),
+        (1652, append, (transcript, label, ("shared", (3, 26))), ()),
         (1653, "core::result::impl::map_err", (399, ("function", 1654)), 592),
-        (1654, "snarks::packed_key_switch::convert", (372,), 183),
+        (1654, convert, (372,), 183),
+        (1768, residual, (583,), 646),
+        (2392, vec + "index", (("shared", 639), "Usize"), ("shared", 581)),
     ]:
         f = c.functions[i]
         sig = f["signature"]
