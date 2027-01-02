@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshTraceShift
+public import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshTraceLink
 
 @[expose] public section
 /-! Use the actual packed-zero frames for the two direct products and the single and prefixed monomials. -/
@@ -47,13 +47,16 @@ inductive ReaderRole (machine : Imports (State α T)) (point : Decode α (State 
   | singleRotation {p : RoleTokens} {x y : Window}
       (one : input.api.kind = .direct16)
       (raw : RecordedRole machine point input true p)
-      (product : HasReader machine point input 0 (directTrack true) p.shared x)
-      (last : HasReader machine point input 0 monoTrack p.turn y) :
+      (product : LinkedReader machine point input true .direct16
+        (roleSites true .direct16).product (directAt true) (directTrack true) p.shared x)
+      (last : LinkedReader machine point input true .direct16
+        (roleSites true .direct16).last 214 monoTrack p.turn y) :
       ReaderRole machine point input true ((p.productAt x).monoAt y)
   | singleKey {p : RoleTokens} {x : Window}
       (one : input.api.kind = .direct16)
       (raw : RecordedRole machine point input false p)
-      (product : HasReader machine point input 1 (directTrack false) p.shared x)
+      (product : LinkedReader machine point input false .direct16
+        (roleSites false .direct16).product (directAt false) (directTrack false) p.shared x)
       (last : FrameTape machine point input 25 1 p.turn) :
       ReaderRole machine point input false (p.productAt x)
   | fused {p : RoleTokens} (many : input.api.kind = .batch)
@@ -62,13 +65,15 @@ inductive ReaderRole (machine : Imports (State α T)) (point : Decode α (State 
   | prefixed {p : RoleTokens} {x : Window}
       (other : input.api.kind = .general17)
       (raw : RecordedRole machine point input true p)
-      (last : HasReader machine point input 0 prefixTrack p.turn x) :
+      (last : LinkedReader machine point input true .general17
+        (roleSites true .general17).last 279 prefixTrack p.turn x) :
       ReaderRole machine point input true (p.prefixAt x)
   | batchKey {p : RoleTokens}
       (many : input.api.kind ≠ .direct16)
       (raw : RecordedRole machine point input false p) :
       ReaderRole machine point input false p
 
+set_option maxHeartbeats 39000000 in
 theorem reader_role
     (boundary : Cells.Boundary (monitored table obj setup w device))
     (ok : table.Handles obj setup w device)
@@ -77,16 +82,18 @@ theorem reader_role
     ∃ adjusted, ReaderRole (monitored table obj setup w device) (decode table point)
       input b adjusted ∧ adjusted.all = parts.all := by
   by_cases one : input.api.kind = .direct16
-  · obtain ⟨x,product,early⟩ := (directTrack b).read boundary ok routing (raw.shared_direct boundary one)
+  · obtain ⟨x,product⟩ := RoleChild.linked (directTrack b) boundary ok routing
+      (raw.shared_child boundary one)
     cases b with
     | true =>
-      obtain ⟨y,turn,late⟩ := monoTrack.read boundary ok routing (raw.monomial boundary one)
-      exact ⟨_,.singleRotation one raw ⟨product,early⟩ ⟨turn,late⟩,
-        (RoleTokens.mono_all (parts := parts.productAt x) turn).trans
-          (RoleTokens.product_all product)⟩
+      obtain ⟨y,turn⟩ := RoleChild.linked monoTrack boundary ok routing
+        (raw.last_child (j := 214) boundary one (by decide +kernel) rfl)
+      exact ⟨_,.singleRotation one raw product turn,
+        (RoleTokens.mono_all (parts := parts.productAt x) turn.1.1).trans
+          (RoleTokens.product_all product.1.1)⟩
     | false =>
-      exact ⟨_,.singleKey one raw ⟨product,early⟩ (raw.extraction boundary one),
-        RoleTokens.product_all product⟩
+      exact ⟨_,.singleKey one raw product (raw.extraction boundary one),
+        RoleTokens.product_all product.1.1⟩
   cases b with
   | false => exact ⟨_,.batchKey one raw,rfl⟩
   | true =>
@@ -94,8 +101,9 @@ theorem reader_role
     | direct16 => contradiction
     | batch => exact ⟨_,.fused kind raw,rfl⟩
     | general17 =>
-      obtain ⟨x,turn,late⟩ := prefixTrack.read boundary ok routing (raw.prefixed boundary kind)
-      exact ⟨_,.prefixed kind raw ⟨turn,late⟩,RoleTokens.prefix_all (raw.batch one) turn⟩
+      obtain ⟨x,turn⟩ := RoleChild.linked prefixTrack boundary ok routing
+        (raw.last_child (j := 279) boundary kind (by decide +kernel) rfl)
+      exact ⟨_,.prefixed kind raw turn,RoleTokens.prefix_all (raw.batch one) turn.1.1⟩
 
 end MachineCode.Blocks.Fresh
 end

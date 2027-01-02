@@ -51,15 +51,19 @@ structure Focus.Read (machine : Imports (State α T)) (point : Decode α (State 
     cut.Valid f.letter ∧ z = cut.window n ∧ z.all = issued n start stop
   childFrame : FrameTape machine point input f.child n z.body
 
-theorem Focus.read (f : Focus)
+theorem Focus.at_visit (f : Focus)
     (boundary : Cells.Boundary (monitored table obj setup w device))
     (ok : table.Handles obj setup w device)
     (routing : ∀ i j x mem req, Routed i j (table.select i j x mem req))
-    (parent : FrameTape (monitored table obj setup w device) (decode table point)
-      input f.parent n us) :
-    ∃ z, us = z.all ∧ Read (monitored table obj setup w device) (decode table point)
-      input f n z := by
-  obtain ⟨_,_,start,_,_,_,_,stop,a,path,visit,rfl⟩ := parent
+    (visit : VisitedFrame (monitored table obj setup w device) (decode table point)
+      input fuel depth f.parent start mem xs post ans stop a path) (n : Nat) :
+    ∃ z p ev d m c ps, issued n start stop = z.all ∧
+      Read (monitored table obj setup w device) (decode table point) input f n z ∧
+      Occurs path f.block p ∧ p.event = some ev ∧
+      (∃ q ∈ frameEvents (decode table point) f.parent a path, q.data.start = p.start) ∧
+      VisitedFrame (monitored table obj setup w device) (decode table point)
+        input fuel d f.child p.start ev.taken ev.request.values m ev.answer p.stop c ps ∧
+      z.body = issued n p.start p.stop := by
   let es := frameEvents (decode table point) f.parent a path
   let cut := cutCall f.letter es
   obtain ⟨loc,link,present,nz⟩ := f.certified
@@ -70,12 +74,24 @@ theorem Focus.read (f : Focus)
     exact labels
   have eq : issued n start stop = (cut.window n).all :=
     (frame_output boundary ok routing visit n).trans (split_call n f.letter es)
-  refine ⟨_,eq,⟨_,_,_,_,_,_,_,_,_,_,visit,valid,rfl,eq.symm⟩,?_⟩
   obtain ⟨q,seen,num,part⟩ := valid.event (cut_inside _ _) nz n
-  change FrameTape _ _ _ _ _ (cut.tokens n)
-  rw [part]
   rw [←num] at loc link
-  exact child_output boundary visit seen loc link _
+  obtain ⟨p,ev,d,m,ps,hit,event,_,data,child⟩ := child_at_event boundary visit seen loc link
+  rw [data] at part
+  exact ⟨_,_,_,_,_,_,_,eq,⟨⟨_,_,_,_,_,_,_,_,_,_,visit,valid,rfl,eq.symm⟩,
+    ⟨_,_,_,_,_,_,_,_,_,_,child,part⟩⟩,hit,event,⟨q,seen,by rw [data]; rfl⟩,child,part⟩
+
+theorem Focus.read (f : Focus)
+    (boundary : Cells.Boundary (monitored table obj setup w device))
+    (ok : table.Handles obj setup w device)
+    (routing : ∀ i j x mem req, Routed i j (table.select i j x mem req))
+    (parent : FrameTape (monitored table obj setup w device) (decode table point)
+      input f.parent n us) :
+    ∃ z, us = z.all ∧ Read (monitored table obj setup w device) (decode table point)
+      input f n z := by
+  obtain ⟨_,_,start,_,_,_,_,stop,a,path,visit,rfl⟩ := parent
+  obtain ⟨_,_,_,_,_,_,_,eq,seen,_⟩ := f.at_visit boundary ok routing visit n
+  exact ⟨_,eq,seen⟩
 
 theorem Focus.Read.initial
     (boundary : Cells.Boundary machine) (run : Focus.Read machine point input f n sectionAt)

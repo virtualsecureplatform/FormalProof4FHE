@@ -52,9 +52,24 @@ theorem direct_product_site (b : Bool) :
     Located i l (directAt b) ∧ ((library i).sites l).target = .body (directParent b) ∧ l ≠ 0 := by
   cases b <;> exact ⟨by decide +kernel,rfl,by decide⟩
 
-theorem RecordedRole.shared_direct (boundary : Cells.Boundary machine)
+def RoleChild (machine : Imports (State α T)) (point : Decode α (State α T))
+    (input : Input α (State α T)) (b : Bool) (v : Entry) (lab pc i : Nat) (ops : List Token) :=
+  ∃ fuel depth start mem xs post ans stop a path q p ev d m c ps,
+    VisitedFrame machine point input fuel depth (role b v) start mem xs post ans stop a path ∧
+    q ∈ frameEvents point (role b v) a path ∧ q.letter = lab ∧ q.data.start = p.start ∧
+    Occurs path pc p ∧ p.event = some ev ∧
+    VisitedFrame machine point input fuel d i p.start ev.taken ev.request.values m ev.answer p.stop c ps ∧
+    ops = issued (sessionIndex b) p.start p.stop
+
+theorem RoleChild.tape (child : RoleChild machine point input b v l j i us) :
+    FrameTape machine point input i (sessionIndex b) us := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,visit,ops⟩ := child
+  exact ⟨_,_,_,_,_,_,_,_,_,_,visit,ops⟩
+
+theorem RecordedRole.shared_child (boundary : Cells.Boundary machine)
     (run : RecordedRole machine point input b parts) (one : input.api.kind = .direct16) :
-    FrameTape machine point input (directParent b) (sessionIndex b) parts.shared := by
+    RoleChild machine point input b .direct16 (roleSites b .direct16).product (directAt b)
+      (directParent b) parts.shared := by
   obtain ⟨_,_,_,_,_,_,_,_,a,path,visit,valid,rfl⟩ := run
   rw [one] at visit valid ⊢
   let es := frameEvents point (role b .direct16) a path
@@ -70,12 +85,19 @@ theorem RecordedRole.shared_direct (boundary : Cells.Boundary machine)
   have empty (n : Nat) : cuts.weights.tokens n = [] := by
     rw [Cut.tokens,absent]
     rfl
-  change FrameTape _ _ _ _ _ (cuts.tokens (sessionIndex b) _).shared
+  change RoleChild _ _ _ _ _ _ _ _ (cuts.tokens (sessionIndex b) _).shared
   simp only [Sections.tokens,empty,absent,Option.isSome_none,Bool.false_eq_true,
     ite_false,List.nil_append]
   rw [eq]
   rw [←num] at loc link
-  exact child_output boundary visit seen loc link _
+  obtain ⟨_,_,_,_,_,hit,event,_,data,child⟩ := child_at_event boundary visit seen loc link
+  exact ⟨_,_,_,_,_,_,_,_,_,_,q,_,_,_,_,_,_,visit,seen,num,by rw [data]; rfl,
+    hit,event,child,by rw [data]; rfl⟩
+
+theorem RecordedRole.shared_direct (boundary : Cells.Boundary machine)
+    (run : RecordedRole machine point input b parts) (one : input.api.kind = .direct16) :
+    FrameTape machine point input (directParent b) (sessionIndex b) parts.shared :=
+  (run.shared_child boundary one).tape
 
 end MachineCode.Blocks.Fresh
 end

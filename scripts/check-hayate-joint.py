@@ -1872,6 +1872,8 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.assembled_columns", "Caller.MachineCode.Blocks.Fresh.ColumnsReady.sent", "Caller.MachineCode.Blocks.Fresh.FoldSite.claim_failure",
     "Caller.MachineCode.Blocks.Fresh.FoldSite.claim_success", "Caller.MachineCode.Blocks.Fresh.FoldSite.claims_accepted", "Caller.MachineCode.Blocks.Fresh.ProductSource.registered",
     "Caller.MachineCode.Blocks.Fresh.ProductSource.from_registry", "Caller.MachineCode.Blocks.Fresh.LinkServices.assembly_calls",
+    "Caller.MachineCode.Blocks.Fresh.Focus.at_visit", "Caller.MachineCode.Blocks.Fresh.RoleChild.tape", "Caller.MachineCode.Blocks.Fresh.RecordedRole.shared_child",
+    "Caller.MachineCode.Blocks.Fresh.RecordedRole.last_child", "Caller.MachineCode.Blocks.Fresh.Descent.linked", "Caller.MachineCode.Blocks.Fresh.RoleChild.linked",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

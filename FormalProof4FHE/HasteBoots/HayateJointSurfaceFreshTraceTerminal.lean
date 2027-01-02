@@ -42,21 +42,30 @@ open HayateRustEntry (Entry)
 variable {v : Entry} {b : Bool} {packet : Datum} {radix : Radix} {other : Other}
     {pin : Nat} {parts : RoleTokens} {sites : RoleSites}
 variable {f : Focus} {sectionAt inner outer : Window}
-theorem RecordedRole.last_frame (boundary : Cells.Boundary machine)
+theorem RecordedRole.last_child (boundary : Cells.Boundary machine)
     (run : RecordedRole machine point input b parts) (kind : input.api.kind = v)
     (loc : Located (role b v) (roleSites b v).last j)
     (link : ((library (role b v)).sites (roleSites b v).last).target = .body i) :
-    FrameTape machine point input i (sessionIndex b) parts.turn := by
+    RoleChild machine point input b v (roleSites b v).last j i parts.turn := by
   obtain ⟨_,_,_,_,_,_,_,_,a,path,visit,valid,rfl⟩ := run
   rw [kind] at visit valid ⊢
   let es := frameEvents point (role b v) a path
   have live := (section_members (roleSites b v) es).2.2.2.2.2.2
   have nz : (roleSites b v).last ≠ 0 := by cases b <;> cases v <;> decide
   obtain ⟨q,seen,num,eq⟩ := valid.2.2.2.2.2.2.event live nz (sessionIndex b)
-  change FrameTape _ _ _ _ _ ((sections (roleSites b v) es).last.tokens (sessionIndex b))
+  change RoleChild _ _ _ _ _ _ _ _ ((sections (roleSites b v) es).last.tokens (sessionIndex b))
   rw [eq]
   rw [←num] at loc link
-  exact child_output boundary visit seen loc link _
+  obtain ⟨_,_,_,_,_,hit,event,_,data,child⟩ := child_at_event boundary visit seen loc link
+  exact ⟨_,_,_,_,_,_,_,_,_,_,q,_,_,_,_,_,_,visit,seen,num,by rw [data]; rfl,
+    hit,event,child,by rw [data]; rfl⟩
+
+theorem RecordedRole.last_frame (boundary : Cells.Boundary machine)
+    (run : RecordedRole machine point input b parts) (kind : input.api.kind = v)
+    (loc : Located (role b v) (roleSites b v).last j)
+    (link : ((library (role b v)).sites (roleSites b v).last).target = .body i) :
+    FrameTape machine point input i (sessionIndex b) parts.turn :=
+  (run.last_child boundary kind loc link).tape
 
 set_option maxHeartbeats 24000000 in
 theorem RecordedRole.monomial (boundary : Cells.Boundary machine)
