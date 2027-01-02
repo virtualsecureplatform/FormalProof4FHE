@@ -1,0 +1,68 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+def reductionValue (pair : MatrixPair Raw) (mix claim : Vec Raw) :=
+  okValue 803 (.tuple [pointCell pair,columnVec mix,columnVec claim])
+
+theorem reduction_value (h : matrixPair z₀ = pointCell pair) :
+    value pop (reducedFirst z₀ (mix.val.map linkCell) (columnVec claim)) =
+      reductionValue pair mix claim := by
+  simp only [reducedFirst,h,reductionValue,okValue,pointCell,pointMatrix,columnVec,
+    value,map_eq,List.map_map,List.map_cons,List.map_nil]
+  rfl
+
+theorem sample_pair
+    (read : translatedPair (sample.val.map linkCell) = some (.ok z₀)) :
+    ∃ pair, curves.challenge_pair curves.gold sample.deref = ok (.Ok pair) ∧
+      matrixPair z₀ = pointCell pair := by
+  have right : Datum.vector (sample.val.map linkCell) = columnVec sample := rfl
+  simp only [translatedPair,right,unmarshal columnVec_injective,Option.bind_eq_bind,
+    Option.bind_some] at read
+  exact pair_outcome read
+
+theorem first_encode (rows : Vec (Vec Raw)) :
+    firstOperations.matrix (rows.val.map columnVec) =
+      some (HayateRustPrime.matrix (rows.val.map (fun v => v.val))) := by
+  have grid : Datum.vector (rows.val.map columnVec) = columnGrid rows := rfl
+  simp only [firstOperations,grid,unmarshal columnGrid_injective,Option.map_some]
+#print axioms reduction_value
+#print axioms sample_pair
+
+#print axioms first_encode
+end Execution
+end
+end ProjectedTyped
