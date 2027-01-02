@@ -972,12 +972,16 @@ def check_gkr_preflight(c):
         require(decl["def_id"] == idx and point_kind(c, abi.vector_element(c, decl)) == item,
                 "GKR preflight vector", idx)
     abi.check_layout(c, {
+        122: ("snarks::packed_decomposition::Config",
+              (("basis_bits", "U32"), ("logical_len", size), ("repetitions", size))),
         313: (lookup + "gkr::VirtualLinear", (("constant", 5), ("terms", 501))),
         628: (mult + "StackedVirtualPcs", (("base", ("shared", 1)), ("num_vars", size), ("width", size))),
         632: ("snarks::packed_oracle::CanonicalVerifierOracle",
               (("parameters", ("shared", 628)), ("commitment", ("shared", 70)))),
     }, {
         312: (option, (("None", None), ("Some", 313))),
+        314: (flow, (("Continue", (309, 311)), ("Break", 289))),
+        315: (result, (("Ok", (309, 311)), ("Err", 128))),
         507: (result, (("Ok", "U32"), ("Err", 478))),
         513: (result, (("Ok", 510), ("Err", 121))),
         521: (result, (("Ok", (518, 28, (55, 148, 24))), ("Err", 318))),
@@ -998,6 +1002,15 @@ def check_gkr_preflight(c):
     }, point_kind)
     methods = [
         (319, num + "checked_shl", (size, "U32"), 169),
+        (370, "snarks::packed_decomposition::canonical::gkr::registry::virtual_requests",
+         (("shared", 122), "Bool", "Bool"), 315),
+        (371, op + "branch", (315,), 314),
+        (372, vec + "deref", (("shared", 309),), requests),
+        (373, vec + "deref", (("shared", 311),), forms),
+        (374, mult + "verify_deferred_with_virtual",
+         (tx, ("shared", 1), ("shared", ("slice", 136)), requests, forms, ("shared", 245)), 317),
+        (506, mult + "verify_stacked_virtual",
+         (tx, ("shared", 1), size, size, requests, forms, ("shared", 245)), 367),
         (378, num + "is_power_of_two", (size,), "Bool"),
         (500, num + "saturating_sub", (size, size), size),
         (501, num + "ilog2", (size,), "U32"),

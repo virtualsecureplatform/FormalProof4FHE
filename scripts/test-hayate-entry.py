@@ -620,12 +620,26 @@ def gkr_tree(types, method, mutable):
                     (510, tup(record(3), borrow(record(70)))), (631, record(632)), (762, boolean)]:
         types[i] = vector(i, elem)
     for i, name, fields in [
+        (122, "snarks::packed_decomposition::Config",
+         [("basis_bits", u32), ("logical_len", size), ("repetitions", size)]),
         (313, gkr + "VirtualLinear", [("constant", record(5)), ("terms", record(501))]),
         (628, mult + "StackedVirtualPcs", [("base", borrow(record(1))), ("num_vars", size), ("width", size)]),
         (632, "snarks::packed_oracle::CanonicalVerifierOracle",
          [("parameters", borrow(record(628))), ("commitment", borrow(record(70)))]),
     ]:
         types[i] = declaration(i, name, {"Struct": [{"name": n, "ty": t} for n, t in fields]})
+    jobs = tup(record(309), record(311))
+    enum(314, "core::ops::control_flow::ControlFlow", [("Continue", jobs), ("Break", record(289))])
+    enum(315, "core::result::Result", [("Ok", jobs), ("Err", record(128))])
+    method(370, "snarks::packed_decomposition::canonical::gkr::registry::virtual_requests",
+           [borrow(record(122)), boolean, boolean], record(315))
+    method(371, op + "branch", [record(315)], record(314))
+    method(372, vec + "deref", [borrow(record(309))], requests)
+    method(373, vec + "deref", [borrow(record(311))], terms)
+    method(374, mult + "verify_deferred_with_virtual",
+           [tx, borrow(record(1)), borrow({"Slice": record(136)}), requests, terms, borrow(record(245))], record(317))
+    method(506, mult + "verify_stacked_virtual",
+           [tx, borrow(record(1)), size, size, requests, terms, borrow(record(245))], record(367))
     for i, ptr in [(312, record(313)), (522, tup(record(3), values, values)),
                    (701, borrow(record(136))), (916, borrow(record(632))), (1115, pair_sizes)]:
         enum(i, option, [("None", None), ("Some", ptr)])
@@ -884,7 +898,8 @@ class ProjectedEntryTest(unittest.TestCase):
             joint_abi.check(self.c)
 
     def test_gkr_preflight_signatures(self):
-        for i in (319, 378, 399, 500, 501, 736, 746, 764, 770, 792, 865, 1035, 1037, 1038, 1039, 1040,
+        for i in (319, 370, 371, 372, 373, 374, 378, 399, 500, 501, 506, 736, 746, 764, 770, 792,
+                  865, 1035, 1037, 1038, 1039, 1040,
                   1041, 1042, 1325, 1326, 1327, 1334, 1336, 1338, 1341, 1701, 1708, 1709, 1710, 1712,
                   1713, 1721, 1946, 1947, 1948, 1949, 1950, 2368, 2369, 2370, 2371, 2372, 2376, 2513,
                   2524, 2525, 2526, 2527, 2528, 2845, 2846, 2903, 2904, 2905, 2906, 2908, 2909, 2910,
@@ -896,13 +911,31 @@ class ProjectedEntryTest(unittest.TestCase):
                 self.functions[i]["signature"]["is_unsafe"] = False
 
     def test_gkr_preflight_layouts(self):
-        for i in (313, 628, 632):
+        for i in (122, 313, 628, 632):
             with self.subTest(record=i):
                 fields = self.types[i]["kind"]["Struct"]
                 fields.reverse()
                 with self.assertRaisesRegex(ValueError, "setup fields"):
                     joint_abi.check_gkr_preflight(self.c)
                 fields.reverse()
+
+    def test_gkr_job_return_order(self):
+        for i in (314, 315):
+            with self.subTest(record=i):
+                field = self.types[i]["kind"]["Enum"][0]["fields"][0]
+                field["ty"] = pair(record(311), record(309))
+                with self.assertRaisesRegex(ValueError, "setup payload"):
+                    joint_abi.check_gkr_preflight(self.c)
+                field["ty"] = pair(record(309), record(311))
+
+    def test_gkr_job_views(self):
+        for i, j in [(374, 3), (506, 4)]:
+            with self.subTest(function=i):
+                args = self.functions[i]["signature"]["inputs"]
+                args[j], args[j+1] = args[j+1], args[j]
+                with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+                    joint_abi.check_gkr_preflight(self.c)
+                args[j], args[j+1] = args[j+1], args[j]
 
     def test_gkr_preflight_triple(self):
         self.types[761]["kind"]["Enum"][0]["fields"][0]["ty"] = record(1115)
