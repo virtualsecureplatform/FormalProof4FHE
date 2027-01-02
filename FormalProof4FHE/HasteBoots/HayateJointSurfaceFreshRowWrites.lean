@@ -46,19 +46,44 @@ variable {cs : List Change} {c : Change} {loans : List Path} {loc : Root}
     {inv : Invocation} {exit : End} {bb : BasicBlock} {event : Option Receipt}
     {pc : Option Nat} {ℓ src dst off len idx tag slot fn tmp : Nat} {origin : Heap}
     {pcs more : List Nat} {back : Incoming} {api : Surface} {b : Bool} {v : Entry}
-theorem row_effect (ok : HayateRustUllbcEffects.apply mem xs middle c = some after)
-    (ref : atRow d ℓ mem)
-    (check : rowWrite keep d mem xs c = true) : RowKept keep ℓ middle after := by
+/-- A watch may follow a shared slice inside an aggregate, as well as a
+    pointer in a single argument slot. -/
+def cellWrite (keep : List Nat) (watch : Heap → Option Root) (mem : Heap)
+    (xs : List Datum) (c : Change) :=
+  staysOff keep (watch mem) (destination mem xs c)
+
+def CellImport (lib : Imports S) (i j : Nat) (watch : Heap → Option Root) (keep : List Nat) :=
+  ∀ x m req ans y, Issued i j m req → lib.foreign i j x m req = some (ans,y) →
+    ans.changes.all (cellWrite keep watch m req.values) = true
+
+def pointerWatch (d : Nat) (m : Heap) := (m (.localSlot d)).target.bind base
+
+def StableWatch (keep : List Nat) (watch : Heap → Option Root) :=
+  ∀ {m t}, Loop.Wiring.Kept keep m t → watch t = watch m
+
+theorem pointer_stable (live : d ∈ keep) : StableWatch keep (pointerWatch d) := by
+  intro m t kept
+  rw [pointerWatch,pointerWatch,kept.slot_eq live]
+
+variable {watch : Heap → Option Root}
+
+theorem cell_effect (ok : HayateRustUllbcEffects.apply mem xs middle c = some after)
+    (ref : watch mem = some (.allocation ℓ))
+    (check : cellWrite keep watch mem xs c = true) : RowKept keep ℓ middle after := by
   obtain ⟨ptr,dest,store⟩ := changed ok
   intro r hold
   apply store_away store
   left
   intro found
-  unfold atRow at ref
-  simp [rowWrite,staysOff,dest,ref,found,hold] at check
+  simp [cellWrite,staysOff,dest,ref,found,hold] at check
 
-theorem row_effects (ok : cs.foldlM (HayateRustUllbcEffects.apply mem xs) middle = some after)
-    (ref : atRow d ℓ mem) (check : cs.all (rowWrite keep d mem xs) = true) :
+theorem row_effect (ok : HayateRustUllbcEffects.apply mem xs middle c = some after)
+    (ref : atRow d ℓ mem)
+    (check : rowWrite keep d mem xs c = true) : RowKept keep ℓ middle after :=
+  cell_effect (watch := pointerWatch d) ok ref check
+
+theorem cell_effects (ok : cs.foldlM (HayateRustUllbcEffects.apply mem xs) middle = some after)
+    (ref : watch mem = some (.allocation ℓ)) (check : cs.all (cellWrite keep watch mem xs) = true) :
     RowKept keep ℓ middle after := by
   induction cs generalizing middle with
   | nil => cases ok; exact RowKept.refl _ _ _
@@ -66,23 +91,32 @@ theorem row_effects (ok : cs.foldlM (HayateRustUllbcEffects.apply mem xs) middle
     rw [List.foldlM_cons] at ok
     obtain ⟨mid,first,rest⟩ := Option.bind_eq_some_iff.mp ok
     obtain ⟨head,tail⟩ := Bool.and_eq_true_iff.mp check
-    exact (row_effect first ref head).trans (ih rest tail)
+    exact (cell_effect first ref head).trans (ih rest tail)
+
+theorem row_effects (ok : cs.foldlM (HayateRustUllbcEffects.apply mem xs) middle = some after)
+    (ref : atRow d ℓ mem) (check : cs.all (rowWrite keep d mem xs) = true) :
+    RowKept keep ℓ middle after :=
+  cell_effects (watch := pointerWatch d) ok ref check
 
 def rowLoan (keep : List Nat) (ℓ : Nat) (mem : Heap) (xs : List Datum) (p : Path) :=
   staysOff keep (some (.allocation ℓ)) ((follow mem xs p).bind Datum.target) = true
 
-theorem row_loans (changes : Updates mem xs post loans cs)
-    (ref : atRow d ℓ mem) (ok : ∀ p ∈ loans, rowLoan keep ℓ mem xs p) :
-    cs.all (rowWrite keep d mem xs) = true := by
+theorem cell_loans (changes : Updates mem xs post loans cs)
+    (ref : watch mem = some (.allocation ℓ)) (ok : ∀ p ∈ loans, rowLoan keep ℓ mem xs p) :
+    cs.all (cellWrite keep watch mem xs) = true := by
   induction changes with
   | nil => rfl
   | @cons path c ps cs head _ ih =>
     obtain ⟨a,v,target,_,rfl⟩ := head
     apply Bool.and_eq_true_iff.mpr
     refine ⟨?_,ih (fun p h => ok p (List.mem_cons_of_mem _ h))⟩
-    unfold atRow at ref
-    rw [rowWrite,ref]
+    rw [cellWrite,ref]
     exact ok path List.mem_cons_self
+
+theorem row_loans (changes : Updates mem xs post loans cs)
+    (ref : atRow d ℓ mem) (ok : ∀ p ∈ loans, rowLoan keep ℓ mem xs p) :
+    cs.all (rowWrite keep d mem xs) = true :=
+  cell_loans (watch := pointerWatch d) changes ref ok
 
 def RowImport (lib : Imports S) (i j d : Nat) (keep : List Nat) :=
   ∀ x m req ans y, Issued i j m req → lib.foreign i j x m req = some (ans,y) →

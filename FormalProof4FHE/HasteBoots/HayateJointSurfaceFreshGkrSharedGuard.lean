@@ -85,7 +85,8 @@ theorem LinkServices.shared_rows
   rw [row_select live] at resp
   have held := row_action _ resp
   exact List.all_eq_true.mpr fun c h =>
-    List.all_eq_true.mp (Bool.and_eq_true_iff.mp (List.all_eq_true.mp held c h)).2 d active
+    List.all_eq_true.mp (Bool.and_eq_true_iff.mp
+      (Bool.and_eq_true_iff.mp (List.all_eq_true.mp held c h)).2).1 d active
 
 theorem SharedRows.at_site (guarded₀ : SharedRows lib)
     (inside : j ∈ rowPrior i) (active : d ∈ sharedRoots i)

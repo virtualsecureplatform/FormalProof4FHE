@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAliasReturn", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDigitStable", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2122,6 +2122,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.alias_comparison", "Caller.MachineCode.Blocks.Fresh.AliasData.current_view", "Caller.MachineCode.Blocks.Fresh.AliasData.comparison",
     "Caller.MachineCode.Blocks.Fresh.AliasData.same_row", "Caller.MachineCode.Blocks.Fresh.AliasCursor.select", "Caller.MachineCode.Blocks.Fresh.AliasCursor.extend",
     "Caller.MachineCode.Blocks.Fresh.AliasMethods.finished", "Caller.MachineCode.Blocks.Fresh.AliasCursor.covered", "Caller.MachineCode.Blocks.Fresh.AliasData.returned",
+    "Caller.MachineCode.Blocks.Fresh.pointer_stable", "Caller.MachineCode.Blocks.Fresh.cell_effect", "Caller.MachineCode.Blocks.Fresh.cell_effects",
+    "Caller.MachineCode.Blocks.Fresh.cell_loans", "Caller.MachineCode.Blocks.Fresh.cell_called", "Caller.MachineCode.Blocks.Fresh.cell_exit",
+    "Caller.MachineCode.Blocks.Fresh.cell_transition", "Caller.MachineCode.Blocks.Fresh.LinkServices.digit_storage", "Caller.MachineCode.Blocks.Fresh.digit_watch",
+    "Caller.MachineCode.Blocks.Fresh.DigitStorage.kept",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

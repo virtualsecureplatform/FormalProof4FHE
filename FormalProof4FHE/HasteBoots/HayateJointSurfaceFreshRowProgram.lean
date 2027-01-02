@@ -53,7 +53,8 @@ variable {u v₀ : Base T} {tag : Erasure.Note α} {state : T} {initial stop₀ 
 def sharedRoots : Nat → List Nat
   | 13 | 15 => [4]
   | 14 | 16 => [3]
-  | 23 | 24 => [2,5]
+  | 23 => [2,5,3]
+  | 24 => [2,5]
   | _ => []
 
 def sharedSlots : Nat → List Nat
@@ -64,10 +65,23 @@ def sharedSlots : Nat → List Nat
   | 16 => [1,3,4,32,35,37,39,114,116,117,119,152,153]
   | i => rowSlots i
 
+/-- Rotation receives an array of two borrowed slices. Switching receives
+    just one slice. Follow their pointers to protect the vectors themselves. -/
+def pairWatch (part : Nat) (m : Heap) : Option HayateRustUllbcHeap.Root := do
+  let .array refs := m (.localSlot 5) | none
+  let ref ← refs[part]?
+  ref.target.bind HayateRustUllbcEffects.base
+
+def digitWatches : Nat → List (Heap → Option HayateRustUllbcHeap.Root)
+  | 13 => [pairWatch 0, pairWatch 1]
+  | 15 => [pointerWatch 5]
+  | _ => []
+
 def withinRows (i : Nat) (mem : Heap) (req : Request) (ans : Reply) :=
   ans.changes.all fun c =>
     rowWrite (rowSlots i) (rowSlot i) mem req.values c &&
-    (sharedRoots i).all fun d => rowWrite (sharedSlots i) d mem req.values c
+    ((sharedRoots i).all (fun d => rowWrite (sharedSlots i) d mem req.values c) &&
+     (digitWatches i).all (fun f => cellWrite [1,5] f mem req.values c))
 
 def rowOutput (result : Output i j mem req) : Output i j mem req :=
   if withinRows i mem req result.answer then result else .pure .vacant

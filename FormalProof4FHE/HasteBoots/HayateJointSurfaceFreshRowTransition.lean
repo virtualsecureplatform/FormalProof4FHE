@@ -46,13 +46,15 @@ variable {cs : List Change} {c : Change} {loans : List Path} {loc : Root}
     {inv : Invocation} {exit : End} {bb : BasicBlock} {event : Option Receipt}
     {pc : Option Nat} {ℓ src dst off len idx tag slot fn tmp : Nat} {origin : Heap}
     {pcs more : List Nat} {back : Incoming} {api : Surface} {b : Bool} {v : Entry}
-theorem row_called (safe : RowImport lib i j slot keep) (valid : RowLoans i j ℓ keep mem)
-    (ref : atRow slot ℓ taken)
+variable {watch : Heap → Option Root}
+
+theorem cell_called (safe : CellImport lib i j watch keep) (valid : RowLoans i j ℓ keep mem)
+    (ref : watch taken = some (.allocation ℓ))
     (hit : source i j = some bb)
     (code : bb.exit = .call inv d n) (body : localSteps bb.body mem = some middle)
     (call : InvocationAt (handler lib fuel depth) i j x middle inv req taken ans post after y) :
     RowKept keep ℓ taken post := by
-  apply row_effects call.changed ref
+  apply cell_effects call.changed ref
   have actual := call.called
   have same := (HayateRustUllbcCall.prepared call.prepared).1
   rw [handler,MachineCode.dispatch,resolved i j call.prepared,same] at actual
@@ -65,7 +67,7 @@ theorem row_called (safe : RowImport lib i j slot keep) (valid : RowLoans i j �
       obtain ⟨_,frame⟩ := child_iff.mp actual
       have site : mutableAt i j = some (paths k) := by
         simp only [mutableAt,hit,Option.bind_eq_bind,Option.bind_some,code,loc,pure]
-      exact row_loans (reply_iff.mp frame.returned).2 ref
+      exact cell_loans (reply_iff.mp frame.returned).2 ref
         (valid _ site _ _ _ (Parents.prepared hit code body call.prepared))
   | none =>
     rw [loc] at actual
@@ -80,8 +82,16 @@ theorem row_called (safe : RowImport lib i j slot keep) (valid : RowLoans i j �
       cases eq
       rfl
 
-theorem row_exit (safe : RowImport lib i j slot keep) (live : slot ∈ keep)
-    (ref : atRow slot ℓ middle)
+theorem row_called (safe : RowImport lib i j slot keep) (valid : RowLoans i j ℓ keep mem)
+    (ref : atRow slot ℓ taken)
+    (hit : source i j = some bb)
+    (code : bb.exit = .call inv d n) (body : localSteps bb.body mem = some middle)
+    (call : InvocationAt (handler lib fuel depth) i j x middle inv req taken ans post after y) :
+    RowKept keep ℓ taken post :=
+  cell_called (watch := pointerWatch slot) safe valid ref hit code body call
+
+theorem cell_exit (safe : CellImport lib i j watch keep) (live : StableWatch keep watch)
+    (ref : watch middle = some (.allocation ℓ))
     (clean : lib.cleanup = Parents.discard) (valid : RowLoans i j ℓ keep mem)
     (check : shieldExit keep i j exit = true) (hit : source i j = some bb)
     (code : bb.exit = exit) (body : localSteps bb.body mem = some middle)
@@ -115,19 +125,36 @@ theorem row_exit (safe : RowImport lib i j slot keep) (live : slot ∈ keep)
     cases ok
     simp only [shieldExit,Bool.and_eq_true] at check
     have before := prepared_kept call.prepared check.1.1 check.1.2
-    have change := row_called safe valid ((row_kept before).address live ref) hit code body call
+    have change := cell_called safe valid ((live before).trans ref) hit code body call
     exact ((row_kept before).trans change).trans (row_kept (write_kept call.placed check.2))
 
-theorem row_transition (tr : Transition lib i j mem after) (live : slot ∈ keep)
-    (ref : atRow slot ℓ mem)
-    (safe : RowImport lib i j slot keep) (clean : lib.cleanup = Parents.discard)
+theorem row_exit (safe : RowImport lib i j slot keep) (live : slot ∈ keep)
+    (ref : atRow slot ℓ middle)
+    (clean : lib.cleanup = Parents.discard) (valid : RowLoans i j ℓ keep mem)
+    (check : shieldExit keep i j exit = true) (hit : source i j = some bb)
+    (code : bb.exit = exit) (body : localSteps bb.body mem = some middle)
+    (obs : Observed (handler lib fuel depth) i j x middle exit taken y event)
+    (ok : leave lib.cleanup false taken exit = some (pc,after)) :
+    RowKept keep ℓ middle after :=
+  cell_exit safe (pointer_stable live) ref clean valid check hit code body obs ok
+
+theorem cell_transition (tr : Transition lib i j mem after) (live : StableWatch keep watch)
+    (ref : watch mem = some (.allocation ℓ))
+    (safe : CellImport lib i j watch keep) (clean : lib.cleanup = Parents.discard)
     (valid : RowLoans i j ℓ keep mem) (check : shieldBlock keep i j = true) :
     RowKept keep ℓ mem after := by
   obtain ⟨p,fuel,depth,ok,rfl,rfl,rfl⟩ := tr
   simp only [shieldBlock,ok.hit,Option.any_some,Bool.and_eq_true] at check
   exact (row_kept (locals_kept ok.localRun check.1)).trans
-    (row_exit safe live ((row_kept (locals_kept ok.localRun check.1)).address live ref)
+    (cell_exit safe live ((live (locals_kept ok.localRun check.1)).trans ref)
       clean valid check.2 ok.hit rfl ok.localRun ok.called ok.leaves)
+
+theorem row_transition (tr : Transition lib i j mem after) (live : slot ∈ keep)
+    (ref : atRow slot ℓ mem)
+    (safe : RowImport lib i j slot keep) (clean : lib.cleanup = Parents.discard)
+    (valid : RowLoans i j ℓ keep mem) (check : shieldBlock keep i j = true) :
+    RowKept keep ℓ mem after :=
+  cell_transition tr (pointer_stable live) ref safe clean valid check
 
 end MachineCode.Blocks.Fresh
 end
