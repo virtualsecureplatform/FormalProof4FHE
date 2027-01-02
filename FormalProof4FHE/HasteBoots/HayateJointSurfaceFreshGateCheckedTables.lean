@@ -129,7 +129,7 @@ theorem CipherSource.table (ctx : CipherSource lib pick entry packet k fields₀
     (std : PreludeMethods lib radix other) (methods : DirectMethods lib dims)
     (check : ChecksBatch other dims)
     (seen : ReachedTuple lib pick entry (headerSite false v) mem bucket taken) :
-    ∃ t, Constructed dims (match v with | .direct16 => true | _ => false) fields₀ t := by
+    ∃ t, Constructed dims (HayateRustRoles.singleGate v) fields₀ t := by
   cases v
   · exact ctx.direct_table methods seen
   all_goals
