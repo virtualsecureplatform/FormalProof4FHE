@@ -1,0 +1,118 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {sub : curves.PackedSubclaim Raw} {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+open Fresh (PowerMethods WeightMethods PowerLog WeightLog WeightInput powerCell foldLabel)
+variable {main : Bool} {tau : Raw} {idx₀ : Nat} {q₁ : WordsList}
+def tauTag (main : Bool) : Slice U8 :=
+  if main then
+    (Aeneas.Std.Array.make 42#usize
+      [72#u8,97#u8,115#u8,116#u8,101#u8,66#u8,111#u8,111#u8,116#u8,115#u8,32#u8,82#u8,
+       111#u8,108#u8,101#u8,45#u8,48#u8,32#u8,115#u8,104#u8,97#u8,114#u8,101#u8,100#u8,
+       45#u8,107#u8,101#u8,121#u8,32#u8,102#u8,111#u8,108#u8,100#u8,32#u8,116#u8,97#u8,
+       117#u8,115#u8,32#u8,118#u8,49#u8,54#u8]).to_slice
+  else
+    (Aeneas.Std.Array.make 35#usize
+      [72#u8,97#u8,115#u8,116#u8,101#u8,66#u8,111#u8,111#u8,116#u8,115#u8,32#u8,115#u8,
+       104#u8,97#u8,114#u8,101#u8,100#u8,45#u8,107#u8,101#u8,121#u8,32#u8,102#u8,111#u8,
+       108#u8,100#u8,32#u8,116#u8,97#u8,117#u8,115#u8,32#u8,118#u8,49#u8,54#u8]).to_slice
+
+theorem replay_weights
+    (run : WeightLog powerMethods count.val main ops reply) :
+    ∃ out, reply = columnGrid out ∧ ∀ tail,
+      curves.fold_weights curves.gold packedFeedback (ops ++ tail) count 6#usize main =
+        ok (out,tail) := by
+  cases run with
+  | single small unit built =>
+    obtain ⟨tau,one,eq⟩ := power_one unit
+    rw [eq] at built
+    obtain ⟨row,power,cell⟩ := power_result built
+    have room : (Vec.new (Vec Raw)).val.length < Usize.max := by
+      change 0 < Usize.max
+      rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+      rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+    obtain ⟨next,put,added⟩ := WP.spec_imp_exists (Vec.push_spec (Vec.new _) row room)
+    refine ⟨next,?_,?_⟩
+    · rw [cell,columnGrid,added];rfl
+    intro tail
+    have le : count ≤ 1#usize := small
+    simp only [curves.fold_weights,ite_eq_left le,one,power,put,bind_tc_ok,List.nil_append]
+  | many large len rows =>
+    obtain ⟨coins,words,cell⟩ := field_line (w := 6#usize) len
+    rw [Datum.vector.inj cell] at rows
+    obtain ⟨out,result,computed⟩ := power_loop (index₀ := 0#usize) (rows := Vec.new _)
+      (sample := coins) rows (by rw [words,List.length_map,len]) rfl
+    refine ⟨out,result,?_⟩
+    intro tail
+    have gt : ¬count ≤ 1#usize := Nat.not_le_of_lt large
+    have tag : foldLabel main = stream.data (tauTag main) := by cases main <;> rfl
+    rw [tag]
+    have draw := prime_answer (label := tauTag main) (later := tail) (width := 6#usize) len words
+    cases main <;>
+      simp only [curves.fold_weights,ite_eq_right gt,le_refl,ite_true,Bool.false_eq_true,ite_false,
+        bind_tc_ok,lift] <;>
+      erw [draw] <;>
+      simp only [bind_tc_ok,computed]
+#print axioms replay_weights
+
+end Execution
+end
+end ProjectedTyped
