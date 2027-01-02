@@ -81,7 +81,7 @@ theorem ParameterSet.stage_kept (params : ParameterSet mem ptr 411 ids words)
     (secure : SecureRef true ptr) (held : Shielded true keep mem after) :
     ParameterSet after ptr 411 ids words :=
   ⟨params.roles.secure secure held,(held (.allocation 411) rfl).trans params.cell,
-    params.geometry.secure secure held⟩
+    params.geometry.secure secure held,params.location⟩
 
 def BinderParameters (mem : Heap) (ids : Fin 4 → Digest) :=
   StageInput mem 823 ∧ ∃ ptr, ParameterSet mem ptr 823 ids

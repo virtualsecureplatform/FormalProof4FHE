@@ -71,11 +71,11 @@ variable {cells₀ endRows : List Datum} {ty off : Nat} {place : Place}
 variable {q₀ : Passage (State α T)} {ps₁ : List (Passage (State α T))}
 variable {expected equality factorRow : List Datum} {ans₂ : Reply}
     {m₉ m₁₀ m₁₁ m₁₂ m₁₃ m₁₄ m₁₅ m₁₆ : Heap}
-theorem Storage.extraction_profile (safe : Storage lib) (start : HasTranscript origin)
-    (params : SwitchParameters origin ids (keyWords num width))
+theorem Storage.extraction_words {words : List ProfileWord} (safe : Storage lib) (start : HasTranscript origin)
+    (params : SwitchParameters origin ids words)
     (seen : Before lib (endpointMethod solo) j origin mem)
     (pc₀ : (beforeExtract solo).contains j = true) :
-    SwitchParameters mem ids (keyWords num width) := by
+    SwitchParameters mem ids words := by
   obtain ⟨id,initial⟩ := start
   obtain ⟨closed,checked,_⟩ := extract_profile_path solo
   have hold : Shielded true [1,2] origin mem := by
@@ -89,6 +89,13 @@ theorem Storage.extraction_profile (safe : Storage lib) (start : HasTranscript o
     exact held.trans (safe.guarded_step rfl tr code (single_loans safe prior.prior current))
   obtain ⟨arg,ptr,sec,data⟩ := params
   exact ⟨(hold.slot (by decide)).trans arg,ptr,sec,data.stage_kept sec hold⟩
+
+theorem Storage.extraction_profile (safe : Storage lib) (start : HasTranscript origin)
+    (params : SwitchParameters origin ids (keyWords num width))
+    (seen : Before lib (endpointMethod solo) j origin mem)
+    (pc₀ : (beforeExtract solo).contains j = true) :
+    SwitchParameters mem ids (keyWords num width) :=
+  safe.extraction_words start params seen pc₀
 
 abbrev ShapeBuilder := Nat → Nat → Option Datum
 

@@ -111,9 +111,25 @@ theorem ProfileWords.secure (stored : ProfileWords mem ptr words) (out : SecureR
     (held : Shielded true keep mem after) : ProfileWords after ptr words :=
   fun w h => (held.load (ptr := w.location ptr) out).trans (stored w h)
 
+theorem pushed_allocation (loc : base ptr = some (.allocation ℓ)) :
+    base (migrate push ptr) = some (.allocation (2*ℓ+1)) := by
+  induction ptr with
+  | root r =>
+    have eq : r = .allocation ℓ := Option.some.inj loc
+    subst r
+    rfl
+  | staticText => contradiction
+  | field _ _ _ ih | element _ _ ih | metadata _ ih | slice _ _ ih => exact ih loc
+
+def OnAllocation (addr : Addr) := ∃ n, base addr = some (.allocation n)
+
+theorem OnAllocation.pushed (loc : OnAllocation ptr) : OnAllocation (migrate push ptr) := by
+  obtain ⟨n,h⟩ := loc
+  exact ⟨_,pushed_allocation h⟩
+
 def rolesFact (ids : Fin 4 → Digest) (words : List ProfileWord) : BundleFact where
-  holds m addr := RoleIds m addr ids ∧ ProfileWords m addr words
-  enter h copy := ⟨h.1.enter copy,h.2.enter h.1.1 copy⟩
+  holds m addr := RoleIds m addr ids ∧ ProfileWords m addr words ∧ OnAllocation addr
+  enter h copy := ⟨h.1.enter copy,h.2.1.enter h.1.1 copy,h.2.2.pushed⟩
 
 def parameterRef (n : Nat) := Datum.pointer (.root (.allocation n)) none
 
@@ -124,13 +140,14 @@ structure ParameterSet (mem : Heap) (ptr : Addr) (n : Nat) (ids : Fin 4 → Dige
   roles : RoleIds mem ptr ids
   cell : mem (.allocation n) = parameterRecord ptr
   geometry : ProfileWords mem ptr words
+  location : OnAllocation ptr
 
 theorem parameter_push (a : Addr) :
     value push (parameterRecord a) = parameterRecord (migrate push a) := rfl
 
 theorem ParameterSet.enter (params : ParameterSet mem ptr n ids words) (copy : ambient k mem after) :
     ParameterSet after (migrate push ptr) (2*n+1) ids words := by
-  refine ⟨params.roles.enter copy,?_,params.geometry.enter params.roles.1 copy⟩
+  refine ⟨params.roles.enter copy,?_,params.geometry.enter params.roles.1 copy,params.location.pushed⟩
   obtain ⟨t,ys,held,rfl⟩ := copy
   exact (mirror k t ys (.allocation n)).trans
     ((congrArg (value push) ((held.allocations _).trans params.cell)).trans (parameter_push ptr))
@@ -138,12 +155,12 @@ theorem ParameterSet.enter (params : ParameterSet mem ptr n ids words) (copy : a
 theorem ParameterSet.kept (params : ParameterSet mem ptr n ids words) (saved : SavedSlots keep mem after) :
     ParameterSet after ptr n ids words :=
   ⟨params.roles.kept saved,(saved.allocations _).trans params.cell,
-    params.geometry.kept params.roles.1 saved⟩
+    params.geometry.kept params.roles.1 saved,params.location⟩
 
 theorem ParameterSet.existing (params : ParameterSet mem ptr n ids words) (saved : Existing mem after) :
     ParameterSet after ptr n ids words :=
   ⟨params.roles.existing saved,(saved.occupied n (by rw [params.cell]; nofun)).trans params.cell,
-    params.geometry.existing params.roles.1 saved⟩
+    params.geometry.existing params.roles.1 saved,params.location⟩
 
 def RotationParameters (mem : Heap) (ids : Fin 4 → Digest) (words : List ProfileWord := []) :=
   mem (.localSlot 1) = parameterRef 102 ∧ ∃ ptr, ParameterSet mem ptr 102 ids words
@@ -160,10 +177,10 @@ theorem StampOrigin.rotation_fields (init : StampOrigin lib entry ids)
     RotationParameters (enter (role true v) mem xs) ids words := by
   obtain ⟨i,_,_,_,_,_,_,parent,prev,call⟩ := rotation_parent seen
   obtain ⟨ptr,ref,data⟩ := BundleFact.reach (prop₀ := rolesFact ids words)
-    ⟨init.data,geom⟩ init.host.foreign prev (by omega)
+    ⟨init.data,geom,0,rfl⟩ init.host.foreign prev (by omega)
   obtain ⟨copy,cell,loan⟩ := init.parameters.position parent init.host.foreign ref call
-  obtain ⟨roles,loaded⟩ := data
-  exact ⟨loan,_,roles.enter copy,cell.trans (parameter_push ptr),loaded.enter roles.1 copy⟩
+  obtain ⟨roles,loaded,loc⟩ := data
+  exact ⟨loan,_,roles.enter copy,cell.trans (parameter_push ptr),loaded.enter roles.1 copy,loc.pushed⟩
 
 theorem StampOrigin.rotation (init : StampOrigin lib entry ids)
     (seen : Reach lib pick entry (role true v) x mem xs ans y a) :

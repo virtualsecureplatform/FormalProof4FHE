@@ -84,16 +84,6 @@ theorem HelperAt.held (view : HelperAt ver slot n ℓ ptr mem)
     (same_root_read (loc 0) kept.cell).trans view.depth,
     (same_root_read (loc 1) kept.cell).trans view.width⟩
 
-theorem pushed_allocation (loc : base ptr = some (.allocation ℓ)) :
-    base (migrate push ptr) = some (.allocation (2*ℓ+1)) := by
-  induction ptr with
-  | root r =>
-    have eq : r = .allocation ℓ := Option.some.inj loc
-    subst r
-    rfl
-  | staticText => contradiction
-  | field _ _ _ ih | element _ _ ih | metadata _ ih | slice _ _ ih => exact ih loc
-
 theorem HelperAt.sent (view : HelperAt ver slot n ℓ ptr mem)
     (pass : SavedSlots [slot] mem after) (placed : enter k after xs (.localSlot d) =
       value push (.pointer ptr none)) :
