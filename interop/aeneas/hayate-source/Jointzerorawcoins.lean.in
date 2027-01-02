@@ -1,0 +1,70 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+def firstTag := (Aeneas.Std.Array.make 33#usize
+    [112#u8,97#u8,99#u8,107#u8,101#u8,100#u8,32#u8,122#u8,101#u8,114#u8,111#u8,32#u8,
+      97#u8,116#u8,111#u8,109#u8,105#u8,99#u8,32#u8,102#u8,105#u8,114#u8,115#u8,116#u8,
+      32#u8,99#u8,111#u8,105#u8,110#u8,115#u8,32#u8,118#u8,52#u8]).to_slice
+
+/-- The verifying call at #75 block 2 passes a literal false. The batch label
+of the Rust helper is distinct and is outside this replay theorem. -/
+theorem first_replay (run : FirstDraw atomicRows w.val false ops reply) :
+    ∃ a b, reply = .tuple [columnVec a,columnVec b] ∧ ∀ tail,
+      curves.first_challenges curves.gold packedFeedback (ops ++ tail) w false =
+        ok ((a,b),tail) := by
+  obtain ⟨ns,_,_,rfl,len,bound,_,_,left,right,rfl⟩ := run
+  obtain ⟨k,count,mul,size,add,dim⟩ := first_count bound
+  rw [←size,←dim] at len
+  rw [←size] at left right
+  obtain ⟨line,words,vec⟩ := field_line len
+  obtain ⟨a,matrix,rfl⟩ := split_read (off := 0#usize) vec left
+  obtain ⟨b,sample,rfl⟩ := split_read vec right
+  refine ⟨a,b,?_,?_⟩
+  · simp only [columnVec,value,map_eq,List.map_cons,List.map_nil,List.map_map]
+    rfl
+  intro tail
+  have tag : firstLabel false = stream.data firstTag := rfl
+  rw [←size,←dim,tag]
+  simp only [curves.first_challenges,mul,add,bind_tc_ok,lift]
+  change (do
+    let (xs,t) ← packedFeedback.get_vec_challenge _ firstTag count
+    let a ← curves.coin_row curves.gold xs.deref 0#usize k
+    let b ← curves.coin_row curves.gold xs.deref k w
+    ok ((a,b),t)) = _
+  rw [prime_answer len words]
+  simp only [bind_tc_ok,matrix,sample]
+#print axioms first_replay
+end Execution
+end
+end ProjectedTyped

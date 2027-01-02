@@ -1,0 +1,70 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+def equalityTag := (Aeneas.Std.Array.make 30#usize
+    [112#u8,97#u8,99#u8,107#u8,101#u8,100#u8,32#u8,122#u8,101#u8,114#u8,111#u8,32#u8,
+      97#u8,116#u8,111#u8,109#u8,105#u8,99#u8,32#u8,101#u8,113#u8,117#u8,97#u8,108#u8,
+      105#u8,116#u8,121#u8,32#u8,118#u8,52#u8]).to_slice
+
+theorem field_grid_fixed (name : HayateRustUllbcHeap.Root → HayateRustUllbcHeap.Root)
+    (rows : Vec (Vec Raw)) : value name (columnGrid rows) = columnGrid rows := by
+  simp only [columnGrid,columnVec,value,map_eq,List.map_map,Function.comp_def]
+  rfl
+
+theorem equality_replay (positive : 0 < sh.num_vars.val)
+    (run : EqualityDraw atomicRows sh.num_vars.val sh.width.val ops reply) :
+    ∃ rows, reply = columnGrid rows ∧ ∀ tail,
+      curves.sample_points curves.gold packedFeedback (ops ++ tail) sh = ok (rows,tail) := by
+  obtain ⟨ns,_,rfl,len,bound,read,rfl⟩ := run
+  obtain ⟨k,count,sub,size,mul,dim⟩ := equality_count positive bound
+  rw [←size,←dim] at len
+  rw [←size] at read
+  obtain ⟨line,words,vec⟩ := field_line len
+  obtain ⟨rows,split,rfl⟩ := equality_read vec read
+  refine ⟨rows,field_grid_fixed ..,?_⟩
+  intro tail
+  have tag : equalityLabel = stream.data equalityTag := rfl
+  rw [←size,←dim,tag]
+  simp only [curves.sample_points,sub,bind_tc_ok,mul,lift]
+  change (do
+    let (xs,t) ← packedFeedback.get_vec_challenge _ equalityTag count
+    let rows ← curves.equality_rows curves.gold xs.deref sh.width k
+    ok (rows,t)) = _
+  rw [prime_answer len words]
+  simp only [bind_tc_ok,split]
+#print axioms field_grid_fixed
+#print axioms equality_replay
+end Execution
+end
+end ProjectedTyped
