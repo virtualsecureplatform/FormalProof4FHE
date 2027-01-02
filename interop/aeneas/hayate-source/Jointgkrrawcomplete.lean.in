@@ -1,0 +1,93 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+theorem layer_table_fixed (name : Root → Root) (layers : Vec (transitions.LayerProof Sextic)) :
+    value name (.vector (layers.val.map layerCell)) = .vector (layers.val.map layerCell) := by
+  rw [value,map_eq,List.map_map]
+  exact congrArg Datum.vector (List.map_congr_left fun p _ => layer_fixed name p)
+
+theorem layer_table_written (α : Type) (ps : Vec (LayerProof types)) :
+    (writers.vec (LayerProof.memory (writers (α := α)))).value ps =
+      .vector ((Gkr.map Gkr.layer ps).val.map layerCell) :=
+  written_folded_vec _ _ _ (layer_written α) ps
+
+theorem seed_pair_fixed (name : Root → Root) (pt cur : Vec Sextic) :
+    value name (seedPair pt cur) = seedPair pt cur := by
+  simp only [seedPair,value,map_eq,List.map_cons,List.map_nil,sextic_vec_fixed]
+
+theorem layers_accepted
+    (calls : LayersMethods machine)
+    (methods : LayerMethods machine treeOperations cubicOperations layerOperations)
+    (cubic : CubicMethods machine cubicOperations) (clean : machine.cleanup = Parents.discard)
+    (frame : Frame machine fuel depth 70 x₀ mem args post ans y₀) (pass : passed 70 post)
+    (input : LayersInput id ptr (layers.val.map layerCell) (enter 70 mem args))
+    (seed : enter 70 mem args (.localSlot 3) = seedPair pt cur) :
+    ∃ ops fin a b, SameSession x₀ y₀ ops ∧ ans.value = layersAnswer fin a b ∧
+      transitions.verify_layers transitions.field treeReader ops layers.deref (pt,cur) none =
+        ok (.Ok (fin,a,b),[]) := by
+  obtain ⟨_,_,s₁,st,tail⟩ := input.initialize (pts := pt.val.map sexticCell)
+    (cur := cur.val.map sexticCell) seed calls (Fresh.Frame.resumes frame)
+  obtain ⟨ops,fin,a,b,s₂,ret,run⟩ := layers_loop (layers := layers) (pt := pt) (cur := cur)
+    (index₀ := 0#usize) (seen := Vec.with_capacity _ layers.deref.len)
+    calls methods cubic clean st tail pass (Nat.zero_le _) rfl
+  have stored := HayateRustUllbcBranchReads.present (reply_iff.mp frame.returned).1
+  refine ⟨ops,fin,a,b,s₁.join s₂,?_,run⟩
+  have back := congrArg (value pop) stored
+  rw [HayateRustUllbcRelocate.back,ret,layers_answer_fixed] at back
+  exact back.symm
+#print axioms layer_table_fixed
+#print axioms layer_table_written
+#print axioms seed_pair_fixed
+#print axioms layers_accepted
+
+end Execution
+end
+end ProjectedTyped

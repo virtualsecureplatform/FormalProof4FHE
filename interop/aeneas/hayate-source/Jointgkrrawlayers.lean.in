@@ -1,0 +1,106 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+theorem layers_loop
+    {index₀ : Usize} {seen : Vec (Vec Sextic)} {pt cur : Vec Sextic} {mem : Heap}
+    {x₀ : State (Item α) T}
+    (calls : LayersMethods machine)
+    (methods : LayerMethods machine treeOperations cubicOperations layerOperations)
+    (cubic : CubicMethods machine cubicOperations) (clean : machine.cleanup = Parents.discard)
+    (st : LayersState id ptr (layers.val.map layerCell) index₀.val
+      (layerHistory seen) (pt.val.map sexticCell) (cur.val.map sexticCell) mem)
+    (ran : Resumes machine 70 post y₀ (some 8) mem x₀) (ok₀ : passed 70 post)
+    (le : index₀.val ≤ layers.val.length) (acc : seen.val.length = index₀.val) :
+    ∃ ops fin a b, SameSession x₀ y₀ ops ∧ post (.localSlot 0) = layersAnswer fin a b ∧
+      transitions.verify_layers_loop transitions.field treeReader ops layers.deref none
+        pt cur seen index₀ = ok (.Ok (fin,a,b),[]) := by
+  obtain ⟨_,_,s₁,args,pos,size,fit,tail⟩ := st.size_read calls ran
+  obtain ⟨_,state₀,more⟩ := args.guard pos size tail (by rw [List.length_map];exact le) fit
+  rw [List.length_map] at fit more
+  by_cases lt : index₀.val < layers.val.length
+  · rw [ite_eq_left lt] at more
+    have read := List.getElem?_eq_getElem lt
+    let proof₀ := layers.val[index₀.val]
+    have row : (layers.val.map layerCell)[index₀.val]? = some (layerCell proof₀) := by
+      rw [List.getElem?_map,read];rfl
+    obtain ⟨_,_,_,_,_,_,_,_,_,s₂,frame,pass,input,prev,result,after⟩ := state₀.invoke
+      (polys := proof₀.sumcheck.val.map cubicCell) (pairs := proof₀.child_evals.val.map evalCell)
+      row (layer_fixed push proof₀) (sextic_vec_fixed push pt) (sextic_vec_fixed push cur)
+      calls clean more ok₀
+    obtain ⟨ops,a,b,rhos,s₃,stored,step⟩ := layer_accepted (index₀ := index₀)
+      (proof₀ := proof₀) (pt := pt) (cur := cur) methods cubic clean frame pass input rfl
+      rfl rfl rfl rfl (lt.trans_le layers.property)
+    obtain ⟨next,j,hist,inc,count,body⟩ := layers_body (layers := layers) read step acc
+    obtain ⟨_,_,s₄,updated,rest⟩ := prev.advance (result.trans stored) (by omega) calls clean after
+    have hist₀ : layerHistory next = layerHistory seen ++ [.vector (rhos.val.map sexticCell)] := hist
+    rw [←hist₀,←inc] at updated
+    obtain ⟨ts,fin,left,right,s₅,ret,run⟩ := layers_loop calls methods cubic clean updated rest ok₀
+      (by omega) count
+    refine ⟨_,fin,left,right,((((s₁.silent s₂).join s₃).silent s₄).join s₅),ret,?_⟩
+    rw [transitions.verify_layers_loop,loop.eq_1]
+    simp only [List.nil_append,body]
+    exact run
+  rw [ite_eq_right lt] at more
+  obtain ⟨stored,rfl⟩ := state₀.done more
+  have end₀ : ¬index₀ < layers.deref.len := by
+    change ¬index₀.val < layers.deref.len.val
+    rw [Slice.len_val]
+    exact lt
+  refine ⟨[],seen,pt,cur,s₁,stored,?_⟩
+  rw [transitions.verify_layers_loop,loop.eq_1]
+  simp only [transitions.verify_layers_loop.body,ite_eq_right end₀]
+termination_by layers.val.length - index₀.val
+decreasing_by omega
+#print axioms layers_loop
+
+end Execution
+end
+end ProjectedTyped
