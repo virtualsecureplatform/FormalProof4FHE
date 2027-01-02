@@ -1,0 +1,153 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+variable {cfgPtr cntPtr topPtr : Addr} {i : Usize}
+open Fresh (TopMethods TopInput TopArgs TopState requestLabel requestData)
+variable {rqPtr : Addr} {mts : Vec U32} {more : Vec tuples.Ticket}
+open Fresh (AlgebraArgs AlgebraFixed AlgebraReady AlgebraChild AlgebraTrace AlgebraViews
+  LookupTape Occurs algebraFor)
+open HayateRustEntry (Entry)
+open Loop.Wiring renaming Kept → SavedSlots
+variable {pAddr : Addr} {v : Entry} {lookup₀ : LookupTape} {clock : Nat}
+    {path : List (Passage (State (Item α) T))} {hit baseHit : Passage (State (Item α) T)}
+    {start₀ : Heap} {run₀ : List Token}
+open Fresh (SizeChecks CheckedSize AlgebraSize AlgebraEntry RowStorage)
+open HayateLookupRequests (Spec)
+open Parents (Before)
+variable {num jobs width logical : Nat} {spec : Fin (jobs+1) → Spec width}
+    {trials : Vec (Vec Sextic)} {budget : U64} {bgt : Nat} {ℓ tx : Nat}
+def requestTable (reqs : Slice (tuples.Request Raw)) := Datum.vector (reqs.val.map requestCell)
+def multiplicityTable (counts : Slice (Vec U32)) := Datum.vector (counts.val.map countVector)
+def sizeWord (size : U64) := Datum.bits size.val
+
+theorem request_cell_inj : Function.Injective requestCell := by
+  rintro ⟨a,b⟩ ⟨c,d⟩ eq
+  simp only [requestCell,Gkr.requestDatum,Datum.data.injEq,List.cons.injEq,
+    repeat_config_inj.eq_iff,Datum.vector.injEq,true_and,and_true] at eq
+  obtain ⟨rfl,h⟩ := eq
+  have words : b = d := Subtype.ext (List.map_injective_iff.mpr tuple_word_inj h)
+  rw [words]
+
+theorem request_table_inj : Function.Injective requestTable :=
+  fun _ _ h => Subtype.ext (List.map_injective_iff.mpr request_cell_inj (Datum.vector.inj h))
+
+theorem count_vector_inj : Function.Injective countVector :=
+  fun _ _ h => Subtype.ext (congrArg Subtype.val (count_table_inj h))
+
+theorem multiplicity_table_inj : Function.Injective multiplicityTable :=
+  fun _ _ h => Subtype.ext (List.map_injective_iff.mpr count_vector_inj (Datum.vector.inj h))
+
+theorem size_word_inj : Function.Injective sizeWord :=
+  fun _ _ h => UScalar.eq_of_val_eq (Datum.bits.inj h)
+
+def totalCheck (rs ms : List Datum) (n : Nat) : Option Bool := do
+  let reqs ← typedValue requestTable (.vector rs)
+  let counts ← typedValue multiplicityTable (.vector ms)
+  let budget ← typedValue sizeWord (.bits n)
+  match tuples.correct_totals tuples.raw reqs counts budget with
+  | .ok b => some b
+  | _ => none
+
+theorem total_check
+    (valid : totalCheck (rs₀.val.map requestCell) (mults.val.map countVector) bgt = some true) :
+    ∃ budget : U64, tuples.correct_totals tuples.raw rs₀ mults budget = ok true ∧
+      budget.val = bgt := by
+  have a : typedValue requestTable (.vector (rs₀.val.map requestCell)) = some rs₀ :=
+    unmarshal request_table_inj _
+  have b : typedValue multiplicityTable (.vector (mults.val.map countVector)) = some mults :=
+    unmarshal multiplicity_table_inj _
+  simp only [totalCheck,a,b,Option.bind_eq_bind,Option.bind_some] at valid
+  obtain ⟨v,c,eq⟩ := Option.bind_eq_some_iff.mp valid
+  refine ⟨v,?_,Datum.bits.inj (show sizeWord v = _ from typed_value c)⟩
+  split at eq <;> try contradiction
+  cases eq
+  assumption
+
+theorem AlgebraRead.methods
+    (read : AlgebraRead lk rs₀ lookup₀ coins trials pt cur)
+    (ok : CheckedSize (algebraArgs pAddr lk rs₀) (num+1) (jobs+1) width totalCheck)
+    (table : RustMachine.Uniform rs₀ spec logical) :
+    Gkr.Methods lk spec num lookup₀.requests lookup₀.top lookup₀.layers coins trials pt cur ∧
+    lk.source_values.val.length = width := by
+  obtain ⟨budget,pass,size⟩ := total_check (rs₀ := rs₀)
+    (mults := lk.multiplicities.deref) ok.correct
+  refine ⟨⟨⟨rs₀,logical,budget,table,pass,size,read.products⟩,?_,?_,read.tree⟩,?_⟩
+  · have len : (Gkr.top lk).val.length = lk.top_evals.val.length := List.length_map Gkr.evals
+    exact len.symm.trans ((List.length_map evalCell).symm.trans ok.jobs)
+  · have len : (Gkr.layers lk).val.length = num :=
+      (List.length_map layerCell).symm.trans ok.layers
+    exact (Gkr.size lk).symm.trans len
+  have len : (Gkr.columns lk).val.length = lk.source_values.val.length :=
+    List.length_map (Gkr.map wiring.Concrete.raw)
+  exact len.symm.trans ((List.length_map columnVec).symm.trans ok.pool)
+#print axioms request_cell_inj
+#print axioms request_table_inj
+#print axioms count_vector_inj
+#print axioms multiplicity_table_inj
+#print axioms size_word_inj
+#print axioms total_check
+
+#print axioms AlgebraRead.methods
+
+end Execution
+end
+end ProjectedTyped
