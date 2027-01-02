@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDirectInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDirectHandlers", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1891,6 +1891,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.DirectContext.read_variables", "Caller.MachineCode.Blocks.Fresh.DirectWords.read_width", "Caller.MachineCode.Blocks.Fresh.DirectWords.construct",
     "Caller.MachineCode.Blocks.Fresh.DirectShapeReady.borrowed", "Caller.MachineCode.Blocks.Fresh.DirectShapeReady.request", "Caller.MachineCode.Blocks.Fresh.DirectRequest.entered",
     "Caller.MachineCode.Blocks.Fresh.ProductSource.direct_operands", "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_product_methods",
+    "Caller.MachineCode.Blocks.Fresh.rotation_build_path", "Caller.MachineCode.Blocks.Fresh.switch_build_path", "Caller.MachineCode.Blocks.Fresh.rotation_direct_return",
+    "Caller.MachineCode.Blocks.Fresh.switch_direct_return", "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_claim", "Caller.MachineCode.Blocks.Fresh.ProductSource.switch_claim",
+    "Caller.MachineCode.Blocks.Fresh.switch_stage_args", "Caller.MachineCode.Blocks.Fresh.ProductSource.switch_registry", "Caller.MachineCode.Blocks.Fresh.ParameterRows.direct_rows",
+    "Caller.MachineCode.Blocks.Fresh.direct_rows_present", "Caller.MachineCode.Blocks.Fresh.RotationOrigin.direct_lift", "Caller.MachineCode.Blocks.Fresh.rotation_accepted",
+    "Caller.MachineCode.Blocks.Fresh.rotation_stage_args", "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_registry", "Caller.MachineCode.Blocks.Fresh.ProductSource.direct_registry",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.rotation_build_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

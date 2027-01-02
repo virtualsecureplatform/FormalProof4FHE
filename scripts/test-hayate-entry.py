@@ -411,6 +411,7 @@ def direct_check(types, method, mutable):
     method(111, "alloc::vec::impl::deref", [borrow(record(135))], sources)
     method(112, pbs + "canonical::stages::impl::verify_hadamard_deferred",
            [tx, shape, sources, backend, proof], record(152))
+    method(130, "core::option::impl::is_some", [borrow(record(169))], boolean)
     method(131, pbs + "canonical::build_role0_virtual_stage_claims",
            [size] * 4 + [boolean, claim, tup(record(55), record(148), record(24)),
                          tup(claim, claim, record(149)), tup(claim, claim, claim)], record(173))
@@ -648,7 +649,7 @@ class ProjectedEntryTest(unittest.TestCase):
             joint_abi.check(self.c)
 
     def test_direct_signatures(self):
-        for i in (101, 111, 112, 113, 131, 132, 191, 358, 359, 739, 740, 743, 750, 751, 752, 753,
+        for i in (101, 111, 112, 113, 130, 131, 132, 191, 358, 359, 739, 740, 743, 750, 751, 752, 753,
                   755, 757, 966, 967, 968):
             with self.subTest(function=i):
                 self.functions[i]["def_id"] = i + 1

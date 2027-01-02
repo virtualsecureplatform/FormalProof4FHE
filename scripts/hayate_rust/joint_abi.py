@@ -744,6 +744,7 @@ def check_direct(c):
         (111, "alloc::vec::impl::deref", (("shared", 135),), sources),
         (112, pbs + "canonical::stages::impl::verify_hadamard_deferred", (tx, shape, sources, backend, proof), 152),
         (113, op + "branch", (152,), 151),
+        (130, "core::option::impl::is_some", (("shared", 169),), "Bool"),
         (131, pbs + "canonical::build_role0_virtual_stage_claims",
          ("Usize",) * 4 + ("Bool", claim, (55, 148, 24), (claim, claim, 149), (claim, claim, claim)), 173),
         (132, op + "branch", (173,), 172),
