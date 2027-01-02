@@ -134,10 +134,14 @@ def check_preflight(c):
     require(d["def_id"] == 74 and path(d) == PREFLIGHT[74][1], "projected value check")
     abi.check_signature(c, d, path(d), (1, ("slice", 5)), result=120)
     abi.check_result(c, record=120, error=121)
-    for i, receiver, result in [(158, 144, 169), (177, 198, 199)]:
+    for i, name, receiver, result in [
+        (158, "core::iter::range::impl::next", 144, 169),
+        (177, "core::slice::iter::impl::next", 198, 199),
+    ]:
         method = c.functions[i]
         sig = method["signature"]
-        require(method["def_id"] == i and not sig["is_unsafe"] and len(sig["inputs"]) == 1 and
+        require(method["def_id"] == i and path(method) == name and not sig["is_unsafe"] and
+                len(sig["inputs"]) == 1 and
                 abi.declaration(c, borrowed(c, sig["inputs"][0], "Mut")) == receiver and
                 abi.declaration(c, sig["output"]) == result, "iterator step", i)
     for i, record in [(86, 77), (87, 26)]:
@@ -271,7 +275,7 @@ def check_switch_tables(c):
             and table["kind"] == "Opaque"
             and [abi.declaration(c, ty) for ty in args(table)["types"]] == [5],
             "projected packed table instance")
-    for i, item in [(25, 26), (26, 5), (149, 150), (639, 581)]:
+    for i, item in [(24, 25), (25, 26), (26, 5), (149, 150), (184, 77), (357, 83), (639, 581)]:
         vec = c.types[i]
         require(vec["def_id"] == i and abi.declaration(c, abi.vector_element(c, vec)) == item,
                 "switch vector", i)
@@ -302,14 +306,28 @@ def check_switch_tables(c):
     words = view(5)
     base = "snarks::packed_key_switch::canonical::protocol::checked::"
     branch = "core::result::impl::branch"
+    vec = "alloc::vec::impl::"
     for i, name, inputs, output in [
+        (152, vec + "len", (("shared", 184),), "Usize"),
+        (153, vec + "len", (("shared", 25),), "Usize"),
+        (156, vec + "index", (("shared", 184), "Usize"), ("shared", 77)),
+        (157, "core::iter::traits::collect::impl::into_iter", (144,), 144),
+        (160, vec + "index", (("shared", 25), "Usize"), ("shared", 26)),
+        (164, vec + "len", (("shared", 24),), "Usize"),
+        (165, vec + "deref", (("shared", 24),), view(25)),
+        (175, vec + "into_iter", (("shared", 25),), 198),
+        (178, vec + "deref", (("shared", 25),), view(26)),
+        (503, vec + "index", (("shared", 24), "Usize"), ("shared", 25)),
         (941, base + "endpoint", head + (words, words, 5), 584),
         (942, branch, (584,), 582),
         (948, branch, (587,), 586),
         (957, base + "known", check + (("shared", 581), view(150), view(26)), 182),
+        (1073, "core::slice::impl::len", (view(words),), "Usize"),
+        (1074, vec + "len", (("shared", 357),), "Usize"),
         (1075, base + "batch", head + (view(words), view(words), words), 641),
         (1076, branch, (641,), 640),
         (1085, base + "all_known", check + (view(581), view(149), view(25)), 182),
+        (1088, vec + "index", (("shared", 357), "Usize"), ("shared", 83)),
     ]:
         f = c.functions[i]
         sig = f["signature"]

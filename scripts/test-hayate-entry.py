@@ -75,7 +75,7 @@ def switch_tables(types, method):
     types[581] = declaration(581, "algebra::matrix_weighted::PackedTable", "Opaque")
     types[581]["item_meta"]["name"].append({"Instantiated": {
         "skip_binder": {"types": [record(5)]}}})
-    for i, item in [(25, 26), (149, 150), (639, 581)]:
+    for i, item in [(24, 25), (25, 26), (149, 150), (184, 77), (357, 83), (639, 581)]:
         types[i] = vector(i, record(item))
     types[37] = declaration(37, "core::convert::Infallible", {"Enum": []})
     types[183] = declaration(183, "snarks::packed_key_switch::Error", {
@@ -100,6 +100,17 @@ def switch_tables(types, method):
 
     head = [borrow(record(91)), borrow(record(243))]
     grid = borrow({"Slice": view(5)})
+    vec = "alloc::vec::impl::"
+    usize = {"Literal": {"UInt": "Usize"}}
+    for i, typ in [(152, 184), (153, 25), (164, 24), (1074, 357)]:
+        method(i, vec + "len", [borrow(record(typ))], usize)
+    for i, typ, elem in [(156, 184, 77), (160, 25, 26), (503, 24, 25), (1088, 357, 83)]:
+        method(i, vec + "index", [borrow(record(typ)), usize], borrow(record(elem)))
+    method(157, "core::iter::traits::collect::impl::into_iter", [record(144)], record(144))
+    method(165, vec + "deref", [borrow(record(24))], view(25))
+    method(175, vec + "into_iter", [borrow(record(25))], record(198))
+    method(178, vec + "deref", [borrow(record(25))], view(26))
+    method(1073, "core::slice::impl::len", [grid], usize)
     check = [borrow(record(1)), {"Literal": {"UInt": "U32"}}]
     base = "snarks::packed_key_switch::canonical::protocol::checked::"
     method(941, base + "endpoint", head + [view(5), view(5), record(5)], record(584))
@@ -270,6 +281,31 @@ class ProjectedEntryTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "switch table signature"):
                     joint_abi.check(self.c)
                 sig["inputs"][2] = arg
+
+    def test_switch_vector_receiver(self):
+        for i in (152, 153, 156, 160, 164, 165, 175, 178, 503, 1073, 1074, 1088):
+            with self.subTest(function=i):
+                sig = self.functions[i]["signature"]
+                receiver = sig["inputs"][0]
+                sig["inputs"][0] = borrow(record(5))
+                with self.assertRaisesRegex(ValueError, "switch table signature"):
+                    joint_abi.check(self.c)
+                sig["inputs"][0] = receiver
+
+    def test_switch_digit_row_type(self):
+        self.functions[503]["signature"]["output"] = borrow(record(26))
+        with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_switch_range_identity(self):
+        self.functions[157]["signature"]["output"] = record(169)
+        with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_range_next_name(self):
+        self.functions[158]["item_meta"]["name"] = self.functions[177]["item_meta"]["name"]
+        with self.assertRaisesRegex(ValueError, "iterator step"):
+            joint_abi.check(self.c)
 
     def test_single_read_identity(self):
         for i in (77, 78, 80, 86, 97, 291, 947):
