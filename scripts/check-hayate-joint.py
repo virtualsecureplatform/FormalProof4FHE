@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSlotRoute", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRoleReached", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2032,6 +2032,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.VectorMethods.exact_size", "Caller.MachineCode.Blocks.Fresh.SizeMap.exact_size", "Caller.MachineCode.Blocks.Fresh.VectorSize.view",
     "Caller.MachineCode.Blocks.Fresh.SliceSize.cross", "Caller.MachineCode.Blocks.Fresh.StackedVectors.commitment_count", "Caller.MachineCode.Blocks.Fresh.StackedVectors.exact_registry",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.stacked_registry",
+    "Caller.MachineCode.Blocks.Fresh.RoleProfile.of_parameters", "Caller.MachineCode.Blocks.Fresh.RoleProfile.sent", "Caller.MachineCode.Blocks.Fresh.RoleProfile.direct_main",
+    "Caller.MachineCode.Blocks.Fresh.RoleProfile.direct_key", "Caller.MachineCode.Blocks.Fresh.RoleProfile.borrow", "Caller.MachineCode.Blocks.Fresh.RoleProfile.wrapper",
+    "Caller.MachineCode.Blocks.Fresh.StampOrigin.lookup_rotation", "Caller.MachineCode.Blocks.Fresh.StampOrigin.lookup_switch", "Caller.MachineCode.Blocks.Fresh.ActionSource.wrapper_param",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
