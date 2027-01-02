@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroOuterChild", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFoldNested", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1823,6 +1823,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.first_hook_continue", "Caller.MachineCode.Blocks.Fresh.OuterInput.forward", "Caller.MachineCode.Blocks.Fresh.ForwardInput.lower",
     "Caller.MachineCode.Blocks.Fresh.forwarded_wire", "Caller.MachineCode.Blocks.Fresh.forwarded_entry", "Caller.MachineCode.Blocks.Fresh.ForwardInput.preserved",
     "Caller.MachineCode.Blocks.Fresh.ForwardInput.packed_child",
+    "Caller.MachineCode.Blocks.Fresh.ZeroStart.round_frame", "Caller.MachineCode.Blocks.Fresh.LinkServices.fold_methods", "Caller.MachineCode.Blocks.Fresh.FoldInput.preserved",
+    "Caller.MachineCode.Blocks.Fresh.Across.of_saved", "Caller.MachineCode.Blocks.Fresh.FoldState.preserved", "Caller.MachineCode.Blocks.Fresh.FoldState.kept",
+    "Caller.MachineCode.Blocks.Fresh.fold_cleanup", "Caller.MachineCode.Blocks.Fresh.fold_zero_success", "Caller.MachineCode.Blocks.Fresh.fold_check_success",
+    "Caller.MachineCode.Blocks.Fresh.FoldInput.initial_wire", "Caller.MachineCode.Blocks.Fresh.FoldInput.initialize", "Caller.MachineCode.Blocks.Fresh.FoldState.length_wire",
+    "Caller.MachineCode.Blocks.Fresh.FoldState.size_read", "Caller.MachineCode.Blocks.Fresh.FoldState.guard", "Caller.MachineCode.Blocks.Fresh.FoldInput.proofs_read",
+    "Caller.MachineCode.Blocks.Fresh.FoldInput.zero_read", "Caller.MachineCode.Blocks.Fresh.FoldState.index_wire", "Caller.MachineCode.Blocks.Fresh.FoldState.proof_at",
+    "Caller.MachineCode.Blocks.Fresh.FoldState.nested",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
