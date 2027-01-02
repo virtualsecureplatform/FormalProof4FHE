@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshEndCallback", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshEndRole", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1730,6 +1730,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ExtractionArgs.saved", "Caller.MachineCode.Blocks.Fresh.ExtractionArgs.write", "Caller.MachineCode.Blocks.Fresh.ExtractInputs.batch_entry",
     "Caller.MachineCode.Blocks.Fresh.extractionInvariant", "Caller.MachineCode.Blocks.Fresh.extract_tuple", "Caller.MachineCode.Blocks.Fresh.ExtractionArgs.callback",
     "Caller.MachineCode.Blocks.Fresh.ExtractCallback.ready",
+    "Caller.MachineCode.Blocks.Fresh.push_diff", "Caller.MachineCode.Blocks.Fresh.zero_entry", "Caller.MachineCode.Blocks.Fresh.ExtractReady.sent",
+    "Caller.MachineCode.Blocks.Fresh.ExtractInputs.sent", "Caller.MachineCode.Blocks.Fresh.ZeroVisit.tape", "Caller.MachineCode.Blocks.Fresh.extract_callback_read",
+    "Caller.MachineCode.Blocks.Fresh.extract_turn_read", "Caller.MachineCode.Blocks.Fresh.extraction_windows", "Caller.MachineCode.Blocks.Fresh.fixed_query_vector",
+    "Caller.MachineCode.Blocks.Fresh.ExtractionSource.direct", "Caller.MachineCode.Blocks.Fresh.ExtractionSource.batch", "Caller.MachineCode.Blocks.Fresh.ExtractionSource.switch_frames",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
