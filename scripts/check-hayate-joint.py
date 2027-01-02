@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAlgebraEntry", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAlgebraInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1955,6 +1955,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.AlgebraReady.layers_view", "Caller.MachineCode.Blocks.Fresh.algebra_top_wire", "Caller.MachineCode.Blocks.Fresh.algebra_seed_wire",
     "Caller.MachineCode.Blocks.Fresh.algebra_layers_wire", "Caller.MachineCode.Blocks.Fresh.push_local_separate", "Caller.MachineCode.Blocks.Fresh.AlgebraReady.top_entry",
     "Caller.MachineCode.Blocks.Fresh.AlgebraReady.seed_entry", "Caller.MachineCode.Blocks.Fresh.AlgebraReady.layers_entry",
+    "Caller.MachineCode.Blocks.Fresh.fixed_step", "Caller.MachineCode.Blocks.Fresh.edge_fixed_next", "Caller.MachineCode.Blocks.Fresh.algebra_ticket_map",
+    "Caller.MachineCode.Blocks.Fresh.algebra_ticket_branch", "Caller.MachineCode.Blocks.Fresh.algebra_ticket_tag", "Caller.MachineCode.Blocks.Fresh.algebra_ticket_move",
+    "Caller.MachineCode.Blocks.Fresh.ticket_walk", "Caller.MachineCode.Blocks.Fresh.algebra_unmasked", "Caller.MachineCode.Blocks.Fresh.algebra_guard",
+    "Caller.MachineCode.Blocks.Fresh.algebra_edges", "Caller.MachineCode.Blocks.Fresh.algebra_bound", "Caller.MachineCode.Blocks.Fresh.Occurs.from_unique",
+    "Caller.MachineCode.Blocks.Fresh.no_mask_reach", "Caller.MachineCode.Blocks.Fresh.line_occurs", "Caller.MachineCode.Blocks.Fresh.algebra_plain",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraChild.top_input", "Caller.MachineCode.Blocks.Fresh.AlgebraChild.seed_input", "Caller.MachineCode.Blocks.Fresh.AlgebraChild.layers_input",
+    "Caller.MachineCode.Blocks.Fresh.algebra_trace", "Caller.MachineCode.Blocks.Fresh.CurrentLookup.trace", "Caller.MachineCode.Blocks.Fresh.LinkServices.algebra_views",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
