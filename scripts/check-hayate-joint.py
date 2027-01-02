@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderPayload", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderWireStatements", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1478,6 +1478,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.header_site", "Caller.MachineCode.Blocks.Fresh.header_label", "Caller.MachineCode.Blocks.Fresh.protected_script",
     "Caller.MachineCode.Blocks.Fresh.protected_write", "Caller.MachineCode.Blocks.Fresh.header_selected", "Caller.MachineCode.Blocks.Fresh.LinkServices.header_methods",
     "Caller.MachineCode.Blocks.Fresh.HeaderCall.decoded", "Caller.MachineCode.Blocks.Fresh.EncodedHeader.published",
+    "Caller.MachineCode.Blocks.Fresh.wire_map", "Caller.MachineCode.Blocks.Fresh.wire_list", "Caller.MachineCode.Blocks.Fresh.wire_array",
+    "Caller.MachineCode.Blocks.Fresh.wire_raw", "Caller.MachineCode.Blocks.Fresh.wire_stamp", "Caller.MachineCode.Blocks.Fresh.root_stamp",
+    "Caller.MachineCode.Blocks.Fresh.wire_root", "Caller.MachineCode.Blocks.Fresh.wire_roots", "Caller.MachineCode.Blocks.Fresh.wire_contexts",
+    "Caller.MachineCode.Blocks.Fresh.wire_switch", "Caller.MachineCode.Blocks.Fresh.wire_key", "Caller.MachineCode.Blocks.Fresh.wire_mask",
+    "Caller.MachineCode.Blocks.Fresh.wire_table", "Caller.MachineCode.Blocks.Fresh.wire_acc", "Caller.MachineCode.Blocks.Fresh.wire_cipher",
+    "Caller.MachineCode.Blocks.Fresh.wire_gate",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
