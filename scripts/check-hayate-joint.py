@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroCoins", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroReduction", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1754,6 +1754,16 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.mixing_wire", "Caller.MachineCode.Blocks.Fresh.sample_wire", "Caller.MachineCode.Blocks.Fresh.Resumes.coin_row",
     "Caller.MachineCode.Blocks.Fresh.CoinCalls.matrix", "Caller.MachineCode.Blocks.Fresh.CoinCalls.first_sample", "Caller.MachineCode.Blocks.Fresh.move_observed",
     "Caller.MachineCode.Blocks.Fresh.coin_pair", "Caller.MachineCode.Blocks.Fresh.CoinCalls.finish", "Caller.MachineCode.Blocks.Fresh.CoinCalls.sampled",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.child_call", "Caller.MachineCode.Blocks.Fresh.InnerCall.wired", "Caller.MachineCode.Blocks.Fresh.InnerCall.stored",
+    "Caller.MachineCode.Blocks.Fresh.InnerCall.writer", "Caller.MachineCode.Blocks.Fresh.Across.slot_eq", "Caller.MachineCode.Blocks.Fresh.IsolatedRead.preserved",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.first_calls", "Caller.MachineCode.Blocks.Fresh.Resumes.locals", "Caller.MachineCode.Blocks.Fresh.front_suffix",
+    "Caller.MachineCode.Blocks.Fresh.front_step", "Caller.MachineCode.Blocks.Fresh.ShapeRef.first_wire", "Caller.MachineCode.Blocks.Fresh.FirstInput.keep_at",
+    "Caller.MachineCode.Blocks.Fresh.FirstInput.emit", "Caller.MachineCode.Blocks.Fresh.FirstInput.draw", "Caller.MachineCode.Blocks.Fresh.FirstInput.unpack",
+    "Caller.MachineCode.Blocks.Fresh.first_pair_wire", "Caller.MachineCode.Blocks.Fresh.FirstCalls.pair_at", "Caller.MachineCode.Blocks.Fresh.Resumes.continuation",
+    "Caller.MachineCode.Blocks.Fresh.pair_rejected", "Caller.MachineCode.Blocks.Fresh.pair_accepted", "Caller.MachineCode.Blocks.Fresh.FirstInput.claim_wire",
+    "Caller.MachineCode.Blocks.Fresh.mixing_view", "Caller.MachineCode.Blocks.Fresh.FirstInput.views", "Caller.MachineCode.Blocks.Fresh.first_claim_wire",
+    "Caller.MachineCode.Blocks.Fresh.FirstInput.claim_call", "Caller.MachineCode.Blocks.Fresh.reduction_return", "Caller.MachineCode.Blocks.Fresh.FirstInput.finish_reduction",
+    "Caller.MachineCode.Blocks.Fresh.FirstCalls.reduction",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
