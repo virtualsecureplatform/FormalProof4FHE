@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroLaneLoop", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroRoundRead", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1777,6 +1777,17 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LaneState.check_target", "Caller.MachineCode.Blocks.Fresh.expected_wire", "Caller.MachineCode.Blocks.Fresh.expected_compared",
     "Caller.MachineCode.Blocks.Fresh.LaneState.compare", "Caller.MachineCode.Blocks.Fresh.lane_rejected", "Caller.MachineCode.Blocks.Fresh.LaneState.advance",
     "Caller.MachineCode.Blocks.Fresh.LaneState.checked_lane", "Caller.MachineCode.Blocks.Fresh.LaneState.loop", "Caller.MachineCode.Blocks.Fresh.LaneCalls.accepted",
+    "Caller.MachineCode.Blocks.Fresh.hook_call", "Caller.MachineCode.Blocks.Fresh.hook_received", "Caller.MachineCode.Blocks.Fresh.empty_hook_result",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.hook", "Caller.MachineCode.Blocks.Fresh.LinkServices.round_calls", "Caller.MachineCode.Blocks.Fresh.RoundInput.kept",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.kept", "Caller.MachineCode.Blocks.Fresh.RoundInput.row_at", "Caller.MachineCode.Blocks.Fresh.RoundInput.initial_wire",
+    "Caller.MachineCode.Blocks.Fresh.RoundInput.initialize", "Caller.MachineCode.Blocks.Fresh.RoundState.length_wire", "Caller.MachineCode.Blocks.Fresh.RoundState.size_read",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.guard", "Caller.MachineCode.Blocks.Fresh.RoundState.position", "Caller.MachineCode.Blocks.Fresh.RoundState.row_wire",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.row_view", "Caller.MachineCode.Blocks.Fresh.Resumes.local_slice", "Caller.MachineCode.Blocks.Fresh.RoundState.expect_view",
+    "Caller.MachineCode.Blocks.Fresh.try_break", "Caller.MachineCode.Blocks.Fresh.try_failed", "Caller.MachineCode.Blocks.Fresh.Resumes.break_arm",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.required", "Caller.MachineCode.Blocks.Fresh.InnerCall.passed_body", "Caller.MachineCode.Blocks.Fresh.vector_entry",
+    "Caller.MachineCode.Blocks.Fresh.view_entry", "Caller.MachineCode.Blocks.Fresh.InnerCall.untouched", "Caller.MachineCode.Blocks.Fresh.lane_arguments",
+    "Caller.MachineCode.Blocks.Fresh.round_cleanup", "Caller.MachineCode.Blocks.Fresh.round_checked", "Caller.MachineCode.Blocks.Fresh.check_round_wire",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.verify_lanes", "Caller.MachineCode.Blocks.Fresh.checked_continue", "Caller.MachineCode.Blocks.Fresh.RoundState.checked_row",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
