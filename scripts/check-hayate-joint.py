@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshEndChecked", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshEndCallback", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1722,6 +1722,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.BatchLocals.first_column", "Caller.MachineCode.Blocks.Fresh.BatchLocals.next_columns", "Caller.MachineCode.Blocks.Fresh.batch_factor_body",
     "Caller.MachineCode.Blocks.Fresh.batch_factor_last", "Caller.MachineCode.Blocks.Fresh.batch_factor_result", "Caller.MachineCode.Blocks.Fresh.BatchLayout.write",
     "Caller.MachineCode.Blocks.Fresh.BatchRow.write", "Caller.MachineCode.Blocks.Fresh.zero_writeback", "Caller.MachineCode.Blocks.Fresh.BatchLocals.checked",
+    "Caller.MachineCode.Blocks.Fresh.VisitorInvariant.next", "Caller.MachineCode.Blocks.Fresh.VisitorInvariant.through", "Caller.MachineCode.Blocks.Fresh.VisitorInvariant.inputs",
+    "Caller.MachineCode.Blocks.Fresh.queryInvariant", "Caller.MachineCode.Blocks.Fresh.outer_enter", "Caller.MachineCode.Blocks.Fresh.OuterRead.enter",
+    "Caller.MachineCode.Blocks.Fresh.TerminalCell.Loaded.saved", "Caller.MachineCode.Blocks.Fresh.TerminalCell.Loaded.write", "Caller.MachineCode.Blocks.Fresh.TerminalCell.Loaded.enter",
+    "Caller.MachineCode.Blocks.Fresh.push_separate", "Caller.MachineCode.Blocks.Fresh.TerminalCell.Indexed.receive", "Caller.MachineCode.Blocks.Fresh.BatchLayout.enter",
+    "Caller.MachineCode.Blocks.Fresh.BatchSeparate.enter", "Caller.MachineCode.Blocks.Fresh.extract_wire", "Caller.MachineCode.Blocks.Fresh.packed_layout",
+    "Caller.MachineCode.Blocks.Fresh.ExtractionArgs.saved", "Caller.MachineCode.Blocks.Fresh.ExtractionArgs.write", "Caller.MachineCode.Blocks.Fresh.ExtractInputs.batch_entry",
+    "Caller.MachineCode.Blocks.Fresh.extractionInvariant", "Caller.MachineCode.Blocks.Fresh.extract_tuple", "Caller.MachineCode.Blocks.Fresh.ExtractionArgs.callback",
+    "Caller.MachineCode.Blocks.Fresh.ExtractCallback.ready",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

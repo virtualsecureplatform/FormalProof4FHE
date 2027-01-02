@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshQueryBatchCallback
 
 @[expose] public section
-/-! Preserve the shared matrix profile and table reference at every visitor iteration, including repeated calls. -/
+/-! Preserve the shared inputs at every matrix and extraction visitor iteration. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
 open HayateRustUllbcHeap (Datum Heap Root)
 open HayateRustUllbcHeap renaming Address → Addr
@@ -57,32 +57,44 @@ open HayateRustUllbcStore (away root_eq)
 open Parents (Prepared)
 variable {pin total : Nat} {table₀ : Addr} {fields₀ : HeaderData}
     {dims : Dimensions} {test₀ : DigitTest} {mid₀ : Heap}
-theorem VisitorInput.next (data : VisitorInput pin p.mem ptr num width)
-    (safe : Storage lib) (valid : p.Valid (handler lib fuel depth) lib.cleanup 64)
+structure VisitorInvariant (g : Visitor) (pin : Nat) (P : Heap → Prop) : Prop where
+  vector : g ≠ .rotation
+  kept : ∀ {m m'}, P m → SavedSlots [2,3] m m' → P m'
+  write : ∀ {m}, P m → ∀ r, P (replace m (.allocation (Visitor.keyCell pin)) r)
+
+variable {g : Visitor} {P : Heap → Prop}
+
+theorem VisitorInvariant.next (inv : VisitorInvariant g pin P) (data : P p.mem)
+    (safe : Storage lib) (valid : p.Valid (handler lib fuel depth) lib.cleanup g.method)
     (more : p.next ≠ none)
-    (ready : p.number = 4 → Visitor.known.Loaded total (Visitor.keyCell pin) [] p.mem) :
-    VisitorInput pin p.after ptr num width := by
+    (ready : p.number = 4 → g.Loaded total (Visitor.keyCell pin) [] p.mem) :
+    P p.after := by
   by_cases site : p.number = 4
-  · obtain ⟨ev,hit,_⟩ := Visitor.reported (g := .known) valid site ()
-    obtain ⟨_,held,_,r,out⟩ := visitor_callback (g := .known) (by intro h; contradiction) safe valid site hit (ready site)
-    exact ((data.kept (held.thin (by decide))).write r).kept (out.thin (by decide))
-  have checked : (methods 64).blocks.all (fun b =>
-      [4,5,13,19].contains b.number || plainBlock [2,3] 64 b.number) = true := by decide +kernel
+  · obtain ⟨ev,hit,_⟩ := Visitor.reported (g := g) valid site ()
+    obtain ⟨_,held,_,r,out⟩ := visitor_callback inv.vector safe valid site hit (ready site)
+    exact inv.kept (inv.write (inv.kept data (held.thin (by decide))) r) (out.thin (by decide))
+  have checked : (methods g.method).blocks.all (fun b =>
+      [4,5,13,19].contains b.number || plainBlock [2,3] g.method b.number) = true := by
+    have vector := inv.vector
+    cases g <;> first | contradiction | decide +kernel
   have keep := List.all_eq_true.mp checked p.code (List.mem_of_find?_eq_some valid.project)
   have num₀ := (MachineCode.number valid.hit).symm.trans valid.aligned.number
   rw [←num₀,Bool.or_eq_true] at keep
   rcases keep with last | keep
-  · have edge := Visitor.edge (g := .known) valid (fun h => (more h).elim)
+  · have edge := Visitor.edge (g := g) valid (fun h => (more h).elim)
     simp [site] at last
     rcases last with h|h|h <;> rw [h] at edge <;> simp [Visitor.edges,more] at edge
-  exact data.kept (safe.step (i := 64) (j := p.number) rfl
-    ⟨p,_,_,valid,rfl,rfl,rfl⟩ keep).kept
+  have vector := inv.vector
+  have code : reservedIn g.method [2,3] = true := by cases g <;> first | contradiction | rfl
+  have held := safe.step (j := p.number) code ⟨p,_,_,valid,rfl,rfl,rfl⟩ keep
+  rw [show inKey g.method = false by cases g <;> first | contradiction | rfl] at held
+  exact inv.kept data held.kept
 
-theorem VisitorInput.through (safe : Storage lib)
-    (run : Execution (handler lib fuel depth) lib.cleanup 64 post y pc mem x ps)
-    (init : VisitorInput pin mem ptr num width)
-    (loaded : ∀ e ∈ ps, e.number = 4 → Visitor.known.Loaded total (Visitor.keyCell pin) [] e.mem) :
-    ∀ p ∈ ps, VisitorInput pin p.mem ptr num width := by
+theorem VisitorInvariant.through (inv : VisitorInvariant g pin P) (safe : Storage lib)
+    (run : Execution (handler lib fuel depth) lib.cleanup g.method post y pc mem x ps)
+    (init : P mem)
+    (loaded : ∀ e ∈ ps, e.number = 4 → g.Loaded total (Visitor.keyCell pin) [] e.mem) :
+    ∀ p ∈ ps, P p.mem := by
   induction run with
   | done => simp
   | @cons p ps valid rest ih =>
@@ -94,21 +106,47 @@ theorem VisitorInput.through (safe : Storage lib)
       rw [eq] at rest
       cases rest
       cases q
-    exact ih (init.next safe valid more (loaded p List.mem_cons_self))
+    exact ih (inv.next init safe valid more (loaded p List.mem_cons_self))
       (fun r mem => loaded r (List.mem_cons_of_mem _ mem)) e q
+
+theorem VisitorInvariant.inputs (inv : VisitorInvariant g pin P) (safe : Storage lib)
+    (run : Execution (handler lib fuel depth) lib.cleanup g.method post y (some 0) mem x ps)
+    (init : P mem)
+    (loaded : g.Loaded total (Visitor.keyCell pin) [] mem)
+    (success : MachineCode.passed g.method post) :
+    ∀ p ∈ ps, P p.mem := by
+  apply inv.through (total := total) safe run init
+  intro p member site
+  have turn : p ∈ Visitor.turns ps := List.mem_filter.mpr ⟨member,beq_iff_eq.mpr site⟩
+  obtain ⟨k,hit⟩ := List.mem_iff_getElem?.mp turn
+  exact ((Visitor.count_turns (g := g) safe run success loaded).2 _ _ hit).ready
+
+
+theorem queryInvariant (pin : Nat) (ptr : Addr) (num width : Nat) :
+    VisitorInvariant .known pin (fun m => VisitorInput pin m ptr num width) :=
+  ⟨by intro h; contradiction,fun h live => h.kept live,fun h r => h.write r⟩
+
+theorem VisitorInput.next (data : VisitorInput pin p.mem ptr num width)
+    (safe : Storage lib) (valid : p.Valid (handler lib fuel depth) lib.cleanup 64)
+    (more : p.next ≠ none)
+    (ready : p.number = 4 → Visitor.known.Loaded total (Visitor.keyCell pin) [] p.mem) :
+    VisitorInput pin p.after ptr num width :=
+  (queryInvariant pin ptr num width).next (total := total) data safe valid more ready
+
+theorem VisitorInput.through (safe : Storage lib)
+    (run : Execution (handler lib fuel depth) lib.cleanup 64 post y pc mem x ps)
+    (init : VisitorInput pin mem ptr num width)
+    (loaded : ∀ e ∈ ps, e.number = 4 → Visitor.known.Loaded total (Visitor.keyCell pin) [] e.mem) :
+    ∀ p ∈ ps, VisitorInput pin p.mem ptr num width :=
+  (queryInvariant pin ptr num width).through (total := total) safe run init loaded
 
 theorem visitor_inputs (safe : Storage lib)
     (run : Execution (handler lib fuel depth) lib.cleanup 64 post y (some 0) mem x ps)
     (init : VisitorInput pin mem ptr num width)
     (loaded : Visitor.known.Loaded total (Visitor.keyCell pin) [] mem)
     (success : MachineCode.passed 64 post) :
-    ∀ p ∈ ps, VisitorInput pin p.mem ptr num width := by
-  apply VisitorInput.through (total := total) safe run init
-  intro p member site
-  have turn : p ∈ Visitor.turns ps := List.mem_filter.mpr ⟨member,beq_iff_eq.mpr site⟩
-  obtain ⟨k,hit⟩ := List.mem_iff_getElem?.mp turn
-  exact ((Visitor.count_turns (g := .known) safe run success loaded).2 _ _ hit).ready
-
+    ∀ p ∈ ps, VisitorInput pin p.mem ptr num width :=
+  (queryInvariant pin ptr num width).inputs safe run init loaded success
 end MachineCode.Blocks.Fresh
 end
 end FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
