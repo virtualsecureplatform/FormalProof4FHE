@@ -1,0 +1,114 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open RustMachine (pairCast)
+open Caller.Physical (questionsAt columnsAt)
+open HayateDeferredLayout (sub item empty)
+variable {stage : support.Claim} {stages : List support.Claim} {slot col : Nat}
+    {words : Vec Raw} {column : Vec (Vec Raw)} {g : Nat} {rows : support.Answers}
+    {poly : support.PolyQuery}
+open RustKernels (V Item)
+open RustPack (arrayOf arrayVec stageList claims)
+open Caller
+open support (Registry)
+open HayateRustCalls (Value)
+variable {X Y : Type} {f : X → V α} {g₀ : Y → V α} {read : Y → X}
+    {xs : List X} {ys : List Y} {q : HayateDeferredBytes.Matrix}
+    {mat : support.Matrix Raw} {mp : support.MatrixPair Raw} {reg : Registry}
+    {pair : HayateDeferredBytes.Pair} {n : Nat} {o : Opening n}
+open HayateRustUllbcRelocate (map_eq value push)
+open Fresh (FieldCodec claimCell putFields liftedSlice)
+open HayateRustUllbcHeap (Root)
+variable {name : Root → Root} {registry : support.Claims}
+open support (Claims Answers PackedRows ProductRows Retained PolyQuery Claim)
+open support (baseField clone_vec clone_base)
+open Aeneas.Std.core.clone (CloneallocvecVec)
+variable {iq eq₀ : PolyQuery} {vals : Answers} {endrow : Vec Raw}
+    {prod : ProductRows} {look : Retained} {after inputs tail : Claims}
+variable {d n₀ br stride : Usize} {whole : Vec PolyQuery} {batch : PackedRows}
+    {args : List Datum} {arg cell first last : Datum} {Z : Type}
+open Fresh (SwitchBuilders BuildMethods Registered DirectBuild BatchBuild)
+variable {lines rs : List Datum}
+open Caller.Physical (extractAt)
+variable {bit : Bool} {b : GroupBuild PackedRows} {ends : GroupBuild (Vec EndProof)}
+    {v₀ : Datum} {e : EndProof}
+open Fresh (extractionData extractionAddr RegisteredEnds DirectEnds BatchEnds)
+variable {q₁ : Datum} {endRows : List Datum}
+theorem query_index (cell : QueryCellAt false points i ev) :
+    ∃ cells, points = .vector cells ∧ cells[i]? = some (pointVec ev) := by
+  obtain ⟨vs,rfl,hit⟩ := cell
+  exact ⟨_,rfl,by rw [List.getElem?_map,hit]; rfl⟩
+
+theorem inputs_count (run : runInputs b = ok inputs)
+    (sent : claimQueries b.points = points)
+    (size : b.rows.val.length = k)
+    (found : ∀ i : Fin k, ∃ ev, QueryCellAt false points i.val ev) :
+    inputs.val.length = k := by
+  rw [input_length run]
+  apply Nat.le_antisymm
+  · by_contra! gt
+    obtain ⟨_,_,_,atRow,_⟩ := input_slot run (List.getElem?_eq_getElem gt)
+    have lt := (List.getElem?_eq_some_iff.mp atRow).choose
+    omega
+  by_contra! lt
+  obtain ⟨ev,cell⟩ := found ⟨_,lt⟩
+  obtain ⟨_,grid,atQ⟩ := query_index cell
+  have hit := claim_at (whole := b.points) (sent.trans grid) atQ
+  have bad := (List.getElem?_eq_some_iff.mp hit).choose
+  exact (Nat.lt_irrefl _ bad)
+
+def EndDataAt (solo : Bool) (data : Datum) (i : Nat) (point : PolyQuery) :=
+  if solo then i = 0 ∧ data = claimQuery point
+  else ∃ cells, data = .vector cells ∧ cells[i]? = some (claimQuery point)
+
+theorem EndDataAt.point (end₀ : EndDataAt solo points i iq)
+    (hit : QueryCellAt solo points i ev) : iq = Gkr.map pairCast ev := by
+  cases solo
+  · obtain ⟨cells,eq,atQ⟩ := end₀
+    obtain ⟨xs,eq',atQ'⟩ := query_index hit
+    cases Datum.vector.inj (eq.symm.trans eq')
+    exact point_claim (Option.some.inj (atQ.symm.trans atQ'))
+  exact point_claim (end₀.2.symm.trans hit.2)
+#print axioms query_index
+#print axioms inputs_count
+#print axioms EndDataAt.point
+end Execution
+end
+end ProjectedTyped

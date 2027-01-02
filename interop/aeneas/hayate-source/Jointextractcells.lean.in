@@ -1,0 +1,111 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+open Caller.Records (Extraction)
+open RustMachine.Typed (types)
+open Fresh (SubmittedCounts GatePrefix SizedDigitRow batchVector)
+variable {extr : Vec (Extraction types)}
+open Caller (Opening)
+open HayateLocations (keyCount)
+open NativeTranscript (utf8)
+open stream (data)
+open RustMachine (packedFeedback submittedGate)
+open Caller.Physical (atQuery atVector)
+open Fresh (GateWindows Window)
+variable {call : RustKernels.C α} {gate : Fin k} {opened : Opening (keyCount k)}
+    {views : GateWindows k} {sw : Packed.Switch} {ex : Extraction types}
+    {share : Packed.Shared} {observe : Datum → Prop} {win : Window}
+open RustMachine (pairCast)
+open Caller.Physical (questionsAt columnsAt)
+open HayateDeferredLayout (sub item empty)
+variable {stage : support.Claim} {stages : List support.Claim} {slot col : Nat}
+    {words : Vec Raw} {column : Vec (Vec Raw)} {g : Nat} {rows : support.Answers}
+    {poly : support.PolyQuery}
+open RustKernels (V Item)
+open RustPack (arrayOf arrayVec stageList claims)
+open Caller
+open support (Registry)
+open HayateRustCalls (Value)
+variable {X Y : Type} {f : X → V α} {g₀ : Y → V α} {read : Y → X}
+    {xs : List X} {ys : List Y} {q : HayateDeferredBytes.Matrix}
+    {mat : support.Matrix Raw} {mp : support.MatrixPair Raw} {reg : Registry}
+    {pair : HayateDeferredBytes.Pair} {n : Nat} {o : Opening n}
+open HayateRustUllbcRelocate (map_eq value push)
+open Fresh (FieldCodec claimCell putFields liftedSlice)
+open HayateRustUllbcHeap (Root)
+variable {name : Root → Root} {registry : support.Claims}
+open support (Claims Answers PackedRows ProductRows Retained PolyQuery Claim)
+open support (baseField clone_vec clone_base)
+open Aeneas.Std.core.clone (CloneallocvecVec)
+variable {iq eq₀ : PolyQuery} {vals : Answers} {endrow : Vec Raw}
+    {prod : ProductRows} {look : Retained} {after inputs tail : Claims}
+variable {d n₀ br stride : Usize} {whole : Vec PolyQuery} {batch : PackedRows}
+    {args : List Datum} {arg cell first last : Datum} {Z : Type}
+open Fresh (SwitchBuilders BuildMethods Registered DirectBuild BatchBuild)
+variable {lines rs : List Datum}
+open Caller.Physical (extractAt)
+variable {bit : Bool} {b : GroupBuild PackedRows} {ends : GroupBuild (Vec EndProof)}
+    {v₀ : Datum} {e : EndProof}
+open Fresh (extractionData extractionAddr RegisteredEnds DirectEnds BatchEnds)
+variable {q₁ : Datum} {endRows : List Datum}
+def submittedEnds (α : Type) : (s : Surface) → Object s → List Datum
+  | .direct16, p => p.payload.key_switch.extraction.value.val.map fun x => Storage.gold x.val
+  | s, p => extractionCells α (proofExtractions s p)
+
+theorem submitted_ends (α : Type) (s : Surface) (p : Object s) :
+    extractionData s (singleGate s.kind) (stored α s p) (submittedEnds α s p) := by
+  cases s
+  · intro ℓ m cell
+    refine Eq.trans ?_ (congrArg some (endpoint_stored α p.payload.key_switch.extraction.value))
+    change (extractionAddr .direct16 ℓ).load m = _
+    simp only [extractionAddr,batchVector,Parents.switching,Parents.rotation,
+      Parents.bundleAddress,Parents.atCell,ite_true,Addr.load,cell]
+    rfl
+  all_goals exact submitted_extractions α _ _ rfl
+
+theorem end_value
+    (eq : endProofCell e = (Extraction.memory (writers (α := α))).value ex) :
+    e.value = Gkr.map raw ex.value := by
+  have cell := congrArg (fun d : Datum => (d.fields (.adt 83 none)).bind (·[1]?)) eq
+  have value : columnVec e.value = (writers.vec (writers (α := α)).gold).value ex.value :=
+    Option.some.inj cell
+  exact columnVec_injective ((value.trans (endpoint_stored α ex.value)).trans (endpoint_raw _).symm)
+
+theorem batch_end_value
+    (eq : endProofGrid ends.rows = .vector (extractionCells α extr.val))
+    (row : ends.rows.val[i]? = some e) (submitted : extr.val[i]? = some ex) :
+    e.value = Gkr.map raw ex.value := by
+  have at₀ := congrArg (fun xs => xs[i]?) (Datum.vector.inj eq)
+  simp only [extractionCells,List.getElem?_map,row,submitted,Option.map_some] at at₀
+  exact end_value (α := α) (Option.some.inj at₀)
+#print axioms submitted_ends
+#print axioms end_value
+
+#print axioms batch_end_value
+
+end Execution
+end
+end ProjectedTyped
