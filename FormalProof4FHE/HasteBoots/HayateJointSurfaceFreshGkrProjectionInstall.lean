@@ -78,6 +78,7 @@ variable {proj : ProjectionOps}
 def LinkServices.projectionSelect (s : LinkServices α T) (proj : ProjectionOps)
     (leaf : LeafOperations) :
     ∀ i j, Base T → (m : Heap) → (q : Request) → ServiceAction α T i j m q
+  | 14,9,_,_,_ | 16,9,_,_,_ => installRead rfl vecLen
   | 14,34,_,_,_ | 16,34,_,_,_ => installRead rfl (profileReader 1)
   | 14,36,_,_,_ | 16,36,_,_,_ | 14,53,_,_,_ => installRead rfl positiveLog
   | 14,138,_,_,_ | 16,120,_,_,_ => installRead rfl derefVec
@@ -101,9 +102,11 @@ theorem LinkServices.projection_methods (b : Bool)
     let machine := (monitored (linkTable radix other ad r reader checker
       (((((((((((((((((((((((((((((((((((((s.projectGates proj leaf).selectClaims selected).leafCalls leaf).digitRegistries oracle).padded.geometry.jobBuilders make).requestTables canon).checkSizes total).algebraViews).topProducts).topRepetitions rep lay cub).tupleDraws opsDraw).treeLoop).treeLayers tree cub lay).cubicRounds cub).treeSeeds tree).rotationBuilders builder).directProducts product).relations checks).registries build).products product).weightRows pw).foldedChecks factors₀ checks).zeroRounds outerOps).packedProofs checkRows).packedRounds putLine compute updateRound).lanes arith).bindClaim putLine).firstRound alg compute).atomicRows ar).bindShapes batch).factorTable checks).shapes shape).extractions.builders build).queries.known.points compute).counted.inputTests
         test₀).cipher dims).gates.stamps.prepared writer₀ schedule radix)) obj setup w device)
-    BatchDepth machine b → SplitCalls machine b ∧ ProjectionMethods machine b leaf proj := by
+    BatchDepth machine b → ReadOnlyAt machine (stackFrame b) 9 vecLen ∧
+      SplitCalls machine b ∧ ProjectionMethods machine b leaf proj := by
   intro machine depth
-  refine ⟨⟨depth,?_,?_,?_⟩,⟨?_,?_,?_,?_,?_,?_,?_,?_⟩⟩
+  refine ⟨?_,⟨depth,?_,?_,?_⟩,⟨?_,?_,?_,?_,?_,?_,?_,?_⟩⟩
+  · cases b <;> exact LinkServices.protected_read ok rfl rfl (fun _ _ _ => row_cost_read rfl vecLen)
   · cases b <;> exact LinkServices.protected_read ok rfl rfl
       (fun _ _ _ => row_cost_read rfl (profileReader 1))
   · cases b <;> exact LinkServices.protected_read ok rfl rfl
