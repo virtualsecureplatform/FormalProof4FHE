@@ -68,7 +68,7 @@ theorem query_route
       (some 0) origin x ps)
     (call : Occurs ps (queryBlock solo) p)
     (lookup : Occurs ps (keyLookupPC solo) p') :
-    ∃ mem after, QueryRoute lib solo origin p mem after := by
+    ∃ e after, Occurs ps (prepareDigitPC solo) e ∧ QueryRoute lib solo origin p e.mem after := by
   have top : endpointMethod solo < count := by cases solo <;> decide
   obtain ⟨cuts₀,late⟩ := digit_dominates_lookup solo
   obtain ⟨e,atEnd⟩ := lookup.cross run cuts₀ top (by cases solo <;> rfl) late
@@ -82,7 +82,7 @@ theorem query_route
   have match₀ := unique_occurrence (query_path solo).1 top run call prior
   subst early
   rw [←heap] at steps
-  exact ⟨_,_,call.prefix_run run,steps,seen.prefix_run run,path,atEnd.prefix_run run⟩
+  exact ⟨_,_,seen,call.prefix_run run,steps,seen.prefix_run run,path,atEnd.prefix_run run⟩
 
 theorem Storage.query_parameters (safe : Storage lib) (start : HasTranscript origin)
     (seen : Before lib (endpointMethod solo) (queryBlock solo) origin mem) :

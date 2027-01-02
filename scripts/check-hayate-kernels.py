@@ -4784,6 +4784,7 @@ THEOREMS = [
     "ProjectedTyped.Execution.query_handlers",
     "ProjectedTyped.Execution.submitted_geometry",
     "ProjectedTyped.Execution.submitted_query_source",
+    "ProjectedTyped.Execution.QueryAtCheck.observed",
     "ProjectedTyped.Execution.ReadAt.query_checks",
     "ProjectedTyped.Execution.ReaderLog.At.sampled",
     "ProjectedTyped.Execution.CheckedQueries.frame",

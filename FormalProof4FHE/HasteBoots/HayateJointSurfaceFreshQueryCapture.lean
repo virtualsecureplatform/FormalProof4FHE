@@ -76,10 +76,11 @@ variable {solo : Bool} {fields₀ : HeaderData} {packet : Datum} {digits : List 
     {safe : ReadOnly machine}
 def QueryVisit (machine : Imports (State α T)) (point : Decode α (State α T))
     (input : Input α (State α T)) (solo : Bool) (ops : List Token) :=
-  ∃ fuel depth start mem xs post ans stop a path p ev d m c qs before last,
+  ∃ fuel depth start mem xs post ans stop a path p ev d m c qs early last,
     VisitedFrame machine point input fuel depth (endpointMethod solo) start mem xs post ans stop a path ∧
     Occurs path (queryBlock solo) p ∧ p.event = some ev ∧
-    QueryRoute machine solo (enter (endpointMethod solo) mem xs) p before last ∧
+    Occurs path (prepareDigitPC solo) early ∧
+    QueryRoute machine solo (enter (endpointMethod solo) mem xs) p early.mem last ∧
     (written p.start).closed.length = 1 ∧ ops = issued 1 p.start p.stop ∧
     VisitedFrame machine point input fuel d (queryChild solo) p.start ev.taken
       ev.request.values m ev.answer p.stop c qs
@@ -122,8 +123,8 @@ theorem RecordedRole.query_visit (source : ActionSource table obj setup w device
   have site : lookupBlock false v = keyLookupPC (singleGate v) := by cases v <;> rfl
   rw [site] at later
   rw [name] at visit
-  obtain ⟨m₁,m₂,route⟩ := query_route visit.2.2.2 hit later
-  refine ⟨_,_,_,_,_,_,_,_,_,_,p,ev,d,m,_,qs,m₁,m₂,visit,hit,event,route,active,?_,child⟩
+  obtain ⟨early,m₂,prior,route⟩ := query_route visit.2.2.2 hit later
+  refine ⟨_,_,_,_,_,_,_,_,_,_,p,ev,d,m,_,qs,early,m₂,visit,hit,event,prior,route,active,?_,child⟩
   simp only [Sections.tokens,clean.known,List.nil_append]
   exact part
 

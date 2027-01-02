@@ -142,6 +142,18 @@ variable {points : Datum} {ds : Vec (Vec U64)} {ev : MVec} {ex : Extraction type
 open Fresh (GateWindows Window QueryMethods QueriesAt QuerySource ProfileWords keyWords)
 variable {gate : Fin k} {views : GateWindows k} {sw : Packed.Switch}
     {opened : Opening (keyCount k)} {call : RustKernels.C α}
+def QueryAtCheck (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
+    (t : Submission k) (a : Setup) (y : Labels) (pk : Key) (w : World) (stop : Reported α T)
+    (points : Datum) :=
+  let rt := instrumented d tables obj a y
+  Fresh.ExecutedQuery (rt.imports w) (Fresh.decode (tables a y) (fun _ c _ => c))
+    (rt.input obj a pk w t stop) (singleGate t.api.kind) points
+
+theorem QueryAtCheck.observed (e : QueryAtCheck d tables obj t a y pk w stop points) :
+    ObservedQuery d tables obj t a y pk w stop points := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,visit,hit,slot⟩ := e
+  exact ⟨_,_,_,_,_,_,_,visit.1,hit.prefix_run visit.2.2.2,slot⟩
+
 structure CheckedQueries (t : Submission k) (points : Datum) (views : GateWindows k)
     : Prop extends CheckedSwitch t points where
   sampled : Fresh.SampledInputs (singleGate t.api.kind) translatedPair switchView.num_vars.val
@@ -159,16 +171,17 @@ theorem ReadAt.query_checks
         (rt.input obj a pk w t stop) (singleGate t.api.kind)
         switchView.num_vars.val switchView.width.val translatedPair translatedTables translatedDigitTest
         (submittedFields α t y a pk w) (submittedDigits t.api t.proof) views.queries) :
-    ∃ points, ObservedQuery d (queryTables stock links) obj t a y pk w stop points ∧
+    ∃ points, QueryAtCheck d (queryTables stock links) obj t a y pk w stop points ∧
       CheckedQueries t points views := by
-  obtain ⟨_,_,_,_,_,_,_,_,reach,prior,slot,verified,draws⟩ := queries
+  obtain ⟨_,atGate,verified,draws⟩ := queries
   have count := header_rows (stock := checkedStock stock endpointPlan)
     (links := stampLinks (gateLinks (checkedCipher (digitLinks (countLinks (queryLinks links)))
       endpointPlan))) (ad := translatedAdapters) (writer₀ := tupleWriter) imports small raw
   obtain ⟨_,checked⟩ := submitted_checks verified count
   obtain ⟨rows,ext⟩ := seen.switch_lengths (stock := stock) (links := queryLinks links)
     imports raw small positive shapes
-  exact ⟨_,⟨_,_,_,_,_,_,_,reach,prior,slot⟩,⟨count.trans t.count,rows,ext,checked⟩,draws⟩
+  exact ⟨_,atGate,⟨count.trans t.count,rows,ext,checked⟩,draws⟩
+#print axioms QueryAtCheck.observed
 #print axioms ReadAt.query_checks
 
 end Execution

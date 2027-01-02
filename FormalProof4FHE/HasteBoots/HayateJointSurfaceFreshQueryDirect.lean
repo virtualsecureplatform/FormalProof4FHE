@@ -89,15 +89,19 @@ structure QuerySource (machine : Imports (State α T)) (point : Decode α (State
   methods : QueryMethods machine compute
   stable : FixedPairs compute
 
+/-- The query cell is read at a specific passage in a successful switch invocation.
+    Retain the execution path so other reads can be matched against the same frame. -/
+def ExecutedQuery (machine : Imports (State α T)) (point : Decode α (State α T))
+    (input : Input α (State α T)) (solo : Bool) (points : Datum) :=
+  ∃ fuel depth start mem xs post ans stop a path p,
+    VisitedFrame machine point input fuel depth (endpointMethod solo) start mem xs post ans stop a path ∧
+    Occurs path (prepareDigitPC solo) p ∧ p.mem (.localSlot (queryLocal solo)) = points
+
 def QueriesAt (machine : Imports (State α T)) (point : Decode α (State α T))
     (input : Input α (State α T)) (solo : Bool) (num width : Nat) (compute : PairMethod)
     (dims : Dimensions) (test₀ : DigitTest) (fields₀ : HeaderData) (digits : List Datum)
     (frames : Fin total → Window) :=
-  ∃ start mem xs ans stop a m qs,
-    Reach machine point input (endpointMethod solo) start mem xs ans stop a ∧
-    Before machine (endpointMethod solo) (prepareDigitPC solo)
-      (enter (endpointMethod solo) mem xs) m ∧
-    m (.localSlot (queryLocal solo)) = .vector qs ∧
+  ∃ qs, ExecutedQuery machine point input solo (.vector qs) ∧
     InputVerified dims test₀ solo fields₀ qs digits ∧
     SampledInputs solo compute num width frames (.vector qs)
 
@@ -111,7 +115,7 @@ theorem QuerySource.direct
         input 1 inputTrack us z ∧
       QueriesAt (monitored table obj setup w device) (decode table point) input true
         num width compute dims test₀ fields₀ digits (total := 1) (fun _ => z) := by
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,p,ev,_,_,_,_,_,_,visit,hit,event,route,active,rfl,child⟩ := captured
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,p,ev,_,_,_,_,_,_,visit,hit,event,prior,route,active,rfl,child⟩ := captured
   obtain ⟨_,_,_,_,cipher,data,methods,stamps⟩ := ctx.origin
   obtain ⟨qs,slot,verified⟩ := cipher.query_read (fun _ => rfl) one data methods visit.1 route
   have valid := hit.valid visit.2.2.2
@@ -126,7 +130,7 @@ theorem QuerySource.direct
   have same := ctx.methods.direct_copy route.transferred (cell.trans out)
   have eq : qs = vs := Datum.vector.inj (slot.symm.trans same)
   subst qs
-  refine ⟨z,read,_,_,_,_,_,_,_,_,visit.1,route.pre,slot,verified,?_⟩
+  refine ⟨z,read,_,⟨_,_,_,_,_,_,_,_,_,_,_,visit,prior,slot⟩,verified,?_⟩
   intro i
   exact ⟨_,trace,by exact ⟨Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ i.isLt),rfl⟩⟩
 

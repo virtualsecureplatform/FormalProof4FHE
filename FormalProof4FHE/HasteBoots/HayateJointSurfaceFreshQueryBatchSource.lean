@@ -91,7 +91,7 @@ theorem QuerySource.batch
         .known 1 total us frames ∧
       QueriesAt (monitored table obj setup w device) (decode table point) input false
         num width compute dims test₀ fields₀ digits frames := by
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,p,ev,_,_,_,_,_,_,visit,hit,event,route,active,rfl,child⟩ := captured
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,p,ev,_,_,_,_,_,_,visit,hit,event,prior,route,active,rfl,child⟩ := captured
   obtain ⟨_,_,_,_,cipher,data,methods,stamps⟩ := ctx.origin
   obtain ⟨qs,slot,verified⟩ := cipher.query_read (fun h => by contradiction) many data methods
     visit.1 route
@@ -106,7 +106,7 @@ theorem QuerySource.batch
   have same := ctx.methods.batch_copy route.transferred (cell.trans out)
   have eq : Datum.vector qs = queryVector rows := slot.symm.trans same
   rw [←eq] at trace
-  exact ⟨_,read,_,_,_,_,_,_,_,_,visit.1,route.pre,slot,verified,trace⟩
+  exact ⟨_,read,_,⟨_,_,_,_,_,_,_,_,_,_,_,visit,prior,slot⟩,verified,trace⟩
 
 end MachineCode.Blocks.Fresh
 end

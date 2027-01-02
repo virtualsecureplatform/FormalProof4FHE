@@ -146,7 +146,7 @@ def QueryReads (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V
     (t : Submission k) (a : Setup) (y : Labels) (pk : Key) (w : World) (stop : Reported α T)
     (form : Form t.api cfg) :=
   PartialReads d tables obj t a y pk w stop form
-    (Packed.QueryUse (ObservedQuery d tables obj t a y pk w stop) t (submittedCall (α := α) t))
+    (Packed.QueryUse (QueryAtCheck d tables obj t a y pk w stop) t (submittedCall (α := α) t))
 
 /-- The first application supplies the gate shapes. With those shapes the
     caller can recover the switch windows from the actual query loop and

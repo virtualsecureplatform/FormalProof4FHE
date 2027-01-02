@@ -152,7 +152,7 @@ theorem ReaderLog.At.sampled (inventory : d.source.Checked)
     (pad : scope.Padding v main key) :
     ∃ log points, ReaderLog.At d (queryTables stock links) obj t a y pk w stop main key log ∧
       log.Padding v main key ∧
-      ObservedQuery d (queryTables stock links) obj t a y pk w stop points ∧
+      QueryAtCheck d (queryTables stock links) obj t a y pk w stop points ∧
       CheckedQueries t points log.switching := by
   have src := action_source (stock := budgetStock (checkedStock stock endpointPlan))
     (ad := translatedAdapters) (scripts := linkScripts (digitLayers (countLinks (queryLinks links))))
