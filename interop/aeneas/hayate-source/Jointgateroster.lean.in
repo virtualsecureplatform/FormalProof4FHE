@@ -126,7 +126,7 @@ def GateRoster : (s : Surface) → Public s → Object s → List Datum → Prop
       wiring.Concrete.goldCopy wiring.Concrete.goldEq q p.gate_outputs.deref nativeConfig.lwe =
         ok (.Ok ss) ∧ GeneralList ss cells
 
-theorem HeaderSizes.general_list (sizes : HeaderSizes α t)
+theorem GateShapes.general_list (sizes : GateShapes t (submittedCall (α := α) t))
     (general : t.api.kind = .general17)
     (reply : (submittedCall (α := α) t).arg 2 = convertRows ss₀)
     (formed : ∃ ts : Vec WireGeneral, (submittedCall (α := α) t).arg 2 =
@@ -145,9 +145,18 @@ theorem HeaderSizes.general_list (sizes : HeaderSizes α t)
   have eq : ts.val = us.val := congrArg Subtype.val same
   exact ⟨us,run,sizes.general_statements general (reply.trans out) ((congrArg List.length eq.symm).trans size)⟩
 
-theorem HeaderSizes.roster (sizes : HeaderSizes α t) (positive : 1 ≤ k) :
+theorem GateShapes.input_rows (sizes : GateShapes t (submittedCall (α := α) t))
+    (positive : 1 ≤ k) :
+    RustKernels.Inputs t.api t.input (argument t.api t.proof) (submittedCall (α := α) t) := by
+  apply prepared_inputs _ _ _ rfl
+  intro empty
+  have first := sizes ⟨0,positive⟩
+  rw [submittedGate,empty] at first
+  split at first <;> exact first
+
+theorem GateShapes.roster (sizes : GateShapes t (submittedCall (α := α) t)) (positive : 1 ≤ k) :
     GateRoster t.api t.input t.proof (submittedFields α t y a pk w).statements := by
-  have source := sizes.inputs
+  have source := sizes.input_rows positive
   have eq : (submittedCall (α := α) t).arg 2 =
       adaptedRows t.api t.input (argument t.api t.proof) := rfl
   cases t with
@@ -169,8 +178,9 @@ theorem HeaderSizes.roster (sizes : HeaderSizes α t) (positive : 1 ≤ k) :
         simp only [RustKernels.rows,HayateRustCalls.Value.fields.injEq,List.map_eq_nil_iff] at no
         have more : 0 < ts.val.length := by rw [len]; exact n.symm ▸ positive
         exact (List.ne_nil_of_length_pos more no).elim
-#print axioms HeaderSizes.general_list
-#print axioms HeaderSizes.roster
+#print axioms GateShapes.general_list
+#print axioms GateShapes.input_rows
+#print axioms GateShapes.roster
 end Execution
 end
 end ProjectedTyped

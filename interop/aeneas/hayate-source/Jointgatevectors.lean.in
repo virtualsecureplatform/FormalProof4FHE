@@ -113,8 +113,8 @@ variable {gate : Fin k} {pl : wiring.Plan} {ix : Vec Goldilocks} {config : wirin
     {stmt : WireStatement} {gen : WireGeneral}
 open RustMachine (nativeConfig)
 variable {out₀ : Vec WireGeneral} {ss₀ : Slice WireStatement}
-theorem HeaderSizes.statement_at {X : Type} {rows : List X} {put : X → Datum}
-    (sizes : HeaderSizes α t) (len : rows.length = k)
+theorem GateShapes.statement_at {X : Type} {rows : List X} {put : X → Datum}
+    (sizes : GateShapes t (submittedCall (α := α) t)) (len : rows.length = k)
     (atGate : ∀ i u, rows[i]? = some u → ∀ value : V α,
       submittedGate t.api.kind (submittedCall t) i = value → GateShape value →
       gateCell (branch t.api.kind) (gateValue t.api.kind value) = put u) :
@@ -125,9 +125,9 @@ theorem HeaderSizes.statement_at {X : Type} {rows : List X} {put : X → Datum}
   intro i hi hj
   have lt := (List.length_map .. ▸ hj : i < rows.length)
   rw [List.getElem_map,List.getElem_ofFn,List.getElem_map]
-  exact atGate i _ (List.getElem?_eq_getElem lt) _ rfl (sizes.gates ⟨i,lt.trans_eq len⟩)
+  exact atGate i _ (List.getElem?_eq_getElem lt) _ rfl (sizes ⟨i,lt.trans_eq len⟩)
 
-theorem HeaderSizes.batch_statements (sizes : HeaderSizes α t)
+theorem GateShapes.batch_statements (sizes : GateShapes t (submittedCall (α := α) t))
     (batch : t.api.kind = .batch)
     (arg : (submittedCall (α := α) t).arg 2 = RustKernels.rows .statement ss₀)
     (len : ss₀.val.length = k) :
@@ -139,7 +139,7 @@ theorem HeaderSizes.batch_statements (sizes : HeaderSizes α t)
   rw [batch]
   exact nand_owned dim
 
-theorem HeaderSizes.general_statements (sizes : HeaderSizes α t)
+theorem GateShapes.general_statements (sizes : GateShapes t (submittedCall (α := α) t))
     (general : t.api.kind = .general17)
     (arg : (submittedCall (α := α) t).arg 2 = RustKernels.rows .converted out₀)
     (len : out₀.val.length = k) :
@@ -151,7 +151,7 @@ theorem HeaderSizes.general_statements (sizes : HeaderSizes α t)
   rw [general]
   exact general_owned dim
 
-theorem HeaderSizes.direct_statement (sizes : HeaderSizes α t)
+theorem GateShapes.direct_statement (sizes : GateShapes t (submittedCall (α := α) t))
     (direct : t.api.kind = .direct16)
     (arg : (submittedCall (α := α) t).arg 2 = .atom (.statement stmt))
     (len : 1 = k) :
@@ -166,10 +166,10 @@ theorem HeaderSizes.direct_statement (sizes : HeaderSizes α t)
   subst value
   rw [direct]
   exact nand_owned dim
-#print axioms HeaderSizes.statement_at
-#print axioms HeaderSizes.batch_statements
-#print axioms HeaderSizes.general_statements
-#print axioms HeaderSizes.direct_statement
+#print axioms GateShapes.statement_at
+#print axioms GateShapes.batch_statements
+#print axioms GateShapes.general_statements
+#print axioms GateShapes.direct_statement
 end Execution
 end
 end ProjectedTyped

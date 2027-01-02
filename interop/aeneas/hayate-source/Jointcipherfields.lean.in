@@ -167,7 +167,7 @@ theorem switch_fields
   have methods := gather_handlers (stock := stock') (links := links') (d := d) imports
   intro m bucket taken reach
   have ready := rt.prepared_gates (a := a) (pk := pk) (obj := obj) (stop := stop) info.entry.host.foreign adapts read
-    (sizes.roster (a := a) (y := y) (pk := pk) (w := w) positive)
+    (sizes.gates.roster (a := a) (y := y) (pk := pk) (w := w) positive)
   have service := cipher_handlers (stock := stock) (links := links) (dims := dims) (d := d) imports
   obtain ⟨data,stable⟩ := submitted_cipher α t y a pk w
   have start : CipherSource (rt.imports w) (Fresh.decode (table a y) (fun _ c _ => c))
