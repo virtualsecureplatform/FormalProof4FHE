@@ -1,0 +1,146 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+variable {cfgPtr cntPtr topPtr : Addr} {i : Usize}
+open Fresh (TopMethods TopInput TopArgs TopState requestLabel requestData)
+variable {rqPtr : Addr} {mts : Vec U32} {more : Vec tuples.Ticket}
+open Fresh (AlgebraArgs AlgebraFixed AlgebraReady AlgebraChild AlgebraTrace AlgebraViews
+  LookupTape Occurs algebraFor)
+open HayateRustEntry (Entry)
+open Loop.Wiring renaming Kept → SavedSlots
+variable {pAddr : Addr} {v : Entry} {lookup₀ : LookupTape} {clock : Nat}
+    {path : List (Passage (State (Item α) T))} {hit baseHit : Passage (State (Item α) T)}
+    {start₀ : Heap} {run₀ : List Token}
+structure AlgebraKernel (machine : Imports (State (Item α) T)) : Prop where
+  views : ∀ v, AlgebraViews machine (algebraFor v)
+  top : TopMethods machine
+  repeats : RepeatMethods machine repeatOperations layerOperations cubicOperations
+  draw : DrawMethods machine drawOperations
+  seed : SeedMethods machine treeOperations
+  layers : LayersMethods machine
+  step : LayerMethods machine treeOperations cubicOperations layerOperations
+  cubic : CubicMethods machine cubicOperations
+  growth : SessionGrowth machine
+  clean : machine.cleanup = Parents.discard
+
+structure AlgebraRead (lk : LookupProof types) (rs : Slice (tuples.Request Raw))
+    (words : LookupTape) (coins : Vec tuples.Ticket) (trials : Vec (Vec Sextic))
+    (pt cur : Vec Sextic) : Prop where
+  products : tuples.top_products tuples.raw tuples.field tuples.scale play ticketPost
+    words.requests rs lk.multiplicities.deref (Gkr.top lk) = ok (.Ok coins,[])
+  tree : ∃ ys ws,
+    transitions.begin_tree transitions.field treeReader words.top (Gkr.top lk) = ok ((ys,ws),[]) ∧
+    transitions.verify_layers transitions.field treeReader words.layers (Gkr.layers lk)
+      (ys,ws) none = ok (.Ok (trials,pt,cur),[])
+
+theorem algebra_read
+    (methods : AlgebraKernel machine)
+    (run : Caller.MachineCode.Execution (handler machine fuel depth) machine.cleanup (algebraFor v)
+      post y₀ (some 0) start₀ x₀ path)
+    (calls : AlgebraTrace machine (algebraFor v) path clock lookup₀)
+    (ready : ∀ p, Occurs path 90 p → AlgebraReady (algebraArgs pAddr lk rs₀) p.mem) :
+    ∃ first last, ∃ coins : Vec tuples.Ticket, ∃ trials pt cur, Occurs path 90 first ∧ Occurs path 114 last ∧
+      SavedSlots Fresh.algebraKeep first.mem last.after ∧
+      last.after (.localSlot 128) = .vector (coins.val.map ticketDatum) ∧
+      last.after (.localSlot 155) = layersAnswer trials pt cur ∧
+      AlgebraRead lk rs₀ lookup₀ coins trials pt cur := by
+  have fixed := algebra_fixed pAddr lk rs₀
+  have views := methods.views v
+  obtain ⟨topHit,e₁,p,first,found,lead⟩ := calls.products
+  have start := ready p found
+  obtain ⟨topInput,k₁,tickets⟩ := first.top_input run views lead start fixed
+  obtain ⟨_,_,_,f₁,pass₁⟩ := first.success
+  obtain ⟨ts,coins,w₁,out₁,products⟩ := top_accepted
+    (rs₀ := rs₀) (mults := lk.multiplicities.deref) (top := Gkr.top lk)
+    (id := 244) (rqPtr := .root (.allocation 16))
+    (cntPtr := HayateRustUllbcRelocate.address push (Fresh.lookupField pAddr 0))
+    (topPtr := Fresh.algebraEvals (algebraArgs pAddr lk rs₀))
+    methods.top methods.repeats methods.draw methods.growth methods.clean f₁ pass₁ topInput
+  obtain ⟨seedHit,e₂,second⟩ := calls.seed
+  obtain ⟨tx,view,data,k₂,ret,tree⟩ := second.seed_input run views first.hit (start.kept k₁)
+    fixed (tickets.trans out₁)
+  obtain ⟨_,_,_,f₂,_⟩ := second.success
+  obtain ⟨us,ys,ws,w₂,out₂,seed⟩ := seed_accepted (top := Gkr.top lk)
+    (tr := .root (.allocation 244)) methods.seed f₂ tx view data
+  have middle := k₁.trans k₂
+  have fromSeed := start.kept middle
+  obtain ⟨layerHit,e₃,third⟩ := calls.layers _ second.hit fromSeed.plain
+  obtain ⟨layerInput,tree₀,k₃,result⟩ := third.layers_input run views second.hit fromSeed fixed
+    (pts := ys.val.map sexticCell) (cur := ws.val.map sexticCell)
+    (tree.trans out₂) (seed_pair_fixed push ys ws)
+  obtain ⟨_,_,_,f₃,pass₃⟩ := third.success
+  obtain ⟨vs,trials,pt,cur,w₃,out₃,fold⟩ := layers_accepted (layers := Gkr.map Gkr.layer lk.layers)
+    (pt := ys) (cur := ws) methods.layers methods.step methods.cubic methods.clean f₃ pass₃
+    layerInput tree₀
+  refine ⟨p,layerHit,coins,trials,pt,cur,found,third.hit,middle.trans (k₃.thin (by decide)),
+    (k₃.slot_eq (by decide)).trans ret,result.trans out₃,?_,ys,ws,?_,?_⟩
+  · rw [first.output w₁]
+    exact products
+  · rw [second.output w₂]
+    exact seed
+  · rw [third.output w₃]
+    exact fold
+#print axioms algebra_read
+
+end Execution
+end
+end ProjectedTyped
