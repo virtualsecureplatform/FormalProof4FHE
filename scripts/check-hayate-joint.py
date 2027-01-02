@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrJobInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrGeometryErrors", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1989,6 +1989,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ActionSource.row_link", "Caller.MachineCode.Blocks.Fresh.session_eq", "Caller.MachineCode.Blocks.Fresh.ActionSource.job_route",
     "Caller.MachineCode.Blocks.Fresh.JobMethods.forwarded", "Caller.MachineCode.Blocks.Fresh.JobRoute.jobs", "Caller.MachineCode.Blocks.Fresh.job_projected",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.job_methods",
+    "Caller.MachineCode.Blocks.Fresh.rejected_region", "Caller.MachineCode.Blocks.Fresh.Rejections.next", "Caller.MachineCode.Blocks.Fresh.Rejections.edge",
+    "Caller.MachineCode.Blocks.Fresh.Rejections.walk", "Caller.MachineCode.Blocks.Fresh.AcceptsFrom.terminal", "Caller.MachineCode.Blocks.Fresh.Frame.accepted_start",
+    "Caller.MachineCode.Blocks.Fresh.explicit_error", "Caller.MachineCode.Blocks.Fresh.preflight_errors", "Caller.MachineCode.Blocks.Fresh.issue_errors",
+    "Caller.MachineCode.Blocks.Fresh.bind_errors",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
