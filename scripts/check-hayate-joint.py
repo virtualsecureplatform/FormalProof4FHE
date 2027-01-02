@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderWireBatched", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderWireSession", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1489,6 +1489,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.wire_gates", "Caller.MachineCode.Blocks.Fresh.wire_starts", "Caller.MachineCode.Blocks.Fresh.wire_carries",
     "Caller.MachineCode.Blocks.Fresh.wire_direct", "Caller.MachineCode.Blocks.Fresh.wire_fused", "Caller.MachineCode.Blocks.Fresh.wire_prefixed",
     "Caller.MachineCode.Blocks.Fresh.wire_single", "Caller.MachineCode.Blocks.Fresh.wire_batched",
+    "Caller.MachineCode.Blocks.Fresh.deref_one", "Caller.MachineCode.Blocks.Fresh.deref_slice", "Caller.MachineCode.Blocks.Fresh.header_fields",
+    "Caller.MachineCode.Blocks.Fresh.tuple_written", "Caller.MachineCode.Blocks.Fresh.header_array_map", "Caller.MachineCode.Blocks.Fresh.header_grid",
+    "Caller.MachineCode.Blocks.Fresh.header_first", "Caller.MachineCode.Blocks.Fresh.header_first_root", "Caller.MachineCode.Blocks.Fresh.header_starts",
+    "Caller.MachineCode.Blocks.Fresh.data_direct", "Caller.MachineCode.Blocks.Fresh.data_single", "Caller.MachineCode.Blocks.Fresh.header_carry",
+    "Caller.MachineCode.Blocks.Fresh.data_fused", "Caller.MachineCode.Blocks.Fresh.data_prefixed", "Caller.MachineCode.Blocks.Fresh.data_batched",
+    "Caller.MachineCode.Blocks.Fresh.wire_session",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
