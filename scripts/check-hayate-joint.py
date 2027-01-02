@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateSourceInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateSourcePrepared", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1561,6 +1561,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.gather_closed", "Caller.MachineCode.Blocks.Fresh.gather_saved", "Caller.MachineCode.Blocks.Fresh.ReadyGates.gather",
     "Caller.MachineCode.Blocks.Fresh.ReadyGates.precedes", "Caller.MachineCode.Blocks.Fresh.gathered_reference", "Caller.MachineCode.Blocks.Fresh.SourceGates.header_field",
     "Caller.MachineCode.Blocks.Fresh.installed_choice", "Caller.MachineCode.Blocks.Fresh.LinkServices.protected_read", "Caller.MachineCode.Blocks.Fresh.LinkServices.gather_methods",
+    "Caller.MachineCode.Blocks.Fresh.mirror_kept", "Caller.MachineCode.Blocks.Fresh.gate_mirror", "Caller.MachineCode.Blocks.Fresh.gates_mirror",
+    "Caller.MachineCode.Blocks.Fresh.GateValuesAt.enter", "Caller.MachineCode.Blocks.Fresh.GateArgument.mirrored", "Caller.MachineCode.Blocks.Fresh.next_rotation",
+    "Caller.MachineCode.Blocks.Fresh.GateArgument.rotation", "Caller.MachineCode.Blocks.Fresh.own_copies", "Caller.MachineCode.Blocks.Fresh.GateArgument.ready",
+    "Caller.MachineCode.Blocks.Fresh.entered_gates", "Caller.MachineCode.Blocks.Fresh.OwnInputs.present", "Caller.MachineCode.Blocks.Fresh.GateOrigin.initial",
+    "Caller.MachineCode.Blocks.Fresh.GateOrigin.next", "Caller.MachineCode.Blocks.Fresh.GateOrigin.reach", "Caller.MachineCode.Blocks.Fresh.PreparedGates.simple",
+    "Caller.MachineCode.Blocks.Fresh.PreparedGates.header",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
