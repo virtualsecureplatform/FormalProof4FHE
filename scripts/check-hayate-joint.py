@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFoldLoop", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshWeightAccepted", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1835,6 +1835,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.FoldState.check_view", "Caller.MachineCode.Blocks.Fresh.FoldState.verify", "Caller.MachineCode.Blocks.Fresh.FoldState.store",
     "Caller.MachineCode.Blocks.Fresh.FoldState.advance", "Caller.MachineCode.Blocks.Fresh.FoldState.finish", "Caller.MachineCode.Blocks.Fresh.FoldState.process",
     "Caller.MachineCode.Blocks.Fresh.FoldState.loop", "Caller.MachineCode.Blocks.Fresh.FoldMethods.accepted",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.weight_methods", "Caller.MachineCode.Blocks.Fresh.Resumes.push_row", "Caller.MachineCode.Blocks.Fresh.WeightInput.kept",
+    "Caller.MachineCode.Blocks.Fresh.WeightInput.guard", "Caller.MachineCode.Blocks.Fresh.WeightInput.initialize", "Caller.MachineCode.Blocks.Fresh.Resumes.power_row",
+    "Caller.MachineCode.Blocks.Fresh.WeightInput.single", "Caller.MachineCode.Blocks.Fresh.WeightInput.select", "Caller.MachineCode.Blocks.Fresh.WeightState.kept",
+    "Caller.MachineCode.Blocks.Fresh.WeightInput.draw", "Caller.MachineCode.Blocks.Fresh.WeightState.guard", "Caller.MachineCode.Blocks.Fresh.WeightState.finish",
+    "Caller.MachineCode.Blocks.Fresh.WeightState.tau_ref", "Caller.MachineCode.Blocks.Fresh.WeightState.selected", "Caller.MachineCode.Blocks.Fresh.copy_value",
+    "Caller.MachineCode.Blocks.Fresh.WeightState.powers", "Caller.MachineCode.Blocks.Fresh.WeightState.advance", "Caller.MachineCode.Blocks.Fresh.WeightState.loop",
+    "Caller.MachineCode.Blocks.Fresh.WeightMethods.returned",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
