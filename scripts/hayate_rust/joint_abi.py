@@ -421,6 +421,49 @@ def check_point(c):
                 point_kind(c, sig["output"]) == output, "point signature", name)
 
 
+def check_switch_claims(c):
+    # The single switch packages two query/value pairs. The batch path
+    # constructs the same prefix and converts the assembly error in the caller.
+    for i, item in [(23, 24), (55, "Usize"), (170, 171)]:
+        vec = c.types[i]
+        require(vec["def_id"] == i and roster_kind(c, abi.vector_element(c, vec)) == item,
+                "claim vector", i)
+    base = "snarks::packed_key_switch::canonical::protocol::"
+    result = "core::result::Result"
+    abi.check_layout(c, {
+        651: (base + "verify_batch_virtual_fused_gkr_inner::closure#5", ()),
+    }, {
+        213: (result, (("Ok", 170), ("Err", ()))),
+        608: ("core::ops::control_flow::ControlFlow", (("Continue", 170), ("Break", 583))),
+        609: (result, (("Ok", 170), ("Err", 183))),
+    }, roster_kind)
+
+    def view(elt):
+        return "shared", ("slice", elt)
+
+    size = "Usize"
+    key = (size, size, 148)
+    for i, name, inputs, output in [
+        (169, "alloc::vec::impl::deref", (("shared", 23),), view(24)),
+        (192, "snarks::virtual_schedule::assemble",
+         (size, "Bool", size, size, size, size, 148, view(24), view(25), 149, view(25), 170, 170), 213),
+        (980, base + "query_values", (149, ("shared", 25)), (149, 25)),
+        (981, base + "query_values", (149, ("shared", 26)), (149, 26)),
+        (982, base + "build_role2_virtual_stage_claims",
+         (size, size, size, (149, 25), (148, 24), (55, 148, 24), (149, 26)), 609),
+        (983, "core::result::impl::branch", (609,), 608),
+        (1094, base + "key_inputs", key + (view(25),), 170),
+        (1095, "alloc::vec::impl::deref", (("shared", 357),), view(83)),
+        (1096, base + "key_outputs", key + (view(83),), 170),
+        (1097, "core::result::impl::map_err", (213, 651), 609),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(roster_kind(c, x) for x in sig["inputs"]) == inputs and
+                roster_kind(c, sig["output"]) == output, "switch claim signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -471,6 +514,7 @@ def check(c):
     check_rosters(c)
     check_switch_tables(c)
     check_point(c)
+    check_switch_claims(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)

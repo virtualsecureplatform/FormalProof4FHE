@@ -177,6 +177,41 @@ def point_loop(types, method, mutable):
     method(2392, vec + "index", [borrow(record(639)), usize], borrow(record(581)))
 
 
+def switch_claims(types, method):
+    for i, item in [(23, 24), (170, 171)]:
+        types[i] = vector(i, record(item))
+    base = "snarks::packed_key_switch::canonical::protocol::"
+    types[651] = declaration(651, base + "verify_batch_virtual_fused_gkr_inner::closure#5",
+                             {"Struct": []})
+    unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+    for i, err in [(213, unit), (609, record(183))]:
+        types[i] = declaration(i, "core::result::Result", {"Enum": [
+            variant(0, "Ok", record(170)), variant(1, "Err", err)]})
+    types[608] = declaration(608, "core::ops::control_flow::ControlFlow", {"Enum": [
+        variant(0, "Continue", record(170)), variant(1, "Break", record(583))]})
+
+    def view(i):
+        return borrow({"Slice": record(i)})
+
+    usize = {"Literal": {"UInt": "Usize"}}
+    for i, src, elt in [(169, 23, 24), (1095, 357, 83)]:
+        method(i, "alloc::vec::impl::deref", [borrow(record(src))], view(elt))
+    method(192, "snarks::virtual_schedule::assemble",
+           [usize, {"Literal": "Bool"}] + [usize] * 4 + [record(148), view(24), view(25),
+             record(149), view(25), record(170), record(170)], record(213))
+    for i, ty in [(980, 25), (981, 26)]:
+        method(i, base + "query_values", [record(149), borrow(record(ty))],
+               pair(record(149), record(ty)))
+    retained = {"Adt": {"id": "Tuple", "generics": {"types": list(map(record, (55, 148, 24)))}}}
+    method(982, base + "build_role2_virtual_stage_claims", [usize] * 3 +
+           [pair(record(149), record(25)), pair(record(148), record(24)), retained,
+            pair(record(149), record(26))], record(609))
+    method(983, "core::result::impl::branch", [record(609)], record(608))
+    for i, name, elt in [(1094, "key_inputs", 25), (1096, "key_outputs", 83)]:
+        method(i, base + name, [usize, usize, record(148), view(elt)], record(170))
+    method(1097, "core::result::impl::map_err", [record(213), record(651)], record(609))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -297,6 +332,7 @@ class ProjectedEntryTest(unittest.TestCase):
 
         switch_tables(self.types, method)
         point_loop(self.types, method, mutable)
+        switch_claims(self.types, method)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -359,6 +395,30 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_claim_method_identity(self):
+        for i in (169, 192, 980, 981, 982, 983, 1094, 1095, 1096, 1097):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "switch claim signature"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_claim_assembly_dimensions(self):
+        args = self.functions[192]["signature"]["inputs"]
+        args[7], args[8] = args[8], args[7]
+        with self.assertRaisesRegex(ValueError, "switch claim signature"):
+            joint_abi.check(self.c)
+
+    def test_claim_registry_element(self):
+        self.types[170] = vector(170, record(176))
+        with self.assertRaisesRegex(ValueError, "claim vector"):
+            joint_abi.check(self.c)
+
+    def test_claim_result_payload(self):
+        self.types[213]["kind"]["Enum"][1]["fields"][0]["ty"] = record(183)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
             joint_abi.check(self.c)
 
     def test_point_method_identity(self):
