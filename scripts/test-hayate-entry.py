@@ -54,7 +54,8 @@ def setup_types(types, records=entry_abi.SETUP, enums=entry_abi.SETUP_ENUMS, *, 
             n = {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", str(x[2])]}}}}
             return {"Array": [field(x[1]), n]}
         item = field(x[1])
-        idx = len(types) + 500
+        # Synthetic setup vectors must stay clear of the pinned Charon declarations.
+        idx = len(types) + 10000
         types[idx] = vector(idx, item)
         return record(idx)
 
@@ -459,6 +460,98 @@ def folded_check(types, method, mutable):
     method(965, "snarks::packed_key_switch::product_shape_dimensions", [size, size, size], record(153))
 
 
+def gkr_tree(types, method, mutable):
+    lookup = "snarks::packed_extension_lookup::canonical::"
+    mult = lookup + "mult_gkr::"
+    verify = mult + "verifier::"
+    gkr = lookup + "gkr::"
+    op = "core::result::impl::"
+    vec = "alloc::vec::impl::"
+    tx = mutable(560)
+    transcript = "helper::transcript::"
+    ext = "algebra::extension::binomial_extension::"
+    size = {"Literal": {"UInt": "Usize"}}
+    word = {"Literal": {"UInt": "U64"}}
+    label = borrow({"Slice": {"Literal": {"UInt": "U8"}}})
+
+    def length(n):
+        return {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", str(n)]}}}}
+
+    def tup(*args):
+        return {"Adt": {"id": "Tuple", "generics": {"types": list(args)}}}
+
+    def enum(i, name, payloads):
+        variants = [variant(j, n, v) for j, (n, v) in enumerate(payloads)]
+        for v in variants:
+            if v["fields"][0]["ty"] is None:
+                v["fields"] = []
+        types[i] = declaration(i, name, {"Enum": variants})
+
+    types[7] = declaration(7, ext + "BinomialExtensionField", "Opaque")
+    types[7]["item_meta"]["name"].append({"Instantiated": {
+        "skip_binder": {"types": [record(5)], "const_generics": [length(6)]}}})
+    types[560] = declaration(560, transcript + "Transcript", {})
+    types[560]["item_meta"]["name"].append({"Instantiated": {"skip_binder": {"types": [record(7)]}}})
+    elements = {"Array": [record(7), length(2)]}
+    types[27] = vector(27, elements)
+    for i, item in [(28, 7), (441, 72), (442, 443), (518, 28), (667, 668)]:
+        types[i] = vector(i, record(item))
+    for i, name, fields in [
+        (245, mult + "Proof", [("multiplicities", 441), ("top_evals", 27), ("layers", 442),
+                               ("source_values", 25), ("source_opening", None)]),
+        (443, mult + "LayerProof", [("sumcheck", 667), ("child_evals", 27)]),
+        (668, gkr + "CubicPoly", [(f"c{j}", 7) for j in range(4)]),
+    ]:
+        types[i] = declaration(i, name, {"Struct": [
+            {"name": n, "ty": record(t) if t else tup()} for n, t in fields]})
+    values = borrow({"Slice": record(7)})
+    pairs = borrow({"Slice": elements})
+    layers = borrow({"Slice": record(443)})
+    cubics = borrow({"Slice": record(668)})
+    outcome = tup(record(518), record(28), record(28))
+    triple = tup(record(28), record(28), record(28))
+    claim = tup(record(28), record(7))
+    enum(770, verify + "LayerError", [(s, None) for s in ("Shape", "Recurrence", "Terminal")])
+    enum(771, "core::option::Option", [("None", None), ("Some", tup(record(7), values, values))])
+    for i, ok, err in [(769, outcome, 770), (773, outcome, 318), (964, record(37), 770),
+                       (965, triple, 770), (1119, claim, 770)]:
+        enum(i, "core::result::Result", [("Ok", ok), ("Err", record(err))])
+    for i, good, bad in [(772, outcome, 520), (963, triple, 964), (1118, claim, 964)]:
+        enum(i, "core::ops::control_flow::ControlFlow", [("Continue", good), ("Break", record(bad))])
+    method(234, ext + "impl::mul", [record(7), record(7)], record(7))
+    method(906, transcript + "impl::get_challenge", [tx, label], record(7))
+    method(921, "core::cmp::PartialEq::ne", [borrow(record(7)), borrow(record(7))], {"Literal": "Bool"})
+    for i, ty, item in [(509, 28, values), (910, 27, pairs), (1356, 442, layers), (2554, 667, cubics)]:
+        method(i, vec + "deref", [borrow(record(ty))], item)
+    for i, ty in [(897, 27), (2552, 667)]:
+        method(i, vec + "len", [borrow(record(ty))], size)
+    for i, item in [(1044, values), (1983, layers), (2928, cubics)]:
+        method(i, "core::slice::impl::len", [item], size)
+    for i, push, ty, elem in [(1045, 1046, 28, 7), (1984, 1988, 518, 28)]:
+        method(i, vec + "with_capacity", [size], record(ty))
+        method(push, vec + "push", [mutable(ty), record(elem)], tup())
+    for i, payload in [(1980, pairs), (2560, tup(word, borrow(record(27)))),
+                       (2930, tup(word, word, borrow(record(668))))]:
+        method(i, transcript + "impl::append_message", [tx, label, borrow(payload)], tup())
+    first = pair(record(28), record(28))
+    method(1355, verify + "begin_tree", [tx, pairs], first)
+    method(1357, verify + "verify_layers", [tx, layers, first, record(771)], record(769))
+    method(1358, op + "map_err", [record(769), record(774)], record(773))
+    for i, src, dst in [(1359, 773, 772), (1986, 965, 963), (2556, 1119, 1118)]:
+        method(i, op + "branch", [record(src)], record(dst))
+    for i, dst in [(1987, 769), (2557, 965)]:
+        method(i, op + "from_residual", [record(964)], record(dst))
+    method(1981, verify + "coordinate", [record(7), values], record(28))
+    method(1982, verify + "interpolate", [pairs, record(7)], record(28))
+    method(1985, verify + "transition", [tx, size, borrow(record(443)), values, values, record(771)], record(965))
+    method(2553, verify + "combine_values", [values, record(7)], claim)
+    method(2555, verify + "cubic_rounds", [tx, size, cubics, record(7)], record(1119))
+    method(2558, verify + "equality", [values, values], record(7))
+    method(2559, verify + "combine_products", [values, pairs], record(7))
+    method(2929, gkr + "impl::boolean_sum", [borrow(record(668))], record(7))
+    method(2931, gkr + "impl::eval", [borrow(record(668)), record(7)], record(7))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -584,6 +677,7 @@ class ProjectedEntryTest(unittest.TestCase):
         zero_check(self.types, method, mutable)
         folded_check(self.types, method, mutable)
         direct_check(self.types, method, mutable)
+        gkr_tree(self.types, method, mutable)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -646,6 +740,51 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_gkr_tree_signatures(self):
+        for i in (234, 509, 897, 906, 910, 921, 1044, 1045, 1046, 1355, 1356, 1357, 1358, 1359,
+                  1980, 1981, 1982, 1983, 1984, 1985, 1986, 1987, 1988, 2552, 2553, 2554, 2555,
+                  2556, 2557, 2558, 2559, 2560, 2928, 2929, 2930, 2931):
+            with self.subTest(function=i):
+                self.functions[i]["signature"]["is_unsafe"] = True
+                with self.assertRaisesRegex(ValueError, "GKR tree signature"):
+                    joint_abi.check_gkr_tree(self.c)
+                self.functions[i]["signature"]["is_unsafe"] = False
+
+    def test_gkr_extension_degree(self):
+        args = self.types[7]["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]
+        args["const_generics"][0]["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "5"
+        with self.assertRaisesRegex(ValueError, "GKR extension field"):
+            joint_abi.check(self.c)
+
+    def test_gkr_child_transcript(self):
+        self.types[560]["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]["types"] = [record(5)]
+        with self.assertRaisesRegex(ValueError, "GKR child transcript"):
+            joint_abi.check(self.c)
+
+    def test_gkr_evaluation_arity(self):
+        self.types[27] = vector(27, record(7))
+        with self.assertRaisesRegex(ValueError, "GKR vector"):
+            joint_abi.check(self.c)
+
+    def test_gkr_tree_fields(self):
+        for i in (245, 443, 668):
+            with self.subTest(record=i):
+                fields = self.types[i]["kind"]["Struct"]
+                fields.reverse()
+                with self.assertRaisesRegex(ValueError, "setup fields"):
+                    joint_abi.check_gkr_tree(self.c)
+                fields.reverse()
+
+    def test_gkr_cubic_result(self):
+        self.types[1119]["kind"]["Enum"][0]["fields"][0]["ty"] = pair(record(7), record(28))
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_gkr_nested_pair_reference(self):
+        self.functions[1980]["signature"]["inputs"][2] = self.functions[1355]["signature"]["inputs"][1]
+        with self.assertRaisesRegex(ValueError, "GKR tree signature"):
             joint_abi.check(self.c)
 
     def test_direct_signatures(self):

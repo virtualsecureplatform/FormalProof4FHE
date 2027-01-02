@@ -771,6 +771,101 @@ def check_direct(c):
                 point_kind(c, sig["output"]) == output, "direct signature", name)
 
 
+def check_gkr_tree(c):
+    """Pin the extension transcript, proof rows and calls for the GKR product tree."""
+    lookup = "snarks::packed_extension_lookup::canonical::"
+    mult = lookup + "mult_gkr::"
+    verifier = mult + "verifier::"
+    cubic = lookup + "gkr::"
+    transcript = "helper::transcript::"
+    ext = "algebra::extension::binomial_extension::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    op = "core::result::impl::"
+    vec = "alloc::vec::impl::"
+    size = "Usize"
+    pair = ("array", 7, 2)
+    extension = c.types[7]
+    require(extension["def_id"] == 7 and path(extension) == ext + "BinomialExtensionField"
+            and extension["kind"] == "Opaque"
+            and [point_kind(c, x) for x in args(extension)["types"]] == [5]
+            and list(map(constant, args(extension)["const_generics"])) == [6], "GKR extension field")
+    child = c.types[560]
+    require(child["def_id"] == 560 and path(child) == transcript + "Transcript"
+            and [point_kind(c, x) for x in args(child)["types"]] == [7], "GKR child transcript")
+    for idx, item in [(27, pair), (28, 7), (441, 72), (442, 443), (518, 28), (667, 668)]:
+        decl = c.types[idx]
+        require(decl["def_id"] == idx and point_kind(c, abi.vector_element(c, decl)) == item,
+                "GKR vector", idx)
+    tx = ("mutable", 560)
+    label = ("shared", ("slice", "U8"))
+    values = ("shared", ("slice", 7))
+    pairs = ("shared", ("slice", pair))
+    layers = ("shared", ("slice", 443))
+    cubics = ("shared", ("slice", 668))
+    abi.check_layout(c, {
+        245: (mult + "Proof", (("multiplicities", 441), ("top_evals", 27), ("layers", 442),
+                               ("source_values", 25), ("source_opening", ()))),
+        443: (mult + "LayerProof", (("sumcheck", 667), ("child_evals", 27))),
+        668: (cubic + "CubicPoly", (("c0", 7), ("c1", 7), ("c2", 7), ("c3", 7))),
+    }, {
+        769: (result, (("Ok", (518, 28, 28)), ("Err", 770))),
+        770: (verifier + "LayerError", (("Shape", None), ("Recurrence", None), ("Terminal", None))),
+        771: ("core::option::Option", (("None", None), ("Some", (7, values, values)))),
+        772: (flow, (("Continue", (518, 28, 28)), ("Break", 520))),
+        773: (result, (("Ok", (518, 28, 28)), ("Err", 318))),
+        963: (flow, (("Continue", (28, 28, 28)), ("Break", 964))),
+        964: (result, (("Ok", 37), ("Err", 770))),
+        965: (result, (("Ok", (28, 28, 28)), ("Err", 770))),
+        1118: (flow, (("Continue", (28, 7)), ("Break", 964))),
+        1119: (result, (("Ok", (28, 7)), ("Err", 770))),
+    }, point_kind)
+    for i, name, inputs, output in [
+        (234, ext + "impl::mul", (7, 7), 7),
+        (509, vec + "deref", (("shared", 28),), values),
+        (897, vec + "len", (("shared", 27),), size),
+        (906, transcript + "impl::get_challenge", (tx, label), 7),
+        (910, vec + "deref", (("shared", 27),), pairs),
+        (921, "core::cmp::PartialEq::ne", (("shared", 7), ("shared", 7)), "Bool"),
+        (1044, "core::slice::impl::len", (values,), size),
+        (1045, vec + "with_capacity", (size,), 28),
+        (1046, vec + "push", (("mutable", 28), 7), ()),
+        (1355, verifier + "begin_tree", (tx, pairs), (28, 28)),
+        (1356, vec + "deref", (("shared", 442),), layers),
+        (1357, verifier + "verify_layers", (tx, layers, (28, 28), 771), 769),
+        (1358, op + "map_err", (769, 774), 773),
+        (1359, op + "branch", (773,), 772),
+        (1980, transcript + "impl::append_message", (tx, label, ("shared", pairs)), ()),
+        (1981, verifier + "coordinate", (7, values), 28),
+        (1982, verifier + "interpolate", (pairs, 7), 28),
+        (1983, "core::slice::impl::len", (layers,), size),
+        (1984, vec + "with_capacity", (size,), 518),
+        (1985, verifier + "transition", (tx, size, ("shared", 443), values, values, 771), 965),
+        (1986, op + "branch", (965,), 963),
+        (1987, op + "from_residual", (964,), 769),
+        (1988, vec + "push", (("mutable", 518), 28), ()),
+        (2552, vec + "len", (("shared", 667),), size),
+        (2553, verifier + "combine_values", (values, 7), (28, 7)),
+        (2554, vec + "deref", (("shared", 667),), cubics),
+        (2555, verifier + "cubic_rounds", (tx, size, cubics, 7), 1119),
+        (2556, op + "branch", (1119,), 1118),
+        (2557, op + "from_residual", (964,), 965),
+        (2558, verifier + "equality", (values, values), 7),
+        (2559, verifier + "combine_products", (values, pairs), 7),
+        (2560, transcript + "impl::append_message", (tx, label, ("shared", ("U64", ("shared", 27)))), ()),
+        (2928, "core::slice::impl::len", (cubics,), size),
+        (2929, cubic + "impl::boolean_sum", (("shared", 668),), 7),
+        (2930, transcript + "impl::append_message",
+         (tx, label, ("shared", ("U64", "U64", ("shared", 668)))), ()),
+        (2931, cubic + "impl::eval", (("shared", 668), 7), 7),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "GKR tree signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -826,6 +921,7 @@ def check(c):
     check_zero(c)
     check_folded(c)
     check_direct(c)
+    check_gkr_tree(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)
