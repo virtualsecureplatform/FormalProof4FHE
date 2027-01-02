@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshAssemblyInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRelationReject", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1874,6 +1874,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ProductSource.from_registry", "Caller.MachineCode.Blocks.Fresh.LinkServices.assembly_calls",
     "Caller.MachineCode.Blocks.Fresh.Focus.at_visit", "Caller.MachineCode.Blocks.Fresh.RoleChild.tape", "Caller.MachineCode.Blocks.Fresh.RecordedRole.shared_child",
     "Caller.MachineCode.Blocks.Fresh.RecordedRole.last_child", "Caller.MachineCode.Blocks.Fresh.Descent.linked", "Caller.MachineCode.Blocks.Fresh.RoleChild.linked",
+    "Caller.MachineCode.Blocks.Fresh.normalize_path", "Caller.MachineCode.Blocks.Fresh.receipt_inner", "Caller.MachineCode.Blocks.Fresh.transition_child",
+    "Caller.MachineCode.Blocks.Fresh.RelationBase.saved", "Caller.MachineCode.Blocks.Fresh.RelationInput.normalize", "Caller.MachineCode.Blocks.Fresh.RelationReady.preserved",
+    "Caller.MachineCode.Blocks.Fresh.RelationReady.bind_sources", "Caller.MachineCode.Blocks.Fresh.RelationInput.ready", "Caller.MachineCode.Blocks.Fresh.RelationBase.zero_cell",
+    "Caller.MachineCode.Blocks.Fresh.RelationBase.rows_cell", "Caller.MachineCode.Blocks.Fresh.RelationReady.wire", "Caller.MachineCode.Blocks.Fresh.RelationReady.zero",
+    "Caller.MachineCode.Blocks.Fresh.relation_zero_branch", "Caller.MachineCode.Blocks.Fresh.relation_checked", "Caller.MachineCode.Blocks.Fresh.relation_guard",
+    "Caller.MachineCode.Blocks.Fresh.relation_check_pass",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
