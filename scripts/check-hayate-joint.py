@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryRole", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshUniqueFrame", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1675,6 +1675,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.QueryQueue.at_exit", "Caller.MachineCode.Blocks.Fresh.keep_query_buffer", "Caller.MachineCode.Blocks.Fresh.QueryQueue.non_callback",
     "Caller.MachineCode.Blocks.Fresh.QueryQueue.at_callback", "Caller.MachineCode.Blocks.Fresh.QueryQueue.collect", "Caller.MachineCode.Blocks.Fresh.collected_queries",
     "Caller.MachineCode.Blocks.Fresh.QuerySource.batch", "Caller.MachineCode.Blocks.Fresh.SessionRole.query_visit", "Caller.MachineCode.Blocks.Fresh.QuerySource.switch_frames",
+    "Caller.MachineCode.Blocks.Fresh.role_root", "Caller.MachineCode.Blocks.Fresh.role_sites_once", "Caller.MachineCode.Blocks.Fresh.role_parent_of_call",
+    "Caller.MachineCode.Blocks.Fresh.role_parent_site", "Caller.MachineCode.Blocks.Fresh.role_arrival", "Caller.MachineCode.Blocks.Fresh.role_invocation_unique",
+    "Caller.MachineCode.Blocks.Fresh.role_path_unique",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
