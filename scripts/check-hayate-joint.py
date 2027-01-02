@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrGeometryErrors", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrBindReturn", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1993,6 +1993,18 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Rejections.walk", "Caller.MachineCode.Blocks.Fresh.AcceptsFrom.terminal", "Caller.MachineCode.Blocks.Fresh.Frame.accepted_start",
     "Caller.MachineCode.Blocks.Fresh.explicit_error", "Caller.MachineCode.Blocks.Fresh.preflight_errors", "Caller.MachineCode.Blocks.Fresh.issue_errors",
     "Caller.MachineCode.Blocks.Fresh.bind_errors",
+    "Caller.MachineCode.Blocks.Fresh.SixthDegree.reached", "Caller.MachineCode.Blocks.Fresh.SixthDegree.saved", "Caller.MachineCode.Blocks.Fresh.SixthDegree.preserves",
+    "Caller.MachineCode.Blocks.Fresh.SixthDegree.entered", "Caller.MachineCode.Blocks.Fresh.SixthDegree.before", "Caller.MachineCode.Blocks.Fresh.SixthDegree.step",
+    "Caller.MachineCode.Blocks.Fresh.HelperAt.root", "Caller.MachineCode.Blocks.Fresh.HelperAt.held", "Caller.MachineCode.Blocks.Fresh.pushed_allocation",
+    "Caller.MachineCode.Blocks.Fresh.HelperAt.sent", "Caller.MachineCode.Blocks.Fresh.RowImport.restrict", "Caller.MachineCode.Blocks.Fresh.row_walk",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.bind_guard", "Caller.MachineCode.Blocks.Fresh.word_call", "Caller.MachineCode.Blocks.Fresh.BindGeometry.width_word",
+    "Caller.MachineCode.Blocks.Fresh.BindGeometry.depth_word", "Caller.MachineCode.Blocks.Fresh.bind_width_path", "Caller.MachineCode.Blocks.Fresh.bind_depth_path",
+    "Caller.MachineCode.Blocks.Fresh.bind_helper_path", "Caller.MachineCode.Blocks.Fresh.bind_return_path", "Caller.MachineCode.Blocks.Fresh.SixthDegree.walk",
+    "Caller.MachineCode.Blocks.Fresh.BindGeometry.live", "Caller.MachineCode.Blocks.Fresh.BindState.held", "Caller.MachineCode.Blocks.Fresh.BindGeometry.operands",
+    "Caller.MachineCode.Blocks.Fresh.BindGeometry.read_depth", "Caller.MachineCode.Blocks.Fresh.BindGeometry.read_lanes", "Caller.MachineCode.Blocks.Fresh.BindGeometry.read_fallback",
+    "Caller.MachineCode.Blocks.Fresh.BindState.read_depth", "Caller.MachineCode.Blocks.Fresh.global_value", "Caller.MachineCode.Blocks.Fresh.SixthDegree.fallback",
+    "Caller.MachineCode.Blocks.Fresh.BindGeometry.no_fallback", "Caller.MachineCode.Blocks.Fresh.BindState.read_width", "Caller.MachineCode.Blocks.Fresh.BindState.returned",
+    "Caller.MachineCode.Blocks.Fresh.BindGeometry.result",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
