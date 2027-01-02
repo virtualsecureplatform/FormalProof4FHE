@@ -701,6 +701,75 @@ def check_folded(c):
                 point_kind(c, sig["output"]) == output, "folded signature", name)
 
 
+def check_direct(c):
+    """Pin both direct product paths, their zero-proof projection and the returned claims."""
+    pbs = "snarks::packed_pbs::"
+    key = "snarks::packed_key_switch::"
+    relation = "snarks::packed_relation::"
+    flow = "core::ops::control_flow::ControlFlow"
+    result = "core::result::Result"
+    claim = (148, 24)
+    abi.check_layout(c, {
+        30: (pbs + "canonical::VirtualGkrPayload", (
+            ("protocol_version", "U32"), ("coefficients", 77), ("input_accumulator", 70),
+            ("final_accumulator", 26), ("hadamard", 78), ("decomposition", 79), ("accumulator", 80),
+            ("monomial", 81), ("role0_opening", 8), ("key_switch", 82))),
+        78: (relation + "BatchedCanonicalRelationProof", (("zero", 192), ("values", 25), ("opening", ()))),
+        82: (key + "canonical::protocol::VirtualDeferredBackendProof", (
+            ("coefficients", 77), ("input_digit_evals", 25), ("product", 78), ("decomposition", 79),
+            ("extraction", 83), ("role2_opening", 8))),
+    }, {
+        36: (result, (("Ok", 37), ("Err", 10))),
+        151: (flow, (("Continue", claim), ("Break", 36))),
+        152: (result, (("Ok", claim), ("Err", 10))),
+        172: (flow, (("Continue", 170), ("Break", 36))),
+        173: (result, (("Ok", 170), ("Err", 10))),
+        305: (result, (("Ok", 37), ("Err", 140))),
+        308: (result, (("Ok", claim), ("Err", 140))),
+        496: (flow, (("Continue", ()), ("Break", 305))),
+        497: (result, (("Ok", ()), ("Err", 140))),
+        498: (flow, (("Continue", 333), ("Break", 305))),
+        499: (result, (("Ok", 333), ("Err", 140))),
+        600: (flow, (("Continue", claim), ("Break", 583))),
+        601: (result, (("Ok", claim), ("Err", 183))),
+    }, point_kind)
+    sources = ("shared", ("slice", 136))
+    backend = ("shared", 1)
+    shape = ("shared", 153)
+    proof = ("shared", 78)
+    tx = ("mutable", 39)
+    op = "core::result::impl::"
+    for i, name, inputs, output in [
+        (101, pbs + "convert", (140,), 10),
+        (111, "alloc::vec::impl::deref", (("shared", 135),), sources),
+        (112, pbs + "canonical::stages::impl::verify_hadamard_deferred", (tx, shape, sources, backend, proof), 152),
+        (113, op + "branch", (152,), 151),
+        (131, pbs + "canonical::build_role0_virtual_stage_claims",
+         ("Usize",) * 4 + ("Bool", claim, (55, 148, 24), (claim, claim, 149), (claim, claim, claim)), 173),
+        (132, op + "branch", (173,), 172),
+        (191, "alloc::vec::impl::new", (), 170),
+        (358, relation + "verify_deferred_canonical", (tx, shape, sources, proof), 308),
+        (359, op + "map_err", (308, ("function", 101)), 152),
+        (739, op + "from_residual", (305,), 308),
+        (740, relation + "canonical_shape", (shape, backend), 153),
+        (743, relation + "convert", (204,), 140),
+        (750, relation + "bind_sources", (tx, shape, sources, "Bool"), 497),
+        (751, op + "branch", (497,), 496),
+        (752, op + "map_err", (336, ("function", 743)), 499),
+        (753, op + "branch", (499,), 498),
+        (755, op + "map_err", (339, ("function", 743)), 497),
+        (757, relation + "single_claim", (149, ("shared", ("slice", 26))), claim),
+        (966, op + "map_err", (308, ("function", 967)), 601),
+        (967, key + "convert", (140,), 183),
+        (968, op + "branch", (601,), 600),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "direct signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -755,6 +824,7 @@ def check(c):
     check_extraction(c)
     check_zero(c)
     check_folded(c)
+    check_direct(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)

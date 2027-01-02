@@ -366,6 +366,68 @@ def zero_check(types, method, mutable):
     method(2591, packed + "round_values", [fields, fields], record(26))
 
 
+def direct_check(types, method, mutable):
+    pbs = "snarks::packed_pbs::"
+    key = "snarks::packed_key_switch::"
+    rel = "snarks::packed_relation::"
+    op = "core::result::impl::"
+
+    def tup(*args):
+        return {"Adt": {"id": "Tuple", "generics": {"types": list(args)}}}
+
+    def convert(i):
+        return {"FnDef": {"skip_binder": {"kind": {"Fun": {"Regular": i}}}}}
+
+    def structure(i, name, fields):
+        types[i] = declaration(i, name, {"Struct": [{"name": n, "ty": record(t) if isinstance(t, int) else t}
+                                                    for n, t in fields]})
+
+    structure(30, pbs + "canonical::VirtualGkrPayload", [
+        ("protocol_version", {"Literal": {"UInt": "U32"}}), ("coefficients", 77), ("input_accumulator", 70),
+        ("final_accumulator", 26), ("hadamard", 78), ("decomposition", 79), ("accumulator", 80),
+        ("monomial", 81), ("role0_opening", 8), ("key_switch", 82)])
+    structure(78, rel + "BatchedCanonicalRelationProof", [("zero", 192), ("values", 25), ("opening", tup())])
+    structure(82, key + "canonical::protocol::VirtualDeferredBackendProof", [
+        ("coefficients", 77), ("input_digit_evals", 25), ("product", 78), ("decomposition", 79),
+        ("extraction", 83), ("role2_opening", 8)])
+    claim = pair(record(148), record(24))
+    for i, ok, err in [(36, record(37), 10), (152, claim, 10), (173, record(170), 10),
+                       (305, record(37), 140), (308, claim, 140), (497, tup(), 140),
+                       (499, record(333), 140), (601, claim, 183)]:
+        types[i] = declaration(i, "core::result::Result", {"Enum": [
+            variant(0, "Ok", ok), variant(1, "Err", record(err))]})
+    for i, good, bad in [(151, claim, 36), (172, record(170), 36), (496, tup(), 305),
+                         (498, record(333), 305), (600, claim, 583)]:
+        types[i] = declaration(i, "core::ops::control_flow::ControlFlow", {"Enum": [
+            variant(0, "Continue", good), variant(1, "Break", record(bad))]})
+    size = {"Literal": {"UInt": "Usize"}}
+    boolean = {"Literal": "Bool"}
+    sources = borrow({"Slice": record(136)})
+    backend = borrow(record(1))
+    shape = borrow(record(153))
+    proof = borrow(record(78))
+    tx = mutable(39)
+    method(101, pbs + "convert", [record(140)], record(10))
+    method(111, "alloc::vec::impl::deref", [borrow(record(135))], sources)
+    method(112, pbs + "canonical::stages::impl::verify_hadamard_deferred",
+           [tx, shape, sources, backend, proof], record(152))
+    method(131, pbs + "canonical::build_role0_virtual_stage_claims",
+           [size] * 4 + [boolean, claim, tup(record(55), record(148), record(24)),
+                         tup(claim, claim, record(149)), tup(claim, claim, claim)], record(173))
+    method(191, "alloc::vec::impl::new", [], record(170))
+    method(358, rel + "verify_deferred_canonical", [tx, shape, sources, proof], record(308))
+    method(739, op + "from_residual", [record(305)], record(308))
+    method(740, rel + "canonical_shape", [shape, backend], record(153))
+    method(743, rel + "convert", [record(204)], record(140))
+    method(750, rel + "bind_sources", [tx, shape, sources, boolean], record(497))
+    method(757, rel + "single_claim", [record(149), borrow({"Slice": record(26)})], claim)
+    method(967, key + "convert", [record(140)], record(183))
+    for i, src, dst in [(113, 152, 151), (132, 173, 172), (751, 497, 496), (753, 499, 498), (968, 601, 600)]:
+        method(i, op + "branch", [record(src)], record(dst))
+    for i, src, via, dst in [(359, 308, 101, 152), (752, 336, 743, 499), (755, 339, 743, 497), (966, 308, 967, 601)]:
+        method(i, op + "map_err", [record(src), convert(via)], record(dst))
+
+
 def folded_check(types, method, mutable):
     protocol = "snarks::packed_key_switch::canonical::protocol::"
     folded = protocol + "folded::"
@@ -520,6 +582,7 @@ class ProjectedEntryTest(unittest.TestCase):
         extraction(self.types, method, mutable)
         zero_check(self.types, method, mutable)
         folded_check(self.types, method, mutable)
+        direct_check(self.types, method, mutable)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -582,6 +645,47 @@ class ProjectedEntryTest(unittest.TestCase):
     def test_switch_range_identity(self):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
+            joint_abi.check(self.c)
+
+    def test_direct_signatures(self):
+        for i in (101, 111, 112, 113, 131, 132, 191, 358, 359, 739, 740, 743, 750, 751, 752, 753,
+                  755, 757, 966, 967, 968):
+            with self.subTest(function=i):
+                self.functions[i]["def_id"] = i + 1
+                with self.assertRaisesRegex(ValueError, "direct signature"):
+                    joint_abi.check(self.c)
+                self.functions[i]["def_id"] = i
+
+    def test_direct_proof_fields(self):
+        for i, field in [(30, 4), (82, 2), (78, 0), (78, 1), (78, 2)]:
+            with self.subTest(proof=i, field=field):
+                cell = self.types[i]["kind"]["Struct"][field]
+                ty = cell["ty"]
+                cell["ty"] = record(185)
+                with self.assertRaisesRegex(ValueError, "setup fields"):
+                    joint_abi.check(self.c)
+                cell["ty"] = ty
+
+    def test_direct_claim_shape(self):
+        self.functions[757]["signature"]["output"] = pair(record(149), record(25))
+        with self.assertRaisesRegex(ValueError, "direct signature"):
+            joint_abi.check(self.c)
+
+    def test_direct_conversion(self):
+        fn = self.functions[755]["signature"]["inputs"][1]["FnDef"]
+        fn["skip_binder"]["kind"]["Fun"]["Regular"] = 967
+        with self.assertRaisesRegex(ValueError, "direct signature"):
+            joint_abi.check(self.c)
+
+    def test_direct_residual(self):
+        self.types[498]["kind"]["Enum"][1]["fields"][0]["ty"] = record(583)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_direct_rotation_claim_order(self):
+        args = self.functions[131]["signature"]["inputs"]
+        args[7], args[8] = args[8], args[7]
+        with self.assertRaisesRegex(ValueError, "direct signature"):
             joint_abi.check(self.c)
 
     def test_folded_signatures(self):
