@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroRoundLoop", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroPackedAccepted", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1795,6 +1795,16 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RoundState.store", "Caller.MachineCode.Blocks.Fresh.RoundState.advance", "Caller.MachineCode.Blocks.Fresh.RoundState.finish",
     "Caller.MachineCode.Blocks.Fresh.RoundState.recompute", "Caller.MachineCode.Blocks.Fresh.RoundState.process", "Caller.MachineCode.Blocks.Fresh.RoundState.loop",
     "Caller.MachineCode.Blocks.Fresh.RoundCalls.accepted",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.packed_calls", "Caller.MachineCode.Blocks.Fresh.IsolatedRead.kept", "Caller.MachineCode.Blocks.Fresh.PackedInput.kept",
+    "Caller.MachineCode.Blocks.Fresh.PackedInput.across", "Caller.MachineCode.Blocks.Fresh.PackedInput.grid", "Caller.MachineCode.Blocks.Fresh.Resumes.vector_slice",
+    "Caller.MachineCode.Blocks.Fresh.packed_cleanup", "Caller.MachineCode.Blocks.Fresh.packed_validate", "Caller.MachineCode.Blocks.Fresh.packed_bound",
+    "Caller.MachineCode.Blocks.Fresh.packed_rejected", "Caller.MachineCode.Blocks.Fresh.packed_degree", "Caller.MachineCode.Blocks.Fresh.PackedInput.validated",
+    "Caller.MachineCode.Blocks.Fresh.shape_copy", "Caller.MachineCode.Blocks.Fresh.PackedInput.dimensions_wire", "Caller.MachineCode.Blocks.Fresh.PackedInput.view",
+    "Caller.MachineCode.Blocks.Fresh.PackedInput.checked_dimensions", "Caller.MachineCode.Blocks.Fresh.PackedInput.bind_wire", "Caller.MachineCode.Blocks.Fresh.shape_arguments",
+    "Caller.MachineCode.Blocks.Fresh.input_arguments", "Caller.MachineCode.Blocks.Fresh.bound_continue", "Caller.MachineCode.Blocks.Fresh.PackedInput.bound",
+    "Caller.MachineCode.Blocks.Fresh.PackedInput.clone_wire", "Caller.MachineCode.Blocks.Fresh.PackedInput.copied", "Caller.MachineCode.Blocks.Fresh.PackedInput.rows_view",
+    "Caller.MachineCode.Blocks.Fresh.PackedInput.round_wire", "Caller.MachineCode.Blocks.Fresh.round_arguments", "Caller.MachineCode.Blocks.Fresh.PackedInput.visited",
+    "Caller.MachineCode.Blocks.Fresh.PackedServices.accepted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
