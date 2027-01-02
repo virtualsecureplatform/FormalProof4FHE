@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryDirect", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryBatchWindows", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1663,6 +1663,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.direct_query_args", "Caller.MachineCode.Blocks.Fresh.PointCoordinates.fixed", "Caller.MachineCode.Blocks.Fresh.PointReturned.plain",
     "Caller.MachineCode.Blocks.Fresh.PointReturned.fixed", "Caller.MachineCode.Blocks.Fresh.KnownDraw.result", "Caller.MachineCode.Blocks.Fresh.query_location",
     "Caller.MachineCode.Blocks.Fresh.RecordedRole.query_visit", "Caller.MachineCode.Blocks.Fresh.QuerySource.direct",
+    "Caller.MachineCode.Blocks.Fresh.visitor_separate", "Caller.MachineCode.Blocks.Fresh.VisitorInput.kept", "Caller.MachineCode.Blocks.Fresh.visitor_table",
+    "Caller.MachineCode.Blocks.Fresh.prepared_receipt", "Caller.MachineCode.Blocks.Fresh.query_visitor_entry", "Caller.MachineCode.Blocks.Fresh.load_away_key",
+    "Caller.MachineCode.Blocks.Fresh.VisitorInput.write", "Caller.MachineCode.Blocks.Fresh.visitor_callback", "Caller.MachineCode.Blocks.Fresh.VisitorInput.next",
+    "Caller.MachineCode.Blocks.Fresh.VisitorInput.through", "Caller.MachineCode.Blocks.Fresh.visitor_inputs", "Caller.MachineCode.Blocks.Fresh.visitor_tuple",
+    "Caller.MachineCode.Blocks.Fresh.visitor_enter", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.read_result", "Caller.MachineCode.Blocks.Fresh.QueryMethods.indexed",
+    "Caller.MachineCode.Blocks.Fresh.CallbackLoans.sent", "Caller.MachineCode.Blocks.Fresh.callback_answer", "Caller.MachineCode.Blocks.Fresh.callback_draw",
+    "Caller.MachineCode.Blocks.Fresh.visitor_turn_draw", "Caller.MachineCode.Blocks.Fresh.visitor_windows",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

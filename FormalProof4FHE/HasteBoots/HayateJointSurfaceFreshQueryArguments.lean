@@ -63,7 +63,8 @@ theorem query_arguments
     (size : ev.request.values.length = (sourceBody (queryChild solo)).arity) :
     let child := MachineCode.enter (queryChild solo) ev.taken ev.request.values
     ∃ id ptr, mem (.localSlot 1) = transcriptRef id ∧
-      child (.localSlot 2) = .pointer ptr none ∧ QueryProfile child ptr num width := by
+      child (.localSlot 2) = .pointer ptr none ∧ QueryProfile child ptr num width ∧
+      ∃ base, ptr = migrate push base ∧ SecureRef true base := by
   have held := safe.query_parameters start prior
   obtain ⟨src₀,ptr,secure,data⟩ := params
   have now := data.stage_kept secure held
@@ -75,7 +76,7 @@ theorem query_arguments
   have saved := sent.saved [] (by cases solo <;> decide +kernel)
   obtain ⟨id,tx⟩ := start
   exact ⟨id,_,(held.slot List.mem_cons_self).trans tx,ref.trans (congrArg (value push) arg),
-    profile.enter ⟨_,_,saved,rfl⟩⟩
+    profile.enter ⟨_,_,saved,rfl⟩,profileRole ptr 2,rfl,secure⟩
 
 theorem direct_query_args (safe : Storage lib) (start : HasTranscript origin)
     (params : SwitchParameters origin ids (keyWords num width))
@@ -83,7 +84,7 @@ theorem direct_query_args (safe : Storage lib) (start : HasTranscript origin)
     (sent : PreparedAt 19 92 mem m ev)
     (size : ev.request.values.length = (sourceBody 59).arity) :
     ∃ tr pp, KnownArgs (MachineCode.enter 59 ev.taken ev.request.values) tr pp num width := by
-  obtain ⟨id,ptr,tx,profile,out,n,w⟩ := query_arguments (solo := true) safe start params prior sent size
+  obtain ⟨id,ptr,tx,profile,⟨out,n,w⟩,_⟩ := query_arguments (solo := true) safe start params prior sent size
   have ref := sent.argument (k := 59) (n := 0) (d := 121) size rfl
   have take := sent.ops.extract (lo := 5) (len := 1) (dst := 121) tx
     (by decide +kernel) (val := transcriptRef id) (by
