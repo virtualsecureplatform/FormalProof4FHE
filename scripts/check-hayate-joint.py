@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshExtractExport", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshShapeInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1699,6 +1699,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.successful_path", "Caller.MachineCode.Blocks.Fresh.callback_code", "Caller.MachineCode.Blocks.Fresh.zero_code",
     "Caller.MachineCode.Blocks.Fresh.return_before_drop", "Caller.MachineCode.Blocks.Fresh.result_saved", "Caller.MachineCode.Blocks.Fresh.callback_point",
     "Caller.MachineCode.Blocks.Fresh.callback_path", "Caller.MachineCode.Blocks.Fresh.callback_export",
+    "Caller.MachineCode.Blocks.Fresh.extract_profile_path", "Caller.MachineCode.Blocks.Fresh.cipher_path", "Caller.MachineCode.Blocks.Fresh.variables_path",
+    "Caller.MachineCode.Blocks.Fresh.Storage.extraction_profile", "Caller.MachineCode.Blocks.Fresh.direct_geometry", "Caller.MachineCode.Blocks.Fresh.batch_geometry",
+    "Caller.MachineCode.Blocks.Fresh.batch_shape_inputs", "Caller.MachineCode.Blocks.Fresh.end_shape", "Caller.MachineCode.Blocks.Fresh.EndColumns.saved",
+    "Caller.MachineCode.Blocks.Fresh.CipherColumns.terminal", "Caller.MachineCode.Blocks.Fresh.CipherSource.extract_inputs", "Caller.MachineCode.Blocks.Fresh.LinkServices.shape_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
