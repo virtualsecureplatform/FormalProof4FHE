@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_extraction_values`](../interop/aeneas/hayate-source/Jointbyextraction.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_terminals`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,17 +67,19 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_extraction_values`](../interop/aeneas/hayate-source/Jointbyextraction.lean.in)
+[`Experiment.pq128_service_terminals`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in)
 installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
 [statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
 [switch operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedInstall.lean),
 [point and vector methods](../interop/aeneas/hayate-source/Jointqueryhandlers.lean.in),
 [switch claim builders](../interop/aeneas/hayate-source/Jointregisterservices.lean.in),
+[terminal methods](../interop/aeneas/hayate-source/Jointterminalhandlers.lean.in),
 [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
 and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`TerminalUses`](../interop/aeneas/hayate-source/Jointbyextraction.lean.in)
-requires a protocol form and [`TerminalReads`](../interop/aeneas/hayate-source/Jointextractreads.lean.in).
+[`RotationUses`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in)
+requires [`TerminalReaders`](../interop/aeneas/hayate-source/Jointterminalsource.lean.in)
+and a protocol form satisfying [`RotationReads`](../interop/aeneas/hayate-source/Jointterminalreads.lean.in).
 These obligations relate the remaining reader computations to the
 two openings, gate windows and lookup transcripts from that execution.
 The following steps recover the other inputs from the verifier.
@@ -176,6 +178,16 @@ The following steps recover the other inputs from the verifier.
   interpret the cells as packed factors and a zero check. The [extraction
   ABI checks](../scripts/hayate_rust/joint_abi.py) cover the visit, shape,
   subclaim, factor and check signatures.
+* [`ExtractionSource.switch_frames`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshEndRole.lean)
+  matches the actual direct and batch factor arguments and returned
+  points to the product windows. [`ReaderLog.At.extracted`](../interop/aeneas/hayate-source/Jointterminallog.lean.in)
+  keeps the previously sampled query windows. Given replay of the
+  nested zero checks, it recovers the typed terminal checks and
+  associates each point with the corresponding assembly row.
+  [`RotationReads.operands`](../interop/aeneas/hayate-source/Jointterminalreads.lean.in)
+  replaces every switch with this result. [`OrderedReads.of_openings`](../interop/aeneas/hayate-source/Jointterminalchoice.lean.in)
+  uses uniqueness of the two recorded openings so that one form
+  suffices for the entire return.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -276,14 +288,19 @@ recovers the digit checks and takes the point draw as part of
 derives that draw from the caller and takes the opening query and digit
 copies as premises. [`pq128_service_builders`](../interop/aeneas/hayate-source/Jointbybuilders.lean.in)
 derives both and takes [`Packed.OutputUse`](../interop/aeneas/hayate-source/Jointregisteroutput.lean.in)
-as a per-gate premise. The extraction value theorem reduces this to
+as a per-gate premise. [`pq128_service_extraction_values`](../interop/aeneas/hayate-source/Jointbyextraction.lean.in)
+reduces this to
 [`Packed.TerminalUse`](../interop/aeneas/hayate-source/Jointextractoperands.lean.in),
 which requires the terminal extraction check and its query in the opening.
-The path and factor lemmas above are separate results. Applying them to
-this service requires linking the actual factor arguments and nested
-zero-reader execution to the typed terminal window and opening query.
-Its [`Form.Remaining`](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
-still requires GKR, both shared relations and the rotation computations.
+
+[`pq128_service_terminals`](../interop/aeneas/hayate-source/Jointbyterminals.lean.in)
+derives these checks and the opening query. Its switch premise is
+[`TerminalReplay`](../interop/aeneas/hayate-source/Jointterminalturns.lean.in).
+For every submitted extraction at the checked geometry, the nested
+Rust zero visit must return the subclaim computed by the typed reader
+and consume exactly its recorded operations for any following suffix.
+The [remaining reader obligations](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
+include GKR, both shared relations and the rotation computations.
 These obligations keep the bound conditional. The source inventory
 must be checked and the imported methods must implement the installed
 interface.
