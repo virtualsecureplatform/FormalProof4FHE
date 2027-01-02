@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_operands`](../interop/aeneas/hayate-source/Jointbycipher.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_digits`](../interop/aeneas/hayate-source/Jointbydigits.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,20 +67,20 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_operands`](../interop/aeneas/hayate-source/Jointbycipher.lean.in)
+[`Experiment.pq128_service_digits`](../interop/aeneas/hayate-source/Jointbydigits.lean.in)
 installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
 [statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
 [switch operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedInstall.lean),
 [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
 and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`OperandReads`](../interop/aeneas/hayate-source/Jointbycipher.lean.in)
-requires a protocol form and [`Reads`](../interop/aeneas/hayate-source/Jointheaderreads.lean.in).
-The latter checks the translated reader computations against the two
-openings, gate windows and lookup transcripts from that execution.
-The proof derives the following facts.
+[`DigitUses`](../interop/aeneas/hayate-source/Jointbydigits.lean.in)
+requires a protocol form and [`DigitReads`](../interop/aeneas/hayate-source/Jointswitchreads.lean.in).
+These obligations relate the remaining reader computations to the
+two openings, gate windows and lookup transcripts from that execution.
+The following steps recover the other inputs from the verifier.
 
-* [`HeaderSizes.roster`](../interop/aeneas/hayate-source/Jointgateroster.lean.in)
+* [`GateShapes.roster`](../interop/aeneas/hayate-source/Jointgateroster.lean.in)
   recovers the public statements in gate order, including the output
   slice used for wired resolution and the successful NAND conversion.
   The [rotation proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourcePrepared.lean)
@@ -97,9 +97,26 @@ The proof derives the following facts.
   preserves their contents. Both [error branches](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedResult.lean)
   exclude tuple extraction. The [direct binder](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedBinder.lean)
   reborrows the two vectors. The [batch header](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedBatchHeader.lean)
-  reads the first three fields of the checked tuple. The table constructor
-  supplies the fourth component or an error. The installed methods compute
-  the other fields from the heap.
+  reads the first three fields of the checked tuple. The [translated
+  constructor](../interop/aeneas/hayate-source/Jointtablekernel.lean.in)
+  supplies the fourth component or an error. Its parameters fix 8 variables,
+  8 lanes, ring size 1,024, LWE dimension 728, radix 32 and one repetition.
+* [`TableRows.widths`](../interop/aeneas/hayate-source/Jointinputtables.lean.in)
+  derives each accumulator's length from the corresponding constructed
+  table. The [direct comparison](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDigitCountSingle.lean)
+  requires 13 digit rows. The [batch comparisons](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDigitCountGrid.lean)
+  check both outer vector lengths, including the extraction records.
+  The [range invariant](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDigitCountCoverage.lean)
+  proves the loop cannot exit before checking all gates. Each [index and
+  length call](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDigitCountRow.lean)
+  reads that gate's submitted digit vector.
+* [`ReadAt.checked_switch`](../interop/aeneas/hayate-source/Jointcheckedswitch.lean.in)
+  starts at the second opening. The [call proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDigitsPassed.lean)
+  recovers the input tables, the radix argument, the query cell and the
+  digit matrix from the same switch frame. The [translated reconstruction
+  checks](../interop/aeneas/hayate-source/Jointdigitkernel.lean.in)
+  then give a successful `known` call for each indexed gate. The query
+  cell is still a heap observation at this point.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -119,8 +136,8 @@ The proof derives the following facts.
   It writes vector lengths from the heap. The [five encodings](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireSession.lean)
   cover direct v16, batched v16 and prefixed v17 rotation and both
   switch formats. The [opening reads](../interop/aeneas/hayate-source/Jointdirectsized.lean.in)
-  give the commitment dimensions. The [switch operands](../interop/aeneas/hayate-source/Jointoperandsize.lean.in)
-  give the 2,048-word accumulator widths. With these sizes the
+  give the commitment dimensions. With these sizes and the 2,048-word
+  accumulator widths, the
   [submitted arrays](../interop/aeneas/hayate-source/Jointsubmittedwire.lean.in)
   encode to the session bytes without truncation or padding.
 * The [gate visits](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateRecorded.lean)
@@ -174,8 +191,8 @@ the returned registry data. At the five projection sites it accepts silent
 replies without writes. The [write guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallWatches.lean)
 also preserve live locals and allocations across other calls. For example,
 the rotation configurations in slots 60 and 40, the statement
-values in slots 82, 142 and 148, and the switch decomposition in slot
-55 must survive foreign calls. See the [rotation guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsEffects.lean)
+values in slots 82, 142 and 148, and the switch input tables in direct
+slot 12 and batch slot 91 must survive foreign calls. See the [rotation guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsEffects.lean)
 and [local write guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshShieldScope.lean). The [script filter](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallFilter.lean)
 preserves the transcript and result of every permitted script. For a
 more general table, [`pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
@@ -187,13 +204,18 @@ from [`TupleLoads`](../interop/aeneas/hayate-source/Jointtupleloads.lean.in),
 which requires that the reached tuples contain the submitted fields.
 [`pq128_service_gate_fields`](../interop/aeneas/hayate-source/Jointbygatefields.lean.in)
 keeps only the switch normalization fields as a header premise.
-All these bounds still require
+[`pq128_service_operands`](../interop/aeneas/hayate-source/Jointbycipher.lean.in)
+derives both headers but still takes the full
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
-This relates the translated computations at the specified positions
-to terminal checks and the queries and values copied to the openings.
-These obligations keep the bound conditional. The service model also
-assumes that the source inventory is checked and that imported methods
-implement the installed interface.
+
+For the digit theorem, [`Form.Remaining`](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
+still requires GKR, both shared relations and the rotation computations.
+[`Packed.SwitchUse`](../interop/aeneas/hayate-source/Jointswitchuse.lean.in)
+requires agreement of the observed query with the transcript draw and
+the opening query, the 13 copied vectors, the public output arguments
+and the terminal extraction check. These obligations keep the bound
+conditional. The source inventory must be checked and the imported
+methods must implement the installed interface.
 
 ### Reading the two calls from Rust memory
 
