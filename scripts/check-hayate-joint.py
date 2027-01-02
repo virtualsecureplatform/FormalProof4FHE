@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDigitStable", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrMarkStable", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2126,6 +2126,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.cell_loans", "Caller.MachineCode.Blocks.Fresh.cell_called", "Caller.MachineCode.Blocks.Fresh.cell_exit",
     "Caller.MachineCode.Blocks.Fresh.cell_transition", "Caller.MachineCode.Blocks.Fresh.LinkServices.digit_storage", "Caller.MachineCode.Blocks.Fresh.digit_watch",
     "Caller.MachineCode.Blocks.Fresh.DigitStorage.kept",
+    "Caller.MachineCode.Blocks.Fresh.SelectionInput.pair_protected", "Caller.MachineCode.Blocks.Fresh.AliasRegistry.held", "Caller.MachineCode.Blocks.Fresh.AliasRegistry.entered",
+    "Caller.MachineCode.Blocks.Fresh.AliasPool.kept", "Caller.MachineCode.Blocks.Fresh.AliasPool.through_lookup", "Caller.MachineCode.Blocks.Fresh.AliasPool.closed",
+    "Caller.MachineCode.Blocks.Fresh.MarkedAt.preserved", "Caller.MachineCode.Blocks.Fresh.AliasInput.kept", "Caller.MachineCode.Blocks.Fresh.AliasInput.close",
+    "Caller.MachineCode.Blocks.Fresh.AliasInput.borrowed", "Caller.MachineCode.Blocks.Fresh.slice_item_entered", "Caller.MachineCode.Blocks.Fresh.AliasInput.sent",
+    "Caller.MachineCode.Blocks.Fresh.alias_tag", "Caller.MachineCode.Blocks.Fresh.alias_result_fixed", "Caller.MachineCode.Blocks.Fresh.alias_returned",
+    "Caller.MachineCode.Blocks.Fresh.Representatives.cover", "Caller.MachineCode.Blocks.Fresh.AlgebraRequests.marked", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.marked_at",
+    "Caller.MachineCode.Blocks.Fresh.marked_checks", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.marked_until", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.mask_preserved",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

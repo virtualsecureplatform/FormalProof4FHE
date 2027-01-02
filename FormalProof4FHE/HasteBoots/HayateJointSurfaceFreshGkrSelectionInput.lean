@@ -114,8 +114,8 @@ theorem SelectionInput.held (input : SelectionInput g ℓ tx trials pt pulled me
     (save.slot_eq (by decide)).trans input.history,(save.slot_eq (by decide)).trans input.point,
     (save.slot_eq (by decide)).trans input.query⟩
 
-theorem SelectionInput.pair (input : SelectionInput g ℓ tx trials pt pulled mem)
-    (ver : Entry) : RowLoans (algebraFor ver) 223 ℓ selectionKeep mem := by
+theorem SelectionInput.pair_protected (input : SelectionInput g ℓ tx trials pt pulled mem)
+    (ver : Entry) (free : tx ≠ root) : RowLoans (algebraFor ver) 223 root selectionKeep mem := by
   intro loans hit mid taken xs prep p member
   have both : Parents.mutableAt (algebraFor ver) 223 = some [.arg 0,.arg 1] := by
     cases ver <;> rfl
@@ -127,12 +127,16 @@ theorem SelectionInput.pair (input : SelectionInput g ℓ tx trials pt pulled me
         (fun _ addr => by rw [←overwrite addr];cases ver <;> rfl)
     have ref := (prep.argument 0 327 (by cases ver <;> rfl)).trans (congrArg some ptr)
     simp [rowLoan,HayateRustUllbcEffects.follow,ref,txCell,Datum.present,Datum.target,
-      staysOff,base,rowTarget,Ne.symm input.separate]
+      staysOff,base,rowTarget,Ne.symm free]
   have ptr : mid (.localSlot 328) = localPointer 122 :=
     prep.body.set (idx := 11) (len := 2) (by cases ver <;> rfl) (fun _ => by cases ver <;> rfl)
   have ref := (prep.argument 1 328 (by cases ver <;> rfl)).trans (congrArg some ptr)
   simp [rowLoan,HayateRustUllbcEffects.follow,ref,localPointer,Datum.present,Datum.target,
     staysOff,base,rowTarget,selectionKeep]
+
+theorem SelectionInput.pair (input : SelectionInput g ℓ tx trials pt pulled mem)
+    (ver : Entry) : RowLoans (algebraFor ver) 223 ℓ selectionKeep mem :=
+  input.pair_protected ver input.separate
 
 theorem SelectionInput.closed (input : SelectionInput g ℓ tx trials pt pulled mem)
     (clean : lib.cleanup = Parents.discard) (guard₀ : SelectionGuard lib ver)
