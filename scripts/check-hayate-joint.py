@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrBindReturn", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrIssuePair", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2005,6 +2005,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.BindState.read_depth", "Caller.MachineCode.Blocks.Fresh.global_value", "Caller.MachineCode.Blocks.Fresh.SixthDegree.fallback",
     "Caller.MachineCode.Blocks.Fresh.BindGeometry.no_fallback", "Caller.MachineCode.Blocks.Fresh.BindState.read_width", "Caller.MachineCode.Blocks.Fresh.BindState.returned",
     "Caller.MachineCode.Blocks.Fresh.BindGeometry.result",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.issue_guard", "Caller.MachineCode.Blocks.Fresh.IssueInput.held", "Caller.MachineCode.Blocks.Fresh.IssueInput.kept",
+    "Caller.MachineCode.Blocks.Fresh.IssueIndex.kept", "Caller.MachineCode.Blocks.Fresh.IssueState.kept", "Caller.MachineCode.Blocks.Fresh.Issuing.kept",
+    "Caller.MachineCode.Blocks.Fresh.Issuing.across", "Caller.MachineCode.Blocks.Fresh.IssueCalls.stable", "Caller.MachineCode.Blocks.Fresh.IssueInput.init",
+    "Caller.MachineCode.Blocks.Fresh.IssueState.length", "Caller.MachineCode.Blocks.Fresh.IssueState.guard", "Caller.MachineCode.Blocks.Fresh.IssueIndex.bound",
+    "Caller.MachineCode.Blocks.Fresh.IssueIndex.selected", "Caller.MachineCode.Blocks.Fresh.IssueIndex.select_row", "Caller.MachineCode.Blocks.Fresh.Issuing.prepare",
+    "Caller.MachineCode.Blocks.Fresh.IssueIndex.prepare", "Caller.MachineCode.Blocks.Fresh.InnerCall.value", "Caller.MachineCode.Blocks.Fresh.IssuePrepared.bound",
+    "Caller.MachineCode.Blocks.Fresh.issue_tag", "Caller.MachineCode.Blocks.Fresh.IssuedPair.kept", "Caller.MachineCode.Blocks.Fresh.issue_branch",
+    "Caller.MachineCode.Blocks.Fresh.issue_discriminant", "Caller.MachineCode.Blocks.Fresh.Issuing.unpacked", "Caller.MachineCode.Blocks.Fresh.IssuePrepared.issued",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
