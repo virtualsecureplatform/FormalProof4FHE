@@ -1,0 +1,134 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+open Caller.Messages (Recorded beginKey lateStart)
+variable {α T R : Type} {s : Surface} {k n : Nat}
+    {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k} {cfg : Suite l r}
+    {t : Submission k} {op : Opening l.r} {keyOp : Opening r.r}
+    {ts us : List Token} {w : World}
+open HayateStack (roundOuter)
+open Caller.Messages (piece_append switch_intro switch_end fused_end prefix_end)
+variable {p : Object s} {c : C α} {f : Form s cfg}
+    {leftOps rightOps : Streams} {ds₁ ds₂ : List Bytes}
+open Caller.Capped (Known quota)
+open Caller.Accounting (spent)
+open Caller.Messages (Before Counted FusedOrder PrefixOrder KeyOrder joint_bill
+  fused_lengths prefix_lengths key_lengths one_fused_lengths one_prefix_lengths
+  one_key_lengths batch_trials)
+variable {mh kh : Bytes} {hdr : Session cfg.version k}
+open Caller.MachineCode.Blocks.Fresh (RoleTokens)
+open Caller.Messages (marks packetMarks Turns turnList)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+variable {main key : RoleTokens} {ver : Version} {data : Bytes} {bits : Nat}
+    {lead turn digits pad : Fin k → List Token}
+open Caller.MachineCode.Blocks.Fresh (one_turn one_chunk)
+variable {left right : LookupCalls}
+open Caller.MachineCode.Blocks.Fresh (GateWindows Window)
+variable {history : GateLog s k} {views : GateWindows k}
+open Caller.MachineCode.Blocks.Fresh (FinalSamples)
+open Caller.Messages (frontMarks linked)
+open NativeTranscript (utf8)
+variable {log : ReaderLog s k} {title headerKey : String} {part : RoleTokens}
+open HayateRustUllbcHeap (Datum)
+variable {witness : Datum → Prop} {points : Datum}
+open Caller.Records (SharedKeyFoldedRelationProof)
+def Form.AfterFolds {k : Nat} {l : Circuit.Replay.Rotation k} {r : Circuit.Replay.Key k}
+    {s : Surface} {cfg : Suite l r} :
+    Form s cfg → Submission k → Object s → C α → Opening l.r → Opening r.r →
+      RoleTokens → RoleTokens → LookupCalls → LookupCalls → ReaderLog s k → Prop
+  | .one16 rot _, ticket, p, c, op, back, main, key, a, b, history =>
+    Gkr.Calls p .fused 1 0 op back (a.streams main) (b.streams key) ∧
+    Packed.Relation op true 17 p.payload.hadamard main.shared ∧
+    Packed.GateFrame ticket c op 0 (history.rotation (by intro h; cases h)) rot
+      p.payload.accumulator p.payload.monomial ∧
+    Packed.Relation back false 7 p.payload.key_switch.product key.shared
+  | .one17 src rot _ _, ticket, p, c, op, back, main, key, a, b, history =>
+    let u := src.payload p
+    Gkr.Calls p .prefixed 1 0 op back (a.streams main) (b.streams key) ∧
+    Packed.PrefixFrames ticket c op main (history.finals src.general) rot u.fused_monomial
+  | .many16 batch rot _, ticket, p, c, op, back, main, key, a, b, history =>
+    let front := history.rotation (by intro h; cases h)
+    Gkr.Calls p .fused batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
+    (∀ i, Packed.BatchFrame ticket c op i front (rot i) p)
+  | .many17 batch src rot _ _, ticket, p, c, op, back, main, key, a, b, history =>
+    let u := src.payload p
+    Gkr.Calls p .prefixed batch.gates batch.bits op back (a.streams main) (b.streams key) ∧
+    Packed.PrefixFrames ticket c op main (history.finals src.general) rot u.fused_monomial
+
+theorem Form.AfterFolds.shapes
+    (calls : f.AfterFolds t p c op keyOp main key left right log) :
+    GateShapes t c := by
+  cases f with
+  | one16 =>
+    obtain ⟨_,_,⟨config,pl,ix,ac,ring,width,prepared,_⟩,_⟩ := calls
+    intro i
+    cases Subsingleton.elim i (0 : Fin 1)
+    exact prepared.dimensions width ring
+  | one17 | many17 =>
+    obtain ⟨_,front,_⟩ := calls
+    exact front.shapes
+  | many16 =>
+    obtain ⟨_,each⟩ := calls
+    intro i
+    obtain ⟨_,_,_,_,config,pl,ix,ac,ring,width,prepared,_⟩ := each i
+    exact prepared.dimensions width ring
+
+def FoldedPair (α : Type) (s : Surface) (p : Object s) (k : Nat) {m n : Nat}
+    (op : Opening m) (keyOp : Opening n) (main key : RoleTokens) :=
+  ∀ pred x y, s.kind ≠ .direct16 → k = pred + 1 →
+    ProductPacket α s p true x → ProductPacket α s p false y →
+    Packed.FoldedRelation op true 17 pred x main.shared ∧
+      Packed.FoldedRelation keyOp false 7 pred y key.shared
+
+theorem Form.AfterFolds.remaining
+    (calls : f.AfterFolds t p c op keyOp main key left right log)
+    (pair : FoldedPair α s p k op keyOp main key) :
+    f.Remaining t p c op keyOp main key left right log (fun _ _ _ _ => True) := by
+  cases f with
+  | one16 =>
+    obtain ⟨a,u,rot,v⟩ := calls
+    exact ⟨a,u,rot,v,trivial⟩
+  | one17 src rot sw one =>
+    obtain ⟨a,rest⟩ := calls
+    obtain ⟨u,v⟩ := pair 0 _ _ (by cases src <;> exact nofun) rfl
+      (prefixed_product_packet α src p true) (prefixed_product_packet α src p false)
+    exact ⟨a,u,rest,v,trivial⟩
+  | many16 batch rot sw =>
+    obtain ⟨a,rest⟩ := calls
+    obtain ⟨u,v⟩ := pair batch.pred _ _ nofun rfl
+      (fused_product_packet α p true) (fused_product_packet α p false)
+    exact ⟨a,u,rest,v,fun _ => trivial⟩
+  | many17 batch src rot sw size =>
+    obtain ⟨a,rest⟩ := calls
+    obtain ⟨u,v⟩ := pair batch.pred _ _ (by cases src <;> exact nofun) rfl
+      (prefixed_product_packet α src p true) (prefixed_product_packet α src p false)
+    exact ⟨a,u,rest,v,fun _ => trivial⟩
+#print axioms Form.AfterFolds.shapes
+
+#print axioms Form.AfterFolds.remaining
+
+end Execution
+end
+end ProjectedTyped
