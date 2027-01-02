@@ -551,6 +551,59 @@ def gkr_tree(types, method, mutable):
     method(2929, gkr + "impl::boolean_sum", [borrow(record(668))], record(7))
     method(2931, gkr + "impl::eval", [borrow(record(668)), record(7)], record(7))
 
+    lookup = "snarks::packed_extension_lookup::"
+    cfg = "snarks::packed_tuple_lookup::"
+    u32 = {"Literal": {"UInt": "U32"}}
+    boolean = {"Literal": "Bool"}
+    ticket = tup(size, record(764))
+    requests = borrow({"Slice": record(310)})
+    counts = borrow({"Slice": u32})
+    mults = borrow({"Slice": record(72)})
+    table = borrow({"Slice": record(26)})
+    config = borrow(record(500))
+    for i, elem in [(72, u32), (309, record(310)), (763, ticket)]:
+        types[i] = vector(i, elem)
+    for i, name, fields in [
+        (310, lookup + "deferred::Request", [("config", record(500)), ("source_slots", record(55))]),
+        (500, cfg + "Config", [("logical_len", size), ("table", record(25)), ("repetitions", size)]),
+        (764, verify + "Coin", [("powers", record(28)), ("r", record(7))]),
+    ]:
+        types[i] = declaration(i, name, {"Struct": [{"name": n, "ty": t} for n, t in fields]})
+    for i, ok, err in [(355, 37, tup()), (520, 37, record(318)), (751, 309, record(318)),
+                       (766, 763, record(318)), (767, 763, tup())]:
+        enum(i, "core::result::Result", [("Ok", record(ok)), ("Err", err)])
+    for i, good, bad in [(750, 309, 520), (765, 763, 520), (962, 763, 355)]:
+        enum(i, "core::ops::control_flow::ControlFlow", [("Continue", record(good)), ("Break", record(bad))])
+    for i, ty, data in [(433, 72, counts), (1349, 441, mults)]:
+        method(i, vec + "deref", [borrow(record(ty))], data)
+    for i, proof in [(1328, 1), (1711, 628)]:
+        method(i, mult + "canonical_requests", [requests, borrow(record(proof))], record(751))
+    for i, src, dst in [(1330, 751, 750), (1354, 766, 765), (1977, 767, 962)]:
+        method(i, op + "branch", [record(src)], record(dst))
+    method(1331, vec + "as_slice", [borrow(record(309))], requests)
+    for i, data in [(1335, requests), (1536, pairs)]:
+        method(i, "core::slice::impl::len", [data], size)
+    for i, ty in [(1343, 442), (2544, 763)]:
+        method(i, vec + "len", [borrow(record(ty))], size)
+    method(1345, cfg + "impl::num_columns", [config], size)
+    method(1350, verify + "correct_totals", [requests, mults, word], boolean)
+    method(1351, mult + "child_mult", [mutable(39), mults], record(560))
+    method(1352, verify + "top_products", [tx, requests, mults, pairs], record(767))
+    for i, err in [(1353, 768), (1715, 919)]:
+        method(i, op + "map_err", [record(767), record(err)], record(766))
+    method(1965, cfg + "impl::table", [config], table)
+    method(1974, vec + "with_capacity", [size], record(763))
+    method(1975, transcript + "impl::append_message", [tx, label, borrow(size)], tup())
+    method(1976, verify + "repeated_products", [tx, size, config, counts, pairs, record(763)], record(767))
+    method(1978, op + "from_residual", [record(355)], record(767))
+    method(2514, cfg + "impl::repetitions", [config], size)
+    method(2543, lookup + "tuple_draw", [tx, size, table], tup(record(28), record(28), record(7)))
+    method(2545, verify + "product", [values, record(7), counts], record(7))
+    method(2546, vec + "push", [mutable(763), ticket], tup())
+    method(2923, lookup + "tuple_powers", [size, record(7)], record(28))
+    method(2924, lookup + "tuple_values", [table, values], record(28))
+    method(2925, lookup + "tuple_rejected", [values, record(7)], boolean)
+
 
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
@@ -741,6 +794,50 @@ class ProjectedEntryTest(unittest.TestCase):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
             joint_abi.check(self.c)
+
+    def test_gkr_product_signatures(self):
+        for i in (433, 1328, 1330, 1331, 1335, 1343, 1345, 1349, 1350, 1351, 1352, 1353, 1354, 1536,
+                  1711, 1715, 1965, 1974, 1975, 1976, 1977, 1978, 2514, 2543, 2544, 2545, 2546, 2923,
+                  2924, 2925):
+            with self.subTest(function=i):
+                self.functions[i]["signature"]["is_unsafe"] = True
+                with self.assertRaisesRegex(ValueError, "GKR product signature"):
+                    joint_abi.check_gkr_products(self.c)
+                self.functions[i]["signature"]["is_unsafe"] = False
+
+    def test_gkr_product_fields(self):
+        for i in (310, 500, 764):
+            with self.subTest(record=i):
+                fields = self.types[i]["kind"]["Struct"]
+                fields.reverse()
+                with self.assertRaisesRegex(ValueError, "setup fields"):
+                    joint_abi.check_gkr_products(self.c)
+                fields.reverse()
+
+    def test_gkr_ticket_index(self):
+        self.types[763] = vector(763, pair(record(7), record(764)))
+        with self.assertRaisesRegex(ValueError, "GKR product vector"):
+            joint_abi.check(self.c)
+
+    def test_gkr_product_multiplicities(self):
+        self.types[72] = vector(72, {"Literal": {"UInt": "U64"}})
+        with self.assertRaisesRegex(ValueError, "GKR product vector"):
+            joint_abi.check(self.c)
+
+    def test_gkr_ticket_push(self):
+        self.functions[2546]["signature"]["inputs"][0] = borrow(record(763))
+        with self.assertRaisesRegex(ValueError, "GKR product signature"):
+            joint_abi.check(self.c)
+
+    def test_gkr_tuple_hash(self):
+        self.functions[2924]["signature"]["inputs"].reverse()
+        with self.assertRaisesRegex(ValueError, "GKR product signature"):
+            joint_abi.check(self.c)
+
+    def test_gkr_product_residual(self):
+        self.types[962]["kind"]["Enum"][1]["fields"][0]["ty"] = record(520)
+        with self.assertRaises(ValueError):
+            joint_abi.check_gkr_products(self.c)
 
     def test_gkr_tree_signatures(self):
         for i in (234, 509, 897, 906, 910, 921, 1044, 1045, 1046, 1355, 1356, 1357, 1358, 1359,

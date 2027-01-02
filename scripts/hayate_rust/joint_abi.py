@@ -866,6 +866,84 @@ def check_gkr_tree(c):
                 point_kind(c, sig["output"]) == output, "GKR tree signature", name)
 
 
+def check_gkr_products(c):
+    """Pin the request and ticket representations used by the top-product loops."""
+    lookup = "snarks::packed_extension_lookup::"
+    mult = lookup + "canonical::mult_gkr::"
+    verifier = mult + "verifier::"
+    config = "snarks::packed_tuple_lookup::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    op = "core::result::impl::"
+    vec = "alloc::vec::impl::"
+    size = "Usize"
+    ticket = (size, 764)
+    for idx, item in [(72, "U32"), (309, 310), (763, ticket)]:
+        decl = c.types[idx]
+        require(decl["def_id"] == idx and point_kind(c, abi.vector_element(c, decl)) == item,
+                "GKR product vector", idx)
+    tx = ("mutable", 560)
+    label = ("shared", ("slice", "U8"))
+    requests = ("shared", ("slice", 310))
+    counts = ("shared", ("slice", "U32"))
+    mults = ("shared", ("slice", 72))
+    table = ("shared", ("slice", 26))
+    values = ("shared", ("slice", 7))
+    pairs = ("shared", ("slice", ("array", 7, 2)))
+    cfg = ("shared", 500)
+    abi.check_layout(c, {
+        310: (lookup + "deferred::Request", (("config", 500), ("source_slots", 55))),
+        500: (config + "Config", (("logical_len", size), ("table", 25), ("repetitions", size))),
+        764: (verifier + "Coin", (("powers", 28), ("r", 7))),
+    }, {
+        355: (result, (("Ok", 37), ("Err", ()))),
+        520: (result, (("Ok", 37), ("Err", 318))),
+        750: (flow, (("Continue", 309), ("Break", 520))),
+        751: (result, (("Ok", 309), ("Err", 318))),
+        765: (flow, (("Continue", 763), ("Break", 520))),
+        766: (result, (("Ok", 763), ("Err", 318))),
+        767: (result, (("Ok", 763), ("Err", ()))),
+        962: (flow, (("Continue", 763), ("Break", 355))),
+    }, point_kind)
+    for i, name, inputs, output in [
+        (433, vec + "deref", (("shared", 72),), counts),
+        (1328, mult + "canonical_requests", (requests, ("shared", 1)), 751),
+        (1330, op + "branch", (751,), 750),
+        (1331, vec + "as_slice", (("shared", 309),), requests),
+        (1335, "core::slice::impl::len", (requests,), size),
+        (1343, vec + "len", (("shared", 442),), size),
+        (1345, config + "impl::num_columns", (cfg,), size),
+        (1349, vec + "deref", (("shared", 441),), mults),
+        (1350, verifier + "correct_totals", (requests, mults, "U64"), "Bool"),
+        (1351, mult + "child_mult", (("mutable", 39), mults), 560),
+        (1352, verifier + "top_products", (tx, requests, mults, pairs), 767),
+        (1353, op + "map_err", (767, 768), 766),
+        (1354, op + "branch", (766,), 765),
+        (1536, "core::slice::impl::len", (pairs,), size),
+        (1711, mult + "canonical_requests", (requests, ("shared", 628)), 751),
+        (1715, op + "map_err", (767, 919), 766),
+        (1965, config + "impl::table", (cfg,), table),
+        (1974, vec + "with_capacity", (size,), 763),
+        (1975, "helper::transcript::impl::append_message", (tx, label, ("shared", size)), ()),
+        (1976, verifier + "repeated_products", (tx, size, cfg, counts, pairs, 763), 767),
+        (1977, op + "branch", (767,), 962),
+        (1978, op + "from_residual", (355,), 767),
+        (2514, config + "impl::repetitions", (cfg,), size),
+        (2543, lookup + "tuple_draw", (tx, size, table), (28, 28, 7)),
+        (2544, vec + "len", (("shared", 763),), size),
+        (2545, verifier + "product", (values, 7, counts), 7),
+        (2546, vec + "push", (("mutable", 763), ticket), ()),
+        (2923, lookup + "tuple_powers", (size, 7), 28),
+        (2924, lookup + "tuple_values", (table, values), 28),
+        (2925, lookup + "tuple_rejected", (values, 7), "Bool"),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "GKR product signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -922,6 +1000,7 @@ def check(c):
     check_folded(c)
     check_direct(c)
     check_gkr_tree(c)
+    check_gkr_products(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)
