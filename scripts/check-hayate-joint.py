@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSeedInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrCubicInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1900,6 +1900,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.coin_returns", "Caller.MachineCode.Blocks.Fresh.records_coin", "Caller.MachineCode.Blocks.Fresh.Resumes.coin",
     "Caller.MachineCode.Blocks.Fresh.SeedMethods.start_tree", "Caller.MachineCode.Blocks.Fresh.Resumes.coordinate", "Caller.MachineCode.Blocks.Fresh.Resumes.interpolate",
     "Caller.MachineCode.Blocks.Fresh.seed_values_wire", "Caller.MachineCode.Blocks.Fresh.SeedMethods.seed", "Caller.MachineCode.Blocks.Fresh.LinkServices.seed_methods",
+    "Caller.MachineCode.Blocks.Fresh.CubicInput.saved", "Caller.MachineCode.Blocks.Fresh.CubicState.kept", "Caller.MachineCode.Blocks.Fresh.CubicInput.initialize",
+    "Caller.MachineCode.Blocks.Fresh.CubicState.size_read", "Caller.MachineCode.Blocks.Fresh.CubicState.guard", "Caller.MachineCode.Blocks.Fresh.CubicState.position",
+    "Caller.MachineCode.Blocks.Fresh.CubicInput.line", "Caller.MachineCode.Blocks.Fresh.CubicState.total", "Caller.MachineCode.Blocks.Fresh.cubic_mismatch",
+    "Caller.MachineCode.Blocks.Fresh.CubicState.compare", "Caller.MachineCode.Blocks.Fresh.CubicState.emit", "Caller.MachineCode.Blocks.Fresh.CubicState.evaluate",
+    "Caller.MachineCode.Blocks.Fresh.CubicState.push", "Caller.MachineCode.Blocks.Fresh.CubicState.loop", "Caller.MachineCode.Blocks.Fresh.CubicMethods.rounds",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.cubic_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
