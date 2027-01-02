@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStampRoleContext", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateSourceInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1558,6 +1558,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.gathered_third", "Caller.MachineCode.Blocks.Fresh.gathered_fourth", "Caller.MachineCode.Blocks.Fresh.stage_slots",
     "Caller.MachineCode.Blocks.Fresh.primary_slice", "Caller.MachineCode.Blocks.Fresh.primary_parameters", "Caller.MachineCode.Blocks.Fresh.fixed_front",
     "Caller.MachineCode.Blocks.Fresh.primary_call", "Caller.MachineCode.Blocks.Fresh.StampOrigin.primary", "Caller.MachineCode.Blocks.Fresh.StampOrigin.header_context",
+    "Caller.MachineCode.Blocks.Fresh.gather_closed", "Caller.MachineCode.Blocks.Fresh.gather_saved", "Caller.MachineCode.Blocks.Fresh.ReadyGates.gather",
+    "Caller.MachineCode.Blocks.Fresh.ReadyGates.precedes", "Caller.MachineCode.Blocks.Fresh.gathered_reference", "Caller.MachineCode.Blocks.Fresh.SourceGates.header_field",
+    "Caller.MachineCode.Blocks.Fresh.installed_choice", "Caller.MachineCode.Blocks.Fresh.LinkServices.protected_read", "Caller.MachineCode.Blocks.Fresh.LinkServices.gather_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

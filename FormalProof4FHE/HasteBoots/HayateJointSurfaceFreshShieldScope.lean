@@ -66,10 +66,10 @@ def scopedFrame (i : Nat) := [5,19,20,42,60,44,64,65,50,78,79].contains i
 
 def inKey (i : Nat) := i == 19 || i == 20
 
-/-- Preserve parameters, setup, configuration, proof, lengths, digits and public columns.
+/-- Preserve parameters, setup, gate inputs, configuration, proof, lengths, digits and public columns.
 The parameter loans in slots 430 and 35 cross a call before the switch handoff. -/
 def reserved : Nat → List Nat
-  | 5 => [1,2,4,38,49,134,165,199,224,271,411,393,428,430,432]
+  | 5 => [1,2,3,4,38,49,82,85,134,165,199,224,271,411,393,428,430,432]
   | 19 => [1,2,3,7,8,54,34,35,160,188,219,36]
   | 20 => [1,2,3,4,7,8,46,47,55,67,387]
   | 42 | 60 => [2]
