@@ -1172,6 +1172,55 @@ def check_gkr_leaf(c):
                 point_kind(c, sig["output"]) == output, "GKR leaf signature", i, name)
 
 
+def check_gkr_projection(c):
+    """Pin the fused point split, scalar-query handoff, comparison and return."""
+    base = "snarks::packed_decomposition::"
+    gkr = base + "canonical::gkr::"
+    projection = gkr + "projection::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    op = "core::result::impl::"
+    size = "Usize"
+    point = ("shared", ("slice", 7))
+    grid = ("shared", ("slice", 25))
+    columns = ("shared", ("slice", 26))
+    abi.check_layout(c, {
+        186: (gkr + "FusedBatchVirtualMultProof", (
+            ("borrow_commitments_per_gate", 184), ("comparisons", 245), ("per_gate_evals", 24))),
+    }, {
+        207: (result, (("Ok", 149), ("Err", 128))),
+        289: (result, (("Ok", 37), ("Err", 128))),
+        365: (flow, (("Continue", 28), ("Break", 289))),
+        366: (result, (("Ok", 28), ("Err", 128))),
+        369: (flow, (("Continue", 368), ("Break", 289))),
+        370: (result, (("Ok", 368), ("Err", 128))),
+        373: (flow, (("Continue", "Bool"), ("Break", 289))),
+        374: (result, (("Ok", "Bool"), ("Err", 128))),
+        375: (result, (("Ok", "Bool"), ("Err", 372))),
+    }, point_kind)
+    methods = [
+        (376, base + "convert", (318,), 128),
+        (499, op + "from_residual", (289,), 207),
+        (507, op + "map_err", (367, ("function", 376)), 366),
+        (508, op + "branch", (366,), 365),
+        (512, projection + "split_point", (point, size, size), (28, 28)),
+        (514, op + "map_err", (371, ("function", 515)), 370),
+        (515, base + "convert", (372,), 128),
+        (516, op + "branch", (370,), 369),
+        (517, projection + "matches", (("shared", 368), size, size, point, grid, columns), 375),
+        (518, op + "map_err", (375, ("function", 515)), 374),
+        (519, op + "branch", (374,), 373),
+        (520, "helper::transcript::impl::append_message",
+         (("mutable", 39), ("shared", ("slice", "U8")), ("shared", 24)), ()),
+    ]
+    for i, name, inputs, output in methods:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "GKR projection signature", i, name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -1231,6 +1280,7 @@ def check(c):
     check_gkr_products(c)
     check_gkr_preflight(c)
     check_gkr_leaf(c)
+    check_gkr_projection(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)

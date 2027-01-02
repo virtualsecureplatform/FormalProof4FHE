@@ -755,6 +755,26 @@ def gkr_tree(types, method, mutable):
                [borrow({"Slice": record(oracle)}), mask, table], record(786))
         method(select, mult + "selected_claims",
                [borrow(record(params)), record(55), borrow({"Slice": record(150)}), table], record(317))
+    types[186] = declaration(186, decomposition + "FusedBatchVirtualMultProof", {"Struct": [
+        {"name": "borrow_commitments_per_gate", "ty": record(184)},
+        {"name": "comparisons", "ty": record(245)}, {"name": "per_gate_evals", "ty": record(24)}]})
+    for i, ty in [(207, record(149)), (289, record(37)), (366, record(28)), (370, record(368)),
+                  (374, boolean), (375, boolean)]:
+        enum(i, "core::result::Result", [("Ok", ty), ("Err", record(372 if i == 375 else 128))])
+    for i, output in [(365, record(28)), (369, record(368)), (373, boolean)]:
+        enum(i, "core::ops::control_flow::ControlFlow", [("Continue", output), ("Break", record(289))])
+        method({365: 508, 369: 516, 373: 519}[i], op + "branch", [record(i + 1)], record(i))
+    convert = "snarks::packed_decomposition::convert"
+    method(376, convert, [record(318)], record(128))
+    method(499, op + "from_residual", [record(289)], record(207))
+    method(507, op + "map_err", [record(367), callback(376)], record(366))
+    method(512, decomposition + "projection::split_point", [values, size, size], tup(record(28), record(28)))
+    method(514, op + "map_err", [record(371), callback(515)], record(370))
+    method(515, convert, [record(372)], record(128))
+    method(517, decomposition + "projection::matches",
+           [borrow(record(368)), size, size, values, borrow({"Slice": record(25)}), table], record(375))
+    method(518, op + "map_err", [record(375), callback(515)], record(374))
+    method(520, transcript + "impl::append_message", [tx, label, borrow(record(24))], tup())
 
 
 class ProjectedEntryTest(unittest.TestCase):
@@ -946,6 +966,34 @@ class ProjectedEntryTest(unittest.TestCase):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
             joint_abi.check(self.c)
+
+    def test_gkr_projection_signatures(self):
+        for i in (376, 499, 507, 508, 512, 514, 515, 516, 517, 518, 519, 520):
+            with self.subTest(function=i):
+                self.functions[i]["signature"]["is_unsafe"] = True
+                with self.assertRaisesRegex(ValueError, "GKR projection signature"):
+                    joint_abi.check_gkr_projection(self.c)
+                self.functions[i]["signature"]["is_unsafe"] = False
+
+    def test_gkr_projection_grid_order(self):
+        args = self.functions[517]["signature"]["inputs"]
+        args[-2], args[-1] = args[-1], args[-2]
+        with self.assertRaisesRegex(ValueError, "GKR projection signature"):
+            joint_abi.check_gkr_projection(self.c)
+
+    def test_gkr_projection_fields(self):
+        self.types[186]["kind"]["Struct"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check_gkr_projection(self.c)
+
+    def test_gkr_projection_results(self):
+        for i in (207, 289, 365, 366, 369, 370, 373, 374, 375):
+            with self.subTest(layout=i):
+                field = self.types[i]["kind"]["Enum"][0]["fields"][0]
+                old, field["ty"] = field["ty"], record(25)
+                with self.assertRaisesRegex(ValueError, "setup payload"):
+                    joint_abi.check_gkr_projection(self.c)
+                field["ty"] = old
 
     def test_gkr_leaf_signatures(self):
         for i in (513, 625, 1329, 1365, 1366, 1369, 1371, 1372, 1373, 1374, 1376, 1377,
