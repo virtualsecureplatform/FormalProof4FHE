@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroBind", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroSampled", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1743,6 +1743,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.Resumes.control", "Caller.MachineCode.Blocks.Fresh.ShapeRef.kept", "Caller.MachineCode.Blocks.Fresh.ShapeRef.positive",
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.initial_degree", "Caller.MachineCode.Blocks.Fresh.Resumes.discard_slot", "Caller.MachineCode.Blocks.Fresh.reduced_degree",
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.reduced", "Caller.MachineCode.Blocks.Fresh.ShapeRef.message", "Caller.MachineCode.Blocks.Fresh.ShapeCalls.bound_zero",
+    "Caller.MachineCode.Blocks.Fresh.records_prime", "Caller.MachineCode.Blocks.Fresh.Resumes.challenge", "Caller.MachineCode.Blocks.Fresh.LinkServices.equality_calls",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.coin_calls", "Caller.MachineCode.Blocks.Fresh.Resumes.pure_call", "Caller.MachineCode.Blocks.Fresh.PureStep.checked_word",
+    "Caller.MachineCode.Blocks.Fresh.PureStep.expect_word", "Caller.MachineCode.Blocks.Fresh.Resumes.atomic", "Caller.MachineCode.Blocks.Fresh.Resumes.expect_size",
+    "Caller.MachineCode.Blocks.Fresh.copied_last", "Caller.MachineCode.Blocks.Fresh.ShapeRef.width_read", "Caller.MachineCode.Blocks.Fresh.ShapeRef.variables_read",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.geometry", "Caller.MachineCode.Blocks.Fresh.ShapeRef.equality_width", "Caller.MachineCode.Blocks.Fresh.Resumes.local_view",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.equality_draw", "Caller.MachineCode.Blocks.Fresh.Resumes.returns_value", "Caller.MachineCode.Blocks.Fresh.PureStep.row",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.equality_rows", "Caller.MachineCode.Blocks.Fresh.EqualityCalls.sampled",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
