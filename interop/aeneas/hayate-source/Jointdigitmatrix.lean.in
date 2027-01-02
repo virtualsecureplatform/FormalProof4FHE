@@ -1,0 +1,68 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+def evalRows (v : Vec (Vec U64)) := v.val.map endpointWords
+
+def evalGrid (v : Vec (Vec (Vec U64))) := v.val.map fun row => Datum.vector (evalRows row)
+
+def submittedDigits : (s : Surface) → Object s → List Datum
+  | .direct16, p => evalRows p.payload.key_switch.input_digit_evals
+  | .batch16, p => evalGrid p.payload.key_switches.input_digit_evals_per_gate
+  | .nand17, p => evalGrid p.payload.key_switches.input_digit_evals_per_gate
+  | .wired17, p => evalGrid p.v17_proof.payload.key_switches.input_digit_evals_per_gate
+
+theorem eval_grid_stored (α : Type) (v : Vec (Vec (Vec U64))) :
+    (writers.vec (writers.vec (writers.vec (writers (α := α)).gold))).value v =
+      .vector (evalGrid v) := by
+  erw [rows_stored,matrixRows,List.map_map]
+  apply congrArg Datum.vector
+  exact List.map_congr_left fun row _ => congrArg Datum.vector
+    (List.map_congr_left fun u _ => endpoint_stored α u)
+
+theorem submitted_digits (α : Type) (s : Surface) (p : Object s) :
+    InHeaderPacket (stored α s p) (digitAddr s) (.vector (submittedDigits s p)) := by
+  intro ℓ m cell
+  cases s
+  · refine Eq.trans ?_ (congrArg some (endpoints_stored α p.payload.key_switch.input_digit_evals))
+    rw [digitAddr,Parents.switching,Parents.rotation,Parents.bundleAddress,Parents.atCell,
+      Addr.load,Addr.load,Addr.load,Addr.load,cell]
+    rfl
+  case' batch16 =>
+    refine Eq.trans ?_ (congrArg some
+      (eval_grid_stored α p.payload.key_switches.input_digit_evals_per_gate))
+  case' nand17 =>
+    refine Eq.trans ?_ (congrArg some
+      (eval_grid_stored α p.payload.key_switches.input_digit_evals_per_gate))
+  case' wired17 =>
+    refine Eq.trans ?_ (congrArg some
+      (eval_grid_stored α p.v17_proof.payload.key_switches.input_digit_evals_per_gate))
+  all_goals
+    simp only [digitAddr,Parents.switching,Parents.rotation,Parents.versioned,Parents.bundleAddress,
+      Parents.atCell,ite_false,ite_true,reduceCtorEq,Addr.load,cell]
+    rfl
+#print axioms eval_grid_stored
+#print axioms submitted_digits
+end Execution
+end
+end ProjectedTyped

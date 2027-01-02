@@ -1,0 +1,79 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+def inputDecision : Result (core.result.Result Unit curves.ShapeError) → Option Bool
+  | .ok (.Ok ()) => some true
+  | .ok (.Err _) => some false
+  | _ => none
+
+theorem inputDecision_passed {r : Result (core.result.Result Unit curves.ShapeError)}
+    (ok : inputDecision r = some true) : r = .ok (.Ok ()) := by
+  cases r <;> try contradiction
+  rename_i x
+  cases x <;> cases ok
+  rfl
+
+/-- Both adapters use the actual returned table, the query read by the caller
+and the digit rows in the submitted proof. -/
+def translatedDigitTest : DigitTest := fun solo t q ds => do
+  if solo then
+    let input ← typedValue tableCell t
+    let query ← typedValue pointVec q
+    let digits ← typedValue columnGrid ds
+    inputDecision (curves.endpoints.known curves.gold switchView 5#u32 input
+      query.deref digits.deref)
+  else
+    let inputs ← typedValue tableGrid t
+    let queries ← typedValue pointGrid q
+    let rows ← typedValue digitGrid ds
+    inputDecision (curves.endpoints.all_known curves.gold switchView 5#u32 inputs.deref
+      queries.deref rows.deref)
+
+theorem direct_input_test (done : translatedDigitTest true (tableCell input) points
+    (.vector (evalRows ds)) = some true) :
+    ∃ ev, points = pointVec ev ∧ curves.endpoints.known curves.gold switchView 5#u32 input
+      ev.deref (Packed.matrix ds).deref = ok (.Ok ()) := by
+  rw [← stored_evals] at done
+  simp only [translatedDigitTest,ite_true,unmarshal tableCell_injective,
+    unmarshal columnGrid_injective,Option.bind_eq_bind,Option.bind_some] at done
+  obtain ⟨ev,read,done⟩ := Option.bind_eq_some_iff.mp done
+  exact ⟨ev,(typed_value read).symm,inputDecision_passed done⟩
+
+theorem batch_input_test (done : translatedDigitTest false (tableGrid inputs) points
+    (.vector (evalGrid grid)) = some true) :
+    ∃ vs, points = pointGrid vs ∧ curves.endpoints.all_known curves.gold switchView 5#u32
+      inputs.deref vs.deref (Gkr.map Packed.matrix grid).deref = ok (.Ok ()) := by
+  rw [← stored_digit_grid] at done
+  simp only [translatedDigitTest,Bool.false_eq_true,ite_false,unmarshal tableGrid_injective,
+    unmarshal digitGrid_injective,Option.bind_eq_bind,Option.bind_some] at done
+  obtain ⟨vs,read,done⟩ := Option.bind_eq_some_iff.mp done
+  exact ⟨vs,(typed_value read).symm,inputDecision_passed done⟩
+#print axioms inputDecision_passed
+#print axioms direct_input_test
+#print axioms batch_input_test
+end Execution
+end
+end ProjectedTyped

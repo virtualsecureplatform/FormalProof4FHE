@@ -1,0 +1,67 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+def proofMatrices : (s : Surface) → Object s → List (Vec (Vec U64))
+  | .direct16, p => [p.payload.key_switch.input_digit_evals]
+  | .batch16, p => p.payload.key_switches.input_digit_evals_per_gate.val
+  | .nand17, p => p.payload.key_switches.input_digit_evals_per_gate.val
+  | .wired17, p => p.v17_proof.payload.key_switches.input_digit_evals_per_gate.val
+
+def CheckedRows (s : Surface) (p : Object s) (points : Datum) :=
+  ∀ i ac ds, (accumulators s p)[i]? = some ac → (proofMatrices s p)[i]? = some ds →
+    CheckedInput (singleGate s.kind) points i ac ds
+
+theorem TableRows.checked (built : TableRows t tab)
+    (pass : translatedDigitTest (singleGate t.api.kind) tab points
+      (.vector (submittedDigits t.api t.proof)) = some true) :
+    CheckedRows t.api t.proof points := by
+  intro i ac ds src digits
+  have table := built i ac src
+  cases t with
+  | mk api x p n =>
+    cases api
+    · change [p.payload.key_switch.input_digit_evals][i]? = some ds at digits
+      cases i with
+      | zero => cases digits; exact table.single_check pass
+      | succ j => cases digits
+    · exact table.batch_check (grid := p.payload.key_switches.input_digit_evals_per_gate) pass digits
+    · exact table.batch_check (grid := p.payload.key_switches.input_digit_evals_per_gate) pass digits
+    exact table.batch_check (grid := p.v17_proof.payload.key_switches.input_digit_evals_per_gate) pass digits
+
+theorem submitted_checks {a : HayateDesign.Setup} {pk : HayateStatementWords.Key}
+    {w : InputIndexedOracle.World} {y : Caller.Inventory.Labels}
+    (done : InputVerified translatedTables translatedDigitTest (singleGate t.api.kind)
+      (submittedFields α t y a pk w) qs (submittedDigits t.api t.proof))
+    (count : (accumulators t.api t.proof).length = RustMachine.gateCount t.api t.input) :
+    Widths t.api t.input t.proof ∧ CheckedRows t.api t.proof (.vector qs) := by
+  obtain ⟨tab,built,pass⟩ := done
+  have tables := submitted_tables built count
+  exact ⟨tables.widths count,tables.checked pass⟩
+#print axioms TableRows.checked
+#print axioms submitted_checks
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,82 @@
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open HayateRustUllbcHeap (Datum Heap)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open Caller.MachineCode.Blocks
+open HayateRustUllbcHeap renaming Address → Addr
+open Caller.MachineCode.Blocks.Fresh (InHeaderPacket digitAddr DigitTest InputVerified Constructed)
+open wiring.Concrete (raw)
+open Storage (writers stored)
+open HayateRustRoles (singleGate)
+open curves (MVec)
+open curves.endpoints (PackedTable)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3300000
+set_option maxRecDepth 44000
+
+namespace Execution
+variable {α : Type} {s : Surface} {p : Object s} {k : Nat} {t : Submission k}
+    {qs digits : List Datum} {ac : Vec U64} {ds : Vec (Vec U64)} {rawData : Fresh.HeaderData}
+    {ev : MVec} {vs : Vec MVec} {tab : Datum} {i : Nat} {solo : Bool}
+variable {grid : Vec (Vec (Vec U64))} {input : PackedTable Raw}
+    {inputs : Vec (PackedTable Raw)} {args points words₀ : Datum}
+def ReconstructedInput (ac : Vec U64) (ds : Vec (Vec U64)) (ev : MVec) :=
+  ∃ input : PackedTable Raw,
+    curves.endpoints.input_dimensions curves.gold switchView.num_vars switchView.width switchConfig
+      (Gkr.map raw ac).deref = ok (.Ok input) ∧
+    curves.endpoints.known curves.gold switchView 5#u32 input ev.deref
+      (Packed.matrix ds).deref = ok (.Ok ())
+
+def QueryCellAt (solo : Bool) (points : Datum) (i : Nat) (ev : MVec) :=
+  if solo then i = 0 ∧ points = pointVec ev
+  else ∃ vs, points = pointGrid vs ∧ vs.val[i]? = some ev
+
+def CheckedInput (solo : Bool) (points : Datum) (i : Nat) (ac : Vec U64) (ds : Vec (Vec U64)) :=
+  ∃ ev, QueryCellAt solo points i ev ∧ ReconstructedInput ac ds ev
+
+theorem QueryCellAt.unique {ev' : MVec} (left : QueryCellAt solo points i ev)
+    (right : QueryCellAt solo points i ev') : ev = ev' := by
+  cases solo
+  · obtain ⟨a,ea,ha⟩ := left
+    obtain ⟨b,eb,hb⟩ := right
+    cases pointGrid_injective (ea.symm.trans eb)
+    exact Option.some.inj (ha.symm.trans hb)
+  exact pointVec_injective (left.2.symm.trans right.2)
+
+theorem TableAt.single_check (built : TableAt true tab i ac)
+    (pass : translatedDigitTest true tab points (.vector (evalRows ds)) = some true) :
+    CheckedInput true points i ac ds := by
+  obtain ⟨input,prepared,h⟩ := built
+  obtain ⟨id,rfl⟩ : i = 0 ∧ tab = tableCell input := h
+  obtain ⟨ev,exact₀,test⟩ := direct_input_test pass
+  exact ⟨ev,⟨id,exact₀⟩,input,prepared,test⟩
+
+theorem TableAt.batch_check (built : TableAt false tab i ac)
+    (pass : translatedDigitTest false tab points (.vector (evalGrid grid)) = some true)
+    (hit : grid.val[i]? = some ds) :
+    CheckedInput false points i ac ds := by
+  obtain ⟨input,prepared,h⟩ := built
+  obtain ⟨inputs,rfl,found⟩ : ∃ ts, tab = tableGrid ts ∧ ts.val[i]? = some input := h
+  obtain ⟨vs,exact₀,test⟩ := batch_input_test pass
+  have len : grid.val.length = vs.val.length :=
+    (List.length_map Packed.matrix (as := grid.val)).symm.trans (curves.inputs_length test)
+  have lt := (List.getElem?_eq_some_iff.mp hit).choose.trans_eq len
+  have query := List.getElem?_eq_getElem lt
+  obtain ⟨a,b,ea,eb,known⟩ := curves.every_input query test
+  have row : (Gkr.map Packed.matrix grid).val[i]? = some (Packed.matrix ds) := by
+    rw [Gkr.map,List.getElem?_map,hit]
+    rfl
+  have e₁ : a = input := Option.some.inj (ea.symm.trans found)
+  have e₂ : b = Packed.matrix ds := Option.some.inj (eb.symm.trans row)
+  subst a b
+  exact ⟨_,⟨vs,exact₀,query⟩,input,prepared,known⟩
+#print axioms QueryCellAt.unique
+#print axioms TableAt.single_check
+#print axioms TableAt.batch_check
+end Execution
+end
+end ProjectedTyped
