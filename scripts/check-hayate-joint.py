@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPointMethods", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPointFrame", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1631,6 +1631,17 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.returned_step", "Caller.MachineCode.Blocks.Fresh.prime_returns", "Caller.MachineCode.Blocks.Fresh.recorded_at",
     "Caller.MachineCode.Blocks.Fresh.records_read", "Caller.MachineCode.Blocks.Fresh.records_draw", "Caller.MachineCode.Blocks.Fresh.prime_args",
     "Caller.MachineCode.Blocks.Fresh.records_edit", "Caller.MachineCode.Blocks.Fresh.LinkServices.point_methods",
+    "Caller.MachineCode.Blocks.Fresh.Frame.resumes", "Caller.MachineCode.Blocks.Fresh.Resumes.done", "Caller.MachineCode.Blocks.Fresh.Resumes.local_step",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.record", "Caller.MachineCode.Blocks.Fresh.SameSession.idle", "Caller.MachineCode.Blocks.Fresh.SameSession.join",
+    "Caller.MachineCode.Blocks.Fresh.SameSession.silent", "Caller.MachineCode.Blocks.Fresh.Resumes.read", "Caller.MachineCode.Blocks.Fresh.PointArgs.kept",
+    "Caller.MachineCode.Blocks.Fresh.PointLoop.kept", "Caller.MachineCode.Blocks.Fresh.PointMethods.begin_loop", "Caller.MachineCode.Blocks.Fresh.Resumes.local_exit",
+    "Caller.MachineCode.Blocks.Fresh.PointLoop.compare", "Caller.MachineCode.Blocks.Fresh.PointMethods.draw_words", "Caller.MachineCode.Blocks.Fresh.PointMethods.borrow_words",
+    "Caller.MachineCode.Blocks.Fresh.borrow_run", "Caller.MachineCode.Blocks.Fresh.front_after", "Caller.MachineCode.Blocks.Fresh.words_wire",
+    "Caller.MachineCode.Blocks.Fresh.PointMethods.paired_words", "Caller.MachineCode.Blocks.Fresh.PointMethods.coordinate", "Caller.MachineCode.Blocks.Fresh.point_branch",
+    "Caller.MachineCode.Blocks.Fresh.point_residual", "Caller.MachineCode.Blocks.Fresh.PointMethods.failed", "Caller.MachineCode.Blocks.Fresh.PointMethods.passed",
+    "Caller.MachineCode.Blocks.Fresh.PointMethods.push_pair", "Caller.MachineCode.Blocks.Fresh.PointMethods.advance_point", "Caller.MachineCode.Blocks.Fresh.PointLoop.finish_point",
+    "Caller.MachineCode.Blocks.Fresh.PointCoordinates.length", "Caller.MachineCode.Blocks.Fresh.PointMethods.point_suffix", "Caller.MachineCode.Blocks.Fresh.bytes_fixed",
+    "Caller.MachineCode.Blocks.Fresh.point_enter", "Caller.MachineCode.Blocks.Fresh.PointMethods.returned_point", "Caller.MachineCode.Blocks.Fresh.PointReturned.exported",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
