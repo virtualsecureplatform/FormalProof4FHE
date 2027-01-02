@@ -38,11 +38,16 @@ def wrapperWatches (b : Bool) (j : Nat) : List (Bool × CostWatch) :=
   [(digitPrefix.contains j,.localSlots [2]),(j == 30,.localSlots (slotShield b)),
    ((slotInterval b).contains j,.row (rowSlot (stackFrame b)) (slotShield b))]
 
+/-- Borrowed inputs and derived helper, registry and slice slots live until the
+    stacked lookup call. A method result is written separately from its effects. -/
+def stackParameters := [2,3,4,5,6,8,10,21,25,44,45,48,57,58,61]
+
 def costWatches (i j : Nat) : List (Bool × CostWatch) :=
   match i with
   | 14 => wrapperWatches true j
   | 16 => wrapperWatches false j
-  | 22 => [(slotPrior.contains j,.localSlots [4]),((rowPrior 22).contains j,.localSlots [5])]
+  | 22 => [(slotPrior.contains j,.localSlots [4]),((rowPrior 22).contains j,.localSlots [5]),
+           ((rowPrior 22).contains j,.localSlots stackParameters)]
   | 24 => [((0 :: requestPrelude).contains j,.localSlots [11]),
            (requestChecks.contains j,.row 6 [6,8,27]),(usedSites.contains j,.row 6 usedKeep)]
   | 62 => [(DigestIter.slots.active j,.localSlots [8]),(j == 0,.localSlots [2]),
