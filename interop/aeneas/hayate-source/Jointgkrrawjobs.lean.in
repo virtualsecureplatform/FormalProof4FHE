@@ -1,0 +1,158 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+open Fresh (SeedMethods OuterRead endView SameSession)
+open HayateRustUllbcHeap renaming Address → Addr
+open HayateRustUllbcCall (Reply)
+variable {ptr tr : Addr} {fuel depth : Nat} {args : List Datum}
+    {x₀ y₀ : State (Item α) T} {mem post : Heap} {ans : Reply}
+open Fresh (CubicOperations CubicMethods CubicInput CubicLog cubicResult castIndex
+  cubicLabel rhoLabel)
+variable {polys : Vec transitions.Cubic} {poly : transitions.Cubic} {claim sum₀ next₀ : Sextic}
+    {rhos : Vec Sextic} {layer₀ index₀ : Usize} {tail : List Token}
+open Fresh (LayerOperations LayerMethods LayerInput LayerLog CheckedCubics layerResult
+  layerData LayerArgs alphaLabel pairLabel FinalLayerCheck)
+variable {proof₀ : transitions.LayerProof Sextic} {proof : LayerProof types}
+    {wts : Vec Sextic} {eq₀ prod expected : Sextic} {weights : List Datum} {la : LayerArgs}
+open Fresh (LayersInput LayersState LayersMethods Resumes layersSeed layersResult)
+variable {layers : Vec (transitions.LayerProof Sextic)} {seen : Vec (Vec Sextic)}
+    {id : Nat} {a b : Vec Sextic}
+open RustMachine (play ticketPost)
+variable {rs₀ : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {pw tbl : Vec Sextic} {coins : Vec tuples.Ticket} {rq : tuples.Request Raw}
+    {n : Usize} {counts : Vec U32}
+open Fresh (DrawMethods DrawInput DrawOperations DrawLog ReciprocalLog SessionGrowth
+  tupleHash reciprocal tupleResult)
+variable {rows : Slice (Vec Raw)} {ns' fin : List Nat} {col : Usize}
+open Fresh (RepeatMethods RepeatOperations RepeatInput RepeatState RepeatArgs RepeatCheck
+  configData ticketCell ticketsResult pairCell repeatDraw)
+variable {cfg : tuples.Config Raw} {ra : RepeatArgs} {u lhs rhs : Sextic}
+    {mt : Slice U32} {pair₀ : tuples.Pair} {j : Usize}
+variable {cfgPtr cntPtr topPtr : Addr} {i : Usize}
+open Fresh (TopMethods TopInput TopArgs TopState requestLabel requestData)
+variable {rqPtr : Addr} {mts : Vec U32} {more : Vec tuples.Ticket}
+open Fresh (AlgebraArgs AlgebraFixed AlgebraReady AlgebraChild AlgebraTrace AlgebraViews
+  LookupTape Occurs algebraFor)
+open HayateRustEntry (Entry)
+open Loop.Wiring renaming Kept → SavedSlots
+variable {pAddr : Addr} {v : Entry} {lookup₀ : LookupTape} {clock : Nat}
+    {path : List (Passage (State (Item α) T))} {hit baseHit : Passage (State (Item α) T)}
+    {start₀ : Heap} {run₀ : List Token}
+open Fresh (SizeChecks CheckedSize AlgebraSize AlgebraEntry RowStorage)
+open HayateLookupRequests (Spec)
+open Parents (Before)
+variable {num jobs width logical : Nat} {spec : Fin (jobs+1) → Spec width}
+    {trials : Vec (Vec Sextic)} {budget : U64} {bgt : Nat} {ℓ tx : Nat}
+open Fresh (AlgebraSetup AlgebraChecked)
+open Fresh (FullRequests CanonicalCalls FlightReturned)
+
+open Fresh (JobBuilder JobInputs JobMethods JobSite StableJobs jobSite)
+variable {main : Bool} {js : JobSite} {fs₀ : tuples.Forms}
+
+def linearCell : Option (tuples.VirtualLinear Raw) → Datum
+  | none => .data 312 (some 0) []
+  | some f => .data 312 (some 1)
+      [.data 313 none [tupleRaw f.constant,
+        .vector (f.terms.val.map fun (q,i) => .tuple [tupleRaw q,tupleWord i])]]
+
+def makeJobs : JobBuilder := fun main k => do
+  let len ← typedValue tupleWord (.bits k)
+  if main then
+    match tuples.rotation_requests tuples.preset len 1#usize with
+    | .ok (.Ok (rs,fs)) => some (rs.val.map requestCell,fs.val.map linearCell)
+    | _ => none
+  else
+    match tuples.interior tuples.preset 13#usize 32#usize group.goldTop len 1#usize with
+    | .ok (.Ok rs) => some (rs.val.map requestCell,[])
+    | _ => none
+
+def jobIndex (main : Bool) := if main then 17 else 12
+def lookupSpec : (main : Bool) → Fin (jobIndex main+1) → Spec (Fresh.basisSlots main)
+  | true => HayateLookupRequests.main
+  | false => HayateLookupRequests.key
+
+theorem jobs_at (ok : makeJobs main logical = some (xs,ys)) :
+    ∃ reqs : tuples.Requests, ∃ terms : tuples.FormsVec,
+    xs = reqs.val.map requestCell ∧ ys = terms.val.map linearCell ∧
+    RustMachine.Uniform reqs (lookupSpec main) logical ∧
+    Gkr.Catalog reqs terms (lookupSpec main) := by
+  obtain ⟨len,read,pass⟩ := Option.bind_eq_some_iff.mp ok
+  have eq : len.val = logical := Datum.bits.inj (typed_value (put := tupleWord) read)
+  subst logical
+  cases main <;> simp only [Bool.false_eq_true,ite_false,ite_true] at pass
+  · split at pass <;> try contradiction
+    rename_i rows run
+    cases pass
+    exact ⟨rows,Vec.new _,rfl,rfl,RustMachine.list_uniform (tuples.switch_catalog run),
+      Gkr.switching_catalog run rfl⟩
+  split at pass <;> try contradiction
+  rename_i rows terms run
+  cases pass
+  exact ⟨rows,terms,rfl,rfl,RustMachine.list_uniform (tuples.rotation_catalog run),
+    Gkr.rotation_catalog run⟩
+
+theorem linear_fixed (name : Root → Root) (term : Option (tuples.VirtualLinear Raw)) :
+    value name (linearCell term) = linearCell term := by
+  cases term with
+  | none => rfl
+  | some f =>
+    simp only [linearCell,value,map_eq,List.map_cons,List.map_nil,List.map_map]
+    rfl
+
+theorem terms_fixed (name : Root → Root) (fs : tuples.Forms) :
+    value name (.vector (fs.val.map linearCell)) = .vector (fs.val.map linearCell) := by
+  rw [value,map_eq,List.map_map]
+  exact congrArg Datum.vector (List.map_congr_left fun t _ => linear_fixed name t)
+
+theorem stable_jobs : StableJobs makeJobs := by
+  intro b n xs ys h
+  obtain ⟨rs,fs,rfl,rfl,_⟩ := jobs_at h
+  exact ⟨requests_fixed push rs,terms_fixed push fs⟩
+
+theorem jobs_installed (sent : JobInputs makeJobs main 4 mem) :
+    ∃ (rs : Slice (tuples.Request Raw)) (fs : tuples.Forms) (k : Nat),
+    FullRequests 4 (rs.val.map requestCell) mem ∧ FullRequests 5 (fs.val.map linearCell) mem ∧
+    RustMachine.Uniform rs (lookupSpec main) k ∧ Gkr.Catalog rs fs (lookupSpec main) := by
+  obtain ⟨⟨xs,ys,⟨⟨k,run⟩,_⟩,read,terms⟩⟩ := sent
+  obtain ⟨rs,fs,rfl,rfl,ok,aligned⟩ := jobs_at run
+  exact ⟨rs.deref,fs.deref,k,read,terms,ok,aligned⟩
+#print axioms jobs_at
+#print axioms linear_fixed
+#print axioms terms_fixed
+#print axioms stable_jobs
+#print axioms jobs_installed
+end Execution
+end
+end ProjectedTyped
