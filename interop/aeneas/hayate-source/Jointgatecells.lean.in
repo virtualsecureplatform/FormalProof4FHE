@@ -1,0 +1,154 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Fresh (HeaderSite HeaderWriter HeaderMethods HeaderCells EncodedHeader
+  headerSite headerTitle HeaderCall OpeningHeader PublishedAt)
+open Caller.Messages (HeaderBlock)
+variable {writer₀ : HeaderWriter} {bs : Bytes}
+open Fresh (tupleWriter wireFields headerFields headerList headerArray gateCell linkCell
+  stampCell keyCell switchCell)
+open HayateRustSchedule (branch)
+open RustMachine (gateCount)
+open Caller.Manifest (Sized vector vector_exact Rectangle)
+variable {calls₁ calls₂ : LookupCalls} {log₀ : ReaderLog s k}
+    {p : Object s} {f₀ : Form s cfg}
+open wiring.Concrete (raw)
+open Fresh (HeaderData collectedHeader headerGrid)
+open HayateStatementWords (Gate Acc)
+open Caller.Records (Commitment)
+open RustKernels (Public)
+variable {inp : Public s} {data₀ : HayateSetupBytes.Setup} {x₁ x₂ : Digest}
+open Fresh (sessionBytes)
+variable {rawData : HeaderData}
+open Fresh (HeaderPacket InHeaderPacket coefficientAddr borrowAddr endpointAddr initialAddr
+  ToHeader ReachedTuple ReadTuple TupleReady)
+variable {ℓ : Nat}
+open RustMachine (submittedGate gate16 gate17 WireGeneral WireStatement)
+open wiring (Goldilocks)
+variable {gate : Fin k} {pl : wiring.Plan} {ix : Vec Goldilocks} {config : wiring.Config}
+    {stmt : WireStatement} {gen : WireGeneral}
+def ownedMask (xs : List Goldilocks) := Datum.vector (xs.map PublicMemory.coefficient)
+
+def ownedStatement (s : WireStatement) := Datum.data 129 none
+  [ownedMask s.left_a.val,PublicMemory.coefficient s.left_b,
+    ownedMask s.right_a.val,PublicMemory.coefficient s.right_b,
+    ownedMask s.output_a.val,PublicMemory.coefficient s.output_b]
+
+theorem stored_mask {xs : List Goldilocks} {n : Nat}
+    (size : xs.length = n) (b : Goldilocks) :
+    headerArray linkCell (fun i : Fin n => raw (xs[i.val]?.getD b)) = ownedMask xs := by
+  subst n
+  rw [headerArray,headerList,ownedMask,List.map_ofFn]
+  conv => rhs; rw [←List.ofFn_get (xs.map PublicMemory.coefficient)]
+  congr 1
+  apply List.ext_getElem
+  · simp
+  intro i hi hi'
+  simp only [List.getElem_ofFn,List.get_eq_getElem,List.getElem_map,Function.comp_apply]
+  rw [List.getElem?_eq_getElem (by simpa using hi)]
+  rfl
+
+theorem nand_owned (sized : GateShape (α := α) (.atom (.statement stmt))) :
+    gateCell .fused (gate16 stmt) = ownedStatement stmt := by
+  obtain ⟨left,right,out⟩ := sized
+  rw [gate16,gateCell]
+  simp only [wiring.Concrete.cipher,stored_mask left,stored_mask right,stored_mask out]
+  rfl
+
+theorem general_owned (sized : GateShape (α := α) (.atom (.converted gen))) :
+    gateCell .prefixed (gate17 gen) = generalStatement gen := by
+  obtain ⟨inp,lut,out⟩ := sized
+  rw [gate17,gateCell]
+  simp only [wiring.Concrete.operands,wiring.Concrete.cipher,stored_mask inp,stored_mask lut,
+    stored_mask out]
+  rfl
+#print axioms stored_mask
+#print axioms nand_owned
+#print axioms general_owned
+end Execution
+end
+end ProjectedTyped
