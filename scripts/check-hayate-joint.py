@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDrawInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrRepeatInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1933,6 +1933,14 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.DrawReady.kept", "Caller.MachineCode.Blocks.Fresh.DrawInput.values", "Caller.MachineCode.Blocks.Fresh.DrawReady.sample",
     "Caller.MachineCode.Blocks.Fresh.DrawReady.rejected", "Caller.MachineCode.Blocks.Fresh.DrawReady.check", "Caller.MachineCode.Blocks.Fresh.DrawReady.retry",
     "Caller.MachineCode.Blocks.Fresh.DrawReady.loop", "Caller.MachineCode.Blocks.Fresh.DrawMethods.sampled", "Caller.MachineCode.Blocks.Fresh.LinkServices.draw_methods",
+    "Caller.MachineCode.Blocks.Fresh.RepeatState.across", "Caller.MachineCode.Blocks.Fresh.RepeatState.kept", "Caller.MachineCode.Blocks.Fresh.RepeatInput.initialize",
+    "Caller.MachineCode.Blocks.Fresh.RepeatState.size_read", "Caller.MachineCode.Blocks.Fresh.RepeatState.guard", "Caller.MachineCode.Blocks.Fresh.RepeatInput.table_read",
+    "Caller.MachineCode.Blocks.Fresh.RepeatState.columns", "Caller.MachineCode.Blocks.Fresh.RepeatState.table_view", "Caller.MachineCode.Blocks.Fresh.repeat_wire",
+    "Caller.MachineCode.Blocks.Fresh.RepeatInput.draw_entry", "Caller.MachineCode.Blocks.Fresh.RepeatState.invoke", "Caller.MachineCode.Blocks.Fresh.RepeatState.ticket_count",
+    "Caller.MachineCode.Blocks.Fresh.top_projection", "Caller.MachineCode.Blocks.Fresh.RepeatState.in_range", "Caller.MachineCode.Blocks.Fresh.RepeatState.multiply",
+    "Caller.MachineCode.Blocks.Fresh.repeat_table", "Caller.MachineCode.Blocks.Fresh.RepeatState.product", "Caller.MachineCode.Blocks.Fresh.repeat_cleanup",
+    "Caller.MachineCode.Blocks.Fresh.repeat_mismatch", "Caller.MachineCode.Blocks.Fresh.repeat_compare", "Caller.MachineCode.Blocks.Fresh.RepeatState.push_ticket",
+    "Caller.MachineCode.Blocks.Fresh.RepeatState.done", "Caller.MachineCode.Blocks.Fresh.RepeatState.advance", "Caller.MachineCode.Blocks.Fresh.LinkServices.repeat_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
