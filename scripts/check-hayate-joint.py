@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroRoundRead", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroRoundLoop", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1788,6 +1788,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.view_entry", "Caller.MachineCode.Blocks.Fresh.InnerCall.untouched", "Caller.MachineCode.Blocks.Fresh.lane_arguments",
     "Caller.MachineCode.Blocks.Fresh.round_cleanup", "Caller.MachineCode.Blocks.Fresh.round_checked", "Caller.MachineCode.Blocks.Fresh.check_round_wire",
     "Caller.MachineCode.Blocks.Fresh.RoundState.verify_lanes", "Caller.MachineCode.Blocks.Fresh.checked_continue", "Caller.MachineCode.Blocks.Fresh.RoundState.checked_row",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.message", "Caller.MachineCode.Blocks.Fresh.RoundState.challenges", "Caller.MachineCode.Blocks.Fresh.RoundState.eval_view",
+    "Caller.MachineCode.Blocks.Fresh.sample_view", "Caller.MachineCode.Blocks.Fresh.RoundState.evaluate", "Caller.MachineCode.Blocks.Fresh.RoundState.install",
+    "Caller.MachineCode.Blocks.Fresh.round_pair_wire", "Caller.MachineCode.Blocks.Fresh.RoundCalls.pair_at", "Caller.MachineCode.Blocks.Fresh.round_pair_rejected",
+    "Caller.MachineCode.Blocks.Fresh.round_pair_accepted", "Caller.MachineCode.Blocks.Fresh.hook_continue", "Caller.MachineCode.Blocks.Fresh.RoundState.callback",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.store", "Caller.MachineCode.Blocks.Fresh.RoundState.advance", "Caller.MachineCode.Blocks.Fresh.RoundState.finish",
+    "Caller.MachineCode.Blocks.Fresh.RoundState.recompute", "Caller.MachineCode.Blocks.Fresh.RoundState.process", "Caller.MachineCode.Blocks.Fresh.RoundState.loop",
+    "Caller.MachineCode.Blocks.Fresh.RoundCalls.accepted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
