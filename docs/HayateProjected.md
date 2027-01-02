@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_budget`](../interop/aeneas/hayate-source/Jointbybudget.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_tuples`](../interop/aeneas/hayate-source/Jointbytuples.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,11 +67,12 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_budget`](../interop/aeneas/hayate-source/Jointbybudget.lean.in)
-uses the [installed verifier methods](../interop/aeneas/hayate-source/Jointbudgetmethods.lean.in).
+[`Experiment.pq128_service_tuples`](../interop/aeneas/hayate-source/Jointbytuples.lean.in)
+installs the [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
+and the [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`BudgetAt`](../interop/aeneas/hayate-source/Jointbudgetreads.lean.in) requires a
-protocol form, the two role headers and the translated reader operands.
+[`TuplesAt`](../interop/aeneas/hayate-source/Jointtupleloads.lean.in) requires a
+protocol form, the fields loaded from two tuples and the translated reader operands.
 The checks refer to the executed openings and gate visits. The proof
 derives the following facts about that same execution.
 
@@ -88,6 +89,16 @@ derives the following facts about that same execution.
   keeps independent hash queries on the recorded log. It proves that
   omitting them when checking parent labels preserves both the parent
   buffer and the draw count.
+* [`LookupAt.header`](../interop/aeneas/hayate-source/Jointheaderpublished.lean.in)
+  locates each header after its constructor messages. The serializer
+  follows the tuple reference and its borrowed fields, including slices.
+  It writes vector lengths from the heap. The [five encodings](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireSession.lean)
+  cover direct v16, batched v16 and prefixed v17 rotation and both
+  switch formats. The [opening reads](../interop/aeneas/hayate-source/Jointdirectsized.lean.in)
+  give the commitment dimensions. The [switch operands](../interop/aeneas/hayate-source/Jointoperandsize.lean.in)
+  give the 2,048-word accumulator widths. With these sizes the
+  [submitted arrays](../interop/aeneas/hayate-source/Jointsubmittedwire.lean.in)
+  encode to the session bytes without truncation or padding.
 * The [gate visits](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateRecorded.lean)
   recover each callback in gate order. [`GateLog.At.order`](../interop/aeneas/hayate-source/Jointgatehistory.lean.in)
   accounts for the rotation loop, the input-digit loop and the
@@ -144,9 +155,13 @@ preserves the transcript and result of every permitted script. For a
 more general table, [`pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
 takes the two stacked cost checks as hypotheses.
 
-Both paths still require the header bytes and
+[`pq128_service_budget`](../interop/aeneas/hayate-source/Jointbybudget.lean.in)
+takes both header messages as premises. The tuple theorem derives them
+from [`TupleLoads`](../interop/aeneas/hayate-source/Jointtupleloads.lean.in),
+which requires that the reached tuples contain the submitted fields.
+Both theorems still require
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
-The latter relates the translated computations at the specified positions
+This relates the translated computations at the specified positions
 to terminal checks and the queries and values copied to the openings.
 These obligations keep the bound conditional. The service model also
 assumes that the source inventory is checked and that imported methods
