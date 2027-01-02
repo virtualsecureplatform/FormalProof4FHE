@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateOutputRelay", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateOutputTables", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1586,6 +1586,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.nested_view", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.entered", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.renew",
     "Caller.MachineCode.Blocks.Fresh.IncomingColumn.kept", "Caller.MachineCode.Blocks.Fresh.CipherColumns.kept", "Caller.MachineCode.Blocks.Fresh.IncomingColumn.moved",
     "Caller.MachineCode.Blocks.Fresh.CipherColumns.finish", "Caller.MachineCode.Blocks.Fresh.CipherColumns.batch_received",
+    "Caller.MachineCode.Blocks.Fresh.incoming_vector", "Caller.MachineCode.Blocks.Fresh.HeaderPacket.direct_end", "Caller.MachineCode.Blocks.Fresh.DirectAt.sent",
+    "Caller.MachineCode.Blocks.Fresh.ReadyGates.direct_columns", "Caller.MachineCode.Blocks.Fresh.ViewRows.kept", "Caller.MachineCode.Blocks.Fresh.collected_views",
+    "Caller.MachineCode.Blocks.Fresh.receive_views", "Caller.MachineCode.Blocks.Fresh.relay_vector", "Caller.MachineCode.Blocks.Fresh.local_vector",
+    "Caller.MachineCode.Blocks.Fresh.relay_views", "Caller.MachineCode.Blocks.Fresh.mask_views", "Caller.MachineCode.Blocks.Fresh.PairTables.kept",
+    "Caller.MachineCode.Blocks.Fresh.relay_proof_addr", "Caller.MachineCode.Blocks.Fresh.OutputsAt.tables",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
