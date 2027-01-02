@@ -1,0 +1,121 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {sub : curves.PackedSubclaim Raw} {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+open Fresh (PowerMethods WeightMethods PowerLog WeightLog WeightInput powerCell foldLabel)
+variable {main : Bool} {tau : Raw} {idx₀ : Nat} {q₁ : WordsList}
+open Fresh (FoldSite FoldVisit ProductSource ProductRequest InHeaderPacket ProductBuilder SharedInput)
+open HayateRustAccepted (Surface)
+open Caller (Opening)
+open curves (Geometry)
+variable {api : Surface} {fs : FoldSite} {packet : Datum} {ℓ k g : Nat} {n₀ : Usize}
+    {r : Nat} {op : Opening r}
+open Caller.Physical (factors cell)
+variable {ev₁ ev₂ : Caller.MachineCode.Receipt}
+
+def productBuilder : ProductBuilder := fun n w d => do
+  let vars ← fromBits .Usize n
+  let width ← fromBits .Usize w
+  let count ← fromBits .Usize d
+  match curves.paired_products curves.gold vars width count with
+  | .ok sh => some (shapeCell sh)
+  | _ => none
+
+def productVars (fs : FoldSite) := if fs.main then 18#usize else 8#usize
+def productFactors (fs : FoldSite) := if fs.main then 16#usize else 13#usize
+def productRounds (fs : FoldSite) := if fs.main then 17 else 7
+
+theorem product_factors (fs : FoldSite) :
+    (productFactors fs).val = fs.arity ∧ fs.arity = factors fs.main := by
+  cases fs <;> exact ⟨rfl,rfl⟩
+
+theorem product_shape
+    (made : productBuilder (productVars fs).val (8#usize).val fs.arity = some reply) :
+    ∃ sh, Geometry sh (productRounds fs) (factors fs.main) ∧ reply = shapeCell sh := by
+  obtain ⟨count,arity⟩ := product_factors fs
+  rw [←count] at made
+  simp only [productBuilder,unpack_bits,Option.bind_eq_bind,Option.bind_some] at made
+  split at made <;> try contradiction
+  rename_i sh paired
+  exact ⟨sh,curves.formed_shape (by cases fs <;> rfl) rfl (count.trans arity) paired,
+    (Option.some.inj made).symm⟩
+
+theorem product_cells
+    (req : ProductRequest fs api ptr ℓ id (shapeCell sh) (sharedCell (Packed.shared trial))
+      (weights.val.map columnVec) mem args) :
+    ∃ gp, FoldInput gp (enter 30 mem args) ∧
+      TypedFold gp sh (Packed.shared trial) weights (productFactors fs) := by
+  rw [←round_cells] at req
+  have rowsFixed : value push (.vector (roundCells (roundGrid weights))) =
+      .vector (roundCells (roundGrid weights)) := by
+    rw [round_cells]
+    exact field_grid_fixed push weights
+  obtain ⟨gp,input,layout,data,rows,terms⟩ := req.entered (shapePush := shapeCell_fixed push sh)
+    (proofPush := shared_fixed trial) (rowPush := rowsFixed)
+  exact ⟨gp,input,layout,data,rows,terms.trans (product_factors fs).1.symm⟩
+#print axioms product_factors
+#print axioms product_shape
+
+#print axioms product_cells
+
+end Execution
+end
+end ProjectedTyped

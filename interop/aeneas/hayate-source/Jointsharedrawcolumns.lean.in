@@ -1,0 +1,137 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+open Fresh (PowerMethods WeightMethods PowerLog WeightLog WeightInput powerCell foldLabel)
+variable {main : Bool} {tau : Raw} {idx₀ : Nat} {q₁ : WordsList}
+open Fresh (FoldSite FoldVisit ProductSource ProductRequest InHeaderPacket ProductBuilder SharedInput)
+open HayateRustAccepted (Surface)
+open Caller (Opening)
+open curves (Geometry)
+variable {api : Surface} {fs : FoldSite} {packet : Datum} {ℓ k g : Nat} {n₀ : Usize}
+    {r : Nat} {op : Opening r}
+open Caller.Physical (factors cell)
+variable {ev₁ ev₂ : Caller.MachineCode.Receipt}
+open Caller.Physical (atQuery atVector questionsAt columnsAt)
+open HayateDeferredLayout (item sub empty)
+open HayateTerminalMessages renaming start → offset
+open RustMachine (pairCast)
+open support (Claim Claims Answers PackedRows PolyQuery)
+open HayateRustFactorTables (termIndex)
+variable {job : ManyBuild} {registry : List Claim} {stage : Claim} {s col i : Nat}
+    {column : Answers} {event : MVec} {question : PolyQuery} {out : Subs}
+
+theorem Packed.Stages.dimensions
+    (record : Packed.Stages op registry)
+    (valid : HayateDeferredStages.Valid (op.request.stages.source op.proof) main)
+    (hit : registry[s]? = some stage) :
+    Caller.Physical.Dimensions op s stage.values_per_table.val.length stage.queries.val.length := by
+  have size : s < HayateDeferredStages.count (op.request.stages.source op.proof) := by
+    rw [←valid.questions]
+    change s < op.request.stages.claim.2.1.val.length
+    rw [record.asked,List.length_map]
+    exact (List.getElem?_eq_some_iff.mp hit).choose
+  obtain ⟨asks,copies⟩ := record.stage hit
+  have n := (congrArg List.length asks).trans (List.length_map _)
+  have d := (congrArg List.length copies).trans (List.length_map _)
+  refine ⟨n,d,?_⟩
+  intro j
+  have good := valid.stage ⟨s,size⟩
+  exact (good.checked ⟨j.val,(j.isLt.trans_eq d.symm).trans_eq good.parent⟩).parent.trans n
+
+theorem Packed.Stage.asked_at (stored : Packed.Stage op s stage)
+    (hit : stage.queries.val[i]? = some question) : atQuery op s i = support.question question := by
+  change (questionsAt op s)[i]?.getD empty = _
+  rw [stored.asked,List.getElem?_map,hit]
+  rfl
+
+theorem Packed.Stage.column_at (stored : Packed.Stage op s stage)
+    (hit : stage.values_per_table.val[col]? = some column) :
+    sub (sub op.request.stages.claim.2.2 s) col = Packed.columnWords column := by
+  change (columnsAt op s)[col]?.getD empty = _
+  rw [stored.copied,List.getElem?_map,hit]
+  rfl
+
+theorem Packed.Stages.column_copy (record : Packed.Stages op registry)
+    (valid : HayateDeferredStages.Valid (op.request.stages.source op.proof) main)
+    (hit : registry[s]? = some stage) (row : stage.values_per_table.val[col]? = some column)
+    (query : stage.queries.val[i]? = some question) :
+    Packed.Copy column.val[i]? (atVector op s col i) := by
+  have copied := (record.stage hit).column_at row
+  have height := (record.dimensions valid hit).height
+    ⟨col,(List.getElem?_eq_some_iff.mp row).choose⟩
+  change (sub (sub op.request.stages.claim.2.2 s) col).val.length = _ at height
+  rw [copied,Packed.columnWords,support.vecMap,List.length_map] at height
+  have bound : i < column.val.length :=
+    (List.getElem?_eq_some_iff.mp query).choose.trans_eq height.symm
+  refine ⟨_,List.getElem?_eq_getElem bound,?_⟩
+  rw [atVector,copied]
+  change _ = (column.val.map (fun v => support.words v.deref))[i]?.getD empty
+  rw [List.getElem?_map,List.getElem?_eq_getElem bound]
+  rfl
+#print axioms Packed.Stages.dimensions
+
+#print axioms Packed.Stage.asked_at
+#print axioms Packed.Stage.column_at
+#print axioms Packed.Stages.column_copy
+end Execution
+end
+end ProjectedTyped

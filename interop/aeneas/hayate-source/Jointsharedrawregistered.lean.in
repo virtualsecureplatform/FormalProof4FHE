@@ -1,0 +1,131 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+open Fresh (OuterServices OuterInput ForwardInput Resumes outerProof packedProof)
+variable {seq₀ seq₁ seq₂ : List Token} {ops₀ ops₁ ops₂ : List Token}
+open Fresh (FoldParams FoldInput FoldLog FoldMethods foldCell FoldFactors AcceptedZeros subclaimCell)
+open curves (SharedData WordsList Subs MVec)
+open Caller.Records (SharedKeyFoldedRelationProof)
+variable {gp : FoldParams} {trial : SharedKeyFoldedRelationProof types} {batch : SharedData}
+    {weights : WordsList} {count : Usize} {sub₀ : ProductCheck} {qs : Subs} {answers : List Datum}
+open Storage (writers stored)
+open Fresh (PowerMethods WeightMethods PowerLog WeightLog WeightInput powerCell foldLabel)
+variable {main : Bool} {tau : Raw} {idx₀ : Nat} {q₁ : WordsList}
+open Fresh (FoldSite FoldVisit ProductSource ProductRequest InHeaderPacket ProductBuilder SharedInput)
+open HayateRustAccepted (Surface)
+open Caller (Opening)
+open curves (Geometry)
+variable {api : Surface} {fs : FoldSite} {packet : Datum} {ℓ k g : Nat} {n₀ : Usize}
+    {r : Nat} {op : Opening r}
+open Caller.Physical (factors cell)
+variable {ev₁ ev₂ : Caller.MachineCode.Receipt}
+open Caller.Physical (atQuery atVector questionsAt columnsAt)
+open HayateDeferredLayout (item sub empty)
+open HayateTerminalMessages renaming start → offset
+open RustMachine (pairCast)
+open support (Claim Claims Answers PackedRows PolyQuery)
+open HayateRustFactorTables (termIndex)
+variable {job : ManyBuild} {registry : List Claim} {stage : Claim} {s col i : Nat}
+    {column : Answers} {event : MVec} {question : PolyQuery} {out : Subs}
+variable {built : Claims} {start₀ borrow poly : Nat}
+
+def CoveredProduct (main : Bool) (k : Nat) (registry : List Claim)
+    (batch : SharedData) (out : Subs) :=
+  ∃ borrow poly q extra, support.Created registry (offset main k) k (factors main) borrow poly
+    (Gkr.map (Gkr.map pairCast) out) batch.gate_coeff_ntt_values.deref batch.key_values.deref q extra
+
+theorem registered_product
+    (record : Packed.Stages op registry)
+    (valid : HayateDeferredStages.Valid (op.request.stages.source op.proof) main)
+    (all : CoveredProduct main (g+1) registry batch out)
+    (query : out.val[i]? = some event) :
+    Packed.Asked op main (g+1) i event ∧
+      ∀ h, Packed.Copy (Packed.source batch i h) (cell op main g i h) := by
+  obtain ⟨_,_,_,_,made⟩ := all
+  obtain ⟨a,atA,qa,_,coeff⟩ := made.productRows
+  obtain ⟨b,atB,qb,_,keys⟩ := made.keyRows
+  have hit : (Gkr.map (Gkr.map pairCast) out).val[i]? = some (Gkr.map pairCast event) := by
+    rw [Gkr.map,List.getElem?_map,query]; rfl
+  have left := show a.queries.val[i]? = some (Gkr.map pairCast event) by rw [qa]; exact hit
+  have right := show b.queries.val[i]? = some (Gkr.map pairCast event) by rw [qb]; exact hit
+  refine ⟨⟨(record.stage atA).asked_at left,(record.stage atB).asked_at right⟩,?_⟩
+  rintro (⟨j,x⟩ | j)
+  · obtain ⟨col,entry,gate,row,gateAt,rowAt,rfl⟩ := coeff.row x.val x.isLt
+      (termIndex j) (Nat.lt_succ_of_le (HayateRustFactorTables.termIndex_le _))
+    change batch.gate_coeff_ntt_values.val[x.val]? = some gate at gateAt
+    simp only [Packed.source,cell,gateAt,Bind.bind,Option.bind_some,rowAt]
+    exact record.column_copy valid atA entry left
+  have inside : j.val < batch.key_values.val.length := j.isLt.trans_eq made.keyCount.symm
+  have atKey := List.getElem?_eq_getElem inside
+  have stageKey := show b.values_per_table.val[j.val]? = some batch.key_values.val[j.val] by
+    rw [keys];exact atKey
+  simp only [Packed.source,cell,atKey]
+  exact record.column_copy valid atB stageKey right
+
+theorem ReplayedProduct.relation
+    (read : ReplayedProduct fs (g+1) trial ops out)
+    (record : Packed.Stages op registry)
+    (valid : HayateDeferredStages.Valid (op.request.stages.source op.proof) fs.main)
+    (made : CoveredProduct fs.main (g+1) registry (Packed.shared trial) out) :
+    Packed.FoldedRelation op fs.main (productRounds fs) g trial ops := by
+  obtain ⟨rest,sh,cnt,gate,deg,rows,geo,f,n,e,size,draw,pass⟩ := read
+  exact ⟨rest,sh,cnt,gate,deg,rows,out,geo,f,n,e,size,draw,pass,
+    fun _ _ hit => registered_product record valid made hit⟩
+#print axioms registered_product
+
+#print axioms ReplayedProduct.relation
+
+end Execution
+end
+end ProjectedTyped
