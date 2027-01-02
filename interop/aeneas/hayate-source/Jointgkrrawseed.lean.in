@@ -1,0 +1,76 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+def seedPair (pt cur : Vec Sextic) := Datum.tuple [sexticSeq pt.deref,sexticSeq cur.deref]
+def emptyPoint : Slice Sextic := ⟨[],by decide⟩
+
+theorem scalar_read (ns : List Nat) {label : Bytes} {key : Slice U8}
+    (eq : stream.data key = label) :
+    popCoin (Caller.Feedback.coin label ns) key = ok (HayateRustChannel.reply ns,[]) := by
+  change popCoin (coinTokens label ns) key = _
+  simp only [popCoin,coinTokens,RustMachine.extension,List.cons_append,List.nil_append]
+  rw [ite_eq_left ⟨trivial,eq.symm⟩]
+
+theorem seed_replay (src : Datum.vector xs = evalSeq top)
+    (run : SeedLog treeOperations xs ops ret) :
+    ∃ pt cur, transitions.begin_tree transitions.field treeReader ops top = ok ((pt,cur),[]) ∧
+      ret = seedPair pt cur := by
+  obtain ⟨bytes,ns,_,_,emit,rfl,point₀,values,rfl⟩ := run
+  simp only [treeOperations,src,unmarshal eval_seq_inj,Option.map_some,Option.some.injEq] at emit
+  subst bytes
+  unfold drawnCell at point₀ values
+  obtain ⟨pt,first,rfl⟩ := tree_point (r := emptyPoint) rfl point₀
+  obtain ⟨cur,second,rfl⟩ := tree_values src values
+  refine ⟨pt,cur,?_,?_⟩
+  · have written := show consumeMessage
+        (.append topLabel (pairBytes top) :: Caller.Feedback.coin muLabel ns)
+        topLabel (pairBytes top) = ok (Caller.Feedback.coin muLabel ns) by
+      simp [consumeMessage]
+    rw [transitions.begin_tree]
+    simp only [lift,bind_tc_ok,treeReader]
+    erw [written,bind_tc_ok,scalar_read ns (label := muLabel) (by rfl),bind_tc_ok]
+    change (do
+      let pt ← transitions.coordinate transitions.field (HayateRustChannel.reply ns) emptyPoint
+      let cur ← transitions.interpolate transitions.field top (HayateRustChannel.reply ns)
+      ok ((pt,cur),[])) = _
+    rw [first,bind_tc_ok,second,bind_tc_ok]
+  change Datum.tuple [value pop (sexticSeq pt.deref),value pop (sexticSeq cur.deref)] = _
+  rw [sextic_vec_fixed,sextic_vec_fixed]
+  rfl
+#print axioms scalar_read
+#print axioms seed_replay
+end Execution
+end
+end ProjectedTyped

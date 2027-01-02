@@ -1,0 +1,73 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+def treeOperations : TreeOperations where
+  emit xs := (typedValue evalSeq (.vector xs)).map pairBytes
+  coordinate x xs := do
+    let m ← typedValue sexticCell x
+    let p ← typedValue sexticSeq (.vector xs)
+    match transitions.coordinate transitions.field m p with
+    | .ok ys => some (ys.val.map sexticCell)
+    | _ => none
+  interpolate xs x := do
+    let pairs ← typedValue evalSeq (.vector xs)
+    let m ← typedValue sexticCell x
+    match transitions.interpolate transitions.field pairs m with
+    | .ok ys => some (ys.val.map sexticCell)
+    | _ => none
+
+theorem tree_point {r : Slice Sextic}
+    (eq : Datum.vector xs = sexticSeq r)
+    (step : treeOperations.coordinate (sexticCell mu) xs = some ys) :
+    ∃ out, transitions.coordinate transitions.field mu r = ok out ∧
+      ys = out.val.map sexticCell := by
+  simp only [treeOperations,eq,unmarshal sextic_seq_inj,unmarshal sextic_inj,
+    Option.bind_eq_bind,Option.bind_some] at step
+  split at step <;> try contradiction
+  exact ⟨_,by assumption,(Option.some.inj step).symm⟩
+
+theorem tree_values (eq : Datum.vector xs = evalSeq top)
+    (step : treeOperations.interpolate xs (sexticCell mu) = some ws) :
+    ∃ out, transitions.interpolate transitions.field top mu = ok out ∧
+      ws = out.val.map sexticCell := by
+  simp only [treeOperations,eq,unmarshal eval_seq_inj,unmarshal sextic_inj,
+    Option.bind_eq_bind,Option.bind_some] at step
+  split at step <;> try contradiction
+  exact ⟨_,by assumption,(Option.some.inj step).symm⟩
+#print axioms tree_point
+#print axioms tree_values
+end Execution
+end
+end ProjectedTyped

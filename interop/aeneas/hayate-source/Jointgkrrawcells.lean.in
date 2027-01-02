@@ -1,0 +1,101 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (treeReader pairBytes consumeMessage popCoin coinTokens)
+open RustMachine.Typed (types)
+open Caller.Records (LookupProof LayerProof CubicPoly)
+open HayateLeaves (Sextic)
+open Fresh (TreeOperations SeedLog drawnCell sexticCell linkCell topLabel muLabel)
+open HayateRustUllbcHeap (Root)
+open Storage (writers)
+open Aeneas.Std (Array)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {xs ys ws rs : List Datum} {ops ts us : List Token} {ns : List Nat} {bytes : Bytes}
+    {ret : Datum} {top : Slice tuples.Pair} {mu : Sextic} {pt cur : Vec Sextic}
+    {lk : LookupProof types} {name : Root → Root}
+def sexticSeq (xs : Slice Sextic) := Datum.vector (xs.val.map sexticCell)
+def evalCell (p : tuples.Pair) := Datum.array (p.val.map sexticCell)
+def evalSeq (xs : Slice tuples.Pair) := Datum.vector (xs.val.map evalCell)
+
+theorem sextic_inj : Function.Injective sexticCell :=
+  fun _ _ eq => List.ofFn_injective
+    (List.map_injective_iff.mpr linkCell_injective (Storage.wrapped_injective 7 eq))
+
+theorem sextic_seq_inj : Function.Injective sexticSeq :=
+  fun _ _ eq => Subtype.ext (List.map_injective_iff.mpr sextic_inj (Datum.vector.inj eq))
+
+theorem eval_cell_inj : Function.Injective evalCell :=
+  fun _ _ eq => Subtype.ext (List.map_injective_iff.mpr sextic_inj (Datum.array.inj eq))
+
+theorem eval_seq_inj : Function.Injective evalSeq :=
+  fun _ _ eq => Subtype.ext (List.map_injective_iff.mpr eval_cell_inj (Datum.vector.inj eq))
+
+theorem sextic_written (α : Type) (x : wide.Element) :
+    (writers (α := α)).extension.value x = sexticCell (sextic x) := by
+  change Storage.wideWord (α := α) (Caller.Values.scalar (sextic x)) = _
+  rw [Storage.coefficients,sexticCell,List.map_ofFn]
+  rfl
+
+theorem eval_written (α : Type) (p : Array wide.Element 2#usize) :
+    ((writers (α := α)).array2 writers.extension).value p = evalCell (Gkr.evals p) := by
+  change Datum.array ((p.val.map (fields (α := α)).extension.emit).map
+    (writers (α := α)).extension.put) =
+    Datum.array ((p.val.map sextic).map sexticCell)
+  erw [List.map_map,List.map_map]
+  change Datum.array (p.val.map (writers (α := α)).extension.value) = _
+  erw [show (writers (α := α)).extension.value = sexticCell ∘ sextic from
+    funext (sextic_written α)]
+  rfl
+
+theorem sextic_fixed (name : Root → Root) (x : Sextic) :
+    value name (sexticCell x) = sexticCell x := by
+  simp only [sexticCell,value,map_eq,List.map_cons,List.map_nil,List.map_map]
+  rfl
+
+theorem sextic_vec_fixed (name : Root → Root) (x : Vec Sextic) :
+    value name (sexticSeq x.deref) = sexticSeq x.deref := by
+  simp only [sexticSeq,value,map_eq,List.map_map,
+    show value name ∘ sexticCell = sexticCell from funext (sextic_fixed name)]
+
+theorem eval_cell_fixed (name : Root → Root) (p : tuples.Pair) :
+    value name (evalCell p) = evalCell p := by
+  simp only [evalCell,value,map_eq,List.map_map,
+    show value name ∘ sexticCell = sexticCell from funext (sextic_fixed name)]
+
+theorem eval_seq_fixed (name : Root → Root) (v : Slice tuples.Pair) :
+    value name (evalSeq v) = evalSeq v := by
+  simp only [evalSeq,value,map_eq,List.map_map,
+    show value name ∘ evalCell = evalCell from funext (eval_cell_fixed name)]
+#print axioms sextic_inj
+#print axioms sextic_seq_inj
+#print axioms eval_cell_inj
+#print axioms eval_seq_inj
+#print axioms sextic_written
+#print axioms eval_written
+#print axioms sextic_fixed
+#print axioms sextic_vec_fixed
+#print axioms eval_cell_fixed
+#print axioms eval_seq_fixed
+end Execution
+end
+end ProjectedTyped
