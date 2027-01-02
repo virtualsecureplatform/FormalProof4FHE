@@ -1,0 +1,100 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {sub : curves.PackedSubclaim Raw} {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+open Fresh (OuterOperations OuterCalls ReturnInput packedData zeroResult unitPass)
+variable {tr ptr : Addr} {words : List Datum} {n : Nat}
+def outerOperations : OuterOperations where
+  check cfg n first := do
+    let sh ← typedValue shapeCell cfg
+    let deg ← fromBits .Usize n
+    let rows ← typedValue columnGrid (.vector first)
+    match curves.check_first curves.gold sh deg rows.deref with
+    | .ok (.Ok _) => some true
+    | .ok (.Err _) => some false
+    | _ => none
+  equality n ps ms qs := do
+    let w ← fromBits .Usize n
+    let points ← typedValue columnGrid (.vector ps)
+    let mix ← typedValue columnVec (.vector ms)
+    let query ← typedValue pointVec (.vector qs)
+    (normalReply (curves.evaluate_public_equality curves.gold w points.deref mix.deref
+      query.deref)).map columnVec
+
+theorem checked_initial
+    (read : outerOperations.check (shapeCell sh) deg.val (rows.val.map columnVec) = some true) :
+    curves.check_first curves.gold sh deg rows.deref = ok (.Ok ()) := by
+  have grid : Datum.vector (rows.val.map columnVec) = columnGrid rows := rfl
+  simp only [outerOperations,unmarshal shapeCell_injective,unpack_bits,grid,
+    unmarshal columnGrid_injective,Option.bind_eq_bind,Option.bind_some] at read
+  split at read <;> try contradiction
+  assumption
+
+theorem equality_value
+    (read : outerOperations.equality w.val (points.val.map columnVec) (mix.val.map linkCell)
+      (query.val.map pointCell) = some output) :
+    ∃ eqs, curves.evaluate_public_equality curves.gold w points.deref mix.deref query.deref =
+      ok eqs ∧ output = columnVec eqs := by
+  have grid : Datum.vector (points.val.map columnVec) = columnGrid points := rfl
+  have line : Datum.vector (mix.val.map linkCell) = columnVec mix := rfl
+  have arr : Datum.vector (query.val.map pointCell) = pointVec query := rfl
+  simp only [outerOperations,unpack_bits,grid,line,arr,unmarshal columnGrid_injective,
+    unmarshal columnVec_injective,unmarshal pointVec_injective,Option.bind_eq_bind,Option.bind_some]
+    at read
+  obtain ⟨eqs,hit,out⟩ := Option.map_eq_some_iff.mp read
+  exact ⟨eqs,reply_ok hit,out.symm⟩
+#print axioms checked_initial
+
+#print axioms equality_value
+
+end Execution
+end
+end ProjectedTyped

@@ -1,0 +1,107 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+open Fresh (RoundLog RoundValues packedRoundLabel packedChallengeLabel packedResult movedCells)
+variable {query : Vec (MatrixPair Raw)} {index₀ : Usize} {tail : List Token} {targets : List Datum}
+    {sub : curves.PackedSubclaim Raw} {rounds : Vec (Vec Raw)}
+open Fresh (CheckRows PackedInput PackedLog PackedServices factorShape roundCells)
+variable {pf : curves.PackedProof Raw} {x₀ y₀ : State (Item α) T} {fuel depth : Nat}
+    {mem post : Heap} {args : List Datum} {ans : HayateRustUllbcCall.Reply} {id : Nat}
+open HayateRustUllbcHeap renaming Address → Addr
+variable {shapePtr claimPtr proof hookPtr : Addr}
+open Fresh (SameSession)
+open curves (ProductCheck)
+variable {point₀ : MatrixPair Raw} {z₁ : curves.ZeroProof Raw}
+    {points : Vec (Vec Raw)} {eqs : Vec Raw} {m₀ m₁ m₂ m₃ : Heap} {x₁ x₂ x₃ : State (Item α) T}
+theorem played_count {rs : List (Vec Raw)} {out : List (MatrixPair Raw)}
+    (played : curves.Played packedFeedback w ts rs expected us claim out) :
+    out.length = rs.length := by
+  induction played with
+  | nil => rfl
+  | cons _ _ ih => simp only [List.length_cons,ih]
+
+theorem packed_count
+    (run : curves.verify_with_rounds curves.gold packedFeedback ts sh claim.deref pf =
+      ok (.Ok sub,us)) : sub.query.val.length = sh.num_vars.val := by
+  dsimp only [curves.verify_with_rounds] at run
+  obtain ⟨r,_,run⟩ := HayateExtract.advance run
+  obtain ⟨_,ec,run⟩ := HayateExtract.advance run
+  cases r <;> cases ec
+  rotate_left
+  · obtain ⟨_,e,run⟩ := HayateExtract.advance run
+    cases e
+    cases run
+  obtain ⟨b,dims,run⟩ := HayateExtract.advance run
+  cases b
+  · cases run
+  have size : pf.rounds.val.length = sh.num_vars.val := by
+    dsimp only [curves.proof_dimensions] at dims
+    split at dims
+    · cases dims
+    next eq =>
+      change pf.rounds.deref.val.length = _
+      simpa using eq
+  obtain ⟨⟨r,_⟩,_,run⟩ := HayateExtract.advance run
+  obtain ⟨_,ec,run⟩ := HayateExtract.advance run
+  cases r <;> cases ec
+  rotate_left
+  · obtain ⟨_,e,run⟩ := HayateExtract.advance run
+    cases e
+    cases run
+  obtain ⟨_,_,run⟩ := HayateExtract.advance run
+  exact (played_count (curves.rounds run)).trans size
+
+theorem reduced_width_count
+    (run : curves.reduced_shape curves.gold sh = ok sh₁) :
+    sh₁.width = sh.width ∧ sh₁.num_vars.val + 1 = sh.num_vars.val := by
+  dsimp only [curves.reduced_shape] at run
+  obtain ⟨_,_,run⟩ := HayateExtract.advance run
+  obtain ⟨_,sub,run⟩ := HayateExtract.advance run
+  obtain ⟨_,_,run⟩ := HayateExtract.advance run
+  cases run
+  exact ⟨rfl,(curves.decrease sub).symm⟩
+#print axioms played_count
+#print axioms packed_count
+
+#print axioms reduced_width_count
+
+end Execution
+end
+end ProjectedTyped
