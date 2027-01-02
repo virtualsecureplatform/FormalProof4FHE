@@ -1,0 +1,198 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+open HayateLeaves (Sextic)
+open Fresh (LeafOperations LeafQuery LeafChecked LeafMethods LeafGuard sexticCell)
+variable {jobs num width : Nat} {spec : Fin (jobs+1) → HayateLookupRequests.Spec width}
+    {fs : tuples.Forms} {coins : Vec tuples.Ticket} {trials : Vec (Vec Sextic)}
+    {pt cur scs : Vec Sextic} {pulled : LeafQuery} {pointRaw : dense.BroadcastQuery Raw}
+    {columns : Slice (Vec Raw)}
+    {values : List Datum} {vars : Usize}
+open Fresh (linkCell ticketCell)
+variable {lookup₀ : LookupTape}
+def leafMatrix (m : dense.Matrix Raw) :=
+  Datum.data 268 none [tupleWord m.width,columnVec m.values]
+
+def leafPair (p : dense.MatrixPair Raw) :=
+  Datum.data 150 none [leafMatrix p.zero,leafMatrix p.one]
+
+def leafQuery (q : dense.BroadcastQuery Raw) : LeafQuery :=
+  ⟨q.query.val.map leafPair,q.post_matrix.map leafMatrix⟩
+
+def leafScalar (n : Nat) (point : List Datum) : Option (Option LeafQuery) := do
+  let vars ← typedValue tupleWord (.bits n)
+  let xs ← typedValue sexticSeq (.vector point)
+  match dense.scalar_query dense.gold dense.basis vars 8#usize xs with
+  | .ok (.Ok q) => some (some (leafQuery q))
+  | .ok (.Err _) => some none
+  | _ => none
+
+/-- The no-matrix branch of the translated project_terminal. The point size
+    proved from the GKR layers rules out the other branch for both lookups. -/
+def leafProject (query : Datum) (cols : List Datum) : Option (Option (List Datum)) := do
+  let .data 368 none [_,.data 376 (some 0) []] := query | none
+  let xs ← typedValue sourceTable (.vector cols)
+  match tuples.project_sources tuples.datum tuples.field tuples.letters 8#usize xs with
+  | .ok (.Ok scs) => some (some (scs.val.map sexticCell))
+  | .ok (.Err _) => some none
+  | _ => none
+
+def leafTerminal (rs fs tickets claims vals : List Datum) : Option Bool := do
+  let req ← typedValue requestTable (.vector rs)
+  let forms ← typedValue formTable (.vector fs)
+  let coins ← typedValue ticketTable (.vector tickets)
+  let ys ← typedValue sexticSeq (.vector claims)
+  let zs ← typedValue sexticSeq (.vector vals)
+  match tuples.terminal tuples.datum tuples.field tuples.letters req forms coins ys zs with
+  | .ok pass => some pass
+  | _ => none
+
+def translatedLeaf : LeafOperations := ⟨leafScalar,leafProject,leafTerminal⟩
+
+theorem leaf_scalar_read (ran : leafScalar n (pt.val.map sexticCell) = some (some pulled)) :
+    ∃ (vars : Usize) (q : dense.BroadcastQuery Raw), vars.val = n ∧
+      dense.scalar_query dense.gold dense.basis vars 8#usize pt.deref = ok (.Ok q) ∧
+      pulled = leafQuery q := by
+  obtain ⟨vars,read,rest⟩ := Option.bind_eq_some_iff.mp ran
+  have size : vars.val = n := Datum.bits.inj (typed_value (put := tupleWord) read)
+  simp only [unmarshal_point,Option.bind_eq_bind,Option.bind_some] at rest
+  split at rest <;> cases rest
+  exact ⟨vars,_,size,by assumption,rfl⟩
+
+theorem leaf_project_read (plain : pointRaw.post_matrix = none)
+    (ran : leafProject (leafQuery pointRaw).encode (columns.val.map columnVec) =
+      some (some values)) :
+    ∃ scs, tuples.project_sources tuples.datum tuples.field tuples.letters 8#usize columns =
+      ok (.Ok scs) ∧ values = scs.val.map sexticCell := by
+  have inv : typedValue sourceTable (.vector (columns.val.map columnVec)) = some columns :=
+    unmarshal source_table_inj _
+  simp only [leafProject,leafQuery,LeafQuery.encode,plain,Option.map_none,inv,
+    Option.bind_eq_bind,Option.bind_some] at ran
+  split at ran <;> cases ran
+  exact ⟨_,by assumption,rfl⟩
+
+theorem leaf_terminal_read
+    (ran : leafTerminal (rs₀.val.map requestCell) (fs.val.map linearCell)
+      (coins.val.map ticketDatum) (cur.val.map sexticCell) (scs.val.map sexticCell) = some true) :
+    tuples.terminal tuples.datum tuples.field tuples.letters rs₀ fs coins cur scs = ok true := by
+  have req : typedValue requestTable (.vector (rs₀.val.map requestCell)) = some rs₀ :=
+    unmarshal request_table_inj _
+  have forms : typedValue formTable (.vector (fs.val.map linearCell)) = some fs :=
+    unmarshal form_table_inj _
+  have tickets : typedValue ticketTable (.vector (coins.val.map ticketDatum)) = some coins.deref :=
+    unmarshal ticket_table_inj _
+  simp only [leafTerminal,req,forms,tickets,unmarshal_point,Option.bind_eq_bind,Option.bind_some] at ran
+  split at ran <;> try contradiction
+  cases ran
+  assumption
+#print axioms leaf_scalar_read
+#print axioms leaf_project_read
+#print axioms leaf_terminal_read
+
+end Execution
+end
+end ProjectedTyped
