@@ -1,0 +1,173 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 12500000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Caller.MachineCode.Erasure (State)
+open WhirMultiProof (Raw)
+open Fresh (AlgebraEntry AlgebraTrace Occurs algebraFor comparisonAddr sessionIndex)
+variable {p : Object s} {rs₀ : Slice (tuples.Request Raw)} {lk : LookupProof types}
+    {ℓ tx : Nat} {pAddr : Addr} {clock : Nat} {v₀ : HayateRustEntry.Entry}
+    {machine : Imports (State (Item α) T)} {inet : Input (Item α) (State (Item α) T)}
+    {pick : Decode (Item α) (State (Item α) T)}
+open Fresh (JobSite JobMethods JobInputs StableJobs JobRoute JobStorage FullRequests)
+
+open Fresh (IssueCalls HelperAt SixthDegree FlightInput AlgebraSetup)
+
+open Fresh (ProfileWords lookupWords SharedRows SharedForms WrapperParam)
+open HayateRustEntry (Entry)
+
+open Fresh (StackLog BatchDepth lookupLayers)
+open Parents (Before)
+variable {origin : Heap} {args₀ : Fresh.AlgebraArgs}
+open Fresh (RegistryBuilders RegistryMethods rootLength digitLength otherLength basisSlots
+  vectorPair borrowSlice PureFn DirectRootCount)
+variable {p₀ p₁ p₂ : Addr} {raw₀ : Datum} {size log₀ : Nat}
+def VerifiedInvocation (machine : Imports (State (Item α) T))
+    (pick : Decode (Item α) (State (Item α) T)) (inet : Input (Item α) (State (Item α) T))
+    (k : Nat) (b : Bool) (lk : LookupProof types) (words : LookupTape) :=
+  let i := algebraFor inet.api.kind
+  ∃ gas stack start m xs post ans last call path ℓ tx,
+    VisitedFrame machine pick inet gas stack i start m xs post ans last call path ∧
+    (Caller.MachineCode.Erasure.written start).closed.length = sessionIndex b ∧
+    AlgebraTrace machine i path (sessionIndex b) words ∧
+    JobRoute machine pick inet b (enter i m xs) ∧
+    ∃ (rs : Slice (tuples.Request Raw)) (fs : tuples.Forms) (logical : Nat),
+      FullRequests 4 (rs.val.map requestCell) (enter i m xs) ∧
+      FullRequests 5 (fs.val.map linearCell) (enter i m xs) ∧
+      RustMachine.Uniform rs (lookupSpec b) logical ∧ Gkr.Catalog rs fs (lookupSpec b) ∧
+      AlgebraEntry (algebraArgs (comparisonAddr inet.api b ℓ) lk rs) ℓ tx (enter i m xs) ∧
+      ∃ hit coins trials pt cur, Occurs path 114 hit ∧
+        LookupChecked lk rs (lookupSpec b) (lookupLayers b k) words coins trials pt cur
+          (comparisonAddr inet.api b ℓ) (enter i m xs) hit.after ∧
+        SharedForms tx (fs.val.map linearCell) hit.after
+
+theorem LookupAt.verified_invocation (inventory : d.source.Checked) (small : k ≤ 1024)
+    (fit : SizedCommitments t)
+    (imports : (registryTables stock links a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (registryTables stock links) obj a y).returns α t a pk w stop)
+    (run : LookupAt d (registryTables stock links) obj t a y pk w stop b part front)
+    (sent : front.Linked (Gkr.countBytes (Gkr.submittedLookup t.api t.proof b))) :
+    let table := registryTables stock links
+    let rt := instrumented d table obj a y
+    VerifiedInvocation (rt.imports w) (Fresh.decode (table a y) (fun _ c _ => c))
+      (rt.input obj a pk w t stop) k b (Gkr.submittedLookup t.api t.proof b) front := by
+  intro table rt
+  let pad := registryLinks links
+  let flight := paddedLinks pad
+  let job := flightLinks flight
+  let ls := digitLayers (jobLayers job)
+  let services := actionServices (linkScripts ls)
+  let input := rt.input obj a pk w t stop
+  have init : Started input := ⟨rfl,rfl⟩
+  have source := action_source (stock := productStock stock) (ad := translatedAdapters) (d := d)
+    (scripts := linkScripts ls) imports
+  have info := (linked_handlers (stock := productStock stock) (ad := translatedAdapters) (d := d)
+    (links := ls) small imports raw).1
+  have bound : Cells.Boundary (rt.imports w) :=
+    (checkedLoans translatedAdapters services a y).boundary imports
+  obtain ⟨issue,cost,kernel,checks,canon⟩ := flight_handlers (stock := stock) (links := flight)
+    (d := d) t.api.kind imports
+  have jobs := (job_handlers (stock := stock) (d := d) (links := job) imports).2
+  have extra := (padded_handlers (stock := stock) (d := d) (links := pad) b imports).1
+  obtain ⟨gas,stack,start,m,xs,post,ans,last,call,path,ℓ,tx,visit,now,trace,route,
+    rs,fs,logical,rows,forms,uniform,catalog,entry⟩ :=
+    LookupAt.job_invocation (stock := stock) (d := d) (links := job) small imports raw run sent
+  obtain ⟨dep,width⟩ := registry_geometry (stock := stock) (links := links)
+    (d := d) (b := b) inventory small fit imports raw route entry
+  have sixth := SixthDegree.reached bound visit.1 rfl
+  have profile := flight_setup rows canon checks info.storage issue cost entry uniform sixth dep
+    (lookupLayers.small small) (by cases b <;> decide) width
+  have run₀ := visit.2.2.2
+  obtain ⟨p,q,coins,trials,pt,cur,pc,end₀,saved,checked⟩ :=
+    lookup_checked kernel checks info.storage run₀ trace entry profile uniform
+  have held := source.shared_forms init info route (jobs _) stable_jobs cost entry forms
+  have keep := held.through_lookup entry info.storage extra (pc.prefix_run run₀) saved
+  exact ⟨gas,stack,start,m,xs,post,ans,last,call,path,ℓ,tx,visit,now,trace,route,
+    rs,fs,logical,rows,forms,uniform,catalog,entry,q,coins,trials,pt,cur,end₀,checked,keep⟩
+#print axioms LookupAt.verified_invocation
+end Execution
+end
+end ProjectedTyped

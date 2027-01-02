@@ -97,7 +97,8 @@ theorem lookup_checked
     (entry : AlgebraEntry (algebraArgs pAddr lk rs₀) ℓ tx start₀)
     (profile : AlgebraSetup machine v start₀ (algebraArgs pAddr lk rs₀) (num+1) (jobs+1) width)
     (table : RustMachine.Uniform rs₀ spec logical) :
-    ∃ last coins trials pt cur, Occurs path 114 last ∧
+    ∃ first last coins trials pt cur, Occurs path 90 first ∧ Occurs path 114 last ∧
+      SavedSlots Fresh.algebraKeep first.mem last.after ∧
       LookupChecked lk rs₀ spec num lookup₀ coins trials pt cur pAddr start₀ last.after := by
   have current := fun p (h : Occurs path 90 p) =>
     profile.measured entry safe checks (h.prefix_run run)
@@ -106,7 +107,7 @@ theorem lookup_checked
       methods run calls (fun p h => (current p h).ready)
   have done := (current first start).kept save
   have ok := read.methods done.checks table
-  exact ⟨last,coins,trials,pt,cur,finish,ok.1,ok.2,done,tickets,answer⟩
+  exact ⟨first,last,coins,trials,pt,cur,start,finish,save,ok.1,ok.2,done,tickets,answer⟩
 #print axioms lookup_checked
 
 end Execution
