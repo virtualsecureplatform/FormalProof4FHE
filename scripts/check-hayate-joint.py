@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshSharedSampling", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshSharedGuard", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1847,6 +1847,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.SessionRole.fold_visit",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.relay_word", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.batch_word", "Caller.MachineCode.Blocks.Fresh.restore_word",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.sends_weights", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.weight_input",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.paths", "Caller.MachineCode.Blocks.Fresh.FoldSite.validates", "Caller.MachineCode.Blocks.Fresh.Occurs.previous_edge",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.keep_validation", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.fold_packet", "Caller.MachineCode.Blocks.Fresh.FoldPacket.retained",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.packet_outer", "Caller.MachineCode.Blocks.Fresh.vec_count", "Caller.MachineCode.Blocks.Fresh.weight_count",
+    "Caller.MachineCode.Blocks.Fresh.FoldPacket.check_wire", "Caller.MachineCode.Blocks.Fresh.FoldPacket.check_count", "Caller.MachineCode.Blocks.Fresh.ValidatedFold.kept",
+    "Caller.MachineCode.Blocks.Fresh.FoldPacket.validated", "Caller.MachineCode.Blocks.Fresh.FoldPacket.before_shape",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
