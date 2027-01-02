@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_digits`](../interop/aeneas/hayate-source/Jointbydigits.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_queries`](../interop/aeneas/hayate-source/Jointbyqueries.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,15 +67,16 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_digits`](../interop/aeneas/hayate-source/Jointbydigits.lean.in)
+[`Experiment.pq128_service_queries`](../interop/aeneas/hayate-source/Jointbyqueries.lean.in)
 installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
 [statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
 [switch operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedInstall.lean),
+[point and vector methods](../interop/aeneas/hayate-source/Jointqueryhandlers.lean.in),
 [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
 and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`DigitUses`](../interop/aeneas/hayate-source/Jointbydigits.lean.in)
-requires a protocol form and [`DigitReads`](../interop/aeneas/hayate-source/Jointswitchreads.lean.in).
+[`QueryUses`](../interop/aeneas/hayate-source/Jointbyqueries.lean.in)
+requires a protocol form and [`QueryReads`](../interop/aeneas/hayate-source/Jointqueryreads.lean.in).
 These obligations relate the remaining reader computations to the
 two openings, gate windows and lookup transcripts from that execution.
 The following steps recover the other inputs from the verifier.
@@ -117,6 +118,23 @@ The following steps recover the other inputs from the verifier.
   checks](../interop/aeneas/hayate-source/Jointdigitkernel.lean.in)
   then give a successful `known` call for each indexed gate. The query
   cell is still a heap observation at this point.
+* [`submitted_geometry`](../interop/aeneas/hayate-source/Jointqueryhandlers.lean.in)
+  derives the variable count and width from the checked switching profile.
+  The [point loop](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshPointFrame.lean)
+  relates the label, prime draws and returned pairs to the issued tokens.
+  [`sampled_cell`](../interop/aeneas/hayate-source/Jointquerypoint.lean.in)
+  replays the translated point sampler on those bytes.
+* The [direct path](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshQueryDirect.lean)
+  connects the sampler result to the query cell used by the digit check.
+  The [batch proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshQueryBatchWindows.lean)
+  pairs each callback with its gate index, table and transcript window.
+  The [collector invariant](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshQueryBatchCollect.lean)
+  proves that each returned vector reaches the digit check in gate order.
+  [`ReaderLog.At.sampled`](../interop/aeneas/hayate-source/Jointquerylog.lean.in)
+  selects the corresponding switch windows while preserving the rotation
+  and final accumulator reads. The [operand proof](../interop/aeneas/hayate-source/Jointqueryreads.lean.in)
+  uses the gate shapes to choose this log and then instantiates the
+  remaining reader obligations on it.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -208,14 +226,18 @@ keeps only the switch normalization fields as a header premise.
 derives both headers but still takes the full
 [`Form.Operands`](../interop/aeneas/hayate-source/Jointformreaders.lean.in).
 
-For the digit theorem, [`Form.Remaining`](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
+[`pq128_service_digits`](../interop/aeneas/hayate-source/Jointbydigits.lean.in)
+recovers the digit checks and takes the point draw as part of
+[`Packed.SwitchUse`](../interop/aeneas/hayate-source/Jointswitchuse.lean.in).
+The query theorem derives that draw from the caller. Its
+[`Form.Remaining`](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
 still requires GKR, both shared relations and the rotation computations.
-[`Packed.SwitchUse`](../interop/aeneas/hayate-source/Jointswitchuse.lean.in)
-requires agreement of the observed query with the transcript draw and
-the opening query, the 13 copied vectors, the public output arguments
-and the terminal extraction check. These obligations keep the bound
-conditional. The source inventory must be checked and the imported
-methods must implement the installed interface.
+For each gate, [`Packed.QueryUse`](../interop/aeneas/hayate-source/Jointqueryuse.lean.in)
+requires agreement with the opening query, the 13 copied vectors,
+the public output arguments and the terminal extraction check.
+These obligations keep the bound conditional. The source inventory
+must be checked and the imported methods must implement the installed
+interface.
 
 ### Reading the two calls from Rust memory
 
