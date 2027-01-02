@@ -623,6 +623,7 @@ def gkr_tree(types, method, mutable):
         (122, "snarks::packed_decomposition::Config",
          [("basis_bits", u32), ("logical_len", size), ("repetitions", size)]),
         (313, gkr + "VirtualLinear", [("constant", record(5)), ("terms", record(501))]),
+        (627, mult + "verify_stacked_virtual::closure", []),
         (628, mult + "StackedVirtualPcs", [("base", borrow(record(1))), ("num_vars", size), ("width", size)]),
         (632, "snarks::packed_oracle::CanonicalVerifierOracle",
          [("parameters", borrow(record(628))), ("commitment", borrow(record(70)))]),
@@ -640,7 +641,7 @@ def gkr_tree(types, method, mutable):
            [tx, borrow(record(1)), borrow({"Slice": record(136)}), requests, terms, borrow(record(245))], record(317))
     method(506, mult + "verify_stacked_virtual",
            [tx, borrow(record(1)), size, size, requests, terms, borrow(record(245))], record(367))
-    for i, ptr in [(312, record(313)), (522, tup(record(3), values, values)),
+    for i, ptr in [(312, record(313)), (504, u32), (522, tup(record(3), values, values)),
                    (701, borrow(record(136))), (916, borrow(record(632))), (1115, pair_sizes)]:
         enum(i, option, [("None", None), ("Some", ptr)])
     for i, output, error in [(507, u32, 478), (513, record(510), 121),
@@ -654,13 +655,15 @@ def gkr_tree(types, method, mutable):
         method(fn, op + "branch", [record(i + 1)], record(i))
     for fn, name, args_, ty in [
         (319, "checked_shl", [size, u32], record(169)), (378, "is_power_of_two", [size], boolean),
-        (500, "saturating_sub", [size, size], size), (501, "ilog2", [size], u32),
+        (442, "next_power_of_two", [size], size), (500, "saturating_sub", [size, size], size),
+        (501, "ilog2", [size], u32), (759, "checked_ilog2", [size], record(504)),
     ]:
         method(fn, num + name, args_, ty)
     method(764, "core::convert::num::ptr_try_from_impls::impl::try_from", [size], record(507))
     slots = borrow({"Slice": size})
     method(865, vec + "deref", [borrow(record(55))], slots)
     stacked = borrow(record(628))
+    method(1034, opt + "ok_or_else", [record(504), record(627)], record(626))
     method(1037, mult + "impl::context", [stacked], record(630))
     method(1039, mult + "stacked_virtual_slot_commitments", [borrow(record(3)), size], record(77))
     method(1040, mult + "stacked_oracles", [stacked, borrow({"Slice": record(70)})], record(631))
@@ -898,8 +901,8 @@ class ProjectedEntryTest(unittest.TestCase):
             joint_abi.check(self.c)
 
     def test_gkr_preflight_signatures(self):
-        for i in (319, 370, 371, 372, 373, 374, 378, 399, 500, 501, 506, 736, 746, 764, 770, 792,
-                  865, 1035, 1037, 1038, 1039, 1040,
+        for i in (319, 370, 371, 372, 373, 374, 378, 399, 442, 500, 501, 506, 736, 746, 759, 764,
+                  770, 792, 865, 1034, 1035, 1037, 1038, 1039, 1040,
                   1041, 1042, 1325, 1326, 1327, 1334, 1336, 1338, 1341, 1701, 1708, 1709, 1710, 1712,
                   1713, 1721, 1946, 1947, 1948, 1949, 1950, 2368, 2369, 2370, 2371, 2372, 2376, 2513,
                   2524, 2525, 2526, 2527, 2528, 2845, 2846, 2903, 2904, 2905, 2906, 2908, 2909, 2910,
@@ -918,6 +921,16 @@ class ProjectedEntryTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "setup fields"):
                     joint_abi.check_gkr_preflight(self.c)
                 fields.reverse()
+
+    def test_gkr_stack_log_width(self):
+        self.types[504]["kind"]["Enum"][1]["fields"][0]["ty"] = {"Literal": {"UInt": "Usize"}}
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_stack_log_closure(self):
+        self.types[627]["kind"]["Struct"].append({"name": "state", "ty": record(1)})
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            joint_abi.check_gkr_preflight(self.c)
 
     def test_gkr_job_return_order(self):
         for i in (314, 315):
