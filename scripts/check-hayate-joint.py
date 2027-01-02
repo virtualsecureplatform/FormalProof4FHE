@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshRelationInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDirectInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1886,6 +1886,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.direct_entry", "Caller.MachineCode.Blocks.Fresh.DirectStart.relation", "Caller.MachineCode.Blocks.Fresh.DirectStart.hadamard",
     "Caller.MachineCode.Blocks.Fresh.relation_replay", "Caller.MachineCode.Blocks.Fresh.hadamard_reply", "Caller.MachineCode.Blocks.Fresh.direct_replay",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.relation_methods",
+    "Caller.MachineCode.Blocks.Fresh.direct_paths", "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_width", "Caller.MachineCode.Blocks.Fresh.directAddr_outer",
+    "Caller.MachineCode.Blocks.Fresh.directAddr_disjoint", "Caller.MachineCode.Blocks.Fresh.ProductSource.direct_context", "Caller.MachineCode.Blocks.Fresh.DirectContext.kept",
+    "Caller.MachineCode.Blocks.Fresh.DirectContext.read_variables", "Caller.MachineCode.Blocks.Fresh.DirectWords.read_width", "Caller.MachineCode.Blocks.Fresh.DirectWords.construct",
+    "Caller.MachineCode.Blocks.Fresh.DirectShapeReady.borrowed", "Caller.MachineCode.Blocks.Fresh.DirectShapeReady.request", "Caller.MachineCode.Blocks.Fresh.DirectRequest.entered",
+    "Caller.MachineCode.Blocks.Fresh.ProductSource.direct_operands", "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_product_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
