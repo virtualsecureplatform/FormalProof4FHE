@@ -44,12 +44,14 @@ open Parents (Nested ambient outer_push Foreign Existing walk_kept retain)
 open Loop.Wiring.Prelude (Walk Other)
 open HayateRustUllbcEffects (base)
 variable {a₀ a₁ : Addr} {origin : Heap} {api : Surface} {ℓ : Nat} {num : Option Nat}
-def BundlePrefix (num : Option Nat) (i : Nat) (mem : Heap) :=
-  (31 ≤ i → i ≤ 34 → False) ∧ (i ≤ 4 → BundleRows mem num)
+variable {prop₀ : BundleFact}
 
-theorem BundlePrefix.next (prev : BundlePrefix num i mem) (safe : Foreign lib)
+def BundleFact.prefix (prop₀ : BundleFact) (i : Nat) (mem : Heap) :=
+  (31 ≤ i → i ≤ 34 → False) ∧ (i ≤ 4 → prop₀.input mem)
+
+theorem BundleFact.next (prev : prop₀.prefix i mem) (safe : Foreign lib)
     (edge : Parents.allowed i j k = true) (step : Nested lib i j k mem after) :
-    BundlePrefix num k after := by
+    prop₀.prefix k after := by
   constructor
   · intro lo hi
     interval_cases k <;> contradiction
@@ -63,20 +65,34 @@ theorem BundlePrefix.next (prev : BundlePrefix num i mem) (safe : Foreign lib)
     exact (prev.1 (by omega) (by omega)).elim
   · simp only [Parents.allowed,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at edge
     rcases edge with ⟨rfl,rfl⟩ | bad
-    · exact (prev.2 (by decide)).wired safe step
+    · exact BundleFact.wired (prev.2 (by decide)) safe step
     exact (prev.1 (by omega) (by omega)).elim
   simp only [Parents.allowed,Bool.and_eq_true,beq_iff_eq] at edge
   obtain ⟨rfl,rfl⟩ := edge
-  exact (prev.2 (by decide)).v17 safe step
+  exact BundleFact.v17 (prev.2 (by decide)) safe step
+
+theorem BundleFact.reach
+    (data : prop₀.holds entry.heap (.root (.allocation 0)))
+    (safe : Foreign lib) (seen : Reach lib pick entry i x mem xs ans y a) (small : i ≤ 4) :
+    prop₀.input (MachineCode.enter i mem xs) := by
+  have start : prop₀.prefix entry.api.id (Port.entered entry.api entry.gates entry.heap) :=
+    ⟨by cases entry.api <;> decide,fun _ => BundleFact.initial data entry.api entry.gates⟩
+  exact (Parents.invariant (P := prop₀.prefix) start
+    (fun _ _ _ _ _ _ edge step prev => BundleFact.next prev safe edge step) seen).2.2 small
+
+def BundlePrefix (num : Option Nat) (i : Nat) (mem : Heap) :=
+  (31 ≤ i → i ≤ 34 → False) ∧ (i ≤ 4 → BundleRows mem num)
+
+theorem BundlePrefix.next (prev : BundlePrefix num i mem) (safe : Foreign lib)
+    (edge : Parents.allowed i j k = true) (step : Nested lib i j k mem after) :
+    BundlePrefix num k after :=
+  BundleFact.next (prop₀ := rowFact num) prev safe edge step
 
 theorem bundle_reach
     (data : RoleRows entry.heap (profileRole (.root (.allocation 0)) 0) num)
     (safe : Foreign lib) (seen : Reach lib pick entry i x mem xs ans y a) (small : i ≤ 4) :
-    BundleRows (enter i mem xs) num := by
-  have start : BundlePrefix num entry.api.id (Port.entered entry.api entry.gates entry.heap) :=
-    ⟨by cases entry.api <;> decide,fun _ => bundle_input data entry.api entry.gates⟩
-  exact (Parents.invariant (P := BundlePrefix num) start
-    (fun _ _ _ _ _ _ edge step prev => prev.next safe edge step) seen).2.2 small
+    BundleRows (enter i mem xs) num :=
+  BundleFact.reach (prop₀ := rowFact num) data safe seen small
 
 end MachineCode.Blocks.Fresh
 end

@@ -50,9 +50,10 @@ structure RotationOrigin (lib : Imports S) (entry : Input α S) (num : Option Na
   storage : Storage lib
   methods : ParameterMethods lib
 
-theorem RotationOrigin.frame (init : RotationOrigin lib entry num)
-    (seen : Reach lib pick entry (role true v) x mem xs ans y a) :
-    ParameterRows (enter (role true v) mem xs) num := by
+theorem rotation_parent (seen : Reach lib pick entry (role true v) x mem xs ans y a) :
+    ∃ i x₀ m ys ans₀ y₀ a₀, (i = 0 ∨ i = 1 ∨ i = 4) ∧
+      Reach lib pick entry i x₀ m ys ans₀ y₀ a₀ ∧
+      Nested lib i 51 (role true v) (enter i m ys) (enter (role true v) mem xs) := by
   obtain ⟨i,j,_,_,_,_,_,_,prev,edge,_,call⟩ :=
     parent_frame seen (by cases entry.api <;> cases v <;> decide)
   have valid : (i = 0 ∨ i = 1 ∨ i = 4) ∧ j = 51 := by
@@ -67,6 +68,12 @@ theorem RotationOrigin.frame (init : RotationOrigin lib entry num)
     simp at edge
     exact ⟨.inr (.inr edge.1),edge.2⟩
   obtain ⟨parent,rfl⟩ := valid
+  exact ⟨_,_,_,_,_,_,_,parent,prev,call⟩
+
+theorem RotationOrigin.frame (init : RotationOrigin lib entry num)
+    (seen : Reach lib pick entry (role true v) x mem xs ans y a) :
+    ParameterRows (enter (role true v) mem xs) num := by
+  obtain ⟨i,_,_,_,_,_,_,parent,prev,call⟩ := rotation_parent seen
   exact init.methods.inner parent init.host.foreign
     (bundle_reach init.profile init.host.foreign prev (by omega)) call
 

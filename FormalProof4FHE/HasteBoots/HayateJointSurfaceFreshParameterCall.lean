@@ -59,10 +59,12 @@ theorem ParameterMethods.stored (methods : ParameterMethods lib)
   exact call.stored.trans (Option.some.inj eq.symm)
 
 set_option maxHeartbeats 46000000 in
-theorem ParameterMethods.inner (methods : ParameterMethods lib)
-    (parent : i = 0 ∨ i = 1 ∨ i = 4) (safe : Foreign lib) (data : BundleRows mem num)
-    (call : Nested lib i 51 k mem after) : ParameterRows after num := by
-  obtain ⟨addr,ref,rows⟩ := data
+theorem ParameterMethods.position (methods : ParameterMethods lib)
+    (parent : i = 0 ∨ i = 1 ∨ i = 4) (safe : Foreign lib)
+    (ref : mem (.localSlot 1) = .pointer ptr none)
+    (call : Nested lib i 51 k mem after) :
+    ambient k mem after ∧ after (.allocation 102) = value push (parameterRecord ptr) ∧
+      after (.localSlot 1) = .pointer (.root (.allocation 102)) none := by
   obtain ⟨endMem,prior,sent⟩ := call
   have walk : Walk lib i Parents.batchPath mem endMem := by
     rcases parent with rfl | rfl | rfl
@@ -86,11 +88,18 @@ theorem ParameterMethods.inner (methods : ParameterMethods lib)
     rcases parent with rfl | rfl | rfl <;> rfl
   have copy : ambient k mem (enter k t ys) :=
     ⟨t,ys,((saved.thin (by simp)).trans held).trans (quiet.thin (by simp)),rfl⟩
-  apply parameter_frame rows copy
+  refine ⟨copy,?_,?_⟩
   · exact (mirror k t ys (.localSlot 51)).trans
       (congrArg (value push) ((quiet.slot_eq (by decide)).trans record))
   exact (args 0 49 (by rcases parent with rfl | rfl | rfl <;> rfl)).trans
     (congrArg (value push) arg)
+
+theorem ParameterMethods.inner (methods : ParameterMethods lib)
+    (parent : i = 0 ∨ i = 1 ∨ i = 4) (safe : Foreign lib) (data : BundleRows mem num)
+    (call : Nested lib i 51 k mem after) : ParameterRows after num := by
+  obtain ⟨addr,ref,rows⟩ := data
+  obtain ⟨copy,stored,arg⟩ := methods.position parent safe ref call
+  exact parameter_frame rows copy stored arg
 
 end MachineCode.Blocks.Fresh
 end

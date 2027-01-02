@@ -1538,6 +1538,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.stamp_fixed_vector", "Caller.MachineCode.Blocks.Fresh.stamp_reply", "Caller.MachineCode.Blocks.Fresh.StampMethods.result",
     "Caller.MachineCode.Blocks.Fresh.editAction_meets", "Caller.MachineCode.Blocks.Fresh.installRead_meets", "Caller.MachineCode.Blocks.Fresh.LinkServices.meets_at",
     "Caller.MachineCode.Blocks.Fresh.LinkServices.read_at", "Caller.MachineCode.Blocks.Fresh.LinkServices.stamp_methods",
+    "Caller.MachineCode.Blocks.Fresh.BundleFact.initial", "Caller.MachineCode.Blocks.Fresh.BundleFact.wired", "Caller.MachineCode.Blocks.Fresh.BundleFact.v17",
+    "Caller.MachineCode.Blocks.Fresh.BundleFact.next", "Caller.MachineCode.Blocks.Fresh.BundleFact.reach", "Caller.MachineCode.Blocks.Fresh.ParameterMethods.position",
+    "Caller.MachineCode.Blocks.Fresh.rotation_parent",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

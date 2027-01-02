@@ -44,9 +44,11 @@ open Parents (Nested ambient outer_push Foreign Existing walk_kept retain)
 open Loop.Wiring.Prelude (Walk Other)
 open HayateRustUllbcEffects (base)
 variable {a₀ a₁ : Addr} {origin : Heap} {api : Surface} {ℓ : Nat} {num : Option Nat}
+variable {prop₀ : BundleFact}
+
 set_option maxHeartbeats 29000000 in
-theorem BundleRows.wired (data : BundleRows mem num) (safe : Foreign lib)
-    (call : Nested lib 2 14 3 mem after) : BundleRows after num := by
+theorem BundleFact.wired (data : prop₀.input mem) (safe : Foreign lib)
+    (call : Nested lib 2 14 3 mem after) : prop₀.input after := by
   obtain ⟨addr,ref,rows⟩ := data
   obtain ⟨endMem,prior,sent⟩ := call
   have walk := prior.wired_path
@@ -65,11 +67,11 @@ theorem BundleRows.wired (data : BundleRows mem num) (safe : Foreign lib)
     ((kept.slot_eq (by decide)).trans input)
   have copy : ambient 3 mem after :=
     ⟨t,ys,((saved.thin (by simp)).trans held).trans quiet,out⟩
-  exact ⟨migrate push addr,(args 0 19 rfl).trans (congrArg (value push) field),rows.enter copy⟩
+  exact ⟨migrate push addr,(args 0 19 rfl).trans (congrArg (value push) field),prop₀.enter rows copy⟩
 
 set_option maxHeartbeats 29000000 in
-theorem BundleRows.v17 (data : BundleRows mem num) (safe : Foreign lib)
-    (call : Nested lib 3 12 4 mem after) : BundleRows after num := by
+theorem BundleFact.v17 (data : prop₀.input mem) (safe : Foreign lib)
+    (call : Nested lib 3 12 4 mem after) : prop₀.input after := by
   obtain ⟨addr,ref,rows⟩ := data
   obtain ⟨endMem,prior,sent⟩ := call
   have walk := prior.v17_path
@@ -88,7 +90,15 @@ theorem BundleRows.v17 (data : BundleRows mem num) (safe : Foreign lib)
     ((kept.slot_eq (by decide)).trans input)
   have copy : ambient 4 mem after :=
     ⟨t,ys,((saved.thin (by simp)).trans held).trans quiet,out⟩
-  exact ⟨migrate push addr,(args 0 15 rfl).trans (congrArg (value push) field),rows.enter copy⟩
+  exact ⟨migrate push addr,(args 0 15 rfl).trans (congrArg (value push) field),prop₀.enter rows copy⟩
+
+theorem BundleRows.wired (data : BundleRows mem num) (safe : Foreign lib)
+    (call : Nested lib 2 14 3 mem after) : BundleRows after num :=
+  BundleFact.wired (prop₀ := rowFact num) data safe call
+
+theorem BundleRows.v17 (data : BundleRows mem num) (safe : Foreign lib)
+    (call : Nested lib 3 12 4 mem after) : BundleRows after num :=
+  BundleFact.v17 (prop₀ := rowFact num) data safe call
 
 end MachineCode.Blocks.Fresh
 end

@@ -80,13 +80,32 @@ theorem RoleRows.query (rows : RoleRows mem ptr num) :
   rw [h]
   exact out
 
-theorem bundle_input (rows : RoleRows mem (profileRole (.root (.allocation 0)) 0) num)
-    (api : Surface) (n : Nat) : BundleRows (Port.entered api n mem) num := by
+/-- A property of the parameter bundle preserved by a Rust call with fresh local storage. -/
+structure BundleFact where
+  holds : Heap → Addr → Prop
+  enter : ∀ {i mem after ptr}, holds mem ptr → ambient i mem after →
+    holds after (migrate push ptr)
+
+def BundleFact.input (prop₀ : BundleFact) (mem : Heap) :=
+  ∃ addr, mem (.localSlot 1) = .pointer addr none ∧ prop₀.holds mem addr
+
+def rowFact (num : Option Nat) : BundleFact where
+  holds m addr := RoleRows m (profileRole addr 0) num
+  enter h copy := h.enter copy
+
+variable {prop₀ : BundleFact}
+
+theorem BundleFact.initial (data : prop₀.holds mem (.root (.allocation 0)))
+    (api : Surface) (n : Nat) : prop₀.input (Port.entered api n mem) := by
   have first : ambient (rootId api) mem (Port.initial api n mem) :=
     ⟨mem,Port.arguments api n,⟨fun _ => rfl,fun _ => rfl,rfl⟩,rfl⟩
   have second : ambient api.id (Port.initial api n mem) (Port.entered api n mem) :=
     ⟨Port.initial api n mem,Port.forwarded api n,⟨fun _ => rfl,fun _ => rfl,rfl⟩,rfl⟩
-  exact ⟨.root (.allocation 3),by cases api <;> rfl,(rows.enter first).enter second⟩
+  exact ⟨.root (.allocation 3),by cases api <;> rfl,prop₀.enter (prop₀.enter data first) second⟩
+
+theorem bundle_input (rows : RoleRows mem (profileRole (.root (.allocation 0)) 0) num)
+    (api : Surface) (n : Nat) : BundleRows (Port.entered api n mem) num :=
+  BundleFact.initial (prop₀ := rowFact num) rows api n
 
 end MachineCode.Blocks.Fresh
 end
