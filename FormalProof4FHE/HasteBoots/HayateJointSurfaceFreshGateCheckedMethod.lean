@@ -116,16 +116,28 @@ def HeaderData.flow (g : HeaderData) (solo : Bool) : TableResult → Datum
       (.tuple [g.ends solo,g.outMasks solo,g.outBodies solo,t])
   | .error e _ => .data (checkedFlow solo) (some 1) [.data 583 (some 1) [e]]
 
+def TableRun (dims : Dimensions) (solo : Bool) (g : HeaderData) (u : TableResult) :=
+  ∃ m xs, dims solo m xs = some u ∧
+    xs[2]?.bind (readColumn (inputMode solo) m) = some (g.ends solo) ∧
+    xs[3]?.bind (readColumn (inputMode solo) m) = some (g.outMasks solo) ∧
+    xs[4]?.bind (readColumn (scalarMode solo) m) = some (g.outBodies solo)
+
+def Constructed (dims : Dimensions) (solo : Bool) (g : HeaderData) (t : Datum) :=
+  ∃ live, TableRun dims solo g (.ok t live)
+
 theorem CipherColumns.checked {dims : Dimensions} (cols : CipherColumns solo mem fields₀)
     (saved : SavedSlots [] mem taken)
     (acc : xs[2]? = some (mem (.localSlot 4))) (mask : xs[3]? = some (mem (.localSlot 5)))
     (body : xs[4]? = some (mem (.localSlot 6)))
     (read : checkedEndpoint dims solo taken xs = some tgt) :
-    ∃ u, dims solo taken xs = some u ∧ tgt = fields₀.checked solo u := by
+    ∃ u, TableRun dims solo fields₀ u ∧ tgt = fields₀.checked solo u := by
   simp only [checkedEndpoint,acc,mask,body,Option.bind_eq_bind,Option.bind_some,
     cols.acc.load _ saved,cols.masks.load _ saved,cols.bodies.load _ saved] at read
   obtain ⟨u,reply,eq⟩ := Option.bind_eq_some_iff.mp read
-  exact ⟨u,reply,(Option.some.inj eq).symm⟩
+  refine ⟨u,⟨taken,xs,reply,?_,?_,?_⟩,(Option.some.inj eq).symm⟩
+  · rw [acc,Option.bind_some]; exact cols.acc.load _ saved
+  · rw [mask,Option.bind_some]; exact cols.masks.load _ saved
+  rw [body,Option.bind_some]; exact cols.bodies.load _ saved
 
 end MachineCode.Blocks.Fresh
 end

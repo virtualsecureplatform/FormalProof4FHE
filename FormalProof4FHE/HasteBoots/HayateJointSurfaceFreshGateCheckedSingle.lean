@@ -118,9 +118,9 @@ def EndpointCells (m : Heap) (acc mask : List Datum) (body : Raw) :=
 theorem SingleData.returned (data : SingleData fields₀ acc mask body)
     (tr : Transition lib 19 5 mem after)
     (slot : mem (.localSlot 14) = fields₀.flow true (.ok tab live)) :
-    EndpointCells after acc mask body := by
+    EndpointCells after acc mask body ∧ after (.localSlot 12) = tab := by
   rw [HeaderData.flow,data.endpoint,data.output,data.scalar] at slot
-  refine ⟨tr.observed ?_,tr.observed ?_,tr.observed ?_⟩
+  refine ⟨⟨tr.observed ?_,tr.observed ?_,tr.observed ?_⟩,tr.observed ?_⟩
   all_goals
     intro x fuel depth
     rw [←overwrite slot]
@@ -130,7 +130,8 @@ theorem CipherColumns.single_cells (cols : CipherColumns true origin fields₀)
     (data : SingleData fields₀ acc mask body)
     (seen : Before lib 19 23 origin mem)
     (endpoint : ReadOnlyAt lib 19 0 (checkedEndpoint dims true))
-    (safe : Storage lib) : EndpointCells mem acc mask body := by
+    (safe : Storage lib) :
+    EndpointCells mem acc mask body ∧ Constructed dims true fields₀ (mem (.localSlot 12)) := by
   obtain ⟨m,prior,path⟩ := seen.segment (srcPC := 0) (pcs := [0,2,4,5,8,12,16,20])
     (output_unique _ (by decide)) (by decide) rfl
   have eq := (prior.walk (pcs := []) single_prior (by decide) rfl).finish
@@ -139,13 +140,15 @@ theorem CipherColumns.single_cells (cols : CipherColumns true origin fields₀)
   obtain ⟨_,second,path⟩ := path.uncons
   obtain ⟨_,third,path⟩ := path.uncons
   obtain ⟨_,fourth,path⟩ := path.uncons
-  obtain ⟨u,reply⟩ := cols.single_reply first endpoint
+  obtain ⟨u,made,reply⟩ := cols.single_reply first endpoint
   have tagged := checked_tag (solo := true) third (checked_branch (solo := true) second reply)
   obtain ⟨t,live,rfl⟩ := extracted_success (solo := true) fourth tagged
-  obtain ⟨a,b,c⟩ := data.returned fourth tagged
-  have held := safe.walk (keep := [9,10,11]) rfl path (by decide +kernel)
-  exact ⟨(held.slot (by decide)).trans a,(held.slot (by decide)).trans b,
-    (held.slot (by decide)).trans c⟩
+  obtain ⟨⟨a,b,c⟩,tab⟩ := data.returned fourth tagged
+  have held := safe.walk (keep := [9,10,11,12]) rfl path (by decide +kernel)
+  refine ⟨⟨(held.slot (by decide)).trans a,(held.slot (by decide)).trans b,
+    (held.slot (by decide)).trans c⟩,?_⟩
+  rw [(held.slot (d := 12) (by decide)).trans tab]
+  exact ⟨live,made⟩
 
 end MachineCode.Blocks.Fresh
 end

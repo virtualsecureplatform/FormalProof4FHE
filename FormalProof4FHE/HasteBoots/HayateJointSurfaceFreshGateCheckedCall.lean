@@ -92,7 +92,7 @@ variable {dims : Dimensions} {u : TableResult}
 theorem CipherColumns.single_reply (cols : CipherColumns true mem fields₀)
     (tr : Transition lib 19 0 mem after)
     (endpoint : ReadOnlyAt lib 19 0 (checkedEndpoint dims true)) :
-    ∃ u, after (.localSlot 15) = fields₀.checked true u := by
+    ∃ u, TableRun dims true fields₀ u ∧ after (.localSlot 15) = fields₀.checked true u := by
   obtain ⟨mid,ev,obs⟩ := pure_step (d := 15) (fn := 941) tr endpoint rfl
   have ops := obs.ops
   have acc : mid (.localSlot 18) = mem (.localSlot 4) := by
@@ -107,11 +107,11 @@ theorem CipherColumns.single_reply (cols : CipherColumns true mem fields₀)
     obtain ⟨_,rfl⟩ := shape
     rw [←overwrite h]
     rfl
-  obtain ⟨u,_,result⟩ := cols.checked (obs.saved [] (by decide +kernel))
+  obtain ⟨u,run,result⟩ := cols.checked (obs.saved [] (by decide +kernel))
     ((obs.moved 2 18 rfl).trans (congrArg some acc))
     ((obs.moved 3 19 rfl).trans (congrArg some masks))
     ((obs.moved 4 20 rfl).trans (congrArg some bodies)) obs.answer
-  exact ⟨u,obs.stored.trans result⟩
+  exact ⟨u,run,obs.stored.trans result⟩
 
 def ChecksBatch (other : Other) (dims : Dimensions) :=
   other 1075 = checkedEndpoint dims false
@@ -119,7 +119,7 @@ def ChecksBatch (other : Other) (dims : Dimensions) :=
 theorem CipherColumns.batch_reply (cols : CipherColumns false mem fields₀)
     (std : PreludeMethods lib radix other) (check : ChecksBatch other dims)
     (tr : Transition lib 20 73 mem after) :
-    ∃ u, after (.localSlot 78) = fields₀.checked false u := by
+    ∃ u, TableRun dims false fields₀ u ∧ after (.localSlot 78) = fields₀.checked false u := by
   obtain ⟨q,_,_,valid,here,rfl,rfl⟩ := tr
   obtain ⟨e,event,name,result,_,slot⟩ := Loop.produced (d := 78) (fn := 1075) (j := 73)
     rfl valid here
@@ -137,11 +137,11 @@ theorem CipherColumns.batch_reply (cols : CipherColumns false mem fields₀)
   have bodies : mid (.localSlot 83) = q.mem (.localSlot 6) := by
     obtain ⟨_,_,h⟩ := cols.bodies.typed
     exact (ops.slice (lo := 13) (a := 18522) (b := 1371) (c := 533) (e := 18491) h rfl rfl).trans h.symm
-  obtain ⟨u,_,result⟩ := cols.checked (prep.saved [] (by decide +kernel))
+  obtain ⟨u,run,result⟩ := cols.checked (prep.saved [] (by decide +kernel))
     ((prep.moved 2 81 rfl).trans (congrArg some acc))
     ((prep.moved 3 82 rfl).trans (congrArg some masks))
     ((prep.moved 4 83 rfl).trans (congrArg some bodies)) read
-  exact ⟨u,slot.trans result⟩
+  exact ⟨u,run,slot.trans result⟩
 
 end MachineCode.Blocks.Fresh
 end

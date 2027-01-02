@@ -97,16 +97,17 @@ def BatchValues (m : Heap) (g : HeaderData) :=
 
 theorem checked_batch (cols : CipherColumns false origin fields₀)
     (std : PreludeMethods lib radix other) (check : ChecksBatch other dims)
-    (before : Before lib 20 84 origin mem) : BatchValues mem fields₀ := by
+    (before : Before lib 20 84 origin mem) :
+    ∃ t, Constructed dims false fields₀ t ∧ mem (.localSlot 76) = storedBatch fields₀ t := by
   obtain ⟨_,prior,path⟩ := before.segment (srcPC := 73) (pcs := [73,77,80,82])
     (output_unique _ (by decide)) (by decide) rfl
   obtain ⟨_,run,rest⟩ := path.uncons
   obtain ⟨_,branch,next⟩ := rest.uncons
   obtain ⟨_,tag,tail₀⟩ := next.uncons
-  obtain ⟨u,reply⟩ := (cols.batch_received std prior).batch_reply std check run
+  obtain ⟨u,made,reply⟩ := (cols.batch_received std prior).batch_reply std check run
   have value := checked_tag (solo := false) tag (checked_branch (solo := false) branch reply)
   obtain ⟨t,live,rfl⟩ := extracted_success (solo := false) tail₀.single value
-  refine ⟨t,tail₀.single.observed ?_⟩
+  refine ⟨t,⟨live,made⟩,tail₀.single.observed ?_⟩
   intro x fuel depth
   rw [←overwrite value]
   rfl
@@ -144,7 +145,9 @@ theorem CipherColumns.batch_refs (cols : CipherColumns false origin fields₀)
     BatchRefs mem fields₀ := by
   apply frame_interval (P := fun m => BatchRefs m fields₀) seen batchCheckedOutput_checked.1
     (by decide) rfl
-  · exact fun _ _ prior tr => (checked_batch cols std check prior).refs safe tr
+  · intro _ _ prior tr
+    obtain ⟨t,_,slot⟩ := checked_batch cols std check prior
+    exact BatchValues.refs ⟨t,slot⟩ safe tr
   intro j m m' member _ tr refs
   exact refs.saved (safe.step rfl tr (List.all_eq_true.mp batchCheckedOutput_checked.2 j member))
 

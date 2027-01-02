@@ -122,7 +122,7 @@ theorem CipherColumns.binder (cols : CipherColumns true origin fields₀)
     (output_unique _ (by decide)) (by decide) rfl
   obtain ⟨acc,mask,body,data⟩ := cols.single_data
   have cells := cols.single_cells data prior methods.normalize safe
-  exact (cells.refs methods safe path).sent data fixed sent
+  exact (cells.1.refs methods safe path).sent data fixed sent
 
 theorem IncomingColumn.header (col : IncomingColumn .vector mem d tgt)
     (saved : SavedSlots [] mem taken)
