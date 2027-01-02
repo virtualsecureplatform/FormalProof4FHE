@@ -1,0 +1,138 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open HayateRustAccepted (Surface)
+open RustKernels (Item V C)
+open HayateDesign (Setup)
+open InputIndexedOracle (World)
+open HayateStatementWords (Key)
+open ByteOracle.Xof.Deferred.Packed (Suite)
+open HayateLocations (Version keyCount)
+open HayateRustTokens (Token)
+open Caller (Opening CallLog)
+open HayateSwitch.Wire (Bytes)
+open HayateCallList (effective)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 30000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Circuit.Replay (Spec)
+open Packed (Streams)
+open Notice.Headers (Session)
+
+variable {α T : Type} {k : Nat} {l : Circuit.Replay.Rotation k}
+    {r : Circuit.Replay.Key k} {cfg : Suite l r} {t : Submission k}
+    {op : Opening l.r} {keyOp : Opening r.r} {ts us : List Token} {w : World}
+    {obj : Setup → Bool → V α} {pk : Key} {a : Setup} {hdr : Session cfg.version k}
+    {rt : Runtime (Reported α T)} {rep : Representation α T} {stop : Reported α T}
+    {trace : Caller.Trace (Item α) (Reported α T)} {domain : Domain t cfg}
+    {inner other : C α}
+open Caller.MachineCode.Erasure (watch)
+variable {ys xs : List Bytes}
+open Caller.MachineCode.Blocks.Cells (Services)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (Other)
+open Caller.MachineCode (DropSafe)
+open Caller.MachineCode.Blocks.Parents (discard_safe)
+open ProjectedPublic.Verifier (arguments empty)
+open Caller.Inventory (Labels)
+variable {R : Type} {g : Experiment k T R} {d : Device T} {y : Labels}
+    {stock : Setup → Labels → Other} {services : Setup → Labels → Services (Item α) T}
+    {sym : Symbols α T} {data : FrameData α T}
+open ByteOracle.Xof (Long risk)
+open ByteOracle.Xof.Deferred.Packed.Adaptive.Submission (full)
+variable {n : Nat}
+open Caller.MachineCode.Erasure (Book Base)
+open Caller.Logged (firstTokens secondTokens)
+open Caller.Capped (early Review)
+open Caller.Accounting (spent count_trace)
+open HayateProfileBytes (app)
+variable {tables : Tables α T} {book : Book (Item α)} {info : Readback cfg}
+    {log : CallLog (Item α)} {form : Form t.api cfg} {left right : Streams}
+    {f g' : Caller.Span (Item α) (Base T)} {u : Base T}
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Fresh (StatementAdapters)
+variable {ad : StatementAdapters}
+open RustMachine.Typed (types)
+open HayateRustUllbcHeap (Datum Heap)
+open Caller (ArgumentsAt)
+open Fresh (PortData PortCells portReader portCells)
+variable {reg : ArgumentsAt (Item α)} {mem : Heap} {args : List Datum}
+    {x : Caller.Records.Proof types} {v : Version} {b : Bool} {o : Opening n}
+open NativeRootMessage (Digest)
+open Fresh (CellChecks)
+variable {first second : ArgumentsAt (Item α)} {x₀ y₀ : PortCells}
+open Fresh (rootWord)
+open Fresh (RoleTokens SessionRole GateWindows RotationFrames SwitchFrames Window)
+variable {main key : RoleTokens}
+open Caller.Messages (marks packetMarks turnList Turns)
+open HayateRustSeries (flatten)
+open HayateParentBytes (secondary)
+open Fresh (one_turn one_chunk)
+open Fresh (FinalSamples)
+variable {history : GateLog t.api k} {scope : ReaderLog t.api k}
+open Fresh (LookupTape LookupRole)
+variable {front back : LookupTape} {part : RoleTokens}
+open Fresh (SiteServices ActionSource PrefixRoute Started)
+variable {scripts : Setup → Labels → SiteServices (Item α) T}
+open Fresh (LinkServices RowInputs LinkMethods)
+open Storage (writers stored)
+open HayateRustUllbcHeap renaming Address → Addr
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open Caller.Records (LookupProof)
+variable {links : Setup → Labels → LinkServices (Item α) T} {s : Surface}
+open Fresh (HeaderSite HeaderWriter HeaderMethods HeaderCells EncodedHeader
+  headerSite headerTitle HeaderCall OpeningHeader PublishedAt)
+open Caller.Messages (HeaderBlock)
+variable {writer₀ : HeaderWriter} {bs : Bytes}
+
+def Reads (d : Device T) (tables : Tables α T) (obj : Setup → Bool → V α)
+    (t : Submission k) (a : Setup) (y : Labels) (pk : Key) (w : World) (stop : Reported α T)
+    (form : Form t.api cfg) :=
+    ∀ first second x₀ y₀ main key history front back, Fresh.portsOf stop = [first,second] →
+      ReadAt d tables obj t a y pk w stop 0 first x₀ →
+      ReadAt d tables obj t a y pk w stop 1 second y₀ →
+      LookupAt d tables obj t a y pk w stop true main front →
+      LookupAt d tables obj t a y pk w stop false key back →
+      ReaderLog.At d tables obj t a y pk w stop main key history →
+      history.Padding cfg.version main key →
+      stop.2.2.tape.closed[0]?.getD [] = main.all →
+      stop.2.2.tape.closed[1]?.getD [] = key.all →
+      front.Linked (Gkr.countBytes (Gkr.lookups t.api t.proof).1) →
+      back.Linked (Gkr.countBytes (Gkr.lookups t.api t.proof).2) →
+      ∀ (rot : Opening l.r) (sw : Opening r.r),
+      first.Opens obj a w true cfg.version k rot →
+      second.Opens obj a w false cfg.version k sw →
+      form.Operands t t.proof (submittedCall (α := α) t) rot sw main key
+        (lookupCalls front) (lookupCalls back) history
+
+def HeadersAt (d : Device T) (tables : Tables α T) (cfg : Suite l r)
+    (obj : Setup → Bool → V α) (t : Submission k) (a : Setup) (y : Labels)
+    (pk : Key) (w : World) (stop : Reported α T) (writer₀ : HeaderWriter) :=
+  ∃ form : Form t.api cfg, let h := submittedHeader α t form.domain y a pk w
+    HeaderAt d tables obj t a y pk w stop true writer₀
+      ((HayateParentBytes.rotation cfg.version k cfg.small).encode h.x) ∧
+    HeaderAt d tables obj t a y pk w stop false writer₀
+      ((HayateParentBytes.key cfg.version k cfg.small).encode h.y) ∧
+    Reads d tables obj t a y pk w stop form
+
+theorem HeadersAt.budget (inventory : d.source.Checked)
+    (imports : (headerTables stock ad links writer₀ a y).Handles obj a w (d.imports y w))
+    (runs : HeadersAt d (headerTables stock ad links writer₀) cfg obj t a y pk w stop writer₀) :
+    BudgetAt d (headerTables stock ad links writer₀) cfg obj t a y pk w stop := by
+  obtain ⟨form,one,two,read⟩ := runs
+  refine ⟨form,?_⟩
+  intro _ first second u v main key history front back ports left right start finish here
+    pad tape₁ tape₂ publish₁ publish₂ rot sw before after
+  exact ⟨LookupAt.header inventory form.domain imports start one,
+    LookupAt.header inventory form.domain imports finish two,
+    read first second u v main key history front back ports left right start finish here pad
+      tape₁ tape₂ publish₁ publish₂ rot sw before after⟩
+#print axioms HeadersAt.budget
+end Execution
+end
+end ProjectedTyped
