@@ -9,7 +9,7 @@ for the original opening schemes.
 ## Joint projected openings in Protocols 16 and 17
 
 For arbitrary typed submissions, start with
-[`ProjectedTyped.Execution.Experiment.pq128_service_products`](../interop/aeneas/hayate-source/Jointbyproducts.lean.in).
+[`ProjectedTyped.Execution.Experiment.pq128_service_all_products`](../interop/aeneas/hayate-source/Jointbydirect.lean.in).
 Its bound on the Rust evaluator is conditional on the device inventory
 and the [remaining reader checks](#recovering-the-reader-inputs).
 [`pq128_of_cells`](../interop/aeneas/hayate-source/Jointbycells.lean.in)
@@ -67,7 +67,7 @@ NAND and wired entry points of v17.
 
 ### Recovering the reader inputs
 
-[`Experiment.pq128_service_products`](../interop/aeneas/hayate-source/Jointbyproducts.lean.in)
+[`Experiment.pq128_service_all_products`](../interop/aeneas/hayate-source/Jointbydirect.lean.in)
 installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprepared.lean.in),
 [statement readers](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateSourceInstall.lean),
 [switch operations](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshGateCheckedInstall.lean),
@@ -76,11 +76,12 @@ installs the [translated adapters](../interop/aeneas/hayate-source/Jointgateprep
 [terminal methods](../interop/aeneas/hayate-source/Jointterminalhandlers.lean.in),
 [ZeroCheck and packed rounds](../interop/aeneas/hayate-source/Jointzerohandlers.lean.in),
 [folded products and claim assembly](../interop/aeneas/hayate-source/Jointproducthandlers.lean.in),
+[direct products and rotation builders](../interop/aeneas/hayate-source/Jointdirecthandlers.lean.in),
 [header methods](../interop/aeneas/hayate-source/Jointheadertable.lean.in)
 and [heap serializer](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshHeaderWireWriter.lean).
 For each decoded, successful return that violates correctness,
-[`AfterFoldUses`](../interop/aeneas/hayate-source/Jointbyproducts.lean.in)
-requires a protocol form satisfying [`AfterFoldReads`](../interop/aeneas/hayate-source/Jointproductreads.lean.in).
+[`AfterProductUses`](../interop/aeneas/hayate-source/Jointbydirect.lean.in)
+requires a protocol form satisfying [`AfterProductReads`](../interop/aeneas/hayate-source/Jointdirectreads.lean.in).
 These obligations relate the remaining reader computations to the
 two openings, gate windows and lookup transcripts from that execution.
 The following steps recover the other inputs from the verifier.
@@ -216,6 +217,14 @@ The following steps recover the other inputs from the verifier.
   corresponding query and copied factor. The write guards preserve
   the shared proof, sampled weights, product result and registry across
   imported calls, including the two prefix box allocations.
+* For direct v16, [`LookupAt.direct_visit`](../interop/aeneas/hayate-source/Jointdirectvisit.lean.in)
+  follows each role through its relation wrapper to the nested zero
+  check. [`submitted_direct`](../interop/aeneas/hayate-source/Jointdirectrawreplay.lean.in)
+  connects the result to the submitted columns and to the claims read
+  from the [same registry](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDirectRegistry.lean).
+  The [rotation branch](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshDirectLift.lean)
+  derives the lift flag from the projected row profile. This excludes
+  the unused half-stage helper for this profile.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -333,8 +342,10 @@ positive dimension and twice the width below 2⁶⁴. The checked switch
 profile supplies eight variables and eight lanes.
 [`pq128_service_products`](../interop/aeneas/hayate-source/Jointbyproducts.lean.in)
 derives both folded relations for batched v16 and both v17 APIs,
-including single-gate v17. The [remaining reader obligations](../interop/aeneas/hayate-source/Jointproductpair.lean.in)
-cover the two direct v16 relations, GKR and the rotation computations.
+including single-gate v17.
+[`pq128_service_all_products`](../interop/aeneas/hayate-source/Jointbydirect.lean.in)
+adds both direct v16 relations. The [remaining reader obligations](../interop/aeneas/hayate-source/Jointdirectpair.lean.in)
+cover GKR and the accumulator and monomial computations for rotation.
 These obligations keep the bound conditional. The source inventory
 must be checked and the imported methods must implement the installed
 interface.
