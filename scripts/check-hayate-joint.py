@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateSourceAdaptService", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGateOutputRows", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1572,6 +1572,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ProgramCells.kept", "Caller.MachineCode.Blocks.Fresh.ProgramCells.output_slice", "Caller.MachineCode.Blocks.Fresh.ProgramFrame.first",
     "Caller.MachineCode.Blocks.Fresh.resolved_argument", "Caller.MachineCode.Blocks.Fresh.PreparedGates.nand", "Caller.MachineCode.Blocks.Fresh.PreparedGates.wired",
     "Caller.MachineCode.Blocks.Fresh.wired_outputs_installed",
+    "Caller.MachineCode.Blocks.Fresh.directOutput_checked", "Caller.MachineCode.Blocks.Fresh.fusedInput_checked", "Caller.MachineCode.Blocks.Fresh.prefixInput_checked",
+    "Caller.MachineCode.Blocks.Fresh.fusedOutput_checked", "Caller.MachineCode.Blocks.Fresh.prefixOutput_checked", "Caller.MachineCode.Blocks.Fresh.batchCheckedInput_checked",
+    "Caller.MachineCode.Blocks.Fresh.batchCheckedOutput_checked", "Caller.MachineCode.Blocks.Fresh.PreparedGates.source", "Caller.MachineCode.Blocks.Fresh.ReadyGates.fused_outputs",
+    "Caller.MachineCode.Blocks.Fresh.ReadyGates.prefixed_outputs", "Caller.MachineCode.Blocks.Fresh.ReadyGates.direct_output", "Caller.MachineCode.Blocks.Fresh.fused_output_loan",
+    "Caller.MachineCode.Blocks.Fresh.prefix_output_loan",
+    "Caller.MachineCode.Blocks.Fresh.output_pairs", "Caller.MachineCode.Blocks.Fresh.ProjectedRows.separate",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
