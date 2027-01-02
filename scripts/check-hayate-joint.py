@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroReduction", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroClaimBound", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1764,6 +1764,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.mixing_view", "Caller.MachineCode.Blocks.Fresh.FirstInput.views", "Caller.MachineCode.Blocks.Fresh.first_claim_wire",
     "Caller.MachineCode.Blocks.Fresh.FirstInput.claim_call", "Caller.MachineCode.Blocks.Fresh.reduction_return", "Caller.MachineCode.Blocks.Fresh.FirstInput.finish_reduction",
     "Caller.MachineCode.Blocks.Fresh.FirstCalls.reduction",
+    "Caller.MachineCode.Blocks.Fresh.Resumes.slice_size", "Caller.MachineCode.Blocks.Fresh.LinkServices.bind_calls", "Caller.MachineCode.Blocks.Fresh.width_eq",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.claim_guard", "Caller.MachineCode.Blocks.Fresh.Resumes.final_slot", "Caller.MachineCode.Blocks.Fresh.width_rejected",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.guard", "Caller.MachineCode.Blocks.Fresh.shape_slice", "Caller.MachineCode.Blocks.Fresh.ShapeRef.checked_claim",
+    "Caller.MachineCode.Blocks.Fresh.ShapeRef.bind_shape", "Caller.MachineCode.Blocks.Fresh.FirstInput.bind_claim", "Caller.MachineCode.Blocks.Fresh.BindCalls.bound",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
