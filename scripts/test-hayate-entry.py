@@ -604,6 +604,94 @@ def gkr_tree(types, method, mutable):
     method(2924, lookup + "tuple_values", [table, values], record(28))
     method(2925, lookup + "tuple_rejected", [values, record(7)], boolean)
 
+    # Registry and geometry checks use the parent transcript.
+    def callback(i):
+        return {"FnDef": {"skip_binder": {"kind": {"Fun": {"Regular": i}}}}}
+
+    tx = mutable(39)
+    option = "core::option::Option"
+    opt = "core::option::impl::"
+    num = "core::num::impl::"
+    sl = "core::slice::impl::"
+    pair_sizes = tup(size, size)
+    triple = tup(size, size, size)
+    terms = borrow({"Slice": record(312)})
+    for i, elem in [(311, record(312)), (501, tup(record(5), size)),
+                    (510, tup(record(3), borrow(record(70)))), (631, record(632)), (762, boolean)]:
+        types[i] = vector(i, elem)
+    for i, name, fields in [
+        (313, gkr + "VirtualLinear", [("constant", record(5)), ("terms", record(501))]),
+        (628, mult + "StackedVirtualPcs", [("base", borrow(record(1))), ("num_vars", size), ("width", size)]),
+        (632, "snarks::packed_oracle::CanonicalVerifierOracle",
+         [("parameters", borrow(record(628))), ("commitment", borrow(record(70)))]),
+    ]:
+        types[i] = declaration(i, name, {"Struct": [{"name": n, "ty": t} for n, t in fields]})
+    for i, ptr in [(312, record(313)), (522, tup(record(3), values, values)),
+                   (701, borrow(record(136))), (916, borrow(record(632))), (1115, pair_sizes)]:
+        enum(i, option, [("None", None), ("Some", ptr)])
+    for i, output, error in [(507, u32, 478), (513, record(510), 121),
+                             (521, tup(record(518), record(28), tup(record(55), record(148), record(24))), 318)]:
+        enum(i, "core::result::Result", [("Ok", output), ("Err", record(error))])
+    for i, output, fn in [(625, u32, 1035), (629, record(3), 1038), (752, borrow(record(136)), 1327),
+                          (760, triple, 1336), (914, borrow(record(632)), 1710), (1116, pair_sizes, 2527),
+                          (1191, size, 2904), (1196, record(510), 2911)]:
+        enum(i, "core::ops::control_flow::ControlFlow", [("Continue", output), ("Break", record(520))])
+        enum(i + 1, "core::result::Result", [("Ok", output), ("Err", record(318))])
+        method(fn, op + "branch", [record(i + 1)], record(i))
+    for fn, name, args_, ty in [
+        (319, "checked_shl", [size, u32], record(169)), (378, "is_power_of_two", [size], boolean),
+        (500, "saturating_sub", [size, size], size), (501, "ilog2", [size], u32),
+    ]:
+        method(fn, num + name, args_, ty)
+    method(764, "core::convert::num::ptr_try_from_impls::impl::try_from", [size], record(507))
+    slots = borrow({"Slice": size})
+    method(865, vec + "deref", [borrow(record(55))], slots)
+    stacked = borrow(record(628))
+    method(1037, mult + "impl::context", [stacked], record(630))
+    method(1039, mult + "stacked_virtual_slot_commitments", [borrow(record(3)), size], record(77))
+    method(1040, mult + "stacked_oracles", [stacked, borrow({"Slice": record(70)})], record(631))
+    method(1041, vec + "deref", [borrow(record(631))], borrow({"Slice": record(632)}))
+    method(1338, sl + "iter", [requests], record(702))
+    method(1341, mult + "used_slots", [size, requests, terms], record(762))
+    method(1721, mult + "impl::num_vars", [stacked], size)
+    method(1946, sl + "is_empty", [requests], boolean)
+    method(1949, transcript + "impl::append_message", [tx, label, borrow(requests)], tup())
+    method(2513, cfg + "impl::logical_len", [config], size)
+    method(2524, opt + "unwrap", [record(1115)], pair_sizes)
+    for i, ty in [(2528, 761), (2905, 1117)]:
+        method(i, op + "from_residual", [record(520)], record(ty))
+    for i, closure in [(2903, 1193), (2908, 1194), (3137, 1241), (3138, 1242)]:
+        method(i, opt + "ok_or_else", [record(169), record(closure)], record(1192))
+    for i, ty, mapper, out in [(1701, 279, 1368, 630), (2376, 630, 1724, 630), (2906, 507, 2907, 626),
+                               (2910, 513, 1368, 1197), (3141, 1197, 1724, 1197)]:
+        method(i, op + "map_err", [record(ty), callback(mapper)], record(out))
+    method(2912, transcript + "impl::append_message",
+           [tx, label, borrow(tup(config, size, record(3), record(510)))], tup())
+    method(3135, mult + "impl::width", [stacked], size)
+    for i, receiver, closure in [(1947, 702, 952), (1948, 494, 953), (2369, 702, 1086),
+                                 (2371, 923, 1087), (2909, 494, 1195), (3139, 923, 1243)]:
+        method(i, "core::slice::iter::impl::any", [mutable(receiver), record(closure)], boolean)
+    for base, oracle, src, first, params, tag, it, check, issue, ordinal in [
+        (1, 136, 135, 1325, 701, 754, 494, 1334, 1950, 2525),
+        (628, 632, 631, 1708, 916, 917, 923, 1712, 2372, 2845),
+    ]:
+        helper = borrow(record(base))
+        registry = borrow({"Slice": record(oracle)})
+        method(first, sl + "first", [registry], record(params))
+        method(first + 1, opt + "ok_or_else", [record(params), record(tag)], record(753 if base == 1 else 915))
+        method(399 if base == 1 else 1713, sl + "len", [registry], size)
+        method(736 if base == 1 else 2368, sl + "is_empty", [registry], boolean)
+        method(746 if base == 1 else 2370, sl + "iter", [registry], record(it))
+        method(770 if base == 1 else 3140, "snarks::packed_oracle::oracle_contexts",
+               [registry], record(513 if base == 1 else 1197))
+        args_ = [tx, helper, registry, requests]
+        method(792 if base == 1 else 1042, mult + "verify_inner_algebra",
+               args_ + [terms, borrow(record(245)), record(522)], record(521))
+        method(check, mult + "preflight", args_, record(761))
+        method(issue, mult + "issue_requests", args_.copy(), record(761))
+        method(ordinal, mult + "ordinal_sources", [registry, slots], record(src))
+        method(ordinal + 1, lookup + "canonical::bind", [tx, config, helper, registry], record(1117))
+
 
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
@@ -794,6 +882,53 @@ class ProjectedEntryTest(unittest.TestCase):
         self.functions[157]["signature"]["output"] = record(169)
         with self.assertRaisesRegex(ValueError, "switch table signature"):
             joint_abi.check(self.c)
+
+    def test_gkr_preflight_signatures(self):
+        for i in (319, 378, 399, 500, 501, 736, 746, 764, 770, 792, 865, 1035, 1037, 1038, 1039, 1040,
+                  1041, 1042, 1325, 1326, 1327, 1334, 1336, 1338, 1341, 1701, 1708, 1709, 1710, 1712,
+                  1713, 1721, 1946, 1947, 1948, 1949, 1950, 2368, 2369, 2370, 2371, 2372, 2376, 2513,
+                  2524, 2525, 2526, 2527, 2528, 2845, 2846, 2903, 2904, 2905, 2906, 2908, 2909, 2910,
+                  2911, 2912, 3135, 3137, 3138, 3139, 3140, 3141):
+            with self.subTest(function=i):
+                self.functions[i]["signature"]["is_unsafe"] = True
+                with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+                    joint_abi.check_gkr_preflight(self.c)
+                self.functions[i]["signature"]["is_unsafe"] = False
+
+    def test_gkr_preflight_layouts(self):
+        for i in (313, 628, 632):
+            with self.subTest(record=i):
+                fields = self.types[i]["kind"]["Struct"]
+                fields.reverse()
+                with self.assertRaisesRegex(ValueError, "setup fields"):
+                    joint_abi.check_gkr_preflight(self.c)
+                fields.reverse()
+
+    def test_gkr_preflight_triple(self):
+        self.types[761]["kind"]["Enum"][0]["fields"][0]["ty"] = record(1115)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_preflight_slots(self):
+        self.types[501] = vector(501, pair(record(5), record(7)))
+        with self.assertRaisesRegex(ValueError, "GKR preflight vector"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_preflight_helper(self):
+        self.functions[2846]["signature"]["inputs"][2] = borrow(record(1))
+        with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_preflight_arg_order(self):
+        args = self.functions[1950]["signature"]["inputs"]
+        args[2], args[3] = args[3], args[2]
+        with self.assertRaisesRegex(ValueError, "GKR preflight signature"):
+            joint_abi.check_gkr_preflight(self.c)
+
+    def test_gkr_preflight_mask(self):
+        self.types[522]["kind"]["Enum"][1]["fields"][0]["ty"] = record(771)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check_gkr_preflight(self.c)
 
     def test_gkr_product_signatures(self):
         for i in (433, 1328, 1330, 1331, 1335, 1343, 1345, 1349, 1350, 1351, 1352, 1353, 1354, 1536,

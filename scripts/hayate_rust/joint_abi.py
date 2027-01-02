@@ -944,6 +944,136 @@ def check_gkr_products(c):
                 point_kind(c, sig["output"]) == output, "GKR product signature", name)
 
 
+def check_gkr_preflight(c):
+    """Pin both registry types, the request geometry and the integer budget path."""
+    lookup = "snarks::packed_extension_lookup::canonical::"
+    mult = lookup + "mult_gkr::"
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    option = "core::option::Option"
+    op = "core::result::impl::"
+    opt = "core::option::impl::"
+    num = "core::num::impl::"
+    vec = "alloc::vec::impl::"
+    sl = "core::slice::impl::"
+    size = "Usize"
+    pair = (size, size)
+    triple = (size, size, size)
+    tx = ("mutable", 39)
+    cfg = ("shared", 500)
+    requests = ("shared", ("slice", 310))
+    forms = ("shared", ("slice", 312))
+    values = ("shared", ("slice", 7))
+    label = ("shared", ("slice", "U8"))
+    slots = ("shared", ("slice", size))
+    for idx, item in [(311, 312), (501, (5, size)), (510, (3, ("shared", 70))),
+                      (631, 632), (762, "Bool")]:
+        decl = c.types[idx]
+        require(decl["def_id"] == idx and point_kind(c, abi.vector_element(c, decl)) == item,
+                "GKR preflight vector", idx)
+    abi.check_layout(c, {
+        313: (lookup + "gkr::VirtualLinear", (("constant", 5), ("terms", 501))),
+        628: (mult + "StackedVirtualPcs", (("base", ("shared", 1)), ("num_vars", size), ("width", size))),
+        632: ("snarks::packed_oracle::CanonicalVerifierOracle",
+              (("parameters", ("shared", 628)), ("commitment", ("shared", 70)))),
+    }, {
+        312: (option, (("None", None), ("Some", 313))),
+        507: (result, (("Ok", "U32"), ("Err", 478))),
+        513: (result, (("Ok", 510), ("Err", 121))),
+        521: (result, (("Ok", (518, 28, (55, 148, 24))), ("Err", 318))),
+        522: (option, (("None", None), ("Some", (3, values, values)))),
+        625: (flow, (("Continue", "U32"), ("Break", 520))),
+        626: (result, (("Ok", "U32"), ("Err", 318))),
+        629: (flow, (("Continue", 3), ("Break", 520))),
+        630: (result, (("Ok", 3), ("Err", 318))),
+        760: (flow, (("Continue", triple), ("Break", 520))),
+        761: (result, (("Ok", triple), ("Err", 318))),
+        1115: (option, (("None", None), ("Some", pair))),
+        1116: (flow, (("Continue", pair), ("Break", 520))),
+        1117: (result, (("Ok", pair), ("Err", 318))),
+        1191: (flow, (("Continue", size), ("Break", 520))),
+        1192: (result, (("Ok", size), ("Err", 318))),
+        1196: (flow, (("Continue", 510), ("Break", 520))),
+        1197: (result, (("Ok", 510), ("Err", 318))),
+    }, point_kind)
+    methods = [
+        (319, num + "checked_shl", (size, "U32"), 169),
+        (378, num + "is_power_of_two", (size,), "Bool"),
+        (500, num + "saturating_sub", (size, size), size),
+        (501, num + "ilog2", (size,), "U32"),
+        (764, "core::convert::num::ptr_try_from_impls::impl::try_from", (size,), 507),
+        (865, vec + "deref", (("shared", 55),), slots),
+        (1035, op + "branch", (626,), 625),
+        (1037, mult + "impl::context", (("shared", 628),), 630),
+        (1038, op + "branch", (630,), 629),
+        (1039, mult + "stacked_virtual_slot_commitments", (("shared", 3), size), 77),
+        (1040, mult + "stacked_oracles", (("shared", 628), ("shared", ("slice", 70))), 631),
+        (1041, vec + "deref", (("shared", 631),), ("shared", ("slice", 632))),
+        (1336, op + "branch", (761,), 760),
+        (1338, sl + "iter", (requests,), 702),
+        (1341, mult + "used_slots", (size, requests, forms), 762),
+        (1701, op + "map_err", (279, ("function", 1368)), 630),
+        (1721, mult + "impl::num_vars", (("shared", 628),), size),
+        (1946, sl + "is_empty", (requests,), "Bool"),
+        (1949, "helper::transcript::impl::append_message", (tx, label, ("shared", requests)), ()),
+        (2376, op + "map_err", (630, ("function", 1724)), 630),
+        (2513, "snarks::packed_tuple_lookup::impl::logical_len", (cfg,), size),
+        (2524, opt + "unwrap", (1115,), pair),
+        (2527, op + "branch", (1117,), 1116),
+        (2528, op + "from_residual", (520,), 761),
+        (2903, opt + "ok_or_else", (169, 1193), 1192),
+        (2904, op + "branch", (1192,), 1191),
+        (2905, op + "from_residual", (520,), 1117),
+        (2906, op + "map_err", (507, ("function", 2907)), 626),
+        (2908, opt + "ok_or_else", (169, 1194), 1192),
+        (2910, op + "map_err", (513, ("function", 1368)), 1197),
+        (2911, op + "branch", (1197,), 1196),
+        (2912, "helper::transcript::impl::append_message", (tx, label, ("shared", (cfg, size, 3, 510))), ()),
+        (3135, mult + "impl::width", (("shared", 628),), size),
+        (3137, opt + "ok_or_else", (169, 1241), 1192),
+        (3138, opt + "ok_or_else", (169, 1242), 1192),
+        (3141, op + "map_err", (1197, ("function", 1724)), 1197),
+    ]
+    for stacked in (False, True):
+        params = ("shared", 628 if stacked else 1)
+        source = 632 if stacked else 136
+        sources = ("shared", ("slice", source))
+        ref = ("shared", source)
+        iterator = 923 if stacked else 494
+        first, some, call, branch = (1708, 916, 915, 914) if stacked else (1325, 701, 753, 752)
+        abi.check_layout(c, {}, {
+            some: (option, (("None", None), ("Some", ref))),
+            call: (result, (("Ok", ref), ("Err", 318))),
+            branch: (flow, (("Continue", ref), ("Break", 520))),
+        }, point_kind)
+        algebra = (tx, params, sources, requests)
+        methods.extend([
+            (first, sl + "first", (sources,), some),
+            (first + 1, opt + "ok_or_else", (some, 917 if stacked else 754), call),
+            (first + 2, op + "branch", (call,), branch),
+            (1713 if stacked else 399, sl + "len", (sources,), size),
+            (2368 if stacked else 736, sl + "is_empty", (sources,), "Bool"),
+            (2370 if stacked else 746, sl + "iter", (sources,), iterator),
+            (3140 if stacked else 770, "snarks::packed_oracle::oracle_contexts",
+             (sources,), 1197 if stacked else 513),
+            (1042 if stacked else 792, mult + "verify_inner_algebra",
+             algebra + (forms, ("shared", 245), 522), 521),
+            (1712 if stacked else 1334, mult + "preflight", algebra, 761),
+            (2372 if stacked else 1950, mult + "issue_requests", algebra, 761),
+            (2845 if stacked else 2525, mult + "ordinal_sources", (sources, slots), 631 if stacked else 135),
+            (2846 if stacked else 2526, lookup + "bind", (tx, cfg, params, sources), 1117),
+        ])
+    for i, kind, closure in [(1947, 702, 952), (1948, 494, 953), (2369, 702, 1086),
+                             (2371, 923, 1087), (2909, 494, 1195), (3139, 923, 1243)]:
+        methods.append((i, "core::slice::iter::impl::any", (("mutable", kind), closure), "Bool"))
+    for i, name, inputs, output in methods:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(point_kind(c, x) for x in sig["inputs"]) == inputs and
+                point_kind(c, sig["output"]) == output, "GKR preflight signature", i, name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -1001,6 +1131,7 @@ def check(c):
     check_direct(c)
     check_gkr_tree(c)
     check_gkr_products(c)
+    check_gkr_preflight(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)
