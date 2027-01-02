@@ -54,12 +54,15 @@ variable {radix : Radix} {other : Other} {b : Bool} {v : Entry}
     {r s d len : Nat} {words : LookupTape}
 variable {make : JobBuilder} {js : JobSite}
 
-theorem ActionSource.row_link (source : ActionSource table obj setup w device)
+theorem ActionSource.row_parent (source : ActionSource table obj setup w device)
     (seen : Reach (monitored table obj setup w device) (decode table point)
       input d start mem xs ans stop a) (initial : input.api.id ≠ d) :
-    ∃ i j m ys x₀ ans₀ y₀ a₀,
-      Reach (monitored table obj setup w device) (decode table point)
-        input i x₀ m ys ans₀ y₀ a₀ ∧ rowAllowed i j d = true ∧
+    ∃ i j m ys x₀ ans₀ y₀ a₀ fuel depth post ps p,
+      VisitedFrame (monitored table obj setup w device) (decode table point)
+        input fuel depth i x₀ m ys post ans₀ y₀ a₀ ps ∧
+      Occurs ps j p ∧ (∃ e, p.event = some e ∧ e.answer = ans ∧
+        enter d e.taken e.request.values = enter d mem xs) ∧
+      rowAllowed i j d = true ∧
       (i ∈ rowOuter ∨ i ∈ rowInner ∨ i ∈ rowAlgebra →
         (written start).closed.length = (written x₀).closed.length) ∧
       Nested (monitored table obj setup w device) i j d (enter i m ys) (enter d mem xs) := by
@@ -82,9 +85,23 @@ theorem ActionSource.row_link (source : ActionSource table obj setup w device)
     have inFrame : (⟨ref.letter,true,markAt (decode table point) i a p⟩ :
         Line α (State α T)) ∈ frameEvents (decode table point) i a ps :=
       List.mem_flatMap.mpr ⟨_,List.mem_flatMap.mpr ⟨_,member,called⟩,List.mem_cons_self⟩
-    exact ⟨_,_,_,_,_,_,_,_,parent,row_allowed frame.top valid.hit term target,
+    exact ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,visit,seen,⟨_,hit,rfl,rfl⟩,
+      row_allowed frame.top valid.hit term target,
       fun active => source.inner_time visit inFrame (row_quiet active) rfl,p.mem,seen.prefix_run path,
       _,_,_,_,_,_,_,valid.hit,term,valid.localRun,call.prepared,arity,rfl⟩
+
+theorem ActionSource.row_link (source : ActionSource table obj setup w device)
+    (seen : Reach (monitored table obj setup w device) (decode table point)
+      input d start mem xs ans stop a) (initial : input.api.id ≠ d) :
+    ∃ i j m ys x₀ ans₀ y₀ a₀,
+      Reach (monitored table obj setup w device) (decode table point)
+        input i x₀ m ys ans₀ y₀ a₀ ∧ rowAllowed i j d = true ∧
+      (i ∈ rowOuter ∨ i ∈ rowInner ∨ i ∈ rowAlgebra →
+        (written start).closed.length = (written x₀).closed.length) ∧
+      Nested (monitored table obj setup w device) i j d (enter i m ys) (enter d mem xs) := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,visit,_,_,link,tick,nested⟩ :=
+    source.row_parent seen initial
+  exact ⟨_,_,_,_,_,_,_,_,visit.1,link,tick,nested⟩
 
 theorem session_eq {solo : Bool} (same : sessionIndex b = sessionIndex solo) : b = solo := by
   cases b <;> cases solo <;> first | rfl | contradiction
