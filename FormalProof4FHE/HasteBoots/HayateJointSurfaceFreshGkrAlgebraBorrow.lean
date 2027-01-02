@@ -128,7 +128,7 @@ theorem AlgebraEntry.held (st : AlgebraEntry g ℓ tx mem)
     (save.slot_eq (yes 7 (by decide))).trans st.plain,st.atRoot,st.apart₀,
     (same_root_read st.atRoot save.cell).trans st.record⟩
 
-def algebraStart := [1,3,4,5,6,7]
+def algebraStart := [1,2,3,4,5,6,7]
 
 set_option maxHeartbeats 58000000 in
 theorem algebra_start_guard (ver : Entry) :

@@ -57,9 +57,9 @@ def rowSlots : Nat → List Nat
   | 15 => [1,6,68]
   | 16 => [1,5,151]
   | 22 => [1,7,57]
-  -- Preserve the registry and requests, unmasked mode, preflight results,
+  -- Preserve the helper, registry and requests, unmasked mode, preflight results,
   -- used-slot vector, and the integer multiplicity budget through the shape checks.
-  | 23 | 24 => [1,3,4,5,6,7,8,11,27,74,75,76,88,93]
+  | 23 | 24 => [1,2,3,4,5,6,7,8,11,27,74,75,76,88,93]
   | _ => []
 
 def rowPrior : Nat → List Nat

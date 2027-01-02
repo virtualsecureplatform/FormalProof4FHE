@@ -122,18 +122,17 @@ theorem AlgebraEntry.requests
     (st : AlgebraEntry g ℓ tx origin) (safe : RowStorage lib)
     (reader : ReadOnlyAt lib (algebraFor ver) 22 derefVec)
     (rows : ∀ m, Before lib (algebraFor ver) 22 origin m → m (.localSlot 8) = .vector g.rows)
-    (prior : Before lib (algebraFor ver) dst origin mem) (pc : dst = 29 ∨ dst = 86) :
+    (prior : Before lib (algebraFor ver) dst origin mem) (pc : dst ∈ algebraScans ∨ dst = 86) :
     AlgebraRequests g mem := by
-  obtain ⟨first,second,rest⟩ := algebra_scans ver
-  obtain ⟨pcs,route,idle,sub⟩ : ∃ pcs, tracedInterval (algebraFor ver) 22 dst pcs = true ∧
-      inInterval pcs dst 0 = false ∧ ∀ j ∈ pcs, j ∈ algebraScans := by
-    rcases pc with rfl | rfl
-    · exact ⟨_,first,rfl,fun _ h => List.mem_append_left _ h⟩
-    exact ⟨_,second,rfl,fun _ h => h⟩
-  refine interval_fact prior route (algebra_bound ver) idle
+  obtain ⟨_,second,rest⟩ := algebra_scans ver
+  have loc : inInterval algebraScans 86 dst = true := by
+    rcases pc with here | rfl
+    · simp [inInterval,here]
+    rfl
+  refine frame_inside prior loc second (algebra_bound ver) rfl
     (fun m _ seen step => AlgebraRequests.moved reader step (rows m seen)) ?_
-  intro j m t member earlier current step
-  have ok := List.all_eq_true.mp rest _ (sub j member)
+  intro j m t member earlier step current
+  have ok := List.all_eq_true.mp rest _ member
   simp only [guarded,Bool.and_eq_true,Bool.or_eq_true,List.contains_iff_mem,
     List.mem_singleton] at ok
   obtain ⟨here,code,loan⟩ := ok
