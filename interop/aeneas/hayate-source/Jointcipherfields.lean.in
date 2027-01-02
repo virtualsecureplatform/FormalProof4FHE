@@ -143,11 +143,16 @@ theorem cipher_handlers
     (reader := portReader openingCell) (checker := scheduleAt) (schedule := initialSchedule)
     (writer₀ := tupleWriter) imports
 
-theorem switch_fields
+theorem submitted_cipher_source
     (imports : (cipherTables stock links dims a y).Handles obj a w (d.imports y w))
     (raw : (instrumented d (cipherTables stock links dims) obj a y).returns α t a pk w stop)
-    (small : k ≤ 1024) (positive : 1 ≤ k) (sizes : HeaderSizes α t) :
-    Normalized d (cipherTables stock links dims) obj t a y pk w stop false := by
+    (small : k ≤ 1024) (positive : 1 ≤ k) (shapes : GateShapes t (submittedCall (α := α) t)) :
+    let table := cipherTables stock links dims
+    let rt := instrumented d table obj a y
+    CipherSource (rt.imports w) (Fresh.decode (table a y) (fun _ c _ => c))
+      (rt.input obj a pk w t stop) (stored α t.api t.proof) k (submittedFields α t y a pk w) ∧
+    Loop.Wiring.Prelude.Methods (rt.imports w) radixCode (budgetStock (checkedStock stock dims) a y) ∧
+    CipherMethods (rt.imports w) (dims a y) := by
   let stock' := checkedStock stock dims
   let links' := checkedCipher links dims
   let table := gateTables stock' links'
@@ -165,18 +170,28 @@ theorem switch_fields
     Fresh.wired_outputs_installed (ad := translatedAdapters) (radix := radixCode)
       (other := budgetStock stock' a y) (svc := layers a y) (note := note) imports
   have methods := gather_handlers (stock := stock') (links := links') (d := d) imports
-  intro m bucket taken reach
   have ready := rt.prepared_gates (a := a) (pk := pk) (obj := obj) (stop := stop) info.entry.host.foreign adapts read
-    (sizes.gates.roster (a := a) (y := y) (pk := pk) (w := w) positive)
+    (shapes.roster (a := a) (y := y) (pk := pk) (w := w) positive)
   have service := cipher_handlers (stock := stock) (links := links) (dims := dims) (d := d) imports
   obtain ⟨data,stable⟩ := submitted_cipher α t y a pk w
   have start : CipherSource (rt.imports w) (Fresh.decode (table a y) (fun _ c _ => c))
       (rt.input obj a pk w t stop) (stored α t.api t.proof) k (submittedFields α t y a pk w) :=
     ⟨info.entry,submitted_packet α t a y pk w,data,stable,
       ready.source info.entry.host.foreign,methods,service.split,service.endpoint⟩
-  exact start.header info.prelude service.single rfl reach
+  exact ⟨start,info.prelude,service⟩
+
+theorem switch_fields
+    (imports : (cipherTables stock links dims a y).Handles obj a w (d.imports y w))
+    (raw : (instrumented d (cipherTables stock links dims) obj a y).returns α t a pk w stop)
+    (small : k ≤ 1024) (positive : 1 ≤ k) (sizes : HeaderSizes α t) :
+    Normalized d (cipherTables stock links dims) obj t a y pk w stop false := by
+  intro m bucket taken reach
+  obtain ⟨start,std,service⟩ := submitted_cipher_source (stock := stock) (links := links)
+    (dims := dims) imports raw small positive sizes.gates
+  exact start.header std service.single rfl reach
 #print axioms cipher_handlers
 
+#print axioms submitted_cipher_source
 #print axioms switch_fields
 
 end Execution
