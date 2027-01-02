@@ -48,14 +48,24 @@ def flightSlots := [1,2,4]
 def issueKeep := [1,2,4,5,6,7,9,12,22,23,26,27,28,30,55]
 def bindKeep := [3,17,27]
 
+/-- Locals carried from the translated layer return across source validation.
+    The iterator and predicate may still update their own local state. -/
+def leafKeep := [1,3,5,6,7,8,27,74,75,88,128,208,209,210]
+
+def leafCheckSites : List Nat :=
+  [136,141,146,150,153,155,156,157,158,159,160,161,164,167,170,173,176,180,186,
+   192,197,198,200,201,203,206,211]
+
 def costWatches (i j : Nat) : List (Bool × CostWatch) :=
   match i with
   | 14 => wrapperWatches true j
   | 16 => wrapperWatches false j
   | 22 => [(slotPrior.contains j,.localSlots [4]),((rowPrior 22).contains j,.localSlots [5]),
            ((rowPrior 22).contains j,.localSlots stackParameters)]
+  | 23 => [(leafCheckSites.contains j,.localSlots leafKeep)]
   | 24 => [((0 :: requestPrelude).contains j,.localSlots [11]),
-           (requestChecks.contains j,.row 6 [6,8,27]),(usedSites.contains j,.row 6 usedKeep)]
+           (requestChecks.contains j,.row 6 [6,8,27]),(usedSites.contains j,.row 6 usedKeep),
+           (leafCheckSites.contains j,.localSlots leafKeep)]
   | 62 => [(DigestIter.slots.active j,.localSlots [8]),(j == 0,.localSlots [2]),
            (vectorPass j,.localSlots [3]),(j == 19,.localSlots [3,34])]
   | 66 | 76 => [(preflightPath.contains j,.row 4 [1,4]),
