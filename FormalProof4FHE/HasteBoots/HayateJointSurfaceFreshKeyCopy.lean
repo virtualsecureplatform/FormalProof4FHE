@@ -45,11 +45,11 @@ open HayateRustUllbcMove (take)
 open HayateRustUllbcHeap (operand)
 open Loop.Wiring.Prelude (keyConfig switchingConfig)
 variable {src dst ty off : Nat} {place : Place}
-theorem copied_word
+theorem copied_word {dstTy : Nat}
     (ops : Locals i j mem after)
     (away : apart i j off 1 src dst = true)
     (code : (source i j).map (fun b => (b.body.drop off).take 1) =
-      some [.assign (.slot dst 533) (.use (.copy place) true)])
+      some [.assign (.slot dst dstTy) (.use (.copy place) true)])
     (read : ∀ m, Loop.Wiring.Kept [src] mem m → HayateRustUllbcHeap.read m place = some (.bits n)) :
     after (.localSlot dst) = .bits n := by
   obtain ⟨b,found,steps⟩ := ops
@@ -59,7 +59,7 @@ theorem copied_word
   obtain ⟨right,selected,tail⟩ := Loop.Wiring.Scratch.splitSteps (n := 1) rest
   have loaded := read left (locals_kept init away.1)
   rw [code] at selected
-  have head : MachineCode.step left (.assign (.slot dst 533) (.use (.copy place) true)) =
+  have head : MachineCode.step left (.assign (.slot dst dstTy) (.use (.copy place) true)) =
       some (HayateRustUllbcStore.replace left (.localSlot dst) (.bits n)) := by
     simp only [MachineCode.step,MachineCode.evaluate,take,operand,loaded,
       Option.bind_eq_bind,Option.bind_some]
