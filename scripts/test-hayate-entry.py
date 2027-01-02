@@ -71,6 +71,43 @@ def setup_types(types, records=entry_abi.SETUP, enums=entry_abi.SETUP_ENUMS, *, 
         types[i] = declaration(i, name, {"Enum": variants})
 
 
+def switch_tables(types, method):
+    types[581] = declaration(581, "algebra::matrix_weighted::PackedTable", "Opaque")
+    types[581]["item_meta"]["name"].append({"Instantiated": {
+        "skip_binder": {"types": [record(5)]}}})
+    for i, item in [(25, 26), (149, 150), (639, 581)]:
+        types[i] = vector(i, record(item))
+    types[37] = declaration(37, "core::convert::Infallible", {"Enum": []})
+    types[183] = declaration(183, "snarks::packed_key_switch::Error", {
+        "Struct": [{"name": None, "ty": record(32)}]})
+
+    def product(*indices):
+        return {"Adt": {"id": "Tuple", "generics": {"types": list(map(record, indices))}}}
+
+    for i, j, payload in [(584, 582, product(26, 26, 5, 581)),
+                          (641, 640, product(25, 25, 26, 639)), (182, 585, product()),
+                          (587, 586, {"Literal": {"UInt": "Usize"}}), (583, None, record(37))]:
+        types[i] = declaration(i, "core::result::Result", {"Enum": [
+            variant(0, "Ok", payload), variant(1, "Err", record(183))]})
+        if j is not None:
+            types[j] = declaration(j, "core::ops::control_flow::ControlFlow", {"Enum": [
+                variant(0, "Continue", payload), variant(1, "Break", record(583))]})
+    for i, src, dst in [(942, 584, 582), (1076, 641, 640), (948, 587, 586)]:
+        method(i, "core::result::impl::branch", [record(src)], record(dst))
+
+    def view(i):
+        return borrow({"Slice": record(i)})
+
+    head = [borrow(record(91)), borrow(record(243))]
+    grid = borrow({"Slice": view(5)})
+    check = [borrow(record(1)), {"Literal": {"UInt": "U32"}}]
+    base = "snarks::packed_key_switch::canonical::protocol::checked::"
+    method(941, base + "endpoint", head + [view(5), view(5), record(5)], record(584))
+    method(1075, base + "batch", head + [grid, grid, view(5)], record(641))
+    method(957, base + "known", check + [borrow(record(581)), view(150), view(26)], record(182))
+    method(1085, base + "all_known", check + [view(581), view(149), view(25)], record(182))
+
+
 class ProjectedEntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -189,6 +226,7 @@ class ProjectedEntryTest(unittest.TestCase):
             method(n, "alloc::vec::impl::len", [borrow(record(row))], usize)
             method(it, "core::slice::impl::iter", [borrow({"Slice": record(row)})], record(dest))
 
+        switch_tables(self.types, method)
         for j, (stmt, proof) in enumerate(joint_abi.SURFACES):
             arg = {"Slice": record(4)} if isinstance(stmt, tuple) else record(stmt)
             for i in (j, j + 4):
@@ -200,6 +238,38 @@ class ProjectedEntryTest(unittest.TestCase):
 
     def test_supported(self):
         joint_abi.check(self.c)
+
+    def test_packed_table_order(self):
+        table = "pub struct PackedTable<F> { num_vars: usize, width: usize, values: Vec<F>, }"
+        joint_abi.check_packed_table(table)
+        with self.assertRaisesRegex(ValueError, "packed table fields"):
+            joint_abi.check_packed_table(table.replace("num_vars: usize, width", "width: usize, num_vars"))
+
+    def test_table_instance(self):
+        self.types[581]["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]["types"] = [record(3)]
+        with self.assertRaisesRegex(ValueError, "packed table instance"):
+            joint_abi.check(self.c)
+
+    def test_switch_branch_tag(self):
+        self.types[640]["kind"]["Enum"][1]["discriminant"]["Scalar"]["Signed"][1] = "0"
+        with self.assertRaisesRegex(ValueError, "setup tag"):
+            joint_abi.check(self.c)
+
+    def test_table_payload(self):
+        tup = self.types[584]["kind"]["Enum"][0]["fields"][0]["ty"]
+        tup["Adt"]["generics"]["types"][3] = record(639)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            joint_abi.check(self.c)
+
+    def test_switch_arguments(self):
+        for i in (941, 957, 1075, 1085):
+            with self.subTest(function=i):
+                sig = self.functions[i]["signature"]
+                arg = sig["inputs"][2]
+                sig["inputs"][2] = borrow(record(5))
+                with self.assertRaisesRegex(ValueError, "switch table signature"):
+                    joint_abi.check(self.c)
+                sig["inputs"][2] = arg
 
     def test_single_read_identity(self):
         for i in (77, 78, 80, 86, 97, 291, 947):

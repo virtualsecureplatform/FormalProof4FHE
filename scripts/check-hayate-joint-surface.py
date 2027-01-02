@@ -88,6 +88,7 @@ def helpers(c, *, group=False, catalog=surface.HELPERS):
 def render(pcs, c, rust):
     check_layout(c)
     entry_abi.sources(rust)
+    joint_abi.check_packed_table((rust / "algebra/src/matrix_weighted.rs").read_text())
     rebase_types(c, 0)
     symbols = joint_link.link(pcs, c, PCS["BODIES"])
     _, entry = symbols["function", 0]

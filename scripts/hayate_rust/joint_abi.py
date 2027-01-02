@@ -1,5 +1,7 @@
 """Declaration identities used by the projected public Rust entry proofs."""
 
+import re
+
 from . import entry_abi as abi
 from .project import path, require
 from .proofs import args, constant
@@ -254,6 +256,68 @@ def check_rosters(c):
                 roster_kind(c, sig["output"]) == output, "roster signature", name)
 
 
+def check_packed_table(src):
+    # Charon hides the fields. The Aeneas adapter reads this declaration
+    # and the heap representation uses this exact order.
+    fields = re.findall(r"^pub struct PackedTable\b[^}]*}", src, re.MULTILINE)
+    require([" ".join(d.split()) for d in fields] == [
+        "pub struct PackedTable<F> { num_vars: usize, width: usize, values: Vec<F>, }"],
+        "projected packed table fields")
+
+
+def check_switch_tables(c):
+    table = c.types[581]
+    require(table["def_id"] == 581 and path(table) == "algebra::matrix_weighted::PackedTable"
+            and table["kind"] == "Opaque"
+            and [abi.declaration(c, ty) for ty in args(table)["types"]] == [5],
+            "projected packed table instance")
+    for i, item in [(25, 26), (26, 5), (149, 150), (639, 581)]:
+        vec = c.types[i]
+        require(vec["def_id"] == i and abi.declaration(c, abi.vector_element(c, vec)) == item,
+                "switch vector", i)
+    single = (26, 26, 5, 581)
+    batch = (25, 25, 26, 639)
+    result = "core::result::Result"
+    flow = "core::ops::control_flow::ControlFlow"
+    abi.check_layout(c, {
+        183: ("snarks::packed_key_switch::Error", ((None, 32),)),
+    }, {
+        37: ("core::convert::Infallible", ()),
+        182: (result, (("Ok", ()), ("Err", 183))),
+        582: (flow, (("Continue", single), ("Break", 583))),
+        583: (result, (("Ok", 37), ("Err", 183))),
+        584: (result, (("Ok", single), ("Err", 183))),
+        585: (flow, (("Continue", ()), ("Break", 583))),
+        586: (flow, (("Continue", "Usize"), ("Break", 583))),
+        587: (result, (("Ok", "Usize"), ("Err", 183))),
+        640: (flow, (("Continue", batch), ("Break", 583))),
+        641: (result, (("Ok", batch), ("Err", 183))),
+    }, roster_kind)
+
+    def view(elt):
+        return "shared", ("slice", elt)
+
+    head = (("shared", 91), ("shared", 243))
+    check = (("shared", 1), "U32")
+    words = view(5)
+    base = "snarks::packed_key_switch::canonical::protocol::checked::"
+    branch = "core::result::impl::branch"
+    for i, name, inputs, output in [
+        (941, base + "endpoint", head + (words, words, 5), 584),
+        (942, branch, (584,), 582),
+        (948, branch, (587,), 586),
+        (957, base + "known", check + (("shared", 581), view(150), view(26)), 182),
+        (1075, base + "batch", head + (view(words), view(words), words), 641),
+        (1076, branch, (641,), 640),
+        (1085, base + "all_known", check + (view(581), view(149), view(25)), 182),
+    ]:
+        f = c.functions[i]
+        sig = f["signature"]
+        require(f["def_id"] == i and path(f) == name and not sig["is_unsafe"] and
+                tuple(roster_kind(c, x) for x in sig["inputs"]) == inputs and
+                roster_kind(c, sig["output"]) == output, "switch table signature", name)
+
+
 def check_deferred(c):
     # Charon treats Matrix as opaque. Check its instance here. The source
     # declaration and Serde field order are checked by encoding.py.
@@ -302,6 +366,7 @@ def check_deferred(c):
 def check(c):
     check_parameters(c)
     check_rosters(c)
+    check_switch_tables(c)
     check_deferred(c)
     check_preflight(c)
     check_single_reads(c)
