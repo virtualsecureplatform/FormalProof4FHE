@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderAtomsCells", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderContextSource", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1524,6 +1524,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.IssuedFields.direct_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.fused_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.prefixed_tags",
     "Caller.MachineCode.Blocks.Fresh.IssuedFields.single_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.batched_tags", "Caller.MachineCode.Blocks.Fresh.IssuedFields.tuple",
     "Caller.MachineCode.Blocks.Fresh.HeaderCells.from_inputs",
+    "Caller.MachineCode.Blocks.Fresh.context_path", "Caller.MachineCode.Blocks.Fresh.context_transfer", "Caller.MachineCode.Blocks.Fresh.context_test",
+    "Caller.MachineCode.Blocks.Fresh.context_extract_failure", "Caller.MachineCode.Blocks.Fresh.ToHeader.no_failure", "Caller.MachineCode.Blocks.Fresh.context_no_error",
+    "Caller.MachineCode.Blocks.Fresh.context_success", "Caller.MachineCode.Blocks.Fresh.context_staged", "Caller.MachineCode.Blocks.Fresh.context_slot",
+    "Caller.MachineCode.Blocks.Fresh.ContextReturned.field",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
