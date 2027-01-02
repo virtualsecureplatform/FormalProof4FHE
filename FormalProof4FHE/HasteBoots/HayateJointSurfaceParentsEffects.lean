@@ -114,7 +114,8 @@ def monitored (i : Nat) := [0,1,2,3,4,6,7].contains i
 
 /-- Parameter, setup, configuration, proof and gate references, the gate and
 digit counts, widths, normalized statements, separated outputs and the result
-of public_oracles are protected across calls. The sampled rows, shared proof
+of public_oracles are protected across calls. Assembled claim lists must
+survive the subsequent root and layout computations. The sampled rows, shared proof
 reference and returned queries must also survive until their consumers.
 The public transcript receiver is slot 31. The pure operations that prepare
 a private loan or a slice must leave all slots intact. -/
@@ -123,11 +124,11 @@ def writableAt (i j d : Nat) :=
   | 0 | 1 | 4 => j == 44 && d == 31
   | 6 => !([196,340,343,369,373,377,381,385,389,393].contains j) && d != 1 && d != 2 &&
       d != 3 && d != 4 && d != 11 && d != 57 && d != 58 && d != 60 && d != 68 &&
-      d != 142 && d != 171 && d != 182 && d != 188 && d != 292 && d != 396 && d != 397
+      d != 142 && d != 171 && d != 182 && d != 188 && d != 292 && d != 396 && d != 397 && d != 400
   | 7 => !([220,268,275,459,462,465,468,475,507,519,524,528,532,536,539,542].contains j) &&
       d != 1 && d != 2 && d != 3 && d != 4 && d != 11 &&
       d != 37 && d != 38 && d != 40 && d != 48 && d != 148 && d != 191 &&
-      d != 202 && d != 208 && d != 312 && d != 556 && d != 557
+      d != 202 && d != 208 && d != 312 && d != 556 && d != 557 && d != 560
   | _ => false
 
 def allocating (i j : Nat) := i == 7 && (j == 454 || j == 498)
