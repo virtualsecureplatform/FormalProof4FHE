@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDirectInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLeafMove", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2057,6 +2057,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.RegistryMethods.single_views", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.collected", "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct_lengths",
     "Caller.MachineCode.Blocks.Fresh.RegistrySize.jobs", "Caller.MachineCode.Blocks.Fresh.RegistrySize.sent", "Caller.MachineCode.Blocks.Fresh.direct_inner_slice",
     "Caller.MachineCode.Blocks.Fresh.RegistryMethods.direct", "Caller.MachineCode.Blocks.Fresh.ActionSource.direct_registry", "Caller.MachineCode.Blocks.Fresh.LinkServices.registry_reads",
+    "Caller.MachineCode.Blocks.Fresh.leaf_errors", "Caller.MachineCode.Blocks.Fresh.Occurs.resume_at", "Caller.MachineCode.Blocks.Fresh.Rejections.interval",
+    "Caller.MachineCode.Blocks.Fresh.leaf_resume", "Caller.MachineCode.Blocks.Fresh.leaf_map", "Caller.MachineCode.Blocks.Fresh.leaf_branch",
+    "Caller.MachineCode.Blocks.Fresh.leaf_tag", "Caller.MachineCode.Blocks.Fresh.leaf_move", "Caller.MachineCode.Blocks.Fresh.leaf_walk",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

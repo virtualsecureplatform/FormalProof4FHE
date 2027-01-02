@@ -93,6 +93,9 @@ theorem row_exit (safe : RowImport lib i j slot keep) (live : slot ∈ keep)
     apply row_kept
     cases exit with
     | call => contradiction
+    | bool =>
+      rcases HayateRustUllbcExit.branch ok with ⟨read,_⟩ | ⟨read,_⟩ <;>
+        obtain ⟨_,_,_,got⟩ := HayateRustUllbcExit.bits read <;> exact take_kept got check
     | check =>
       obtain ⟨_,_,_,got⟩ := HayateRustUllbcExit.bits (HayateRustUllbcExit.asserted ok).2
       exact take_kept got check

@@ -60,7 +60,7 @@ variable {inv : Invocation} {exit : End} {bb : BasicBlock} {event : Option Recei
 variable {pc : Option Nat}
 def shieldExit (keep : List Nat) (i j : Nat) : End → Bool
   | .call inv .. => direct inv.func && inv.args.all (allowed keep) && writable keep inv.dest
-  | .check test .. => allowed keep test
+  | .bool test .. | .check test .. => allowed keep test
   | .drop place .. => writable keep place
   | e => Loop.Wiring.Scratch.finish keep i j e
 
@@ -79,6 +79,9 @@ theorem shield_exit (safe : ImportAt lib i j key keep)
     apply shielded_of_kept
     cases exit with
     | call => contradiction
+    | bool =>
+      rcases HayateRustUllbcExit.branch ok with ⟨read,_⟩ | ⟨read,_⟩ <;>
+        obtain ⟨_,_,_,got⟩ := HayateRustUllbcExit.bits read <;> exact take_kept got check
     | check =>
       obtain ⟨_,_,_,got⟩ := HayateRustUllbcExit.bits (HayateRustUllbcExit.asserted ok).2
       exact take_kept got check
