@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDigitsInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshDigitCountGrid", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1616,6 +1616,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.digit_unique", "Caller.MachineCode.Blocks.Fresh.digits_required", "Caller.MachineCode.Blocks.Fresh.before_digits",
     "Caller.MachineCode.Blocks.Fresh.AtRole.input_check", "Caller.MachineCode.Blocks.Fresh.direct_digit_read", "Caller.MachineCode.Blocks.Fresh.batch_digit_read",
     "Caller.MachineCode.Blocks.Fresh.CipherSource.digit_read", "Caller.MachineCode.Blocks.Fresh.LinkServices.input_methods",
+    "Caller.MachineCode.Blocks.Fresh.OnEdge.equal_words", "Caller.MachineCode.Blocks.Fresh.entered_from", "Caller.MachineCode.Blocks.Fresh.incoming_only",
+    "Caller.MachineCode.Blocks.Fresh.frame_invariant", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.apply_wired", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.vec_length",
+    "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.vec_index", "Caller.MachineCode.Blocks.Fresh.OnEdge.count_hop", "Caller.MachineCode.Blocks.Fresh.scan_read_only",
+    "Caller.MachineCode.Blocks.Fresh.CountMethods.scan_saved", "Caller.MachineCode.Blocks.Fresh.single_count_path", "Caller.MachineCode.Blocks.Fresh.CountMethods.single_length",
+    "Caller.MachineCode.Blocks.Fresh.CountMethods.single_count", "Caller.MachineCode.Blocks.Fresh.outer_count_path", "Caller.MachineCode.Blocks.Fresh.outer_count_required",
+    "Caller.MachineCode.Blocks.Fresh.batch_before_count", "Caller.MachineCode.Blocks.Fresh.batch_outer_length", "Caller.MachineCode.Blocks.Fresh.batch_outer_count",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
