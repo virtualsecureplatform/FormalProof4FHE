@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLeafSources", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLeafGuard", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2068,6 +2068,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.leaf_projection_branch", "Caller.MachineCode.Blocks.Fresh.leaf_projection_tag", "Caller.MachineCode.Blocks.Fresh.leaf_projection_move",
     "Caller.MachineCode.Blocks.Fresh.leaf_projection_accepted", "Caller.MachineCode.Blocks.Fresh.LeafInput.source_view", "Caller.MachineCode.Blocks.Fresh.LeafInput.project_result",
     "Caller.MachineCode.Blocks.Fresh.LeafInput.project",
+    "Caller.MachineCode.Blocks.Fresh.LeafInput.coin_view", "Caller.MachineCode.Blocks.Fresh.leaf_claims", "Caller.MachineCode.Blocks.Fresh.leaf_projected",
+    "Caller.MachineCode.Blocks.Fresh.LeafInput.prepare", "Caller.MachineCode.Blocks.Fresh.CompareReady.terminal", "Caller.MachineCode.Blocks.Fresh.leaf_required",
+    "Caller.MachineCode.Blocks.Fresh.LeafInput.finish", "Caller.MachineCode.Blocks.Fresh.leaf_checked", "Caller.MachineCode.Blocks.Fresh.LinkServices.leaf_methods",
+    "Caller.MachineCode.Blocks.Fresh.CostContract.stacked_leaf_guard", "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_checked", "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_leaf_guard",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
