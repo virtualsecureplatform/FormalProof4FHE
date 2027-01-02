@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSharedForms", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrSharedRoute", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1983,7 +1983,7 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.JobSite.path_ok", "Caller.MachineCode.Blocks.Fresh.job_produced", "Caller.MachineCode.Blocks.Fresh.JobMethods.built",
     "Caller.MachineCode.Blocks.Fresh.JobValues.saved", "Caller.MachineCode.Blocks.Fresh.JobValues.borrowed", "Caller.MachineCode.Blocks.Fresh.JobValues.reborrow",
     "Caller.MachineCode.Blocks.Fresh.JobMethods.before_views", "Caller.MachineCode.Blocks.Fresh.JobMethods.tables", "Caller.MachineCode.Blocks.Fresh.JobData.fixed",
-    "Caller.MachineCode.Blocks.Fresh.JobMethods.delivered",
+    "Caller.MachineCode.Blocks.Fresh.JobMethods.delivered_at", "Caller.MachineCode.Blocks.Fresh.JobMethods.delivered",
     "Caller.MachineCode.Blocks.Fresh.ImportAt.restrict", "Caller.MachineCode.Blocks.Fresh.CostContract.jobs", "Caller.MachineCode.Blocks.Fresh.JobStorage.held",
     "Caller.MachineCode.Blocks.Fresh.FullRequests.cross", "Caller.MachineCode.Blocks.Fresh.JobInputs.direct", "Caller.MachineCode.Blocks.Fresh.JobInputs.stacked",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.row_link", "Caller.MachineCode.Blocks.Fresh.session_eq", "Caller.MachineCode.Blocks.Fresh.ActionSource.job_route",
@@ -2023,6 +2023,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LinkServices.shared_rows", "Caller.MachineCode.Blocks.Fresh.SharedRows.at_site", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.shared",
     "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.flight_helper", "Caller.MachineCode.Blocks.Fresh.SharedForms.kept", "Caller.MachineCode.Blocks.Fresh.SharedForms.held",
     "Caller.MachineCode.Blocks.Fresh.SharedForms.through_lookup",
+    "Caller.MachineCode.Blocks.Fresh.RowLive.sent", "Caller.MachineCode.Blocks.Fresh.JobStorage.prefix", "Caller.MachineCode.Blocks.Fresh.FormPointer.direct",
+    "Caller.MachineCode.Blocks.Fresh.FormPointer.stack", "Caller.MachineCode.Blocks.Fresh.tx_unique", "Caller.MachineCode.Blocks.Fresh.first_form_root",
+    "Caller.MachineCode.Blocks.Fresh.form_sent", "Caller.MachineCode.Blocks.Fresh.transmitted_forms", "Caller.MachineCode.Blocks.Fresh.ActionSource.row_wrapper",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.shared_forms",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

@@ -107,10 +107,12 @@ theorem JobData.fixed (data : JobData make b reqs forms) (ok : StableJobs make) 
 structure JobInputs (make : JobBuilder) (b : Bool) (slot : Nat) (m : Heap) : Prop where
   vectors : ∃ rs fs, JobData make b rs fs ∧ FullRequests slot rs m ∧ FullRequests (slot+1) fs m
 
-theorem JobMethods.delivered
+theorem JobMethods.delivered_at
     (calls : JobMethods lib make js) (ok : StableJobs make)
     (nested : Nested lib js.outer js.handoff js.inner origin after) :
-    JobInputs make js.main js.rowSlot after := by
+    JobInputs make js.main js.rowSlot after ∧
+      ∃ n, after (.localSlot (js.rowSlot+1)) =
+        .pointer (.root (.allocation (2*js.linear))) (some n) := by
   obtain ⟨m,prior,sent⟩ := nested
   obtain ⟨rs,fs,built,vals,rsPtr,fsPtr⟩ := calls.tables prior
   obtain ⟨same₀,same₁⟩ := built.fixed ok
@@ -128,9 +130,17 @@ theorem JobMethods.delivered
   have first₀ := (put (js.rowSlot-1) (js.rowPtr-1) (by cases js <;> rfl)).trans
     (congrArg (value push) first)
   rw [show js.rowSlot - 1 + 1 = js.rowSlot by cases js <;> rfl] at first₀
+  have linear₀ := (put js.rowSlot (js.linearPtr-1) (by cases js <;> rfl)).trans
+    (congrArg (value push) second)
+  refine ⟨?_,fs.length,linear₀⟩
   refine ⟨rs,fs,built,⟨_,first₀,outer_enter (factor_load stored.rows) same₀ _ _⟩,?_⟩
-  exact ⟨_,(put js.rowSlot (js.linearPtr-1) (by cases js <;> rfl)).trans
-    (congrArg (value push) second),outer_enter (factor_load stored.forms) same₁ _ _⟩
+  exact ⟨_,linear₀,outer_enter (factor_load stored.forms) same₁ _ _⟩
+
+theorem JobMethods.delivered
+    (calls : JobMethods lib make js) (ok : StableJobs make)
+    (nested : Nested lib js.outer js.handoff js.inner origin after) :
+    JobInputs make js.main js.rowSlot after := by
+  exact (calls.delivered_at ok nested).1
 
 end MachineCode.Blocks.Fresh
 end
