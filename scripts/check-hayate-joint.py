@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrLayersInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrDrawInstall", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1928,6 +1928,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LayersState.layer_wire", "Caller.MachineCode.Blocks.Fresh.LayersState.layer_entry", "Caller.MachineCode.Blocks.Fresh.LayersState.invoke",
     "Caller.MachineCode.Blocks.Fresh.layer_branch", "Caller.MachineCode.Blocks.Fresh.layer_move", "Caller.MachineCode.Blocks.Fresh.layer_push",
     "Caller.MachineCode.Blocks.Fresh.LayersState.advance", "Caller.MachineCode.Blocks.Fresh.LayersState.done", "Caller.MachineCode.Blocks.Fresh.LinkServices.layers_methods",
+    "Caller.MachineCode.Blocks.Fresh.instrument_growth", "Caller.MachineCode.Blocks.Fresh.Resumes.session_length", "Caller.MachineCode.Blocks.Fresh.SameSession.retry",
+    "Caller.MachineCode.Blocks.Fresh.DrawInput.kept", "Caller.MachineCode.Blocks.Fresh.DrawInput.hash", "Caller.MachineCode.Blocks.Fresh.DrawInput.views",
+    "Caller.MachineCode.Blocks.Fresh.DrawReady.kept", "Caller.MachineCode.Blocks.Fresh.DrawInput.values", "Caller.MachineCode.Blocks.Fresh.DrawReady.sample",
+    "Caller.MachineCode.Blocks.Fresh.DrawReady.rejected", "Caller.MachineCode.Blocks.Fresh.DrawReady.check", "Caller.MachineCode.Blocks.Fresh.DrawReady.retry",
+    "Caller.MachineCode.Blocks.Fresh.DrawReady.loop", "Caller.MachineCode.Blocks.Fresh.DrawMethods.sampled", "Caller.MachineCode.Blocks.Fresh.LinkServices.draw_methods",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
