@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryRead", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryCopy", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1655,6 +1655,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.once_prefix", "Caller.MachineCode.Blocks.Fresh.unique_occurrence", "Caller.MachineCode.Blocks.Fresh.Occurs.segment",
     "Caller.MachineCode.Blocks.Fresh.query_path", "Caller.MachineCode.Blocks.Fresh.digit_dominates_lookup", "Caller.MachineCode.Blocks.Fresh.query_route",
     "Caller.MachineCode.Blocks.Fresh.Storage.query_parameters", "Caller.MachineCode.Blocks.Fresh.CipherSource.query_read", "Caller.MachineCode.Blocks.Fresh.QueryRoute.input_site",
+    "Caller.MachineCode.Blocks.Fresh.digit_written", "Caller.MachineCode.Blocks.Fresh.digit_write_unit", "Caller.MachineCode.Blocks.Fresh.push_queries_allowed",
+    "Caller.MachineCode.Blocks.Fresh.records_query_push", "Caller.MachineCode.Blocks.Fresh.link_protected", "Caller.MachineCode.Blocks.Fresh.LinkServices.query_methods",
+    "Caller.MachineCode.Blocks.Fresh.QueryMethods.direct_copy", "Caller.MachineCode.Blocks.Fresh.QueryMethods.batch_copy",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
