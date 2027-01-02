@@ -1,0 +1,79 @@
+
+namespace ProjectedTyped
+open Aeneas Aeneas.Std Result
+open HayateSwitch.Joint
+open RustKernels (Item)
+open HayateRustTokens (Token)
+open HayateSwitch.Wire (Bytes)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2900000
+set_option maxRecDepth 35000
+set_option exponentiation.threshold 1024
+
+namespace Execution
+open Caller.MachineCode.Blocks
+open Caller.MachineCode
+open Caller.MachineCode.Erasure (State)
+open Caller.MachineCode.Blocks.Loop.Wiring.Prelude (okValue)
+open HayateRustUllbcHeap (Datum Heap)
+open HayateRustUllbcRelocate (value push pop map_eq)
+open Fresh (ShapeOperations ShapeCalls BoundZero shapeLabel degreeReply)
+open _root_.Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw)
+open RustMachine (zeroReader packedFeedback shapeBytes consumeMessage)
+open RustMachine.Typed (types)
+open Caller.Records (ZeroProof)
+variable {α T : Type} {machine : Imports (State (Item α) T)}
+    {point : Decode (Item α) (State (Item α) T)} {input₀ : Input (Item α) (State (Item α) T)}
+    {sh sh₁ : curves.PackedShape Raw} {z : ZeroProof types} {reply output : Datum}
+    {ops ts us : List Token} {num d : Nat} {deg : Usize}
+open Fresh (AtomicRows EqualityDraw primeCells equalityLabel FirstDraw firstLabel)
+open RustMachine (primeGetter)
+variable {ns : List Nat} {w len off : Usize} {row : Vec Raw} {xs : List Datum}
+variable {rows : Vec (Vec Raw)} {label : Bytes} {mode : Bool}
+open Fresh (FirstOperations FirstVectors Reduction firstMessageLabel matrixPair reducedFirst linkCell)
+open curves (MatrixPair)
+variable {mix sample claim : Vec Raw} {pair : MatrixPair Raw} {z₀ : Datum × Datum}
+open Fresh (BoundClaim expectedLabel reducedLabel)
+open Fresh (LaneOperations LaneChecked LanesChecked)
+variable {evals expected : Vec Raw} {lane : Usize} {idx : Nat} {a b c : Raw}
+theorem lane_operands
+    (run : LaneChecked laneOperations (evals.val.map linkCell) (expected.val.map linkCell) idx) :
+    ∃ a b c z, evals.val[2*idx]? = some a ∧ evals.val[2*idx+1]? = some b ∧
+      expected.val[idx]? = some c ∧ curves.gold.coreopsarithAddInst.add a b = ok z ∧
+      curves.gold.corecmpPartialEqInst.eq z c = ok true := by
+  obtain ⟨_,_,_,_,left,right,get,added,test⟩ := run
+  obtain ⟨a,first,rfl⟩ := table_get left
+  obtain ⟨b,second,rfl⟩ := table_get right
+  obtain ⟨c,actual,rfl⟩ := table_get get
+  obtain ⟨z,plus,rfl⟩ := field_reply (f := curves.gold.coreopsarithAddInst.add)
+    (pack := linkCell) (a := a) (b := b) added
+  obtain ⟨flag,matched,h⟩ := field_reply (f := curves.gold.corecmpPartialEqInst.eq)
+    (pack := id) (a := z) (b := c) test
+  change true = flag at h
+  subst flag
+  exact ⟨a,b,c,z,first,second,actual,plus,matched⟩
+
+theorem lane_indices (fit : lane.val < 548) :
+    ∃ i j k : Usize, 2#usize * lane = ok i ∧ i.val = 2*lane.val ∧
+      i + 1#usize = ok j ∧ j.val = 2*lane.val + 1 ∧
+      lane + 1#usize = ok k ∧ k.val = lane.val + 1 := by
+  have bound : 1096 ≤ Usize.max := by
+    rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+  obtain ⟨i,mul,ni⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := lane)
+    (by change 2 * lane.val ≤ _; omega))
+  change i.val = 2 * lane.val at ni
+  obtain ⟨j,add,nj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by change i.val + 1 ≤ _; omega))
+  change j.val = i.val + 1 at nj
+  obtain ⟨k,inc,nk⟩ := WP.spec_imp_exists (Usize.add_spec (x := lane) (y := 1#usize)
+    (by change lane.val + 1 ≤ _; omega))
+  exact ⟨i,j,k,mul,ni,add,by omega,inc,nk⟩
+#print axioms lane_operands
+
+#print axioms lane_indices
+end Execution
+end
+end ProjectedTyped
