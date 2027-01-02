@@ -53,7 +53,7 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustOrdinary",
             "HayateRustIdentity",
             "HayateRustGroups", "HayateJointEngineResolveExecuted",
-            "HayateJointSurfaceFreshGkrJobSent",
+            "HayateJointSurfaceFreshGkrJobInstall",
             "HayateTables",
             "HayateRustSource.Hashing",
             "HayateInitial",
