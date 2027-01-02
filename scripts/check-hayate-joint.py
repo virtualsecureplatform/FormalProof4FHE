@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryBatchWindows", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshQueryRole", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1670,6 +1670,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.visitor_enter", "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.read_result", "Caller.MachineCode.Blocks.Fresh.QueryMethods.indexed",
     "Caller.MachineCode.Blocks.Fresh.CallbackLoans.sent", "Caller.MachineCode.Blocks.Fresh.callback_answer", "Caller.MachineCode.Blocks.Fresh.callback_draw",
     "Caller.MachineCode.Blocks.Fresh.visitor_turn_draw", "Caller.MachineCode.Blocks.Fresh.visitor_windows",
+    "Caller.MachineCode.Blocks.Fresh.QueryMethods.empty_queries", "Caller.MachineCode.Blocks.Fresh.query_branch", "Caller.MachineCode.Blocks.Fresh.query_continues",
+    "Caller.MachineCode.Blocks.Fresh.query_pack", "Caller.MachineCode.Blocks.Fresh.QueryMethods.push_query", "Caller.MachineCode.Blocks.Fresh.after_query_call",
+    "Caller.MachineCode.Blocks.Fresh.QueryQueue.at_exit", "Caller.MachineCode.Blocks.Fresh.keep_query_buffer", "Caller.MachineCode.Blocks.Fresh.QueryQueue.non_callback",
+    "Caller.MachineCode.Blocks.Fresh.QueryQueue.at_callback", "Caller.MachineCode.Blocks.Fresh.QueryQueue.collect", "Caller.MachineCode.Blocks.Fresh.collected_queries",
+    "Caller.MachineCode.Blocks.Fresh.QuerySource.batch", "Caller.MachineCode.Blocks.Fresh.SessionRole.query_visit", "Caller.MachineCode.Blocks.Fresh.QuerySource.switch_frames",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
