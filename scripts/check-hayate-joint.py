@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFoldNested", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshFoldLoop", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1830,6 +1830,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.FoldState.size_read", "Caller.MachineCode.Blocks.Fresh.FoldState.guard", "Caller.MachineCode.Blocks.Fresh.FoldInput.proofs_read",
     "Caller.MachineCode.Blocks.Fresh.FoldInput.zero_read", "Caller.MachineCode.Blocks.Fresh.FoldState.index_wire", "Caller.MachineCode.Blocks.Fresh.FoldState.proof_at",
     "Caller.MachineCode.Blocks.Fresh.FoldState.nested",
+    "Caller.MachineCode.Blocks.Fresh.fold_zero_branch", "Caller.MachineCode.Blocks.Fresh.fold_factor_branch", "Caller.MachineCode.Blocks.Fresh.FoldState.fetch",
+    "Caller.MachineCode.Blocks.Fresh.FoldInput.row_at", "Caller.MachineCode.Blocks.Fresh.FoldState.weight", "Caller.MachineCode.Blocks.Fresh.FoldState.build_factors",
+    "Caller.MachineCode.Blocks.Fresh.FoldState.check_view", "Caller.MachineCode.Blocks.Fresh.FoldState.verify", "Caller.MachineCode.Blocks.Fresh.FoldState.store",
+    "Caller.MachineCode.Blocks.Fresh.FoldState.advance", "Caller.MachineCode.Blocks.Fresh.FoldState.finish", "Caller.MachineCode.Blocks.Fresh.FoldState.process",
+    "Caller.MachineCode.Blocks.Fresh.FoldState.loop", "Caller.MachineCode.Blocks.Fresh.FoldMethods.accepted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
