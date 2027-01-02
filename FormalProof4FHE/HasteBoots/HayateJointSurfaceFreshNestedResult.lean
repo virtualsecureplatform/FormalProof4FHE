@@ -100,9 +100,10 @@ theorem child_invocation (sig : childSignature i j inv = some (k,d))
       rw [←saved,root_eq]
   contradiction
 
-theorem child_frame (step : Transition lib i j mem after)
+theorem child_front (step : Transition lib i j mem after)
     (sig : childDest i j = some (k,d)) :
     ∃ ev m gas stack u x y, PreparedAt i j mem m ev ∧
+      Loop.Wiring.front i j mem = some (ev.request.values,ev.taken) ∧
       Frame lib gas stack k x ev.taken ev.request.values u ev.answer y ∧
       after (.localSlot d) = ev.answer.value := by
   obtain ⟨p,fuel,depth,ok,rfl,rfl,rfl⟩ := step
@@ -122,7 +123,17 @@ theorem child_frame (step : Transition lib i j mem after)
     have leaveEq := ok.leaves
     rw [last,leave] at leaveEq
     rw [←(Prod.mk.inj (Option.some.inj leaveEq)).2]
-    exact ⟨_,_,_,_,_,_,_,ready,frame,saved⟩
+    refine ⟨_,_,_,_,_,_,_,ready,?_,frame,saved⟩
+    simp only [Loop.Wiring.front,ok.hit,Option.bind_eq_bind,Option.bind_some,last,ok.localRun,
+      call.prepared,pure]
+
+theorem child_frame (step : Transition lib i j mem after)
+    (sig : childDest i j = some (k,d)) :
+    ∃ ev m gas stack u x y, PreparedAt i j mem m ev ∧
+      Frame lib gas stack k x ev.taken ev.request.values u ev.answer y ∧
+      after (.localSlot d) = ev.answer.value := by
+  obtain ⟨_,_,_,_,_,_,_,ready,_,frame,saved⟩ := child_front step sig
+  exact ⟨_,_,_,_,_,_,_,ready,frame,saved⟩
 
 end MachineCode.Blocks.Fresh
 end

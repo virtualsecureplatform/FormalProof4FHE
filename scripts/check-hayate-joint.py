@@ -1541,6 +1541,7 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.BundleFact.initial", "Caller.MachineCode.Blocks.Fresh.BundleFact.wired", "Caller.MachineCode.Blocks.Fresh.BundleFact.v17",
     "Caller.MachineCode.Blocks.Fresh.BundleFact.next", "Caller.MachineCode.Blocks.Fresh.BundleFact.reach", "Caller.MachineCode.Blocks.Fresh.ParameterMethods.position",
     "Caller.MachineCode.Blocks.Fresh.rotation_parent",
+    "Caller.MachineCode.Blocks.Fresh.child_front",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 

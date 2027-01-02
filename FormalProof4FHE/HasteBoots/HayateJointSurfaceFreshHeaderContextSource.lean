@@ -67,10 +67,10 @@ variable {m₁ m₂ m₃ m₄ m₅ : Heap} {err : Datum} {vals : List Datum}
 
 def ContextReturned (lib : Imports S) (pick : Decode α S) (entry : Input α S)
     (h : HeaderSite) (vals : List Datum) :=
-  ∀ u pre vs ans v a m mid ev gas stack x y post,
+  ∀ u pre vs ans v a m (ev : Receipt) gas stack x y post,
     Reach lib pick entry h.site.1 u pre vs ans v a →
     Before lib h.site.1 h.ctxPC (enter h.site.1 pre vs) m →
-    PreparedAt h.site.1 h.ctxPC m mid ev →
+    Loop.Wiring.front h.site.1 h.ctxPC m = some (ev.request.values,ev.taken) →
     Frame lib gas stack h.ctxMethod x ev.taken ev.request.values post ev.answer y →
     tagOrBits (post (.localSlot 0)) = some 0 →
     ev.answer.value = okValue h.ctxTag (.vector vals)
@@ -82,12 +82,12 @@ theorem ContextReturned.field
   obtain ⟨_,_,_,_,_,_,seen,prior,run,_⟩ := reached
   obtain ⟨_,_,_,_,earlier,start,ops,test,tail⟩ := context_path h prior
   obtain ⟨v,output,branch⟩ := context_success ops test tail run
-  obtain ⟨ev,_,gas,stack,post,_,_,ready,frame,stored⟩ :=
-    child_frame (k := h.ctxMethod) (d := h.ctxOutput) start (by cases h <;> decide +kernel)
+  obtain ⟨ev,_,gas,stack,post,_,_,_,ready,frame,stored⟩ :=
+    child_front (k := h.ctxMethod) (d := h.ctxOutput) start (by cases h <;> decide +kernel)
   have tag : tagOrBits (post (.localSlot 0)) = some 0 := by
     rw [←preserved_tag frame.returned,←stored,output]
     rfl
-  have exactValue := returned _ _ _ _ _ _ _ _ _ _ _ _ _ _ seen earlier ready frame tag
+  have exactValue := returned _ _ _ _ _ _ _ _ _ _ _ _ _ seen earlier ready frame tag
   have eq := output.symm.trans (stored.trans exactValue)
   cases eq
   exact context_slot (context_staged tail run branch)
