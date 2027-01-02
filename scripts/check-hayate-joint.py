@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrWrapperReturn", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrPairRegistry", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2082,6 +2082,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LinkServices.direct_selection_guard",
     "Caller.MachineCode.Blocks.Fresh.ActionSource.row_parent", "Caller.MachineCode.Blocks.Fresh.direct_lookup_return", "Caller.MachineCode.Blocks.Fresh.stacked_lookup_return",
     "Caller.MachineCode.Blocks.Fresh.frame_popped", "Caller.MachineCode.Blocks.Fresh.inner_frame", "Caller.MachineCode.Blocks.Fresh.ActionSource.wrapper_return",
+    "Caller.MachineCode.Blocks.Fresh.pair_lookup_return", "Caller.MachineCode.Blocks.Fresh.rotation_lookup_path", "Caller.MachineCode.Blocks.Fresh.switch_lookup_path",
+    "Caller.MachineCode.Blocks.Fresh.rotation_lookup_copy", "Caller.MachineCode.Blocks.Fresh.switch_lookup_copy", "Caller.MachineCode.Blocks.Fresh.rotation_lookup_args",
+    "Caller.MachineCode.Blocks.Fresh.switch_lookup_args", "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_lookup_live", "Caller.MachineCode.Blocks.Fresh.ProductSource.switch_lookup_live",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.role_reply", "Caller.MachineCode.Blocks.Fresh.pair_frame", "Caller.MachineCode.Blocks.Fresh.ActionSource.direct_lookup_reply",
+    "Caller.MachineCode.Blocks.Fresh.ProductSource.rotation_lookup_registry", "Caller.MachineCode.Blocks.Fresh.ProductSource.switch_lookup_registry", "Caller.MachineCode.Blocks.Fresh.ProductSource.lookup_registry",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
