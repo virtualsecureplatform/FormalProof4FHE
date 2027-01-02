@@ -162,6 +162,20 @@ The following steps recover the other inputs from the verifier.
   in the direct result or batch vector at assembly. The [gate arguments](../interop/aeneas/hayate-source/Jointextractoperands.lean.in)
   supply the public mask and body for each switch, with the checked
   dimensions, decomposition parameters and bias.
+* The [extraction path](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshExtractPath.lean)
+  belongs to the same visited Rust frame as the assembly. The [shape proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshShapeSource.lean)
+  recovers the profile dimensions, normalized ciphertexts, packet and
+  setup at that call. A successful [batch callback](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshExtractExport.lean)
+  returns the query of its zero subclaim. The [row collector](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshExtractRows.lean)
+  preserves the gate order.
+* [`PreCheck.outcome`](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshFactorOutcome.lean)
+  follows the factor result into the subclaim check, including both
+  result branches and Rust's error conversion. Given the factor arguments,
+  the successful path requires acceptance of that row with the same
+  shape and subclaim. The [translated checks](../interop/aeneas/hayate-source/Jointterminalfactors.lean.in)
+  interpret the cells as packed factors and a zero check. The [extraction
+  ABI checks](../scripts/hayate_rust/joint_abi.py) cover the visit, shape,
+  subclaim, factor and check signatures.
 * [`ReadAt.recorded_roles`](../interop/aeneas/hayate-source/Jointrecordedroles.lean.in)
   splits the two logs without changing their concatenated bytes or
   draws. The [zero-reader proof](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshTraceReaderRole.lean)
@@ -237,7 +251,9 @@ replies without writes. The [write guards](../FormalProof4FHE/HasteBoots/HayateJ
 also preserve live locals and allocations across other calls. For example,
 the rotation configurations in slots 60 and 40, the statement
 values in slots 82, 142 and 148, and the switch input tables in direct
-slot 12 and batch slot 91 must survive foreign calls. See the [rotation guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsEffects.lean)
+slot 12 and batch slot 91 must survive foreign calls. The extraction
+proofs also protect direct slots 234 and 239, batch slots 63 and 65 and
+callback slots 3 and 5 through 9. See the [rotation guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceParentsEffects.lean)
 and [local write guards](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshShieldScope.lean). The [script filter](../FormalProof4FHE/HasteBoots/HayateJointSurfaceFreshLimitInstallFilter.lean)
 preserves the transcript and result of every permitted script. For a
 more general table, [`pq128_service_links`](../interop/aeneas/hayate-source/Jointbylinks.lean.in)
@@ -263,6 +279,9 @@ derives both and takes [`Packed.OutputUse`](../interop/aeneas/hayate-source/Join
 as a per-gate premise. The extraction value theorem reduces this to
 [`Packed.TerminalUse`](../interop/aeneas/hayate-source/Jointextractoperands.lean.in),
 which requires the terminal extraction check and its query in the opening.
+The path and factor lemmas above are separate results. Applying them to
+this service requires linking the actual factor arguments and nested
+zero-reader execution to the typed terminal window and opening query.
 Its [`Form.Remaining`](../interop/aeneas/hayate-source/Jointswitchwork.lean.in)
 still requires GKR, both shared relations and the rotation computations.
 These obligations keep the bound conditional. The source inventory
