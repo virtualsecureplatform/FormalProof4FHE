@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStampRoleFinal", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshStampRoleKeys", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1548,6 +1548,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ParameterSet.enter", "Caller.MachineCode.Blocks.Fresh.ParameterSet.kept", "Caller.MachineCode.Blocks.Fresh.ParameterSet.existing",
     "Caller.MachineCode.Blocks.Fresh.StampOrigin.rotation", "Caller.MachineCode.Blocks.Fresh.stamp_frame", "Caller.MachineCode.Blocks.Fresh.stage_prefix",
     "Caller.MachineCode.Blocks.Fresh.stage_final_call",
+    "Caller.MachineCode.Blocks.Fresh.RotationParameters.existing", "Caller.MachineCode.Blocks.Fresh.ParameterSet.relay", "Caller.MachineCode.Blocks.Fresh.Storage.direct_params",
+    "Caller.MachineCode.Blocks.Fresh.batch_params", "Caller.MachineCode.Blocks.Fresh.StampOrigin.relay_parameters", "Caller.MachineCode.Blocks.Fresh.RelayParameters.forward",
+    "Caller.MachineCode.Blocks.Fresh.StampOrigin.switch_parameters", "Caller.MachineCode.Blocks.Fresh.ParameterSet.stage_kept", "Caller.MachineCode.Blocks.Fresh.Storage.binder_parameters",
+    "Caller.MachineCode.Blocks.Fresh.binder_before_context", "Caller.MachineCode.Blocks.Fresh.batch_parameter_guard", "Caller.MachineCode.Blocks.Fresh.Storage.batch_parameters",
+    "Caller.MachineCode.Blocks.Fresh.SwitchParameters.at_call", "Caller.MachineCode.Blocks.Fresh.SliceCall.result", "Caller.MachineCode.Blocks.Fresh.StampOrigin.single",
+    "Caller.MachineCode.Blocks.Fresh.StampOrigin.batched",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
