@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrIssuePair", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrIssueReturn", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2013,6 +2013,9 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.IssueIndex.prepare", "Caller.MachineCode.Blocks.Fresh.InnerCall.value", "Caller.MachineCode.Blocks.Fresh.IssuePrepared.bound",
     "Caller.MachineCode.Blocks.Fresh.issue_tag", "Caller.MachineCode.Blocks.Fresh.IssuedPair.kept", "Caller.MachineCode.Blocks.Fresh.issue_branch",
     "Caller.MachineCode.Blocks.Fresh.issue_discriminant", "Caller.MachineCode.Blocks.Fresh.Issuing.unpacked", "Caller.MachineCode.Blocks.Fresh.IssuePrepared.issued",
+    "Caller.MachineCode.Blocks.Fresh.IssuedPair.checked", "Caller.MachineCode.Blocks.Fresh.IssuedPair.counted", "Caller.MachineCode.Blocks.Fresh.issue_increment_both",
+    "Caller.MachineCode.Blocks.Fresh.IssueIndex.incremented", "Caller.MachineCode.Blocks.Fresh.IssuedPair.next", "Caller.MachineCode.Blocks.Fresh.IssueState.finished",
+    "Caller.MachineCode.Blocks.Fresh.IssueCalls.loop", "Caller.MachineCode.Blocks.Fresh.IssueCalls.result",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
