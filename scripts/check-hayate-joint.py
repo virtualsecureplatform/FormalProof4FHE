@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrProjectionCount", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackRegistry", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2107,6 +2107,11 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.LinkServices.projection_methods",
     "Caller.MachineCode.Blocks.Fresh.projection_size_errors", "Caller.MachineCode.Blocks.Fresh.SharedRows.sequence", "Caller.MachineCode.Blocks.Fresh.projected_gate_count",
     "Caller.MachineCode.Blocks.Fresh.StackBase.gate_size", "Caller.MachineCode.Blocks.Fresh.ActionSource.stack_row_count",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.lookup_paths", "Caller.MachineCode.Blocks.Fresh.FoldSite.lookup_interval", "Caller.MachineCode.Blocks.Fresh.FoldSite.lookup_copied",
+    "Caller.MachineCode.Blocks.Fresh.FoldSite.lookup_returned", "Caller.MachineCode.Blocks.Fresh.FoldSite.stacked_table", "Caller.MachineCode.Blocks.Fresh.FoldPacket.at_values",
+    "Caller.MachineCode.Blocks.Fresh.ProductSource.lookup_values", "Caller.MachineCode.Blocks.Fresh.FoldSite.lookup_columns", "Caller.MachineCode.Blocks.Fresh.LookupColumns.finish",
+    "Caller.MachineCode.Blocks.Fresh.assembled_lookup", "Caller.MachineCode.Blocks.Fresh.LookupColumns.sent", "Caller.MachineCode.Blocks.Fresh.ProductSource.lookup_built",
+    "Caller.MachineCode.Blocks.Fresh.ProductSource.stack_registry",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
