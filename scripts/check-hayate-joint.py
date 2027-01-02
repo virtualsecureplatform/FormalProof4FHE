@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderKeySwitch", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshHeaderKeyRead", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1513,6 +1513,10 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.passed_setup", "Caller.MachineCode.Blocks.Fresh.SetupFront.next", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.full_setup",
     "Caller.MachineCode.Blocks.Fresh.FullSetup.relay", "Caller.MachineCode.Blocks.Fresh.Storage.direct_setup", "Caller.MachineCode.Blocks.Fresh.batch_setup",
     "Caller.MachineCode.Blocks.Fresh.KeyOrigin.relay_setup", "Caller.MachineCode.Blocks.Fresh.RelaySetup.forward", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.switch_setup",
+    "Caller.MachineCode.Blocks.Fresh.header_unique", "Caller.MachineCode.Blocks.Fresh.safe_context", "Caller.MachineCode.Blocks.Fresh.context_held",
+    "Caller.MachineCode.Blocks.Fresh.staged_key", "Caller.MachineCode.Blocks.Fresh.batch_setup_guard", "Caller.MachineCode.Blocks.Fresh.Storage.batch_setup",
+    "Caller.MachineCode.Blocks.Fresh.SwitchSetup.saved", "Caller.MachineCode.Blocks.Fresh.Storage.binder_key", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.rotation_key",
+    "Caller.MachineCode.Blocks.Fresh.KeyOrigin.single_key", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.batched_key", "Caller.MachineCode.Blocks.Fresh.KeyOrigin.header_key",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
