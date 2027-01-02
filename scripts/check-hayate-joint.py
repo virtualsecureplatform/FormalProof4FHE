@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackEntry", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrStackRoute", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -2041,6 +2041,13 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.StackLog.checked", "Caller.MachineCode.Blocks.Fresh.logarithm_value", "Caller.MachineCode.Blocks.Fresh.wrappedDepth_eq",
     "Caller.MachineCode.Blocks.Fresh.stacked_record", "Caller.MachineCode.Blocks.Fresh.StackLog.assembled", "Caller.MachineCode.Blocks.Fresh.stacked_fields",
     "Caller.MachineCode.Blocks.Fresh.InnerParams.stacked",
+    "Caller.MachineCode.Blocks.Fresh.read_profile_word", "Caller.MachineCode.Blocks.Fresh.BatchDepth.read_base", "Caller.MachineCode.Blocks.Fresh.BatchDepth.bits",
+    "Caller.MachineCode.Blocks.Fresh.depth_region", "Caller.MachineCode.Blocks.Fresh.SharedRows.batch", "Caller.MachineCode.Blocks.Fresh.BatchDepth.at_padding",
+    "Caller.MachineCode.Blocks.Fresh.BatchDepth.operands", "Caller.MachineCode.Blocks.Fresh.initial_ops", "Caller.MachineCode.Blocks.Fresh.stacked_addition",
+    "Caller.MachineCode.Blocks.Fresh.RowImport.exit", "Caller.MachineCode.Blocks.Fresh.depth_suffix", "Caller.MachineCode.Blocks.Fresh.StackBase.total",
+    "Caller.MachineCode.Blocks.Fresh.StackBase.transmitted", "Caller.MachineCode.Blocks.Fresh.sent_word", "Caller.MachineCode.Blocks.Fresh.AtEntry.stack_gates",
+    "Caller.MachineCode.Blocks.Fresh.WrapperParam.batch_base", "Caller.MachineCode.Blocks.Fresh.lookupLayers.small", "Caller.MachineCode.Blocks.Fresh.WrapperParam.handoff",
+    "Caller.MachineCode.Blocks.Fresh.ActionSource.preflight_helper",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
