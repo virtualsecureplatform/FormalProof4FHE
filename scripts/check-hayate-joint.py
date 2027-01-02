@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshPointFrame", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshKnownDraw", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1645,6 +1645,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ProfileWords.enter", "Caller.MachineCode.Blocks.Fresh.ProfileWords.kept", "Caller.MachineCode.Blocks.Fresh.ProfileWords.existing",
     "Caller.MachineCode.Blocks.Fresh.ProfileWords.secure", "Caller.MachineCode.Blocks.Fresh.StampOrigin.rotation_fields", "Caller.MachineCode.Blocks.Fresh.StampOrigin.relay_fields",
     "Caller.MachineCode.Blocks.Fresh.StampOrigin.switch_fields",
+    "Caller.MachineCode.Blocks.Fresh.records_known", "Caller.MachineCode.Blocks.Fresh.LinkServices.known_methods", "Caller.MachineCode.Blocks.Fresh.recorded_read",
+    "Caller.MachineCode.Blocks.Fresh.KnownMethods.unit", "Caller.MachineCode.Blocks.Fresh.KnownArgs.kept", "Caller.MachineCode.Blocks.Fresh.known_unique",
+    "Caller.MachineCode.Blocks.Fresh.KnownMethods.kept_step", "Caller.MachineCode.Blocks.Fresh.KnownMethods.kept", "Caller.MachineCode.Blocks.Fresh.receipt_front",
+    "Caller.MachineCode.Blocks.Fresh.ReadOnlyAt.post_heap", "Caller.MachineCode.Blocks.Fresh.KnownMethods.num_vars", "Caller.MachineCode.Blocks.Fresh.KnownMethods.draw",
+    "Caller.MachineCode.Blocks.Fresh.child_receipt", "Caller.MachineCode.Blocks.Fresh.known_finish", "Caller.MachineCode.Blocks.Fresh.known_reply",
+    "Caller.MachineCode.Blocks.Fresh.Focus.child_receipt_at", "Caller.MachineCode.Blocks.Fresh.known_draw",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
