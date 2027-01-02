@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.HayateJointSurfaceFreshStampRoleSetup
 
 @[expose] public section
-/-! Execute the primary context prefix, including all four checked profile array indices. -/
+/-! Isolate the local state used by the primary context reads. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Joint.Caller
 open HayateRustUllbcHeap (Datum Heap Root)
 open HayateRustUllbcHeap renaming Address → Addr
@@ -95,19 +95,6 @@ theorem stamp_frame
       exact (root_eq ..).trans cell.symm
     exact away same
   rw [stampFrame,eq,overwrite arg]
-
-set_option maxHeartbeats 28000000 in
-set_option maxRecDepth 94000 in
-theorem stage_prefix (done : Finishes lib 41 post (some 0) mem)
-    (arg : mem (.localSlot 1) = parameterRef 205)
-    (cell : mem (.allocation 205) = parameterRecord ptr) :
-    Finishes lib 41 post (some 8) (stageInputs lib mem) ∧
-      SavedSlots [] mem (stageInputs lib mem) := by
-  rw [←stamp_frame arg cell] at done ⊢
-  have two := done.plain (pc := some 2) rfl rfl
-  have four := two.plain (pc := some 4) rfl rfl
-  have six := four.plain (pc := some 6) rfl rfl
-  exact ⟨six.plain rfl rfl,fun _ => rfl,fun _ => rfl,rfl⟩
 
 end MachineCode.Blocks.Fresh
 end
