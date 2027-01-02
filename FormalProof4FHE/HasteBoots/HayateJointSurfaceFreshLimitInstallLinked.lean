@@ -72,7 +72,7 @@ theorem cost_terminal :
 theorem cost_service_base (active : i ∈ costFrames) (otherSite : i = 24 → j ≠ 221) :
     s.select i j x mem req = s.base.select i j x mem req := by
   simp only [costFrames,List.mem_cons,List.not_mem_nil,or_false] at active
-  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | rfl | exact LinkServices.ordinary (by decide) (otherSite rfl)
 
 theorem cost_slice (active : i ∈ costFrames) (slice : rowSlice i j = true) :

@@ -42,6 +42,12 @@ def wrapperWatches (b : Bool) (j : Nat) : List (Bool × CostWatch) :=
     stacked lookup call. A method result is written separately from its effects. -/
 def stackParameters := [2,3,4,5,6,8,10,21,25,44,45,48,57,58,61]
 
+/-- Keep the helper and request roots separate from the mutable transcript.
+    All issue-loop transcript updates happen inside the checked bind call. -/
+def flightSlots := [1,2,4]
+def issueKeep := [1,2,4,5,6,7,9,12,22,23,26,27,28,30,55]
+def bindKeep := [3,17,27]
+
 def costWatches (i j : Nat) : List (Bool × CostWatch) :=
   match i with
   | 14 => wrapperWatches true j
@@ -52,10 +58,11 @@ def costWatches (i j : Nat) : List (Bool × CostWatch) :=
            (requestChecks.contains j,.row 6 [6,8,27]),(usedSites.contains j,.row 6 usedKeep)]
   | 62 => [(DigestIter.slots.active j,.localSlots [8]),(j == 0,.localSlots [2]),
            (vectorPass j,.localSlots [3]),(j == 19,.localSlots [3,34])]
-  | 76 => [(preflightPath.contains j,.row 4 [1,4])]
+  | 66 | 76 => [(preflightPath.contains j,.row 4 [1,4]),
+      (preflightPath.contains j,.row 4 flightSlots),(preflightPath.contains j,.row 2 flightSlots)]
   | 77 => [(DigestIter.used.active j,.localSlots [10]),(j == 0,.localSlots [1])]
-  | 86 => [(issueActive j,.localSlots issueSlots)]
-  | 90 => [(contextPrior.contains j,.localSlots [4])]
+  | 80 | 86 => [(issueActive j,.localSlots issueSlots),(true,.localSlots issueKeep)]
+  | 87 | 90 => [(contextPrior.contains j,.localSlots [4]),(true,.row 3 bindKeep)]
   | 91 => [(DigestIter.contexts.active j,.localSlots [7]),(j == 0 || j == 2,.localSlots [1])]
   | _ => []
 

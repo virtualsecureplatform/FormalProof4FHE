@@ -37,17 +37,17 @@ theorem BasisStorage.of_origin {entry : Input α S} {packet : Datum}
   have ordinary : prefixBasisPath.all (Parents.outside [40] 7) = true := by decide +kernel
   exact foreign_shield init.host.foreign (List.all_eq_true.mp ordinary j inside)
 
-def costFrames : List Nat := [14,16,22,24,62,76,77,86,90,91]
+def costFrames : List Nat := [14,16,22,24,62,66,76,77,80,86,87,90,91]
 
 theorem cost_base {ad : StatementAdapters} {r : RosterMethods} {checker : PureFn}
     (active : i ∈ costFrames) : baseSite ad r checker i j = true := by
   simp only [costFrames,List.mem_cons,List.not_mem_nil,or_false] at active
-  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 theorem cost_regular (active : i ∈ costFrames) :
     Cells.deferred i j = false ∧ Parents.monitored i = false := by
   simp only [costFrames,List.mem_cons,List.not_mem_nil,or_false] at active
-  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩
+  rcases active with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩
 
 
 end MachineCode.Blocks.Fresh
