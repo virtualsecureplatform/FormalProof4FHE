@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAlgebraInstall", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshGkrAlgebraPrepared", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1962,6 +1962,12 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.no_mask_reach", "Caller.MachineCode.Blocks.Fresh.line_occurs", "Caller.MachineCode.Blocks.Fresh.algebra_plain",
     "Caller.MachineCode.Blocks.Fresh.AlgebraChild.top_input", "Caller.MachineCode.Blocks.Fresh.AlgebraChild.seed_input", "Caller.MachineCode.Blocks.Fresh.AlgebraChild.layers_input",
     "Caller.MachineCode.Blocks.Fresh.algebra_trace", "Caller.MachineCode.Blocks.Fresh.CurrentLookup.trace", "Caller.MachineCode.Blocks.Fresh.LinkServices.algebra_views",
+    "Caller.MachineCode.Blocks.Fresh.row_parent", "Caller.MachineCode.Blocks.Fresh.algebra_plain_entry", "Caller.MachineCode.Blocks.Fresh.same_root_read",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.live", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.held", "Caller.MachineCode.Blocks.Fresh.algebra_start_guard",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.prefix", "Caller.MachineCode.Blocks.Fresh.ActionSource.algebra_entry", "Caller.MachineCode.Blocks.Fresh.transition_inner",
+    "Caller.MachineCode.Blocks.Fresh.Across.row", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.outer", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.ready",
+    "Caller.MachineCode.Blocks.Fresh.fork_wire", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.fork", "Caller.MachineCode.Blocks.Fresh.algebra_scans",
+    "Caller.MachineCode.Blocks.Fresh.AlgebraRequests.moved", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.requests", "Caller.MachineCode.Blocks.Fresh.AlgebraEntry.prepared",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
