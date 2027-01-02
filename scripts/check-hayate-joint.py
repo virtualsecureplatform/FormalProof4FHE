@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FormalProof4FHE.HasteBoots.Hayate"
-MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroClaimBound", "JointSurfaceSlots"]
+MODULES = ["JointPackedReadPQ", "JointSurfaceFreshZeroLaneLoop", "JointSurfaceSlots"]
 NAMESPACE = PREFIX + "Switch.Joint."
 THEOREMS = [
     "line_bound", "few_mixes", "heavy_size", "line_size", "clean_bound",
@@ -1768,6 +1768,15 @@ THEOREMS = [
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.claim_guard", "Caller.MachineCode.Blocks.Fresh.Resumes.final_slot", "Caller.MachineCode.Blocks.Fresh.width_rejected",
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.guard", "Caller.MachineCode.Blocks.Fresh.shape_slice", "Caller.MachineCode.Blocks.Fresh.ShapeRef.checked_claim",
     "Caller.MachineCode.Blocks.Fresh.ShapeRef.bind_shape", "Caller.MachineCode.Blocks.Fresh.FirstInput.bind_claim", "Caller.MachineCode.Blocks.Fresh.BindCalls.bound",
+    "Caller.MachineCode.Blocks.Fresh.LinkServices.lane_calls", "Caller.MachineCode.Blocks.Fresh.Resumes.asserted", "Caller.MachineCode.Blocks.Fresh.Resumes.bounds",
+    "Caller.MachineCode.Blocks.Fresh.slice_entry_address", "Caller.MachineCode.Blocks.Fresh.slice_entry_load", "Caller.MachineCode.Blocks.Fresh.entry_observed",
+    "Caller.MachineCode.Blocks.Fresh.entry_borrow", "Caller.MachineCode.Blocks.Fresh.read_lane_entry", "Caller.MachineCode.Blocks.Fresh.LaneArgs.kept",
+    "Caller.MachineCode.Blocks.Fresh.LaneState.kept", "Caller.MachineCode.Blocks.Fresh.LaneArgs.initial", "Caller.MachineCode.Blocks.Fresh.LaneState.guard",
+    "Caller.MachineCode.Blocks.Fresh.double_lane", "Caller.MachineCode.Blocks.Fresh.next_lane", "Caller.MachineCode.Blocks.Fresh.LaneState.offset",
+    "Caller.MachineCode.Blocks.Fresh.LaneState.left", "Caller.MachineCode.Blocks.Fresh.PureStep.lane_sum", "Caller.MachineCode.Blocks.Fresh.LaneState.sum",
+    "Caller.MachineCode.Blocks.Fresh.LaneState.check_target", "Caller.MachineCode.Blocks.Fresh.expected_wire", "Caller.MachineCode.Blocks.Fresh.expected_compared",
+    "Caller.MachineCode.Blocks.Fresh.LaneState.compare", "Caller.MachineCode.Blocks.Fresh.lane_rejected", "Caller.MachineCode.Blocks.Fresh.LaneState.advance",
+    "Caller.MachineCode.Blocks.Fresh.LaneState.checked_lane", "Caller.MachineCode.Blocks.Fresh.LaneState.loop", "Caller.MachineCode.Blocks.Fresh.LaneCalls.accepted",
 ]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
